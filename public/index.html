@@ -52,7 +52,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 /* Guest mode: plain chat only — account features are hidden, not faked */
 body.guest .sidebar,body.guest .scrim,body.guest #menuBtn,body.guest #autoPill,body.guest #modeLabel,body.guest #clearChat,body.guest #newConvTop,
 body.guest .recent-head,body.guest #recentList,body.guest #attachImage,body.guest #webToggle,body.guest .auto-wrap,body.guest #councilToggle,
-body.guest #councilPick,body.guest #chipMemory,body.guest #chipWeb,body.guest #chipAuto,body.guest .quick button[data-q*="attach"],body.guest .disclaimer .link-btn{display:none!important}
+body.guest #shareAI,body.guest #councilPick,body.guest #chipMemory,body.guest #chipWeb,body.guest #chipAuto,body.guest .quick button[data-q*="attach"],body.guest .disclaimer .link-btn{display:none!important}
 .guest-bar{display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:0 auto 10px;max-width:860px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:13px;color:var(--muted)}
 body.guest .guest-bar{display:flex}
 .guest-bar b{color:var(--text)}.guest-bar .grow{flex:1}.guest-bar button{padding:7px 12px;font-size:13px}
@@ -412,6 +412,11 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <div class="scrim" id="scrim"></div>
 
 <main class="main">
+<div id="shareBox" class="hidden" style="position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:grid;place-items:center"><div class="c-card" style="width:min(560px,92vw)"><h3>Share this chat with another AI</h3>
+<p class="muted" style="margin-top:0">Ezer copies the chat (and optionally Sam's summary) so another AI can carry on where Sam stopped. Paste it into the AI that opens.</p>
+<label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="shareSum" checked> Start with Sam's summary</label>
+<div id="shareBtns" style="display:flex;gap:8px;flex-wrap:wrap"></div><div id="shareMsg" class="muted" style="margin-top:10px"></div>
+<div style="text-align:right;margin-top:10px"><button id="shareClose" class="secondary" style="padding:7px 14px">Close</button></div></div></div>
 <div id="pvBanner" class="pv-banner hidden" role="status">🔒 <span><b>Private Mode</b> — separate chats, history, search, pins and memory. Only you (the Creator) can open it.</span><span class="grow"></span><button id="pvExit" type="button">← Back to Ezer</button></div>
 <header class="topbar">
 <button id="menuBtn" class="icon-btn mobile-only" aria-label="Open menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -421,6 +426,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <span id="modeLabel" class="pill mode desk">Normal chat</span>
 <span class="grow"></span>
 <span id="aiState" class="muted desk"></span>
+<button id="shareAI" class="ghost-btn" title="Share this chat with ChatGPT, Claude, Gemini, DeepSeek or Grok" aria-label="Share with another AI"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span class="desk">Share with AI</span></button>
 <button id="clearChat" data-tool="clear" class="ghost-btn" title="Delete this chat" aria-label="Delete this chat"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
 <button id="newConvTop" class="ghost-btn"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="desk">New conversation</span></button>
 </header>
@@ -595,10 +601,17 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <label>Most drafts a day <input id="kwLimit" type="number" min="1" max="50" class="field" style="width:90px;display:inline-block"></label>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="kwStart" class="primary" style="padding:8px 14px">▶ Start keep working</button><button id="kwStop" class="secondary" style="padding:8px 14px">■ Stop</button></div>
 </div>
+<div class="up-card"><h3>AI accounts</h3>
+<p class="muted" style="margin:0">Connect the AIs Ezer can use for chat, Council, and reviewing Sam's upgrades. Apps can't sign in to a ChatGPT Plus or Claude Pro subscription, so each one connects with an API key from that company's developer console (billed separately), added in Render → Environment. Keys are never shown in Ezer.</p>
+<div id="aiAccounts"></div></div>
 <div class="up-card"><h3>Autopilot</h3>
 <p class="muted" style="margin:0">When on, Sam opens his finished upgrades on GitHub himself and merges them once the automatic tests pass, without waiting for you. It never merges if the tests fail, stops at the daily limit, and always leaves changes to logins, roles, security or the database for you to approve.</p>
 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="apOn"> Autopilot on</label>
 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="apMerge"> Also merge &amp; deploy (not just open pull requests)</label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="apRev"> When I'm offline, ask Claude to approve or deny each upgrade, then ChatGPT if Claude doesn't answer in time. While I'm online, I decide.</label>
+<label>I count as offline after <input id="apOff" type="number" min="1" max="1440" class="field" style="width:80px;display:inline-block"> minutes without using Ezer</label>
+<label>Wait for each AI reviewer up to <input id="apSec" type="number" min="15" max="600" class="field" style="width:80px;display:inline-block"> seconds</label>
+<div id="apRevState" class="muted"></div>
 <label>Most merges a day <input id="apLimit" type="number" min="1" max="20" class="field" style="width:90px;display:inline-block"></label>
 <div><button id="apSave" class="secondary" style="padding:8px 14px">Save Autopilot</button> <span id="apMsg" class="muted"></span></div>
 <details><summary class="muted">See Sam's source files</summary><select id="upFiles" class="pick" style="width:100%;margin-top:6px"></select><pre id="upFileView" class="up-diff" style="margin-top:8px;max-height:300px"></pre></details>
@@ -608,7 +621,16 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 </section>
 
 <section id="historySection" class="section page">
-<h2>Chat history</h2><p class="muted">All your chats. Use ⋯ to rename, pin, archive or delete. Search from the sidebar.</p>
+<h2>Chat history</h2>
+<div class="c-card" style="margin:10px 0 16px"><h3>Import chats from other AIs</h3>
+<p class="muted" style="margin-top:0">Bring your chats from <b>ChatGPT</b>, <b>Claude</b>, <b>Gemini</b>, <b>DeepSeek</b> or <b>Grok</b> into Ezer so Sam can carry on with them. Upload the export exactly as you downloaded it (ZIP), the JSON inside it, or a text transcript with "User:" / "Assistant:" lines. Only the chat text is imported.</p>
+<details style="margin-bottom:8px"><summary class="muted">Where do I get my export?</summary><ul class="muted" style="margin:6px 0 0 18px">
+<li>ChatGPT: Settings → Data controls → Export data (emailed ZIP).</li>
+<li>Claude: Settings → Privacy → Export data (emailed ZIP).</li>
+<li>Gemini: takeout.google.com → My Activity → Gemini Apps, format JSON (MyActivity.json).</li>
+<li>DeepSeek: Settings → Data → Export data.</li>
+<li>Anything else (Grok, Copilot…): copy the chat into a .txt file as "User:" / "Assistant:" lines.</li></ul></details>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="impFile" type="file" accept=".zip,.json,.txt,.md,application/zip,application/json,text/plain"><button id="impGo" class="primary" style="padding:9px 14px">Import</button><span id="impMsg" class="muted"></span></div></div><p class="muted">All your chats. Use ⋯ to rename, pin, archive or delete. Search from the sidebar.</p>
 <div id="historyList"></div>
 </section>
 <section id="memorySection" class="section page">
@@ -1330,20 +1352,34 @@ function closePrivate(){if(!pvOpen)return;pvOpen=false;document.body.classList.r
 $('pvExit').onclick=closePrivate;
 
 // ---- Sam Upgrades (Creator only; the server checks the Creator role on every /api/upgrades call) ----
-let upTimer=null,upFilesLoaded=false;
-const UP_STATUS={working:'Working…',ready:'Ready for your approval',pr_open:'Pull request open',merged:'Merged & deploying',rejected:'Rejected',failed:'Failed',no_changes:'No changes',ideas:'Ideas',closed:'Closed'};
+let upTimer=null,upFilesLoaded=false,upDeploys=[];
+// After a merge: which Render deploy carries this upgrade, and is it live yet?
+function fillDeploy(el){const n=el.dataset.deployFor;const d=upDeploys.find(x=>x.message.includes('(#'+n+')'));el.textContent=d?`Render deploy: ${d.status==='live'?'✅ live':d.status}${d.finishedAt?' · '+new Date(d.finishedAt).toLocaleString():''}`:(upDeploys.length?'Render deploy: waiting for Render to start it…':'')}
+const UP_STATUS={retried:'Discarded — redone',working:'Working…',ready:'Ready for your approval',pr_open:'Pull request open',merged:'Merged & deploying',rejected:'Rejected',failed:'Failed',no_changes:'No changes',ideas:'Ideas',closed:'Closed'};
 async function loadUpgrades(){
-  try{const st=await api('/api/upgrades/status');const box=$('upSetup');box.innerHTML='';
-    if(!st.github.connected){box.append(mk('b',null,'GitHub isn\'t connected yet, so Sam can write upgrades but can\'t apply them. '));box.append(document.createTextNode('To connect: GitHub → Settings → Developer settings → Fine-grained tokens → Generate. Repository access: only '+st.github.repo+'. Permissions: Contents = Read and write, Pull requests = Read and write, Commit statuses and Checks = Read. Then in Render → Environment add GITHUB_TOKEN with that token. Never paste it in a chat.'))}
-    else box.textContent='GitHub connected: '+st.github.repo+' ('+st.github.base+'). Sam can read '+st.files+' source files.';
+  try{const st=await api('/api/upgrades/status');const box=$('upSetup');box.innerHTML='';box.append(mk('b',null,'Connections'));
+    const row=(ok,name,txt,steps)=>{const d=mk('div');d.style.margin='6px 0';d.append(mk('span','up-pill '+(ok?'ready':'failed'),ok?'● Connected':'○ Not connected'),document.createTextNode(' '),mk('b',null,name),document.createTextNode(' — '+txt));if(!ok&&steps){const det=mk('details');det.append(mk('summary',null,'How to connect'),mk('div','muted',steps));d.append(det)}box.append(d)};
+    row(st.github.connected,'GitHub',st.github.connected?`${st.github.repo} (${st.github.base}). Sam can read ${st.files} source files and apply upgrades as pull requests.`:'Sam can write upgrades but can\'t apply them yet.',
+      `GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access: only ${st.github.repo}. Permissions: Contents = Read and write, Pull requests = Read and write, Checks = Read, Commit statuses = Read. Copy the token, then in Render → your service → Environment add GITHUB_TOKEN = the token, and save. Never paste it into a chat.`);
+    row(st.render.connected,'Render',st.render.connected?'Sam can see each deploy and whether his upgrades went live.':'Merged upgrades still deploy automatically; Sam just can\'t see the deploy status.',
+      'Render → Account settings → API keys → Create API key. Then in Render → your service → Environment add RENDER_API_KEY = that key, and save (Render restarts Ezer). Render already tells Ezer its service ID.');
+    if(st.render.connected)api('/api/upgrades/render').then(d=>{const t=mk('div','muted');t.textContent='Latest deploys: '+(d.deploys||[]).slice(0,3).map(x=>`${x.status} · ${x.message||x.commit}`).join('  |  ');box.append(t);upDeploys=d.deploys||[];document.querySelectorAll('[data-deploy-for]').forEach(fillDeploy)}).catch(e=>box.append(mk('div','muted','Render: '+e.message)));
     $('kwFocus').value=$('kwFocus').value||st.keepWorking.focus||'';$('kwLimit').value=st.keepWorking.dailyLimit;$('kwState').textContent=st.keepWorking.enabled?'▶ Sam is working continuously. Press Stop to pause him.':'Stopped.';
+    const SIGN={gemini:'https://aistudio.google.com/apikey',anthropic:'https://console.anthropic.com/settings/keys',openai:'https://platform.openai.com/api-keys',deepseek:'https://platform.deepseek.com/api_keys',xai:'https://console.x.ai',mistral:'https://console.mistral.ai/api-keys'};
+    const NICK={anthropic:'Claude',openai:'ChatGPT (OpenAI)'};const acc=$('aiAccounts');acc.innerHTML='';
+    st.accounts.forEach(a=>{const ok=a.state==='ok'||a.state==='unknown',bad=a.state==='invalid';const d=mk('div');d.style.margin='6px 0';
+      d.append(mk('span','up-pill '+(ok?'ready':'failed'),ok?'● Connected':bad?'✕ Key rejected':'○ Not connected'),document.createTextNode(' '),mk('b',null,NICK[a.id]||a.label));
+      if(!ok){const det=mk('details');det.append(mk('summary',null,bad?'Fix the key':'How to connect'));const m=mk('div','muted');m.append(document.createTextNode('1. Create an API key at '));const l=mk('a',null,SIGN[a.id]||'the provider\'s console');l.href=SIGN[a.id]||'#';l.target='_blank';l.rel='noopener';m.append(l,document.createTextNode(`. 2. In Render → your Ezer service → Environment, ${bad?'replace':'add'} ${a.envKey} = your key and save. Ezer restarts and tests it automatically.`));det.append(m);d.append(det)}
+      acc.append(d)});
+    $('apRev').checked=st.autopilot.reviewer!==false;$('apOff').value=st.autopilot.offlineMinutes||15;$('apSec').value=st.autopilot.reviewSeconds||90;
+    $('apRevState').textContent='Reviewers: '+st.reviewers.map(r=>`${r.name} ${r.connected?'✓ connected':'✕ not connected'}`).join(', ')+(st.reviewers.some(r=>r.connected)?'':' — with neither connected, offline upgrades wait for you.');
     $('apOn').checked=st.autopilot.enabled;$('apMerge').checked=st.autopilot.autoMerge;$('apLimit').value=st.autopilot.dailyLimit;
     if(!upFilesLoaded){upFilesLoaded=true;const f=await api('/api/upgrades/files');const sel=$('upFiles');sel.innerHTML='<option value="">Choose a file…</option>';f.files.forEach(x=>{const o=document.createElement('option');o.value=x.path;o.textContent=x.path+' ('+Math.round(x.size/1024)+' KB)';sel.append(o)})}
     renderUpgrades((await api('/api/upgrades')).upgrades)}catch(e){$('upMsg').textContent=e.message}}
 // "Awaiting your approval": every finished upgrade, its summary, and Approve / Deny.
 function renderApprovals(list){const box=$('upApprove'),ready=list.filter(u=>u.status==='ready');box.innerHTML='';box.classList.toggle('hidden',!ready.length);upBadge(ready.length);if(!ready.length)return;
   box.append(mk('h3',null,`Awaiting your approval (${ready.length})`));box.append(mk('div','muted','Each upgrade Sam finished, with his summary. Approve opens it on GitHub for the automatic tests; Deny throws it away.'));
-  ready.forEach(u=>{const p=u.payload||{},r=mk('div','up-ap'),t=mk('div','txt');t.append(mk('b',null,'#'+u.id+' · '+u.title),mk('div',null,p.summary||''));if(p.details&&p.details.length){const ul=mk('ul');p.details.slice(0,6).forEach(x=>ul.append(mk('li',null,x)));t.append(ul)}t.append(mk('div','muted',`Changes ${(p.files||[]).join(', ')}${p.auto?' · drafted by Keep working':''}`));
+  ready.forEach(u=>{const p=u.payload||{},r=mk('div','up-ap'),t=mk('div','txt');t.append(mk('b',null,'#'+u.id+' · '+u.title),mk('div',null,p.summary||''));if(p.review&&p.review.decision==='needs_creator')t.append(mk('div','muted',(p.review.by||'The AI reviewers')+' left this for you: '+(p.review.reasons||[]).join('; ')));if(p.details&&p.details.length){const ul=mk('ul');p.details.slice(0,6).forEach(x=>ul.append(mk('li',null,x)));t.append(ul)}t.append(mk('div','muted',`Changes ${(p.files||[]).join(', ')}${p.auto?' · drafted by Keep working':''}`));
     const b=mk('div','btns'),msg=mk('div','muted');const go=(label,cls,fn)=>{const x=mk('button',cls,label);x.style.padding='8px 14px';x.onclick=async()=>{x.disabled=true;msg.textContent='';try{await fn()}catch(e){msg.textContent=e.message;x.disabled=false}};b.append(x)};
     go('✓ Approve','primary',async()=>{if(!confirm(`Approve "${u.title}"?\n\nSam will open a pull request on GitHub and the automatic tests will run. Then use Merge & deploy (or Autopilot) to put it live.`))return;await api('/api/upgrades/'+u.id+'/apply',{method:'POST'});loadUpgrades()});
     go('✕ Deny','secondary',async()=>{await api('/api/upgrades/'+u.id+'/reject',{method:'POST'});loadUpgrades()});
@@ -1367,6 +1403,8 @@ function upItem(u){const p=u.payload||{},el=mk('div','up-item');el.id='up-'+u.id
   if(u.status==='working')el.append(mk('div','muted','Live view at the top of the page ↑'));
   if(p.summary)el.append(mk('p',null,p.summary));
   if(p.error)el.append(mk('p','notice','⚠️ '+p.error));
+  if(p.attempt>1)el.append(mk('div','muted',`Attempt ${p.attempt}: redone automatically from #${u.parent_id}.`));
+  if(u.status==='retried'&&p.retriedAs)el.append(mk('div','muted',`Discarded and redone automatically as #${p.retriedAs}.`));
   const list=(t,a)=>{if(!a||!a.length)return;el.append(mk('b',null,t));const ul=mk('ul');a.forEach(x=>ul.append(mk('li',null,x)));el.append(ul)};
   list('What Sam changed',p.details);list('Risks',p.risks);list('Testing',p.tests);
   if(p.hunks&&p.hunks.length){const d=mk('details');d.append(mk('summary',null,`See the exact code changes (${p.hunks.length} edit${p.hunks.length===1?'':'s'} in ${(p.files||[]).join(', ')})`));const pre=mk('div','up-diff');
@@ -1374,6 +1412,8 @@ function upItem(u){const p=u.payload||{},el=mk('div','up-item');el.id='up-'+u.id
   if(p.suggestions&&p.suggestions.length){el.append(mk('b',null,u.status==='ideas'?'Sam suggests:':'Sam also suggests:'));const sg=mk('div','up-sugg');p.suggestions.forEach(x=>{const b=mk('button','secondary','＋ '+x);b.style.padding='5px 10px';b.style.textAlign='left';b.onclick=()=>{$('upReq').value=x;$('upReq').focus();window.scrollTo({top:0,behavior:'smooth'})};sg.append(b)});el.append(sg)}
   if(p.log&&p.log.length){const d=mk('details');if(u.status==='working')d.open=true;d.append(mk('summary',null,'What Sam did ('+p.log.length+' steps)'));const lg=mk('div','up-log');p.log.forEach(l=>lg.append(mk('div',null,new Date(l.at).toLocaleTimeString()+' · '+l.text)));d.append(lg);el.append(d)}
   if(u.pr_url){const a=mk('a',null,'Open pull request #'+u.pr_number+' on GitHub →');a.href=u.pr_url;a.target='_blank';a.rel='noopener';el.append(a)}
+  if(u.status==='merged'&&u.pr_number){const d=mk('div','muted');d.dataset.deployFor=u.pr_number;fillDeploy(d);el.append(d)}
+  if(p.review){const r=mk('div','notice');r.textContent=(p.review.by?`${p.review.by} reviewed this while you were offline: ${p.review.decision==='approve'?'✅ approved':p.review.decision==='deny'?'✕ denied':'left it for you'}`:'Left for you')+(p.review.reasons?.length?' — '+p.review.reasons.join('; '):'');el.append(r)}
   if(p.appliedBy==='autopilot')el.append(mk('div','muted','Opened by Autopilot.'));if(p.autoBlocked)el.append(mk('div','notice',p.autoBlocked));
   const acts=mk('div','acts'),msg=mk('span','muted');const btn=(t,cls,fn)=>{const b=mk('button',cls,t);b.style.padding='8px 14px';b.onclick=async()=>{b.disabled=true;msg.textContent='';try{await fn()}catch(e){msg.textContent=e.message}finally{b.disabled=false}};acts.append(b)};
   if(u.status==='ready'){btn('✓ Apply (open pull request)','primary',async()=>{if(!confirm('Open a pull request on GitHub with these changes? The automatic tests will run on it. Nothing goes live until you merge.'))return;await api('/api/upgrades/'+u.id+'/apply',{method:'POST'});loadUpgrades()});
@@ -1388,8 +1428,22 @@ $('upFix').onclick=()=>startUpgrade({request:'Look at the recent server errors a
 $('upIdeas').onclick=()=>startUpgrade({kind:'ideas',instructions:$('upIns').value});
 const kwSet=async on=>{try{const d=await api('/api/upgrades/keep-working',{method:'PUT',body:JSON.stringify({enabled:on,dailyLimit:Number($('kwLimit').value)||12,focus:$('kwFocus').value})});$('kwState').textContent=d.keepWorking.enabled?'▶ Sam is working continuously. Press Stop to pause him.':'Stopped.';setTimeout(loadUpgrades,800)}catch(e){$('kwState').textContent=e.message}};
 $('kwStart').onclick=()=>kwSet(true);$('kwStop').onclick=()=>kwSet(false);
-$('apSave').onclick=async()=>{$('apMsg').textContent='';if($('apOn').checked&&!confirm('Turn on Autopilot? Sam will open'+($('apMerge').checked?' and merge':'')+' his own upgrades without asking you first (only when the automatic tests pass, and never for security files).'))return;try{const d=await api('/api/upgrades/autopilot',{method:'PUT',body:JSON.stringify({enabled:$('apOn').checked,autoMerge:$('apMerge').checked,dailyLimit:Number($('apLimit').value)})});$('apMsg').textContent=d.autopilot.enabled?'Autopilot is on.':'Autopilot is off.'}catch(e){$('apMsg').textContent=e.message}};
+$('apSave').onclick=async()=>{$('apMsg').textContent='';if($('apOn').checked&&!confirm('Turn on Autopilot? Sam will open'+($('apMerge').checked?' and merge':'')+' his own upgrades without asking you first (only when the automatic tests pass, and never for security files).'))return;try{const d=await api('/api/upgrades/autopilot',{method:'PUT',body:JSON.stringify({enabled:$('apOn').checked,autoMerge:$('apMerge').checked,dailyLimit:Number($('apLimit').value),reviewer:$('apRev').checked,offlineMinutes:Number($('apOff').value),reviewSeconds:Number($('apSec').value)})});$('apMsg').textContent=d.autopilot.enabled?'Autopilot is on.':'Autopilot is off.'}catch(e){$('apMsg').textContent=e.message}};
 $('upFiles').onchange=async e=>{if(!e.target.value){$('upFileView').textContent='';return}try{$('upFileView').textContent=(await api('/api/upgrades/file?path='+encodeURIComponent(e.target.value))).text}catch(x){$('upFileView').textContent=x.message}};
+
+// ---- Import chats from other AIs + share a chat with another AI ----
+$('impGo').onclick=async()=>{const f=$('impFile').files[0];if(!f){$('impMsg').textContent='Choose your export file first.';return}
+  const form=new FormData();form.append('file',f);$('impGo').disabled=true;$('impMsg').textContent='Importing…';
+  try{const r=await fetch((pvOpen?'/api/private':'/api')+'/conversations/import',{method:'POST',body:form});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Import failed');
+    $('impMsg').textContent=`✅ Imported ${d.imported} chat${d.imported===1?'':'s'} (${d.messages} messages): `+Object.entries(d.bySource).map(([k,v])=>k+' '+v).join(', ')+(pvOpen?' — into Private Mode.':'.');$('impFile').value='';loadConversations();if(typeof loadHistoryView==='function')loadHistoryView()}
+  catch(e){$('impMsg').textContent=e.message}finally{$('impGo').disabled=false}};
+const SHARE_AIS=[['chatgpt','ChatGPT'],['claude','Claude'],['gemini','Gemini'],['deepseek','DeepSeek'],['grok','Grok']];
+$('shareAI').onclick=()=>{if(!currentConversationId){alert('Open or start a chat first.');return}$('shareMsg').textContent='';const b=$('shareBtns');b.innerHTML='';
+  const get=async()=>api('/api/conversations/'+currentConversationId+'/handoff'+($('shareSum').checked?'?summary=1':''));
+  SHARE_AIS.forEach(([id,label])=>{const x=mk('button','primary','Copy & open '+label);x.style.padding='8px 12px';x.onclick=async()=>{const w=window.open('about:blank','_blank');$('shareMsg').textContent='Preparing…';try{const d=await get();await navigator.clipboard.writeText(d.text).catch(()=>{});if(w)w.location.href=d.links[id];else window.open(d.links[id],'_blank');$('shareMsg').textContent=`Copied${d.summarised?' with Sam\'s summary':''}. Paste it into ${label} (Ctrl/Cmd+V).`}catch(e){if(w)w.close();$('shareMsg').textContent=e.message}};b.append(x)});
+  const dl=mk('button','secondary','Download .md');dl.style.padding='8px 12px';dl.onclick=async()=>{try{const d=await get();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d.text],{type:'text/markdown'}));a.download='ezer-chat.md';a.click()}catch(e){$('shareMsg').textContent=e.message}};b.append(dl);
+  $('shareBox').classList.remove('hidden')};
+$('shareClose').onclick=()=>$('shareBox').classList.add('hidden');
 // ---- v3.4 redesign: sections, welcome, composer toggles, drawer ----
 const SECTIONS=['chat','history','memory','pinned','library','models','settings','creator','market','upgrades','images','productivity','appbuilder'];
 let webOn=false,councilToggleOn=false,lastConvs=[],ownerModeOn=false;

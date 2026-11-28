@@ -6,7 +6,19 @@ Ezer is a self-hosted AI platform with its own backend, database, accounts and A
 
 > **Naming (v4.4):** the platform is **Ezer** (website, logo, page titles, accounts, credits). The assistant inside it is **Sam** (chat replies, personality, the "Sam Council"). Internal names stay as they were, so nothing breaks: the repo, the `sam.sid` cookie, the `sam-backup-v1` backup format, database tables and API routes.
 
-## What works now (v5.0)
+## What works now (v5.3)
+- **Import chats from other AIs (v5.3):** Chat history → Import takes ChatGPT, Claude and DeepSeek exports (the ZIP or `conversations.json`), Google Takeout `MyActivity.json` for Gemini, or any "User:/Assistant:" transcript (Grok, Copilot and others). Imported chats become normal Ezer chats (or private ones in Private Mode), and Sam can carry them on.
+- **Share with another AI (v5.3):** a button on every chat copies it, optionally with Sam's summary, and opens ChatGPT, Claude, Gemini, DeepSeek or Grok to carry on there. You can also download it as `.md`.
+- **More AI providers (v5.3):** Grok (`XAI_API_KEY`) and Mistral (`MISTRAL_API_KEY`), alongside Gemini, Claude, OpenAI and DeepSeek.
+- **Sam Upgrades additions (v5.1–v5.3):**
+  - **Live coding view:** see the code Sam is reading or editing as he works.
+  - **Awaiting your approval:** each finished upgrade's summary, with Approve and Deny.
+  - **Connections:** GitHub (`GITHUB_TOKEN`) to apply upgrades; Render (`RENDER_API_KEY`) to show each deploy going live.
+  - **AI accounts:** every AI provider's connection status, with setup steps.
+  - **Offline reviews:** when Autopilot is on and you're offline, Claude reviews each upgrade, then ChatGPT if Claude doesn't answer in time.
+  - **Automatic redo:** failed upgrades, and pull requests whose tests failed, are discarded and redone from the last attempt (up to 3 attempts).
+
+## Earlier
 - **Sam Upgrades (v5.0, Creator only):** Sam reads Ezer's own source code (never `.env`, databases, `node_modules` or `.git`), its recent errors and health tests, and proposes upgrades as exact edits with a summary, risks, tests, a diff and further suggestions. Edits must match the current code exactly once and pass a syntax check.
   - **Apply** opens a GitHub pull request, where the automatic tests run. **Merge & deploy** only works once the tests pass. **Ask for changes**, **Reject**, **Fix recent errors** and **Suggest upgrades** are there too.
   - **Keep working** (off until started): while upgrades wait for you, Sam drafts the next ones from his suggestions or new ideas, one at a time, up to a daily limit, until you press Stop.

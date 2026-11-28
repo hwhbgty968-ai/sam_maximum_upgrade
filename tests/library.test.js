@@ -74,10 +74,10 @@ const ai = require(repo + "/lib/ai.js");
     assert.equal(await c("SELECT COUNT(*) AS c FROM prompts WHERE user_id=?", A), 0);
     assert.equal(await c("SELECT COUNT(*) AS c FROM assistants WHERE user_id=?", B), 50, "bob's untouched");
   });
-  await t("model catalog lists all 4 providers, keys never exposed", () => {
+  await t("model catalog lists every provider, keys never exposed", () => {
     ai.init({ GEMINI_API_KEY: "g" });
     const cat = ai.catalog();
-    assert.deepEqual(cat.map(p => p.id), ["gemini", "anthropic", "openai", "deepseek"]);
+    assert.deepEqual(cat.map(p => p.id), ["gemini", "anthropic", "openai", "deepseek", "xai", "mistral"]);
     assert.ok(!JSON.stringify(cat).includes('"g"'));
   });
   await db.close();
