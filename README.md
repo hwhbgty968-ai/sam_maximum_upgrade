@@ -6,7 +6,9 @@ Ezer is a self-hosted AI platform with its own backend, database, accounts and A
 
 > **Naming (v4.4):** the platform is **Ezer** (website, logo, page titles, accounts, credits). The assistant inside it is **Sam** (chat replies, personality, the "Sam Council"). Internal names stay as they were, so nothing breaks: the repo, the `sam.sid` cookie, the `sam-backup-v1` backup format, database tables and API routes.
 
-## What works now (v4.7)
+## What works now (v4.8)
+- **Creator Private Mode (v4.8):** the Private Mode button (Creator only) opens a separate full-screen workspace with its own chats, history, search, memory and context. It lives in its own database tables, so private chats never appear in normal history, search, pins or memory, and normal chats never appear in it. Every `/api/private/*` endpoint checks the Creator role from the database on each request; admins, users and visitors get "not found". Admin backups leave private chats out; the Creator's own backup and data export include them. Sam is more direct here, but the normal safety rules and the AI providers' policies still apply.
+- **App Builder fix (v4.8):** apps were cut off at the normal reply length, so every build failed. Builds can now use up to 24,000 tokens (`APP_BUILDER_MAX_TOKENS`), and any text around the HTML is trimmed.
 - **Smarter model choice (v4.7):**
   - **Task routing:** on Auto, Sam works out whether a message is coding, writing, maths and reasoning, a long document, research, reading an image, or everyday chat, and tries the providers best suited to it first, with every other working provider as backup. Your own model pick always comes first.
   - **Best available:** a new speed option that uses the strongest working model for the task. It's priced like Deep, and Max's daily top-model limit applies.
