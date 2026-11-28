@@ -555,10 +555,11 @@ upgrades.setAI({ complete: (...a) => ai.complete(...a), routeCandidates: (...a) 
 const ownerOnly = [requireAuth, requireOwner];
 app.get("/api/upgrades/status", ownerOnly, wrap(async (req, res) => {
   const g = upgrades.ghConfig();
-  res.json({ github: { connected: upgrades.ghReady(), repo: g.repo, base: g.base }, render: { connected: upgrades.renderReady(), service: process.env.RENDER_SERVICE_ID ? true : false }, files: upgrades.listFiles().length, reviewers: upgrades.REVIEWERS.map(([id, name]) => ({ id, name, connected: ai.providerStatus()[id] ? ai.providerStatus()[id].key !== "invalid" : false, keyState: ai.providerStatus()[id]?.key || "missing" })),
+  res.json({ github: { connected: upgrades.ghReady(), repo: g.repo, base: g.base }, render: { connected: upgrades.renderReady(), service: process.env.RENDER_SERVICE_ID ? true : false }, neon: { connected: upgrades.neonReady() }, files: upgrades.listFiles().length, reviewers: upgrades.REVIEWERS.map(([id, name]) => ({ id, name, connected: ai.providerStatus()[id] ? ai.providerStatus()[id].key !== "invalid" : false, keyState: ai.providerStatus()[id]?.key || "missing" })),
     accounts: Object.entries(ai.PROVIDERS).map(([id, p]) => ({ id, label: p.label, envKey: p.envKey, state: ai.providerStatus()[id]?.key || "missing" })), autopilot: await upgrades.autopilot(), keepWorking: await upgrades.keepWorking(), aiReady: ai.isConfigured() });
 }));
 app.get("/api/upgrades/render", ownerOnly, api(async (req, res) => res.json({ connected: upgrades.renderReady(), deploys: await upgrades.renderDeploys(8) })));
+app.get("/api/upgrades/neon", ownerOnly, api(async (req, res) => res.json({ connected: upgrades.neonReady(), branches: await upgrades.neonBranches() })));
 app.get("/api/upgrades/files", ownerOnly, wrap(async (req, res) => res.json({ files: upgrades.listFiles() })));
 app.get("/api/upgrades/file", ownerOnly, wrap(async (req, res) => {
   const text = upgrades.readFile(req.query.path);
