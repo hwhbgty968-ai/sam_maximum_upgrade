@@ -171,7 +171,7 @@ function check(name, ok, detail = "") {
   check("save a prompt", prA.status === 200, prA.text);
   check("B doesn't see A's prompts", !(await B("GET", "/api/prompts")).data.prompts.some(x => x.id === prA.data.prompt.id));
   const cat = await A("GET", "/api/models/catalog");
-  check("model marketplace lists all providers", cat.status === 200 && cat.data.providers?.length === 4, cat.text);
+  check("model marketplace lists all providers", cat.status === 200 && cat.data.providers?.length >= 6, cat.text);
   check("model marketplace never exposes API keys", !/sk-|AIza/.test(cat.text));
   if (aiOn) {
     const autoConv = await A("POST", "/api/conversations", { mode: "chat" });
