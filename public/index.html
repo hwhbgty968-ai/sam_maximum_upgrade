@@ -290,6 +290,14 @@ body.pv-on #creatorNav,body.pv-on #creatorLink{display:none!important}
 .up-diff .a{color:#7ee2a2;display:block}.up-diff .r{color:#ff9a9a;display:block}.up-diff .f{color:#9fdcff;display:block;font-weight:700;margin-top:6px}
 .up-log{font-size:12px;color:var(--muted);max-height:180px;overflow:auto;border-left:2px solid var(--line2);padding-left:10px}
 .up-sugg button{margin:3px 6px 3px 0}
+.up-live{border:1px solid #2b4566;border-radius:12px;overflow:hidden;margin-top:8px}
+.up-live .bar{display:flex;gap:8px;align-items:center;padding:6px 10px;background:#0c1929;font-size:12px;color:#9fdcff}
+.up-live .dot{width:8px;height:8px;border-radius:50%;background:#5fd38d;animation:upblink 1s infinite}@keyframes upblink{50%{opacity:.25}}
+.up-live pre{margin:0;max-height:260px;overflow:hidden;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#05080f;padding:10px;color:#b9c7da;white-space:pre}
+.up-approve{border:1px solid #5fd38d55;border-radius:16px;padding:14px;margin-top:14px;background:linear-gradient(180deg,rgba(95,211,141,.08),transparent)}
+.up-approve h3{margin:0 0 8px}.up-ap{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.up-ap .txt{flex:1;min-width:240px}.up-ap .btns{display:flex;gap:8px}
+.nav-badge{margin-left:auto;background:#5fd38d;color:#06131c;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px}
 /* Creator-only Private Mode: preserves the Ezer layout, with a deeper night palette. */
 body.owner-private{--bg:#03050a;--side:#05080f;--panel:#090e18;--panel2:#0b1320;--line:#121d2d;--line2:#22344d;--text:#f1f5fc;--muted:#9baac0;--dim:#65758c;--accent:#75c8ee;--accent-ink:#06131c;--grad:linear-gradient(135deg,#3baedb 0%,#8271db 100%)}
 body.owner-private .sidebar{box-shadow:inset -1px 0 0 #263957}
@@ -593,6 +601,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <div><button id="apSave" class="secondary" style="padding:8px 14px">Save Autopilot</button> <span id="apMsg" class="muted"></span></div>
 <details><summary class="muted">See Sam's source files</summary><select id="upFiles" class="pick" style="width:100%;margin-top:6px"></select><pre id="upFileView" class="up-diff" style="margin-top:8px;max-height:300px"></pre></details>
 </div></div>
+<div id="upApprove" class="up-approve hidden"></div>
 <div id="upList" class="up-list"></div>
 </section>
 
@@ -671,7 +680,7 @@ return d}
 let registering=false,guestMode=false,guestInfo=null,guestAvailable=false;
 function setAuthMode(mode){registering=mode;$('ageField').hidden=!mode;$('login').textContent=mode?'Back to log in':'Log in';$('register').textContent=mode?'Sign up':'Create account';$('authMessage').textContent=mode?'Enter your age, username and password to create an account.':'Log in with your username and password.'}
 function showAuth(msg='',mode=false){if(typeof pvOpen!=='undefined'&&pvOpen){pvOpen=false;document.body.classList.remove('pv-on','owner-private');$('pvBanner').classList.add('hidden');document.title='Ezer'}guestMode=false;document.body.classList.remove('guest');setAuthMode(mode);$('guestBtn').classList.toggle('hidden',!guestAvailable);$('guestBtn').textContent=guestInfo?'← Back to my guest chat':'Try Ezer without an account →';$('keepGuestRow').classList.toggle('hidden',!(guestInfo&&guestInfo.hasChat));$('keepGuest').checked=false;$('adminLink').classList.add('hidden');document.body.classList.remove('drawer-open');$('authView').classList.remove('hidden');$('appView').classList.add('hidden');$('logout').classList.add('hidden');if(msg)$('authMessage').textContent=msg}
-function showApp(username){guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(loadModels).then(loadCredits);loadAssistants();loadHistory();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!s.isAdmin);samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);if(s.isOwner)$('profileSub').textContent='Creator · '+planLine(s.plan);$('profileSub').textContent=(s.isAdmin?'Admin · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
+function showApp(username){guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(loadModels).then(loadCredits);loadAssistants();loadHistory();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!s.isAdmin);samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);if(s.isOwner)$('profileSub').textContent='Creator · '+planLine(s.plan);$('profileSub').textContent=(s.isAdmin?'Admin · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
 async function boot(){try{const s=await api('/api/status');guestAvailable=!!s.guestMode;guestInfo=s.guest;if(s.loggedIn)showApp(s.username);else if(s.guest)showGuest();else showAuth();const n=(s.providers||[]).length;$('aiState').textContent=s.aiConfigured?n+' AI provider'+(n===1?'':'s'):'No AI key configured';$('systemStatus').textContent=s.aiConfigured?'Sam · Online & Learning':'Sam · Setup needed';$('systemStatus').classList.toggle('warn',!s.aiConfigured);$('chipOnline').textContent=s.aiConfigured?'Online':'AI offline';$('chipOnline').classList.toggle('on',!!s.aiConfigured)}catch(e){showAuth('Could not reach the Ezer server. Start it using npm start.')}} 
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
@@ -1329,10 +1338,27 @@ async function loadUpgrades(){
     $('apOn').checked=st.autopilot.enabled;$('apMerge').checked=st.autopilot.autoMerge;$('apLimit').value=st.autopilot.dailyLimit;
     if(!upFilesLoaded){upFilesLoaded=true;const f=await api('/api/upgrades/files');const sel=$('upFiles');sel.innerHTML='<option value="">Choose a file…</option>';f.files.forEach(x=>{const o=document.createElement('option');o.value=x.path;o.textContent=x.path+' ('+Math.round(x.size/1024)+' KB)';sel.append(o)})}
     renderUpgrades((await api('/api/upgrades')).upgrades)}catch(e){$('upMsg').textContent=e.message}}
-function renderUpgrades(list){const box=$('upList');box.innerHTML='';if(!list.length){box.append(mk('p','muted','No upgrades yet. Ask Sam for one above.'));}
+// "Awaiting your approval": every finished upgrade, its summary, and Approve / Deny.
+function renderApprovals(list){const box=$('upApprove'),ready=list.filter(u=>u.status==='ready');box.innerHTML='';box.classList.toggle('hidden',!ready.length);upBadge(ready.length);if(!ready.length)return;
+  box.append(mk('h3',null,`Awaiting your approval (${ready.length})`));
+  ready.forEach(u=>{const p=u.payload||{},r=mk('div','up-ap'),t=mk('div','txt');t.append(mk('b',null,'#'+u.id+' · '+u.title),mk('div',null,p.summary||''),mk('div','muted',`Changes ${(p.files||[]).join(', ')}${p.auto?' · drafted by Keep working':''}`));
+    const b=mk('div','btns'),msg=mk('div','muted');const go=(label,cls,fn)=>{const x=mk('button',cls,label);x.style.padding='8px 14px';x.onclick=async()=>{x.disabled=true;msg.textContent='';try{await fn()}catch(e){msg.textContent=e.message;x.disabled=false}};b.append(x)};
+    go('✓ Approve','primary',async()=>{if(!confirm(`Approve "${u.title}"?\n\nSam will open a pull request on GitHub and the automatic tests will run. Then use Merge & deploy (or Autopilot) to put it live.`))return;await api('/api/upgrades/'+u.id+'/apply',{method:'POST'});loadUpgrades()});
+    go('✕ Deny','secondary',async()=>{await api('/api/upgrades/'+u.id+'/reject',{method:'POST'});loadUpgrades()});
+    const d=mk('button','link-btn','Details ↓');d.onclick=()=>document.getElementById('up-'+u.id)?.scrollIntoView({behavior:'smooth',block:'start'});b.append(d);
+    t.append(msg);r.append(t,b);box.append(r)})}
+function upBadge(n){const nav=$('upgradesNav');if(!nav)return;let s=nav.querySelector('.nav-badge');if(!n){s&&s.remove();return}if(!s){s=mk('span','nav-badge');nav.append(s)}s.textContent=n}
+// Live view: while Sam works, show the code of the file he's reading or editing right now.
+const upFileCache={};
+async function upLive(el,u){const steps=(u.payload?.log||[]).filter(l=>l.file);const last=steps[steps.length-1];const box=mk('div','up-live'),bar=mk('div','bar'),pre=mk('pre');
+  bar.append(mk('span','dot'),mk('span',null,last?(/^Read/.test(last.text)?'Reading ':'Working on ')+last.file:'Looking through Ezer\'s files…'));box.append(bar,pre);el.append(box);if(!last)return;
+  try{const text=upFileCache[last.file]??(upFileCache[last.file]=(await api('/api/upgrades/file?path='+encodeURIComponent(last.file))).text);const lines=text.split('\n');let i=0;pre.textContent=lines.slice(0,18).join('\n');
+    const iv=setInterval(()=>{if(!pre.isConnected){clearInterval(iv);return}i=(i+3)%Math.max(1,lines.length-18);pre.textContent=lines.slice(i,i+18).map((l,k)=>String(i+k+1).padStart(4)+'  '+l).join('\n')},350)}catch(e){pre.textContent=''}}
+function renderUpgrades(list){renderApprovals(list);const box=$('upList');box.innerHTML='';if(!list.length){box.append(mk('p','muted','No upgrades yet. Ask Sam for one above.'));}
   list.forEach(u=>box.append(upItem(u)));clearTimeout(upTimer);if(list.some(u=>u.status==='working'||u.status==='pr_open'))upTimer=setTimeout(()=>{if($('upgradesSection').classList.contains('active'))api('/api/upgrades').then(d=>renderUpgrades(d.upgrades)).catch(()=>{})},4000)}
-function upItem(u){const p=u.payload||{},el=mk('div','up-item');const head=mk('div','head');head.append(mk('b',null,'#'+u.id+' · '+(u.title||'Upgrade')),mk('span','up-pill '+u.status,UP_STATUS[u.status]||u.status));el.append(head);
-  el.append(mk('div','muted','You asked: '+u.request));
+function upItem(u){const p=u.payload||{},el=mk('div','up-item');el.id='up-'+u.id;const head=mk('div','head');head.append(mk('b',null,'#'+u.id+' · '+(u.title||'Upgrade')),mk('span','up-pill '+u.status,UP_STATUS[u.status]||u.status));el.append(head);
+  el.append(mk('div','muted',(p.auto?'Keep working: ':'You asked: ')+u.request));
+  if(u.status==='working')upLive(el,u);
   if(p.summary)el.append(mk('p',null,p.summary));
   if(p.error)el.append(mk('p','notice','⚠️ '+p.error));
   const list=(t,a)=>{if(!a||!a.length)return;el.append(mk('b',null,t));const ul=mk('ul');a.forEach(x=>ul.append(mk('li',null,x)));el.append(ul)};
