@@ -275,6 +275,21 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:24px auto}
 .pv-side-tag{display:none;margin:4px 12px 0;font-size:11px;letter-spacing:.12em;color:#9fdcff;font-weight:700}
 body.pv-on .pv-side-tag{display:block}
 body.pv-on #creatorNav,body.pv-on #creatorLink{display:none!important}
+
+/* Sam Upgrades (Creator only) */
+.up-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.up-card{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--panel);display:flex;flex-direction:column;gap:8px}
+.up-card h3{margin:0;font-size:16px}.up-card textarea{min-height:90px;resize:vertical}
+.up-pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;border:1px solid var(--line2)}
+.up-pill.ready{border-color:#5fd38d;color:#5fd38d}.up-pill.failed,.up-pill.rejected,.up-pill.closed{border-color:#ff8a8a;color:#ff8a8a}.up-pill.working{border-color:#ffd27a;color:#ffd27a}.up-pill.pr_open{border-color:#75c8ee;color:#75c8ee}.up-pill.merged{border-color:#b49bff;color:#b49bff}
+.up-list{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.up-item{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:16px}
+.up-item .head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.up-item .head b{font-size:16px;flex:1;min-width:200px}
+.up-item ul{margin:6px 0 6px 18px;padding:0}.up-item .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.up-diff{font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#05080f;border:1px solid var(--line2);border-radius:10px;padding:10px;overflow:auto;max-height:420px;white-space:pre}
+.up-diff .a{color:#7ee2a2;display:block}.up-diff .r{color:#ff9a9a;display:block}.up-diff .f{color:#9fdcff;display:block;font-weight:700;margin-top:6px}
+.up-log{font-size:12px;color:var(--muted);max-height:180px;overflow:auto;border-left:2px solid var(--line2);padding-left:10px}
+.up-sugg button{margin:3px 6px 3px 0}
 /* Creator-only Private Mode: preserves the Ezer layout, with a deeper night palette. */
 body.owner-private{--bg:#03050a;--side:#05080f;--panel:#090e18;--panel2:#0b1320;--line:#121d2d;--line2:#22344d;--text:#f1f5fc;--muted:#9baac0;--dim:#65758c;--accent:#75c8ee;--accent-ink:#06131c;--grad:linear-gradient(135deg,#3baedb 0%,#8271db 100%)}
 body.owner-private .sidebar{box-shadow:inset -1px 0 0 #263957}
@@ -361,6 +376,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 </div>
 <button id="newChat" class="new-chat"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New chat</button>
 <nav class="nav" aria-label="Ezer sections">
+<button class="nav-item hidden" id="upgradesNav" data-tab="upgrades"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Sam Upgrades</button>
 <button class="nav-item hidden" id="creatorNav" data-tab="creator"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg>Creator</button>
 <button class="nav-item hidden" id="ownerModeToggle" type="button" aria-pressed="false" title="Open Private Mode: a separate private chat space only you (the Creator) can open."><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Private Mode · OFF</span></button>
 <button class="nav-item" data-tab="history"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>Chat history</button>
@@ -552,6 +568,34 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 </div>
 </section>
 
+<section id="upgradesSection" class="section page">
+<h2>Sam Upgrades</h2>
+<p class="muted">Ask Sam to improve himself. He reads Ezer's own code (never secrets or the database), plus its recent errors and health tests, then writes the exact changes and explains them. Nothing changes until you approve: <b>Apply</b> opens a pull request on GitHub, where the automatic tests run, and <b>Merge &amp; deploy</b> puts it live once they pass. Only you can see this page.</p>
+<div id="upSetup" class="notice"></div>
+<div class="up-grid">
+<div class="up-card"><h3>Ask for an upgrade</h3>
+<textarea id="upReq" class="field" maxlength="6000" placeholder="e.g. Add a dark/light theme switch to Settings, or: fix the errors in the log"></textarea>
+<textarea id="upIns" class="field" maxlength="4000" placeholder="Extra instructions for Sam (optional): style, things to avoid, files to focus on…" style="min-height:60px"></textarea>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button id="upGo" class="primary" style="padding:10px 16px">Ask Sam to upgrade himself</button><button id="upFix" class="secondary" style="padding:10px 14px">Fix recent errors</button><button id="upIdeas" class="secondary" style="padding:10px 14px">Suggest upgrades</button></div>
+<div id="upMsg" class="notice"></div></div>
+<div class="up-card"><h3>Keep working</h3>
+<p class="muted" style="margin:0">While upgrades wait for you, Sam keeps going: he works through his own suggestions, then finds new ideas, one at a time, until you press Stop. These are drafts for you to approve (unless Autopilot is on). The daily limit protects your AI quota.</p>
+<div id="kwState" class="notice"></div>
+<textarea id="kwFocus" class="field" maxlength="1000" placeholder="What should Sam focus on? (optional) e.g. speed, mobile design, fixing errors" style="min-height:50px"></textarea>
+<label>Most drafts a day <input id="kwLimit" type="number" min="1" max="50" class="field" style="width:90px;display:inline-block"></label>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="kwStart" class="primary" style="padding:8px 14px">▶ Start keep working</button><button id="kwStop" class="secondary" style="padding:8px 14px">■ Stop</button></div>
+</div>
+<div class="up-card"><h3>Autopilot</h3>
+<p class="muted" style="margin:0">When on, Sam opens his finished upgrades on GitHub himself and merges them once the automatic tests pass, without waiting for you. It never merges if the tests fail, stops at the daily limit, and always leaves changes to logins, roles, security or the database for you to approve.</p>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="apOn"> Autopilot on</label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="apMerge"> Also merge &amp; deploy (not just open pull requests)</label>
+<label>Most merges a day <input id="apLimit" type="number" min="1" max="20" class="field" style="width:90px;display:inline-block"></label>
+<div><button id="apSave" class="secondary" style="padding:8px 14px">Save Autopilot</button> <span id="apMsg" class="muted"></span></div>
+<details><summary class="muted">See Sam's source files</summary><select id="upFiles" class="pick" style="width:100%;margin-top:6px"></select><pre id="upFileView" class="up-diff" style="margin-top:8px;max-height:300px"></pre></details>
+</div></div>
+<div id="upList" class="up-list"></div>
+</section>
+
 <section id="historySection" class="section page">
 <h2>Chat history</h2><p class="muted">All your chats. Use ⋯ to rename, pin, archive or delete. Search from the sidebar.</p>
 <div id="historyList"></div>
@@ -627,7 +671,7 @@ return d}
 let registering=false,guestMode=false,guestInfo=null,guestAvailable=false;
 function setAuthMode(mode){registering=mode;$('ageField').hidden=!mode;$('login').textContent=mode?'Back to log in':'Log in';$('register').textContent=mode?'Sign up':'Create account';$('authMessage').textContent=mode?'Enter your age, username and password to create an account.':'Log in with your username and password.'}
 function showAuth(msg='',mode=false){if(typeof pvOpen!=='undefined'&&pvOpen){pvOpen=false;document.body.classList.remove('pv-on','owner-private');$('pvBanner').classList.add('hidden');document.title='Ezer'}guestMode=false;document.body.classList.remove('guest');setAuthMode(mode);$('guestBtn').classList.toggle('hidden',!guestAvailable);$('guestBtn').textContent=guestInfo?'← Back to my guest chat':'Try Ezer without an account →';$('keepGuestRow').classList.toggle('hidden',!(guestInfo&&guestInfo.hasChat));$('keepGuest').checked=false;$('adminLink').classList.add('hidden');document.body.classList.remove('drawer-open');$('authView').classList.remove('hidden');$('appView').classList.add('hidden');$('logout').classList.add('hidden');if(msg)$('authMessage').textContent=msg}
-function showApp(username){guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(loadModels).then(loadCredits);loadAssistants();loadHistory();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!s.isAdmin);samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);if(s.isOwner)$('profileSub').textContent='Creator · '+planLine(s.plan);$('profileSub').textContent=(s.isAdmin?'Admin · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
+function showApp(username){guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(loadModels).then(loadCredits);loadAssistants();loadHistory();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!s.isAdmin);samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);if(s.isOwner)$('profileSub').textContent='Creator · '+planLine(s.plan);$('profileSub').textContent=(s.isAdmin?'Admin · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
 async function boot(){try{const s=await api('/api/status');guestAvailable=!!s.guestMode;guestInfo=s.guest;if(s.loggedIn)showApp(s.username);else if(s.guest)showGuest();else showAuth();const n=(s.providers||[]).length;$('aiState').textContent=s.aiConfigured?n+' AI provider'+(n===1?'':'s'):'No AI key configured';$('systemStatus').textContent=s.aiConfigured?'Sam · Online & Learning':'Sam · Setup needed';$('systemStatus').classList.toggle('warn',!s.aiConfigured);$('chipOnline').textContent=s.aiConfigured?'Online':'AI offline';$('chipOnline').classList.toggle('on',!!s.aiConfigured)}catch(e){showAuth('Could not reach the Ezer server. Start it using npm start.')}} 
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
@@ -1273,8 +1317,49 @@ function pvReset(){if(typeof activeController!=='undefined'&&activeController)ac
 function openPrivate(){if(!samIsOwner||pvOpen)return;pvOpen=true;document.body.classList.add('pv-on','owner-private');$('pvBanner').classList.remove('hidden');document.title='Ezer · Private Mode';try{history.replaceState(null,'','#private')}catch{}renderOwnerModeButton();pvReset()}
 function closePrivate(){if(!pvOpen)return;pvOpen=false;document.body.classList.remove('pv-on','owner-private');$('pvBanner').classList.add('hidden');document.title='Ezer';try{history.replaceState(null,'',location.pathname)}catch{}renderOwnerModeButton();pvReset()}
 $('pvExit').onclick=closePrivate;
+
+// ---- Sam Upgrades (Creator only; the server checks the Creator role on every /api/upgrades call) ----
+let upTimer=null,upFilesLoaded=false;
+const UP_STATUS={working:'Working…',ready:'Ready for your approval',pr_open:'Pull request open',merged:'Merged & deploying',rejected:'Rejected',failed:'Failed',no_changes:'No changes',ideas:'Ideas',closed:'Closed'};
+async function loadUpgrades(){
+  try{const st=await api('/api/upgrades/status');const box=$('upSetup');box.innerHTML='';
+    if(!st.github.connected){box.append(mk('b',null,'GitHub isn\'t connected yet, so Sam can write upgrades but can\'t apply them. '));box.append(document.createTextNode('To connect: GitHub → Settings → Developer settings → Fine-grained tokens → Generate. Repository access: only '+st.github.repo+'. Permissions: Contents = Read and write, Pull requests = Read and write, Commit statuses and Checks = Read. Then in Render → Environment add GITHUB_TOKEN with that token. Never paste it in a chat.'))}
+    else box.textContent='GitHub connected: '+st.github.repo+' ('+st.github.base+'). Sam can read '+st.files+' source files.';
+    $('kwFocus').value=$('kwFocus').value||st.keepWorking.focus||'';$('kwLimit').value=st.keepWorking.dailyLimit;$('kwState').textContent=st.keepWorking.enabled?'▶ Sam is working continuously. Press Stop to pause him.':'Stopped.';
+    $('apOn').checked=st.autopilot.enabled;$('apMerge').checked=st.autopilot.autoMerge;$('apLimit').value=st.autopilot.dailyLimit;
+    if(!upFilesLoaded){upFilesLoaded=true;const f=await api('/api/upgrades/files');const sel=$('upFiles');sel.innerHTML='<option value="">Choose a file…</option>';f.files.forEach(x=>{const o=document.createElement('option');o.value=x.path;o.textContent=x.path+' ('+Math.round(x.size/1024)+' KB)';sel.append(o)})}
+    renderUpgrades((await api('/api/upgrades')).upgrades)}catch(e){$('upMsg').textContent=e.message}}
+function renderUpgrades(list){const box=$('upList');box.innerHTML='';if(!list.length){box.append(mk('p','muted','No upgrades yet. Ask Sam for one above.'));}
+  list.forEach(u=>box.append(upItem(u)));clearTimeout(upTimer);if(list.some(u=>u.status==='working'||u.status==='pr_open'))upTimer=setTimeout(()=>{if($('upgradesSection').classList.contains('active'))api('/api/upgrades').then(d=>renderUpgrades(d.upgrades)).catch(()=>{})},4000)}
+function upItem(u){const p=u.payload||{},el=mk('div','up-item');const head=mk('div','head');head.append(mk('b',null,'#'+u.id+' · '+(u.title||'Upgrade')),mk('span','up-pill '+u.status,UP_STATUS[u.status]||u.status));el.append(head);
+  el.append(mk('div','muted','You asked: '+u.request));
+  if(p.summary)el.append(mk('p',null,p.summary));
+  if(p.error)el.append(mk('p','notice','⚠️ '+p.error));
+  const list=(t,a)=>{if(!a||!a.length)return;el.append(mk('b',null,t));const ul=mk('ul');a.forEach(x=>ul.append(mk('li',null,x)));el.append(ul)};
+  list('What Sam changed',p.details);list('Risks',p.risks);list('Testing',p.tests);
+  if(p.hunks&&p.hunks.length){const d=mk('details');d.append(mk('summary',null,`See the exact code changes (${p.hunks.length} edit${p.hunks.length===1?'':'s'} in ${(p.files||[]).join(', ')})`));const pre=mk('div','up-diff');
+    p.hunks.forEach(h=>{pre.append(mk('span','f',h.path+(h.kind==='new file'?' (new file)':'')));h.lines.forEach(l=>pre.append(mk('span',l[0]==='+'?'a':'r',l)))});d.append(pre);el.append(d)}
+  if(p.suggestions&&p.suggestions.length){el.append(mk('b',null,u.status==='ideas'?'Sam suggests:':'Sam also suggests:'));const sg=mk('div','up-sugg');p.suggestions.forEach(x=>{const b=mk('button','secondary','＋ '+x);b.style.padding='5px 10px';b.style.textAlign='left';b.onclick=()=>{$('upReq').value=x;$('upReq').focus();window.scrollTo({top:0,behavior:'smooth'})};sg.append(b)});el.append(sg)}
+  if(p.log&&p.log.length){const d=mk('details');if(u.status==='working')d.open=true;d.append(mk('summary',null,'What Sam did ('+p.log.length+' steps)'));const lg=mk('div','up-log');p.log.forEach(l=>lg.append(mk('div',null,new Date(l.at).toLocaleTimeString()+' · '+l.text)));d.append(lg);el.append(d)}
+  if(u.pr_url){const a=mk('a',null,'Open pull request #'+u.pr_number+' on GitHub →');a.href=u.pr_url;a.target='_blank';a.rel='noopener';el.append(a)}
+  if(p.appliedBy==='autopilot')el.append(mk('div','muted','Opened by Autopilot.'));if(p.autoBlocked)el.append(mk('div','notice',p.autoBlocked));
+  const acts=mk('div','acts'),msg=mk('span','muted');const btn=(t,cls,fn)=>{const b=mk('button',cls,t);b.style.padding='8px 14px';b.onclick=async()=>{b.disabled=true;msg.textContent='';try{await fn()}catch(e){msg.textContent=e.message}finally{b.disabled=false}};acts.append(b)};
+  if(u.status==='ready'){btn('✓ Apply (open pull request)','primary',async()=>{if(!confirm('Open a pull request on GitHub with these changes? The automatic tests will run on it. Nothing goes live until you merge.'))return;await api('/api/upgrades/'+u.id+'/apply',{method:'POST'});loadUpgrades()});
+    btn('✕ Reject','secondary',async()=>{await api('/api/upgrades/'+u.id+'/reject',{method:'POST'});loadUpgrades()})}
+  if(u.status==='pr_open'){btn('Check tests','secondary',async()=>{const s=await api('/api/upgrades/'+u.id+'/pr');const c=s.pr?.checks;msg.textContent=c?(c.total?`Tests: ${c.passed} passed, ${c.failed} failed, ${c.pending} running`:'Tests haven\'t started yet'):'';if(s.proposal.status!=='pr_open')loadUpgrades()});
+    btn('🚀 Merge & deploy','primary',async()=>{if(!confirm('Merge this upgrade into Ezer? Render will deploy it in a few minutes.'))return;await api('/api/upgrades/'+u.id+'/merge',{method:'POST'});loadUpgrades()})}
+  if(['ready','failed','no_changes','pr_open','rejected'].includes(u.status))btn('✎ Ask for changes','secondary',async()=>{const fb=prompt('What should Sam change?');if(!fb)return;await api('/api/upgrades/'+u.id+'/revise',{method:'POST',body:JSON.stringify({feedback:fb})});loadUpgrades()});
+  acts.append(msg);el.append(acts);return el}
+async function startUpgrade(body){$('upMsg').textContent='';try{await api('/api/upgrades',{method:'POST',body:JSON.stringify(body)});$('upMsg').textContent='Sam is on it. You can leave this page; the result will be here.';loadUpgrades()}catch(e){$('upMsg').textContent=e.message}}
+$('upGo').onclick=()=>startUpgrade({request:$('upReq').value,instructions:$('upIns').value});
+$('upFix').onclick=()=>startUpgrade({request:'Look at the recent server errors and failing health tests and fix the causes in the code, safely.',instructions:$('upIns').value});
+$('upIdeas').onclick=()=>startUpgrade({kind:'ideas',instructions:$('upIns').value});
+const kwSet=async on=>{try{const d=await api('/api/upgrades/keep-working',{method:'PUT',body:JSON.stringify({enabled:on,dailyLimit:Number($('kwLimit').value)||12,focus:$('kwFocus').value})});$('kwState').textContent=d.keepWorking.enabled?'▶ Sam is working continuously. Press Stop to pause him.':'Stopped.';setTimeout(loadUpgrades,800)}catch(e){$('kwState').textContent=e.message}};
+$('kwStart').onclick=()=>kwSet(true);$('kwStop').onclick=()=>kwSet(false);
+$('apSave').onclick=async()=>{$('apMsg').textContent='';if($('apOn').checked&&!confirm('Turn on Autopilot? Sam will open'+($('apMerge').checked?' and merge':'')+' his own upgrades without asking you first (only when the automatic tests pass, and never for security files).'))return;try{const d=await api('/api/upgrades/autopilot',{method:'PUT',body:JSON.stringify({enabled:$('apOn').checked,autoMerge:$('apMerge').checked,dailyLimit:Number($('apLimit').value)})});$('apMsg').textContent=d.autopilot.enabled?'Autopilot is on.':'Autopilot is off.'}catch(e){$('apMsg').textContent=e.message}};
+$('upFiles').onchange=async e=>{if(!e.target.value){$('upFileView').textContent='';return}try{$('upFileView').textContent=(await api('/api/upgrades/file?path='+encodeURIComponent(e.target.value))).text}catch(x){$('upFileView').textContent=x.message}};
 // ---- v3.4 redesign: sections, welcome, composer toggles, drawer ----
-const SECTIONS=['chat','history','memory','pinned','library','models','settings','creator','market','images','productivity','appbuilder'];
+const SECTIONS=['chat','history','memory','pinned','library','models','settings','creator','market','upgrades','images','productivity','appbuilder'];
 let webOn=false,councilToggleOn=false,lastConvs=[],ownerModeOn=false;
 function showSection(name){
   if(!SECTIONS.includes(name))name='chat';
@@ -1283,7 +1368,7 @@ function showSection(name){
   $('profileMenu').classList.add('hidden');closeDrawer();
   if(name==='memory')loadMemories();if(name==='pinned')loadPins();if(name==='library'||name==='models')loadLibrary();
   if(name==='settings'){loadSettings();loadCredits()}
-  if(name==='creator')loadCreator();if(name==='market')loadMarket();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();
+  if(name==='creator')loadCreator();if(name==='market')loadMarket();if(name==='upgrades')loadUpgrades();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();
 }
 function showWelcome(on){$('welcome').hidden=!on;document.querySelector('.quick').classList.toggle('hidden',!on);if(on){renderChips();renderRecent()}}
 function renderChips(){$('chipMemory').textContent='Memory '+(samSettings.useMemories===false?'off':'on');$('chipWeb').textContent='Web '+(webOn?'on':'off');$('chipAuto').textContent=samSettings.autoMode===false?'Auto routing off':'Auto routing'}

@@ -24,6 +24,7 @@ const chats = require("./lib/chats");
 const library = require("./lib/library");
 const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
+const upgrades = require("./lib/self-upgrade");
 const { log, logError } = require("./lib/log");
 
 const app = express();
@@ -512,6 +513,76 @@ app.post("/api/images/generate",requireAuth,imageLimiter,wrap(async(req,res)=>im
 app.post("/api/images/edit",requireAuth,imageLimiter,(req,res,next)=>upload.single("image")(req,res,e=>e?res.status(400).json({error:e.message}):next()),wrap(async(req,res)=>{if(!req.file)return res.status(400).json({error:"Choose an image to edit."});return imageRequest(req,res,"edit")}));
 app.get("/api/images/:id/content",requireAuth,wrap(async(req,res)=>{const a=await imageStudio.get(req.user.id,idOf(req.params.id));if(!a)return res.status(404).json({error:"Image not found."});try{const data=await imageStudio.read(a);res.set({"Content-Type":a.mime_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});res.send(data)}catch(e){res.status(410).json({error:"The image file is no longer on the server. Configure persistent storage on the host to retain generated images."})}}));
 app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageStudio.remove(req.user.id,idOf(req.params.id)))return res.status(404).json({error:"Image not found."});res.json({ok:true})}));
+
+// ---------------- Sam Upgrades (Creator only) ----------------
+// Sam reads Ezer's own code and proposes upgrades; changes reach Ezer only through a GitHub pull request the
+// Creator approves (or Autopilot, if the Creator switched it on). Every route re-checks the Creator role.
+upgrades.setAI({ complete: (...a) => ai.complete(...a), routeCandidates: (...a) => ai.routeCandidates(...a) });
+const ownerOnly = [requireAuth, requireOwner];
+app.get("/api/upgrades/status", ownerOnly, wrap(async (req, res) => {
+  const g = upgrades.ghConfig();
+  res.json({ github: { connected: upgrades.ghReady(), repo: g.repo, base: g.base }, files: upgrades.listFiles().length, autopilot: await upgrades.autopilot(), keepWorking: await upgrades.keepWorking(), aiReady: ai.isConfigured() });
+}));
+app.get("/api/upgrades/files", ownerOnly, wrap(async (req, res) => res.json({ files: upgrades.listFiles() })));
+app.get("/api/upgrades/file", ownerOnly, wrap(async (req, res) => {
+  const text = upgrades.readFile(req.query.path);
+  if (text == null) return res.status(404).json({ error: "Not a readable source file." });
+  res.json({ path: req.query.path, text });
+}));
+app.get("/api/upgrades", ownerOnly, wrap(async (req, res) => res.json({ upgrades: await upgrades.list(req.user.id) })));
+app.get("/api/upgrades/:id", ownerOnly, wrap(async (req, res) => {
+  const u = await upgrades.get(req.user.id, idOf(req.params.id));
+  if (!u) return res.status(404).json({ error: "Upgrade not found." });
+  res.json({ upgrade: u });
+}));
+app.post("/api/upgrades", ownerOnly, api(async (req, res) => {
+  if (!ai.isConfigured()) return res.status(503).json({ error: "No AI provider is configured." });
+  const kind = req.body?.kind === "ideas" ? "ideas" : "upgrade";
+  const u = await upgrades.start(req.user.id, { request: req.body?.request, instructions: req.body?.instructions, kind });
+  await roles.audit(db, { actorId: req.user.id, action: "upgrade_requested", detail: `#${u.id} ${kind}: ${String(req.body?.request || "").slice(0, 120)}` });
+  res.status(201).json({ upgrade: u });
+}));
+app.post("/api/upgrades/:id/revise", ownerOnly, api(async (req, res) => {
+  const p = await upgrades.get(req.user.id, idOf(req.params.id));
+  if (!p) return res.status(404).json({ error: "Upgrade not found." });
+  const fb = String(req.body?.feedback || "").trim();
+  if (fb.length < 3) return res.status(400).json({ error: "Tell Sam what to change." });
+  const u = await upgrades.start(req.user.id, { request: p.request, instructions: p.instructions, parentId: p.id, feedback: fb });
+  res.status(201).json({ upgrade: u });
+}));
+app.post("/api/upgrades/:id/reject", ownerOnly, api(async (req, res) => {
+  const u = await upgrades.reject(req.user.id, idOf(req.params.id));
+  if (!u) return res.status(404).json({ error: "Upgrade not found." });
+  res.json({ upgrade: u });
+}));
+app.post("/api/upgrades/:id/apply", ownerOnly, api(async (req, res) => {
+  const u = await upgrades.apply(req.user.id, idOf(req.params.id));
+  if (!u) return res.status(404).json({ error: "Upgrade not found." });
+  await roles.audit(db, { actorId: req.user.id, action: "upgrade_applied", detail: `#${u.id} → ${u.pr_url}` });
+  res.json({ upgrade: u });
+}));
+app.get("/api/upgrades/:id/pr", ownerOnly, api(async (req, res) => {
+  const s = await upgrades.prStatus(req.user.id, idOf(req.params.id));
+  if (!s) return res.status(404).json({ error: "Upgrade not found." });
+  res.json(s);
+}));
+app.post("/api/upgrades/:id/merge", ownerOnly, api(async (req, res) => {
+  const u = await upgrades.merge(req.user.id, idOf(req.params.id));
+  if (!u) return res.status(404).json({ error: "Upgrade not found." });
+  await roles.audit(db, { actorId: req.user.id, action: "upgrade_merged", detail: `#${u.id} ${u.pr_url}` });
+  res.json({ upgrade: u });
+}));
+app.put("/api/upgrades/keep-working", ownerOnly, api(async (req, res) => {
+  const k = await upgrades.setKeepWorking(req.body || {});
+  await roles.audit(db, { actorId: req.user.id, action: "upgrade_keep_working", detail: JSON.stringify(k) });
+  if (k.enabled) upgrades.keepWorkingTick(req.user.id, m => log("info", m)).catch(e => logError({ route: "keep working", error: e }));
+  res.json({ keepWorking: k });
+}));
+app.put("/api/upgrades/autopilot", ownerOnly, api(async (req, res) => {
+  const a = await upgrades.setAutopilot(req.body || {});
+  await roles.audit(db, { actorId: req.user.id, action: "upgrade_autopilot", detail: JSON.stringify(a) });
+  res.json({ autopilot: a });
+}));
 
 // ---------------- Plugins (Marketplace) ----------------
 // Consent, plan rules and revocation are all checked on the server (lib/plugins.js).
@@ -1073,6 +1144,11 @@ async function main() {
     await saveProviderTests(run);
     console.log(`[ezer] provider test: ${summariseTests(run)}`);
   })().catch(e => console.warn("[sam] provider test failed:", e.message));
+  // Sam Upgrades Autopilot: every 5 minutes, if the Creator switched it on (it's off by default).
+  setInterval(async () => {
+    try { const o = await db.get("SELECT id FROM users WHERE role='owner' AND COALESCE(disabled,0)=0"); if (o) { await upgrades.autopilotTick(o.id, m => log("info", m)); await upgrades.keepWorkingTick(o.id, m => log("info", m)); } }
+    catch (e) { logError({ route: "upgrade autopilot", error: e }); }
+  }, 5 * 60 * 1000).unref();
   // Plugin health test on every new version (and every 6 hours), in the background: the Marketplace shows the result.
   if (process.env.PLUGIN_STARTUP_TEST !== "0") (async () => {
     const last = await plugins.loadTests();
