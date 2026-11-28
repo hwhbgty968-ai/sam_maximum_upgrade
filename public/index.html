@@ -267,6 +267,30 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:24px auto}
   .composer-bar{flex-wrap:nowrap;gap:4px}.cbtn{padding:8px 8px}.cbtn .lbl{display:none}#autoLabel{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.send{width:42px;height:42px}#prompt{font-size:16px}.auto-menu{width:min(290px,80vw)}
 }
 
+
+/* Creator Private Mode: a separate full-screen workspace (own chats, memory, search). */
+.pv{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:290px 1fr;background:var(--bg);color:var(--text)}
+.pv.hidden{display:none}
+.pv-side{border-right:1px solid var(--line2);background:var(--side);display:flex;flex-direction:column;gap:10px;padding:14px;min-height:0}
+.pv-badge{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.08em;font-size:13px;color:#bfeaff}
+.pv-badge .lock{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,#3baedb,#8271db);color:#fff}
+.pv-list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
+.pv-item{display:flex;align-items:center;gap:6px;border-radius:10px;padding:8px 10px;cursor:pointer;border:1px solid transparent}
+.pv-item:hover{background:var(--panel)}.pv-item.on{background:var(--panel);border-color:var(--line2)}
+.pv-item .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.pv-item button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 4px}
+.pv-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.pv-top{display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid var(--line2);background:linear-gradient(90deg,rgba(59,174,219,.12),rgba(130,113,219,.12))}
+.pv-top .grow{flex:1}.pv-banner{font-size:13px;color:#bfeaff}
+.pv-msgs{flex:1;overflow:auto;padding:22px max(18px,calc(50% - 400px));display:flex;flex-direction:column;gap:14px}
+.pv-composer{padding:12px max(18px,calc(50% - 400px)) 18px;display:flex;gap:8px;align-items:flex-end}
+.pv-composer textarea{flex:1;min-height:52px;max-height:220px;resize:vertical}
+.pv-mem{border-top:1px solid var(--line2);padding-top:10px;font-size:13px}
+.pv-mem ul{list-style:none;margin:6px 0 0;padding:0;max-height:160px;overflow:auto}.pv-mem li{display:flex;gap:6px;padding:3px 0}.pv-mem li span{flex:1}
+.pv-mem li button{background:none;border:0;color:var(--muted);cursor:pointer}
+.pv-empty{margin:auto;text-align:center;color:var(--muted);max-width:420px}
+.pv-menu{display:none}
+@media(max-width:820px){.pv{grid-template-columns:1fr}.pv-side{position:fixed;inset:0 25% 0 0;z-index:2;transform:translateX(-105%);transition:transform .2s}.pv.side-open .pv-side{transform:none}.pv-menu{display:inline-flex}}
 /* Creator-only Private Mode: preserves the Ezer layout, with a deeper night palette. */
 body.owner-private{--bg:#03050a;--side:#05080f;--panel:#090e18;--panel2:#0b1320;--line:#121d2d;--line2:#22344d;--text:#f1f5fc;--muted:#9baac0;--dim:#65758c;--accent:#75c8ee;--accent-ink:#06131c;--grad:linear-gradient(135deg,#3baedb 0%,#8271db 100%)}
 body.owner-private .sidebar{box-shadow:inset -1px 0 0 #263957}
@@ -341,6 +365,23 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 </div>
 </section>
 
+
+<div id="privateView" class="pv hidden" role="region" aria-label="Private Mode">
+<aside class="pv-side">
+<div class="pv-badge"><span class="lock">🔒</span>PRIVATE MODE</div>
+<button id="pvNew" class="primary" style="padding:10px">＋ New private chat</button>
+<input id="pvSearch" class="field" placeholder="Search private chats" autocomplete="off">
+<div id="pvList" class="pv-list"></div>
+<div class="pv-mem"><b>Private memory</b><div class="muted">Sam uses these notes only in Private Mode.</div>
+<div class="row" style="display:flex;gap:6px;margin-top:6px"><input id="pvMemInput" class="field" placeholder="Add a private note" style="flex:1"><button id="pvMemAdd" class="secondary" style="padding:6px 10px">Add</button></div>
+<ul id="pvMemList"></ul></div>
+</aside>
+<section class="pv-main">
+<div class="pv-top"><button id="pvMenu" class="ghost-btn pv-menu" aria-label="Private chats">☰</button><span class="pv-banner">🔒 You're in <b>Private Mode</b>. These chats are separate from normal Ezer and only the Creator can open them.</span><span class="grow"></span><button id="pvExit" class="secondary" style="padding:8px 14px">← Back to Ezer</button></div>
+<div id="pvMsgs" class="pv-msgs"></div>
+<div class="pv-composer"><textarea id="pvPrompt" class="field" placeholder="Message Sam privately…"></textarea><button id="pvStop" class="secondary hidden" style="padding:12px 14px">■ Stop</button><button id="pvSend" class="primary" style="padding:12px 18px">Send</button></div>
+</section>
+</div>
 <div id="appView" class="app hidden">
 <aside class="sidebar" id="sidebar">
 <div class="brand-row"><div class="logo">E</div><div><div class="brand-name">EZER</div><div class="brand-sub">ENDLESS POSSIBILITIES</div></div></div>
@@ -354,7 +395,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <button id="newChat" class="new-chat"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New chat</button>
 <nav class="nav" aria-label="Ezer sections">
 <button class="nav-item hidden" id="creatorNav" data-tab="creator"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg>Creator</button>
-<button class="nav-item hidden" id="ownerModeToggle" type="button" aria-pressed="false" title="Creator-only advanced response mode. This is not incognito: your Ezer chats are still saved."><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Private Mode · OFF</span></button>
+<button class="nav-item hidden" id="ownerModeToggle" type="button" aria-pressed="false" title="Open Private Mode: a separate private chat space only you (the Creator) can open."><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Private Mode · OFF</span></button>
 <button class="nav-item" data-tab="history"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>Chat history</button>
 <button class="nav-item" data-tab="market"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg>Marketplace</button>
 <button class="nav-item" data-tool="research"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Research</button>
@@ -613,8 +654,8 @@ function authExpired(d={}){const m=d.code==='ACCOUNT_DISABLED'?'This account has
 async function api(url,opts={}){let r;try{r=await fetch(url,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}})}catch(e){throw Error('Can\'t reach Ezer\'s server. Check your connection.')}const d=await r.json().catch(()=>({}));if(r.status===401&&SESSION_CODES.includes(d.code))throw authExpired(d);if(!r.ok){const e=Error(d.error||'Something went wrong');e.data=d;throw e}return d}
 let registering=false,guestMode=false,guestInfo=null,guestAvailable=false;
 function setAuthMode(mode){registering=mode;$('ageField').hidden=!mode;$('login').textContent=mode?'Back to log in':'Log in';$('register').textContent=mode?'Sign up':'Create account';$('authMessage').textContent=mode?'Enter your age, username and password to create an account.':'Log in with your username and password.'}
-function showAuth(msg='',mode=false){guestMode=false;document.body.classList.remove('guest');setAuthMode(mode);$('guestBtn').classList.toggle('hidden',!guestAvailable);$('guestBtn').textContent=guestInfo?'← Back to my guest chat':'Try Ezer without an account →';$('keepGuestRow').classList.toggle('hidden',!(guestInfo&&guestInfo.hasChat));$('keepGuest').checked=false;$('adminLink').classList.add('hidden');document.body.classList.remove('drawer-open');$('authView').classList.remove('hidden');$('appView').classList.add('hidden');$('logout').classList.add('hidden');if(msg)$('authMessage').textContent=msg}
-function showApp(username){guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(loadModels).then(loadCredits);loadAssistants();loadHistory();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!s.isAdmin);samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);if(s.isOwner)$('profileSub').textContent='Creator · '+planLine(s.plan);$('profileSub').textContent=(s.isAdmin?'Admin · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
+function showAuth(msg='',mode=false){if(typeof closePrivate==='function'&&pvOpen)closePrivate();guestMode=false;document.body.classList.remove('guest');setAuthMode(mode);$('guestBtn').classList.toggle('hidden',!guestAvailable);$('guestBtn').textContent=guestInfo?'← Back to my guest chat':'Try Ezer without an account →';$('keepGuestRow').classList.toggle('hidden',!(guestInfo&&guestInfo.hasChat));$('keepGuest').checked=false;$('adminLink').classList.add('hidden');document.body.classList.remove('drawer-open');$('authView').classList.remove('hidden');$('appView').classList.add('hidden');$('logout').classList.add('hidden');if(msg)$('authMessage').textContent=msg}
+function showApp(username){guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(loadModels).then(loadCredits);loadAssistants();loadHistory();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!s.isAdmin);samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);if(s.isOwner)$('profileSub').textContent='Creator · '+planLine(s.plan);$('profileSub').textContent=(s.isAdmin?'Admin · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
 async function boot(){try{const s=await api('/api/status');guestAvailable=!!s.guestMode;guestInfo=s.guest;if(s.loggedIn)showApp(s.username);else if(s.guest)showGuest();else showAuth();const n=(s.providers||[]).length;$('aiState').textContent=s.aiConfigured?n+' AI provider'+(n===1?'':'s'):'No AI key configured';$('systemStatus').textContent=s.aiConfigured?'Sam · Online & Learning':'Sam · Setup needed';$('systemStatus').classList.toggle('warn',!s.aiConfigured);$('chipOnline').textContent=s.aiConfigured?'Online':'AI offline';$('chipOnline').classList.toggle('on',!!s.aiConfigured)}catch(e){showAuth('Could not reach the Ezer server. Start it using npm start.')}} 
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
@@ -805,7 +846,7 @@ async function streamChat(body){
   activeController=new AbortController();
   let r;
   const url=guestMode?'/api/guest/chat':'/api/chat';
-  const payload=guestMode?{message:body.message}:{...body,ownerMode:!!(samIsOwner&&ownerModeOn),model:$('modelPick').value,speed:$('speedPick').value,...(body.mode==='council'||body.council?{councilModels:councilSelection()}:{})};
+  const payload=guestMode?{message:body.message}:{...body,model:$('modelPick').value,speed:$('speedPick').value,...(body.mode==='council'||body.council?{councilModels:councilSelection()}:{})};
   try{r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:activeController.signal})}
   catch(e){if(e.name==='AbortError')return {answer:'',streamed:true,stopped:true};throw Error('Can\'t reach Ezer\'s server. Check your connection.')}
   if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(guestMode&&d.code==='GUEST_REQUIRED'){guestEnded();throw Error(d.error)}if(guestMode&&d.code==='GUEST_LIMIT'){guestInfo={...guestInfo,remaining:0};renderGuestBar()}if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);throw Error(d.error||'Something went wrong')}
@@ -1253,6 +1294,42 @@ function renderMarket(){
       act.append(b)}
     act.append(msg);c.append(act);g.append(c)})}
 $('mkSearch').oninput=renderMarket;$('mkShow').onchange=renderMarket;
+
+// ---- Creator Private Mode: a separate workspace. The server checks the Creator role on every /api/private call. ----
+let pvOpen=false,pvConv=null,pvCtl=null,pvTimer=null;
+async function openPrivate(){if(!samIsOwner)return;pvOpen=true;$('privateView').classList.remove('hidden');document.body.classList.add('owner-private');document.title='Ezer · Private Mode';renderOwnerModeButton();
+  try{history.replaceState(null,'','#private')}catch{}await pvLoadList();pvLoadMem();if(pvConv)await pvOpenConv(pvConv);else pvShowEmpty();$('pvPrompt').focus()}
+function closePrivate(){pvOpen=false;if(pvCtl)pvCtl.abort();$('privateView').classList.add('hidden');document.body.classList.remove('owner-private');document.title='Ezer';renderOwnerModeButton();try{history.replaceState(null,'',location.pathname)}catch{}}
+function pvShowEmpty(){const m=$('pvMsgs');m.innerHTML='';const d=mk('div','pv-empty');d.append(mk('h2',null,'Private Mode'),mk('p',null,'A separate space with its own chats, memory and search. Nothing here appears in normal Ezer, and normal chats don\'t appear here.'));m.append(d)}
+async function pvLoadList(){const q=$('pvSearch').value.trim();try{const d=await api('/api/private/conversations'+(q.length>=2?'?q='+encodeURIComponent(q):''));const box=$('pvList');box.innerHTML='';
+  if(!d.conversations.length)box.append(mk('div','muted',q?'No private chats match.':'No private chats yet.'));
+  d.conversations.forEach(c=>{const it=mk('div','pv-item'+(c.id===pvConv?' on':''));it.append(mk('span','t',c.title));
+    const rn=mk('button',null,'✎');rn.title='Rename';rn.onclick=async e=>{e.stopPropagation();const t=prompt('Rename private chat',c.title);if(!t)return;try{await api('/api/private/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({title:t})});pvLoadList()}catch(x){alert(x.message)}};
+    const del=mk('button',null,'🗑');del.title='Delete';del.onclick=async e=>{e.stopPropagation();if(!confirm('Delete this private chat for good?'))return;try{await api('/api/private/conversations/'+c.id,{method:'DELETE'});if(pvConv===c.id){pvConv=null;pvShowEmpty()}pvLoadList()}catch(x){alert(x.message)}};
+    it.append(rn,del);it.onclick=()=>{pvOpenConv(c.id);$('privateView').classList.remove('side-open')};box.append(it)})}catch(e){$('pvList').textContent=e.message}}
+function pvAdd(text,who,model){const m=$('pvMsgs');m.querySelector('.pv-empty')?.remove();const el=document.createElement('div');el.className='msg '+who;if(who==='sam'){el.append(mk('span','label','SAM'));setSamText(el,text||'')}else el.append(document.createTextNode(text));if(model)setVia(el,model);m.append(el);m.scrollTop=m.scrollHeight;return el}
+async function pvOpenConv(id){try{const d=await api('/api/private/conversations/'+id);pvConv=id;$('pvMsgs').innerHTML='';d.messages.forEach(x=>pvAdd(x.content,x.role==='user'?'user':'sam',x.role==='user'?null:x.model));if(!d.messages.length)pvShowEmpty();pvLoadList()}catch(e){pvConv=null;pvShowEmpty();pvLoadList()}}
+async function pvSend(){const text=$('pvPrompt').value.trim();if(!text||pvCtl)return;$('pvPrompt').value='';pvAdd(text,'user');const el=pvAdd('','sam');el.querySelector('.md').classList.add('typing');
+  pvCtl=new AbortController();$('pvSend').disabled=true;$('pvStop').classList.remove('hidden');let answer='',notes=[];
+  try{const r=await fetch('/api/private/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,conversationId:pvConv,speed:$('speedPick')?.value||'auto'}),signal:pvCtl.signal});
+    if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));throw Error(d.error||'Something went wrong')}
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+2);if(!line.startsWith('data: '))continue;const d=JSON.parse(line.slice(6));
+      if(d.start&&d.conversationId){pvConv=d.conversationId}
+      if(d.status){notes.push(d.status);if(!answer)setSamText(el,'_'+d.status+'_')}
+      if(d.delta){answer+=d.delta;setSamText(el,answer)}
+      if(d.done){if(d.model)setVia(el,d.model)}
+      if(d.error)setSamText(el,'⚠️ '+d.error)}}
+    if(notes.length){el.append(mk('div','msg-note',notes.join(' · ')))}
+  }catch(e){if(e.name!=='AbortError')setSamText(el,'⚠️ '+e.message)}
+  finally{el.querySelector('.md')?.classList.remove('typing');pvCtl=null;$('pvSend').disabled=false;$('pvStop').classList.add('hidden');pvLoadList()}}
+async function pvLoadMem(){try{const d=await api('/api/private/memories');const ul=$('pvMemList');ul.innerHTML='';d.memories.forEach(n=>{const li=mk('li');li.append(mk('span',null,n.content));const b=mk('button',null,'✕');b.title='Delete note';b.onclick=async()=>{await api('/api/private/memories/'+n.id,{method:'DELETE'}).catch(e=>alert(e.message));pvLoadMem()};li.append(b);ul.append(li)})}catch(e){}}
+$('pvMemAdd').onclick=async()=>{const v=$('pvMemInput').value.trim();if(!v)return;try{await api('/api/private/memories',{method:'POST',body:JSON.stringify({content:v})});$('pvMemInput').value='';pvLoadMem()}catch(e){alert(e.message)}};
+$('pvNew').onclick=()=>{pvConv=null;pvShowEmpty();pvLoadList();$('privateView').classList.remove('side-open');$('pvPrompt').focus()};
+$('pvExit').onclick=closePrivate;$('pvSend').onclick=pvSend;$('pvStop').onclick=()=>pvCtl&&pvCtl.abort();
+$('pvMenu').onclick=()=>$('privateView').classList.toggle('side-open');
+$('pvPrompt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();pvSend()}};
+$('pvSearch').oninput=()=>{clearTimeout(pvTimer);pvTimer=setTimeout(pvLoadList,250)};
 // ---- v3.4 redesign: sections, welcome, composer toggles, drawer ----
 const SECTIONS=['chat','history','memory','pinned','library','models','settings','creator','market','images','productivity','appbuilder'];
 let webOn=false,councilToggleOn=false,lastConvs=[],ownerModeOn=false;
@@ -1291,8 +1368,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('autoMenu').class
 $('profileBtn').onclick=e=>{e.stopPropagation();const m=$('profileMenu');m.classList.toggle('hidden');$('profileBtn').setAttribute('aria-expanded',String(!m.classList.contains('hidden')))};
 document.addEventListener('click',()=>{$('autoMenu').classList.add('hidden');$('profileMenu').classList.add('hidden')});
 $('autoPill').onclick=async()=>{try{const d=await api('/api/settings',{method:'PUT',body:JSON.stringify({autoMode:samSettings.autoMode===false})});samSettings=d.settings;applyAppearance(samSettings);if($('setAuto'))$('setAuto').checked=samSettings.autoMode}catch(e){alert(e.message)}};
-function renderOwnerModeButton(){const b=$('ownerModeToggle');if(!b)return;b.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Private Mode · '+(ownerModeOn?'ON':'OFF')+'</span>';b.classList.toggle('active',ownerModeOn);document.body.classList.toggle('owner-private',!!(ownerModeOn&&samIsOwner));b.setAttribute('aria-pressed',String(ownerModeOn));b.title='Creator-only advanced response mode. Not incognito: your Ezer chats are still saved.'}
-$('ownerModeToggle').onclick=()=>{if(!samIsOwner)return;ownerModeOn=!ownerModeOn;renderOwnerModeButton();if(ownerModeOn)addMsg('🔒 **Private Mode enabled.** Sam will use a more direct, advanced working style and the Creator permissions available to your account. Ezer still saves this conversation. Core safety, privacy and security protections remain active.','sam')};
+function renderOwnerModeButton(){const b=$('ownerModeToggle');if(!b)return;b.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Private Mode</span>';b.setAttribute('aria-pressed',String(pvOpen));b.title='Open Private Mode: a separate private chat space only you (the Creator) can open.'}
+$('ownerModeToggle').onclick=()=>{if(samIsOwner)openPrivate()};
 function closeDrawer(){document.body.classList.remove('drawer-open')}
 $('menuBtn').onclick=e=>{e.stopPropagation();document.body.classList.toggle('drawer-open')};
 $('scrim').onclick=closeDrawer;
