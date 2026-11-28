@@ -580,6 +580,8 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <h2>Sam Upgrades</h2>
 <p class="muted">Ask Sam to improve himself. He reads Ezer's own code (never secrets or the database), plus its recent errors and health tests, then writes the exact changes and explains them. Nothing changes until you approve: <b>Apply</b> opens a pull request on GitHub, where the automatic tests run, and <b>Merge &amp; deploy</b> puts it live once they pass. Only you can see this page.</p>
 <div id="upSetup" class="notice"></div>
+<div id="upLiveNow" class="up-approve hidden" style="border-color:#75c8ee55;background:linear-gradient(180deg,rgba(117,200,238,.08),transparent)"></div>
+<div id="upApprove" class="up-approve hidden"></div>
 <div class="up-grid">
 <div class="up-card"><h3>Ask for an upgrade</h3>
 <textarea id="upReq" class="field" maxlength="6000" placeholder="e.g. Add a dark/light theme switch to Settings, or: fix the errors in the log"></textarea>
@@ -601,7 +603,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <div><button id="apSave" class="secondary" style="padding:8px 14px">Save Autopilot</button> <span id="apMsg" class="muted"></span></div>
 <details><summary class="muted">See Sam's source files</summary><select id="upFiles" class="pick" style="width:100%;margin-top:6px"></select><pre id="upFileView" class="up-diff" style="margin-top:8px;max-height:300px"></pre></details>
 </div></div>
-<div id="upApprove" class="up-approve hidden"></div>
+<h3 style="margin-top:22px">All upgrades</h3>
 <div id="upList" class="up-list"></div>
 </section>
 
@@ -1340,8 +1342,8 @@ async function loadUpgrades(){
     renderUpgrades((await api('/api/upgrades')).upgrades)}catch(e){$('upMsg').textContent=e.message}}
 // "Awaiting your approval": every finished upgrade, its summary, and Approve / Deny.
 function renderApprovals(list){const box=$('upApprove'),ready=list.filter(u=>u.status==='ready');box.innerHTML='';box.classList.toggle('hidden',!ready.length);upBadge(ready.length);if(!ready.length)return;
-  box.append(mk('h3',null,`Awaiting your approval (${ready.length})`));
-  ready.forEach(u=>{const p=u.payload||{},r=mk('div','up-ap'),t=mk('div','txt');t.append(mk('b',null,'#'+u.id+' · '+u.title),mk('div',null,p.summary||''),mk('div','muted',`Changes ${(p.files||[]).join(', ')}${p.auto?' · drafted by Keep working':''}`));
+  box.append(mk('h3',null,`Awaiting your approval (${ready.length})`));box.append(mk('div','muted','Each upgrade Sam finished, with his summary. Approve opens it on GitHub for the automatic tests; Deny throws it away.'));
+  ready.forEach(u=>{const p=u.payload||{},r=mk('div','up-ap'),t=mk('div','txt');t.append(mk('b',null,'#'+u.id+' · '+u.title),mk('div',null,p.summary||''));if(p.details&&p.details.length){const ul=mk('ul');p.details.slice(0,6).forEach(x=>ul.append(mk('li',null,x)));t.append(ul)}t.append(mk('div','muted',`Changes ${(p.files||[]).join(', ')}${p.auto?' · drafted by Keep working':''}`));
     const b=mk('div','btns'),msg=mk('div','muted');const go=(label,cls,fn)=>{const x=mk('button',cls,label);x.style.padding='8px 14px';x.onclick=async()=>{x.disabled=true;msg.textContent='';try{await fn()}catch(e){msg.textContent=e.message;x.disabled=false}};b.append(x)};
     go('✓ Approve','primary',async()=>{if(!confirm(`Approve "${u.title}"?\n\nSam will open a pull request on GitHub and the automatic tests will run. Then use Merge & deploy (or Autopilot) to put it live.`))return;await api('/api/upgrades/'+u.id+'/apply',{method:'POST'});loadUpgrades()});
     go('✕ Deny','secondary',async()=>{await api('/api/upgrades/'+u.id+'/reject',{method:'POST'});loadUpgrades()});
@@ -1354,11 +1356,15 @@ async function upLive(el,u){const steps=(u.payload?.log||[]).filter(l=>l.file);c
   bar.append(mk('span','dot'),mk('span',null,last?(/^Read/.test(last.text)?'Reading ':'Working on ')+last.file:'Looking through Ezer\'s files…'));box.append(bar,pre);el.append(box);if(!last)return;
   try{const text=upFileCache[last.file]??(upFileCache[last.file]=(await api('/api/upgrades/file?path='+encodeURIComponent(last.file))).text);const lines=text.split('\n');let i=0;pre.textContent=lines.slice(0,18).join('\n');
     const iv=setInterval(()=>{if(!pre.isConnected){clearInterval(iv);return}i=(i+3)%Math.max(1,lines.length-18);pre.textContent=lines.slice(i,i+18).map((l,k)=>String(i+k+1).padStart(4)+'  '+l).join('\n')},350)}catch(e){pre.textContent=''}}
-function renderUpgrades(list){renderApprovals(list);const box=$('upList');box.innerHTML='';if(!list.length){box.append(mk('p','muted','No upgrades yet. Ask Sam for one above.'));}
+// "Sam is working now": the live code view for every job in progress, at the top of the page.
+function renderLiveNow(list){const box=$('upLiveNow'),w=list.filter(u=>u.status==='working');box.innerHTML='';box.classList.toggle('hidden',!w.length);if(!w.length)return;
+  box.append(mk('h3',null,`Sam is working now (${w.length})`));
+  w.forEach(u=>{const r=mk('div');r.append(mk('b',null,'#'+u.id+' · '+(u.payload?.auto?'Keep working: ':'')+u.request.slice(0,140)));const steps=(u.payload?.log||[]);if(steps.length)r.append(mk('div','muted',steps[steps.length-1].text));upLive(r,u);box.append(r)})}
+function renderUpgrades(list){renderLiveNow(list);renderApprovals(list);const box=$('upList');box.innerHTML='';if(!list.length){box.append(mk('p','muted','No upgrades yet. Ask Sam for one above.'));}
   list.forEach(u=>box.append(upItem(u)));clearTimeout(upTimer);if(list.some(u=>u.status==='working'||u.status==='pr_open'))upTimer=setTimeout(()=>{if($('upgradesSection').classList.contains('active'))api('/api/upgrades').then(d=>renderUpgrades(d.upgrades)).catch(()=>{})},4000)}
 function upItem(u){const p=u.payload||{},el=mk('div','up-item');el.id='up-'+u.id;const head=mk('div','head');head.append(mk('b',null,'#'+u.id+' · '+(u.title||'Upgrade')),mk('span','up-pill '+u.status,UP_STATUS[u.status]||u.status));el.append(head);
   el.append(mk('div','muted',(p.auto?'Keep working: ':'You asked: ')+u.request));
-  if(u.status==='working')upLive(el,u);
+  if(u.status==='working')el.append(mk('div','muted','Live view at the top of the page ↑'));
   if(p.summary)el.append(mk('p',null,p.summary));
   if(p.error)el.append(mk('p','notice','⚠️ '+p.error));
   const list=(t,a)=>{if(!a||!a.length)return;el.append(mk('b',null,t));const ul=mk('ul');a.forEach(x=>ul.append(mk('li',null,x)));el.append(ul)};
