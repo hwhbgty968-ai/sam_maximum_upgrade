@@ -12,12 +12,16 @@ P._setFetch(async url => {
   calls.push(url);
   const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body });
   if (url.includes("frankfurter")) return json({ amount: 50, base: "GBP", date: "2026-11-27", rates: { EUR: 58.73 } });
-  if (url.includes("dictionaryapi")) return /zzzq/.test(url) ? json({ title: "No Definitions Found" }, 404) : json([{ word: "ubiquitous", phonetic: "/juːˈbɪkwɪtəs/", meanings: [{ partOfSpeech: "adjective", definitions: [{ definition: "Being everywhere at once.", example: "Phones are ubiquitous." }], synonyms: ["omnipresent"] }] }]);
+  if (url.includes("wiktionary")) return /zzzq/.test(url) ? json({ title: "Not found." }, 404) : json({ en: [{ partOfSpeech: "Adjective", language: "English", definitions: [{ definition: "Being <a href=\"/wiki/everywhere\">everywhere</a> at once.", examples: ["Phones are <b>ubiquitous</b>."] }] }] });
+  if (/restcountries.com\/v3.1\/name\/brokenland/i.test(url)) return json({ status: 400, message: "Bad Request" });
+  if (url.includes("list=search")) return json({ query: { search: [{ title: "Brokenland" }] } });
+  if (url.includes("page/summary")) return json({ title: "Brokenland", extract: "Brokenland is a country.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Brokenland" } } });
+  if (url.includes("coingecko")) return json({}, 429);
+  if (url.includes("kraken")) return json({ error: [], result: { XXBTZGBP: { c: ["70123.4", "0.1"] }, XXBTZUSD: { c: ["88000.1", "0.1"] }, XXBTZEUR: { c: ["81000.5", "0.1"] } } });
   if (url.includes("geocoding-api")) return json({ results: [{ name: "Tokyo", country: "Japan", latitude: 35.69, longitude: 139.69, timezone: "Asia/Tokyo" }] });
   if (url.includes("restcountries.com/v3.1/name/united%20kingdom") || url.includes("restcountries.com/v3.1/name/uk")) return json([{ cca2: "GB", name: { common: "United Kingdom" } }]);
   if (url.includes("restcountries")) return json([{ name: { common: "Australia", official: "Commonwealth of Australia" }, capital: ["Canberra"], population: 25687041, area: 7692024, region: "Oceania", subregion: "Australia and New Zealand", languages: { eng: "English" }, currencies: { AUD: { name: "Australian dollar", symbol: "$" } }, flag: "🇦🇺", idd: { root: "+6", suffixes: ["1"] }, cca2: "AU" }]);
   if (url.includes("date.nager.at")) return json([{ date: "2026-01-01", localName: "New Year's Day", name: "New Year's Day", counties: null }, { date: "2026-01-02", localName: "2 January", name: "2 January", counties: ["GB-SCT"] }, { date: "2026-08-31", localName: "Summer Bank Holiday", name: "Summer Bank Holiday", counties: ["GB-ENG", "GB-WLS", "GB-NIR"] }]);
-  if (url.includes("coingecko")) return json({ bitcoin: { gbp: 70123, usd: 88000, eur: 81000, gbp_24h_change: -1.234 } });
   if (url.includes("datamuse")) return json([{ word: "glad" }, { word: "joyful" }]);
   if (url.includes("openlibrary")) return json({ docs: [{ title: "Matilda", author_name: ["Roald Dahl"], first_publish_year: 1988, key: "/works/OL45804W" }] });
   if (url.includes("themealdb")) return json({ meals: [{ strMeal: "Lasagne", strArea: "Italian", strCategory: "Pasta", strInstructions: "Layer and bake.", strIngredient1: "Pasta", strMeasure1: "250g", strIngredient2: "", strMeasure2: "" }] });
@@ -49,7 +53,8 @@ P._setFetch(async url => {
     assert.equal(P.findWord("define ubiquitous"), "ubiquitous");
     assert.equal(P.findWord("what does ubiquitous mean?"), "ubiquitous");
     assert.equal(P.findWord("what does my teacher think"), null);
-    assert.match((await P.BUILTIN.dictionary.run({ query: "ubiquitous" })).text, /Being everywhere/);
+    const dr = await P.BUILTIN.dictionary.run({ query: "ubiquitous" });
+    assert.match(dr.text, /adjective: Being everywhere at once\. \(e\.g\. "Phones are ubiquitous\."\)/); assert.doesNotMatch(dr.text, /<a|<b>/);
     assert.equal((await P.BUILTIN.dictionary.run({ query: "zzzq" })).found, false);
   });
   await t("world clock uses the place's real time zone", async () => {
@@ -60,6 +65,8 @@ P._setFetch(async url => {
   await t("country facts", async () => {
     assert.equal(P.findCountry("what is the capital of Australia?"), "Australia");
     assert.match((await P.BUILTIN.countries.run({ query: "Australia" })).text, /capital Canberra; population 25,687,041/);
+    const fb = await P.BUILTIN.countries.run({ query: "Brokenland" });
+    assert.ok(fb.found && /Wikipedia's summary/.test(fb.text), "falls back to Wikipedia when REST Countries misbehaves");
   });
   await t("public holidays: Scotland only gets Scottish (and UK-wide) ones", async () => {
     assert.deepEqual(P.findHolidays("bank holidays in Scotland 2026"), { place: "Scotland", year: 2026 });
@@ -69,7 +76,8 @@ P._setFetch(async url => {
   await t("crypto prices only when asking a price", async () => {
     assert.equal(P.findCrypto("what's the bitcoin price?"), "bitcoin");
     assert.equal(P.findCrypto("explain how bitcoin works"), null);
-    assert.match((await P.BUILTIN.crypto.run({ query: "bitcoin" })).text, /£70,123/);
+    const cr = await P.BUILTIN.crypto.run({ query: "bitcoin" });
+    assert.match(cr.text, /£70,123\.4/); assert.match(cr.source, /Kraken/); // CoinGecko rate-limited → Kraken
   });
   await t("unit converter: exact, on Ezer's server", () => {
     assert.match(P.units(P.findUnits("5 miles to km")).text, /5 miles = 8\.04672 km/);
