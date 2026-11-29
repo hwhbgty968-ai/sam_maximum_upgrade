@@ -226,7 +226,13 @@ async function loadUsers() {
   if (!creditData) creditData = await api("/api/admin/credits/config").catch(() => null);
   const fullAccess = creditData?.config?.adminFullAccess !== false;
   $("userCount").textContent = `${d.total} user${d.total === 1 ? "" : "s"}`;
-  table("userTable", ["User", "Age", "Plan", "Credits used (month)", "Joined", "Last login", "Messages", "AI reqs (30d)", "Status", ""], d.users.map(u => [
+  // Admins manage normal members only; other admins and the Creator are read-only for them (the server enforces it too).
+  const locked = u => u.id !== me && (u.isOwner || (u.isAdmin && !iAmOwner));
+  table("userTable", ["User", "Age", "Plan", "Credits used (month)", "Joined", "Last login", "Messages", "AI reqs (30d)", "Status", ""], d.users.map(u => locked(u) ? [
+    el("span", {}, u.username, el("span", { class: "pill", style: "margin-left:6px" }, u.isOwner ? "Creator" : "admin")), u.age ?? "—", el("span", { class: "muted" }, u.plan || "free"), n(u.credits_used),
+    when(u.created_at), when(u.last_login_at), n(u.messages), n(u.requests30d), u.disabled ? el("span", { class: "bad" }, "Disabled") : el("span", { class: "ok" }, "Active"),
+    el("span", { class: "muted", title: u.isOwner ? "Nobody can change the Creator's account here." : "Only the Creator can change admins." }, "🔒 protected")
+  ] : [
     el("span", {}, u.username, u.isOwner ? el("span", { class: "pill", style: "margin-left:6px" }, "Creator") : u.isAdmin ? el("span", { class: "pill", style: "margin-left:6px" }, "admin") : null),
     u.age ?? "—",
     u.isAdmin && fullAccess ? el("span", {}, planSelect(u), " ", el("span", { class: "pill", title: "Admins have full access: no credits taken, no limits. Their own plan applies if they stop being an admin." }, "full access")) : planSelect(u),
@@ -238,7 +244,7 @@ async function loadUsers() {
         el("button", { class: u.disabled ? "" : "danger", onclick: () => toggleUser(u) }, u.disabled ? "Enable" : "Disable"), " ",
         iAmOwner && u.isAdmin ? el("button", { onclick: () => setRole(u) }, "Remove admin") : null, " ",
         iAmOwner ? el("button", { class: "danger", onclick: () => deleteUser(u) }, "Delete account") : null, " "],
-      el("button", { onclick: () => resetLink(u) }, "Reset link"))
+      u.id === me ? null : el("button", { onclick: () => resetLink(u) }, "Reset link"))
   ]));
 }
 function planSelect(u) {
