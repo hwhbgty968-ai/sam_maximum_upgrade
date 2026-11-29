@@ -363,7 +363,7 @@ app.get(P + "/conversations", guard, wrap(async (req, res) => {
 app.post(P + "/conversations", guard, wrap(async (req, res) => {
   const mode = MODES.includes(req.body.mode) ? req.body.mode : "chat";
   // Owner Mode is honoured only when the authenticated account is the database-verified Creator.
-  const ownerMode = roles.isOwner(req.user) && req.body.ownerMode === true;
+  const ownerMode = roles.isOwner(req.user) && (req.body.ownerMode === true || req.body.ownerMode === "true");
   const assistant = req.body.assistant && (await library.resolveAssistant(req.user.id, req.body.assistant)) ? req.body.assistant : null;
   const id = await chats.createConversation(req.user.id, mode, assistant);
   res.json({ id, title: "New chat", mode, assistant });
