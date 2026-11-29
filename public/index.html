@@ -374,6 +374,9 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .wb-paper{background:#fbf8f1;color:#1d1a16;border-radius:10px;padding:22px 24px;font-family:Georgia,"Iowan Old Style",serif;font-size:15px;line-height:1.7;box-shadow:0 6px 24px rgba(0,0,0,.25)}.wb-paper h1,.wb-paper h2,.wb-paper h3{font-family:inherit;color:#1d1a16}.wb-paper a{color:#1d4ed8}.wb-stats{display:flex;gap:12px;color:var(--muted);font-size:12px}
 .wb-open{position:absolute;right:14px;top:70px;z-index:15;border:1px solid var(--line2);background:var(--panel);color:var(--text);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}#chatSection{position:relative}
 @media(max-width:900px){#chatSection.split.active{display:flex}.workbench{position:fixed;inset:auto 0 0 0;height:72vh;z-index:60;border-left:0;border-top:1px solid var(--line2);border-radius:18px 18px 0 0;background:var(--bg,#0b0f17);box-shadow:0 -12px 40px rgba(0,0,0,.45)}.wb-open{top:auto;bottom:150px}}
+/* ---- Ezer Tab Guide card ---- */
+.tg-card{border:1px solid var(--line2);border-radius:16px;padding:14px 16px;margin:10px 0 16px;background:linear-gradient(135deg,rgba(90,209,238,.08),rgba(167,139,250,.08));display:grid;gap:10px}.tg-l{display:flex;gap:12px;align-items:flex-start}.tg-ic{font-size:30px;line-height:1}
+.tg-r{display:grid;gap:8px}.tg-dl{display:inline-block;justify-self:start;text-decoration:none;padding:8px 14px;border-radius:999px}.tg-how summary{cursor:pointer;font-weight:600}.tg-how ol{margin:6px 0;padding-left:20px;display:grid;gap:4px}.tg-key{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tg-out{width:100%}.tg-out code{overflow-wrap:anywhere;background:rgba(127,127,127,.14);padding:4px 8px;border-radius:6px}
 /* ---- Guide: top-bar button, welcome questions, tour ---- */
 .guide-btn{border:1px solid var(--accent);background:rgba(90,209,238,.10);color:var(--text);border-radius:999px;padding:6px 14px;font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap}.guide-btn:hover{background:rgba(90,209,238,.22)}
 .wl-card{background:var(--bg,#0b0f17);border:1px solid var(--line2);border-radius:20px;width:min(560px,94vw);padding:22px 24px;box-shadow:0 30px 80px rgba(0,0,0,.55)}.wl-card h2{margin:10px 0 4px;font-size:22px}.wl-top{display:flex;align-items:center;justify-content:space-between}
@@ -654,6 +657,9 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <section id="marketSection" class="section page">
 <h2>Marketplace</h2>
 <p class="muted">Plugins Sam can use for you. Nothing runs until you connect it, and you can disconnect any time. Plugins only receive the words they need (like a town name), never your chats or account.</p>
+<div class="tg-card" data-tg><div class="tg-l"><div class="tg-ic">🧭</div><div><h3 style="margin:0">Ezer Tab Guide <span class="muted" style="font-size:12px;font-weight:500">Chrome extension</span></h3><p class="muted" style="margin:4px 0 0">Press it on any website: Sam sees that tab and guides you step by step, explains it, summarises it or checks your work. It only looks when you press it.</p></div></div>
+<div class="tg-r"><a class="primary tg-dl" href="/downloads/ezer-tab-guide.zip" download>⬇ Download extension</a><details class="tg-how"><summary>How to install (1 minute)</summary><ol><li>Unzip <b>ezer-tab-guide.zip</b> (double-click it).</li><li>In Chrome go to <code>chrome://extensions</code> and switch on <b>Developer mode</b> (top-right).</li><li>Press <b>Load unpacked</b> and pick the <b>ezer-tab-guide</b> folder.</li><li>Pin it: click the 🧩 puzzle piece next to the address bar → 📌 next to <b>Ezer Tab Guide</b>.</li></ol><p class="muted">School or work Chromebooks sometimes block Developer mode: then ask your IT admin.</p></details>
+<div class="tg-key"><span class="muted tg-st">If the extension says it can't see your login:</span> <button class="secondary tg-new" type="button">Get a connect key</button> <button class="secondary danger tg-rev hidden" type="button">Turn off key</button><div class="tg-out hidden"><code class="tg-k"></code> <button class="secondary tg-copy" type="button">Copy</button><div class="muted" style="font-size:12px">Paste it into the extension. It's shown once; it only lets the extension ask Sam about tabs. Don't share it.</div></div></div></div></div>
 <div class="acc-box"><h3 style="margin:0 0 4px">🔐 Your accounts</h3><p class="muted" style="margin:0 0 10px;font-size:13px">Log in to your own accounts so Sam can really send, add, save and create things there for you. Nothing happens until you press a button on one of Sam's cards and confirm. Your logins are stored encrypted, and Disconnect deletes them.</p><div id="accMsg" class="notice"></div><div id="accGrid" class="acc-grid"></div></div>
 <div class="mk-bar"><input id="mkSearch" class="field" placeholder="Search plugins" autocomplete="off"><select id="mkShow" class="pick" aria-label="Show"><option value="all">All plugins</option><option value="connected">Connected</option><option value="available">Available now</option><option value="planned">Planned</option></select></div>
 <div id="mkCats" class="mk-cats"></div>
@@ -859,6 +865,9 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 </section>
 <section id="settingsSection" class="section page">
 <h2>Settings</h2>
+<div id="tabguide"><div class="tg-card" data-tg><div class="tg-l"><div class="tg-ic">🧭</div><div><h3 style="margin:0">Ezer Tab Guide <span class="muted" style="font-size:12px;font-weight:500">Chrome extension</span></h3><p class="muted" style="margin:4px 0 0">Press it on any website: Sam sees that tab and guides you step by step, explains it, summarises it or checks your work. It only looks when you press it.</p></div></div>
+<div class="tg-r"><a class="primary tg-dl" href="/downloads/ezer-tab-guide.zip" download>⬇ Download extension</a><details class="tg-how"><summary>How to install (1 minute)</summary><ol><li>Unzip <b>ezer-tab-guide.zip</b> (double-click it).</li><li>In Chrome go to <code>chrome://extensions</code> and switch on <b>Developer mode</b> (top-right).</li><li>Press <b>Load unpacked</b> and pick the <b>ezer-tab-guide</b> folder.</li><li>Pin it: click the 🧩 puzzle piece next to the address bar → 📌 next to <b>Ezer Tab Guide</b>.</li></ol><p class="muted">School or work Chromebooks sometimes block Developer mode: then ask your IT admin.</p></details>
+<div class="tg-key"><span class="muted tg-st">If the extension says it can't see your login:</span> <button class="secondary tg-new" type="button">Get a connect key</button> <button class="secondary danger tg-rev hidden" type="button">Turn off key</button><div class="tg-out hidden"><code class="tg-k"></code> <button class="secondary tg-copy" type="button">Copy</button><div class="muted" style="font-size:12px">Paste it into the extension. It's shown once; it only lets the extension ask Sam about tabs. Don't share it.</div></div></div></div></div></div>
 
 <h3>Plan &amp; credits</h3>
 <div id="planBox" class="plan-box"><p class="muted">Loading your plan…</p></div>
@@ -2083,7 +2092,7 @@ function showSection(name){
   $('profileMenu').classList.add('hidden');closeDrawer();
   if(name==='messages')dmOpenSection();else dmLeave();
   if(name==='memory')loadMemories();if(name==='pinned')loadPins();if(name==='library'||name==='models')loadLibrary();
-  if(name==='settings'){loadSettings();loadCredits();loadEmail()}
+  if(name==='settings'){loadSettings();loadCredits();loadEmail();tgRefresh()}if(name==='market')tgRefresh();
   if(name==='creator')loadCreator();if(name==='market')loadMarket();if(name==='upgrades')loadUpgrades();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();if(name==='productivity')designStudio.load();if(name==='quiz')quizStudio.load();if(name==='code')csLoad();
 }
 function showWelcome(on){$('welcome').hidden=!on;document.querySelector('.quick').classList.toggle('hidden',!on);if(on){renderChips();renderRecent()}}
@@ -2291,6 +2300,7 @@ const TOUR=[
   ['.nav-item[data-tab="appbuilder"]','🧱 Ezer 44 App Builder','Describe an app or game: Sam builds it live, gives it a database, and you can publish it to a public link.'],
   ['.nav-item[data-tab="market"]','🧩 Marketplace','Plugins and your own accounts (Gmail, Outlook, Canva, Spotify, WhatsApp…) so Sam can actually do things for you.'],
   ['.nav-item[data-tab="memory"]','🧠 Memory','What Sam remembers about you. You can edit or delete anything.'],
+  ['#tabguide','🧭 Ezer Tab Guide','A Chrome extension: press it on any website and Sam sees that tab and guides you through it step by step.',()=>showSection('settings')],
   ['#arcadeBtn','🕹️ Arcade','Games made for Ezer. Your coins carry across all of them.'],
   ['#cmdkBtn','⌘K Jump anywhere','Press Ctrl+K (⌘K on Mac) to jump to any tool, chat or friend in a second.'],
   ['#ideaBtn','💡 Ideas','Suggest a feature for Ezer. The best ones get built.'],
@@ -2316,12 +2326,23 @@ document.addEventListener('keydown',e=>{if(e.key==='?'&&!/INPUT|TEXTAREA|SELECT/
 // After login: new accounts see the welcome questions once, then the tour.
 function guideAfterSettings(){if(guestMode||!samSettings)return;if(samSettings.onboarded===false)wlOpen();else if(samSettings.tourDone===false)tourStart(false)}
 
+
+// ---------------- Ezer Tab Guide cards (Settings + Marketplace) ----------------
+async function tgRefresh(){try{const d=await api('/api/extension/key');document.querySelectorAll('[data-tg]').forEach(c=>{c.querySelector('.tg-rev').classList.toggle('hidden',!d.hasKey);c.querySelector('.tg-st').textContent=d.hasKey?('Connect key is on'+(d.lastUsedAt?' (last used '+dmShort(d.lastUsedAt)+')':'')+'.'):'If the extension says it can\'t see your login:';c.querySelector('.tg-new').textContent=d.hasKey?'Make a new key':'Get a connect key'})}catch{}}
+document.querySelectorAll('[data-tg]').forEach(c=>{
+  c.querySelector('.tg-new').onclick=async()=>{try{const d=await api('/api/extension/key',{method:'POST'});c.querySelector('.tg-k').textContent=d.key;c.querySelector('.tg-out').classList.remove('hidden');tgRefresh()}catch(e){alert(e.message)}};
+  c.querySelector('.tg-copy').onclick=async()=>{try{await navigator.clipboard.writeText(c.querySelector('.tg-k').textContent);c.querySelector('.tg-copy').textContent='Copied'}catch{}};
+  c.querySelector('.tg-rev').onclick=async()=>{if(!confirm('Turn off the connect key? The extension will then only work while you\'re logged in to Ezer in that browser.'))return;try{await api('/api/extension/key',{method:'DELETE'});document.querySelectorAll('.tg-out').forEach(x=>x.classList.add('hidden'));tgRefresh()}catch(e){alert(e.message)}}});
+// Links from the extension: ?chat=<id> opens that chat; ?settings=tabguide opens the Tab Guide card.
+(function(){const q=new URLSearchParams(location.search),chat=q.get('chat'),st=q.get('settings');if(!chat&&!st)return;history.replaceState(null,'',location.pathname+location.hash);
+  const go=()=>{if($('appView').classList.contains('hidden')){setTimeout(go,500);return}if(chat&&/^\d+$/.test(chat))openConversation(Number(chat)).catch(()=>{});if(st==='tabguide'){showSection('settings');setTimeout(()=>{$('tabguide').scrollIntoView({behavior:'smooth'});tgRefresh()},300)}};setTimeout(go,900)})();
+
 // ---------------- Command palette (Ctrl+K / ⌘K) ----------------
 const CMDK={items:[],sel:0};
 function cmdkBase(){const go=(t)=>()=>showSection(t),tool=t=>()=>document.querySelector(`.nav-item[data-tool="${t}"]`)?.click();
   return[['Go to','💬','Messages',go('messages')],['Go to','✏️','New Sam chat',()=>$('newChat').click()],['Go to','🗂️','Chat history',go('history')],['Tools','🔬','Research',tool('research')],['Tools','🎓','Study & learning',tool('study')],['Tools','🧠','Quiz Maker',go('quiz')],['Tools','💻','Code Studio',go('code')],
   ['Tools','📄','File analysis',tool('vision')],['Tools','✍️','Creative studio',tool('creative')],['Tools','🖼️','Image Studio',go('images')],['Tools','🎨','Design Studio',go('productivity')],['Tools','🧱','Ezer 44 App Builder',go('appbuilder')],['Go to','🧩','Marketplace & accounts',go('market')],
-  ['Go to','🧠','Memory',go('memory')],['Go to','📌','Pinned',go('pinned')],['Go to','⚙️','Settings & themes',go('settings')],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Do','💡','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
+  ['Go to','🧠','Memory',go('memory')],['Go to','📌','Pinned',go('pinned')],['Go to','⚙️','Settings & themes',go('settings')],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Tools','🧭','Ezer Tab Guide (Chrome extension)',()=>{showSection('settings');setTimeout(()=>$('tabguide').scrollIntoView({behavior:'smooth'}),300)}],['Do','💡','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
   ...(!$('creatorNav').classList.contains('hidden')?[['Creator','👑','Creator area',go('creator')],['Creator','⚙️','Sam Upgrades',go('upgrades')]]:[])]}
 async function cmdkOpen(){$('cmdk').classList.remove('hidden');$('cmdkIn').value='';CMDK.items=cmdkBase().map(([g,i,t,f])=>({g,i,t,f})).sort((a,b)=>['Go to','Tools','Do','Creator'].indexOf(a.g)-['Go to','Tools','Do','Creator'].indexOf(b.g));cmdkRender();$('cmdkIn').focus();
   const extra=[];try{(lastConvs||[]).slice(0,30).forEach(c=>extra.push({g:'Sam chats',i:'🤖',t:c.title||'Untitled chat',f:()=>openConversation(c.id)}))}catch{}
