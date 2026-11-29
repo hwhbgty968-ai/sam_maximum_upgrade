@@ -973,7 +973,18 @@ app.post("/api/admin/plugins/test", adminOnly, wrap(async (req, res) => {
   log("info", "plugin test", { by: req.user.username, summary: plugins.summariseTests(run) });
   res.json({ tests: run });
 }));
+// Admins can only manage normal members. Other admins and the Creator can only be changed by the Creator
+// (and the Creator's own account is protected even from the Creator here, except plan changes).
+const guardTarget = async (req, res, { allowSelf = false } = {}) => {
+  const id = idOf(req.params.id);
+  const target = id && await db.get("SELECT id, role FROM users WHERE id=?", id);
+  if (!target) { res.status(404).json({ error: "User not found." }); return null; }
+  if (target.id === req.user.id) { if (allowSelf) return target; res.status(400).json({ error: "You can't do this to your own account here." }); return null; }
+  if ((target.role === "admin" || target.role === "owner") && !roles.isOwner(req.user)) { res.status(403).json({ error: target.role === "owner" ? "Admins can't change the Creator's account." : "Admins can't change other admins. Only the Creator can." }); return null; }
+  return target;
+};
 app.post("/api/admin/users/:id/credits", adminOnly, api(async (req, res) => {
+  if (!(await guardTarget(req, res, { allowSelf: true }))) return;
   const id = idOf(req.params.id);
   const balance = id ? await credits.grant(id, req.body?.amount, req.body?.note) : null;
   if (balance === null) return res.status(404).json({ error: "User not found." });
@@ -983,6 +994,7 @@ app.post("/api/admin/users/:id/credits", adminOnly, api(async (req, res) => {
 app.get("/api/admin/users", adminOnly, wrap(async (req, res) => res.json(await admin.listUsers(req.query))));
 // { disabled: true|false } and/or { role: "admin"|"user" }
 app.patch("/api/admin/users/:id", adminOnly, api(async (req, res) => {
+  if (!(await guardTarget(req, res, { allowSelf: true }))) return;
   const id = idOf(req.params.id);
   if (!id) return res.status(404).json({ error: "User not found." });
   const { disabled, role, plan } = req.body || {};
@@ -1051,6 +1063,7 @@ app.delete("/api/admin/users/:id", adminOnly, api(async (req, res) => {
   res.json({ ok: true, emailed });
 }));
 app.post("/api/admin/users/:id/reset-link", adminOnly, wrap(async (req, res) => {
+  if (!(await guardTarget(req, res))) return;
   const id = idOf(req.params.id);
   if (!id || !(await db.get("SELECT 1 AS x FROM users WHERE id=?", id))) return res.status(404).json({ error: "User not found." });
   const { token, expiresInMinutes } = await accounts.createResetToken(id, req.user.id);
