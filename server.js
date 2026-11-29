@@ -615,7 +615,7 @@ app.get("/api/upgrades/:id/pr", ownerOnly, api(async (req, res) => {
   res.json(s);
 }));
 app.post("/api/upgrades/:id/merge", ownerOnly, api(async (req, res) => {
-  const u = await upgrades.merge(req.user.id, idOf(req.params.id));
+  const u = await upgrades.merge(req.user.id, idOf(req.params.id), { skipBackup: req.body?.skipBackup === true });
   if (!u) return res.status(404).json({ error: "Upgrade not found." });
   await roles.audit(db, { actorId: req.user.id, action: "upgrade_merged", detail: `#${u.id} ${u.pr_url}` });
   res.json({ upgrade: u });
