@@ -1,16 +1,20 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Confirm your email · Ezer</title>
 <style>body{margin:0;background:#0a0e16;color:#e8edf5;font:16px/1.6 Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:grid;place-items:center;min-height:100vh}.card{max-width:440px;margin:20px;padding:28px;border:1px solid #2a3548;border-radius:18px;background:#111826;text-align:center}.logo{width:44px;height:44px;border-radius:12px;margin:0 auto 12px;display:grid;place-items:center;font-weight:800;background:linear-gradient(135deg,#3baedb,#8271db)}a{color:#7ad3f5}</style></head>
-<body><div class="card"><div class="logo">E</div><h2 id="t">Confirming your email…</h2><p id="m"></p><p><a href="/">Go to Ezer →</a></p></div>
+<body><div class="card"><div class="logo">E</div><h2 id="t">Confirm your email</h2><p id="m">Press the button to confirm this email address for your Ezer account.</p><p><button id="go" style="background:#3baedb;color:#06101c;border:0;border-radius:12px;padding:12px 20px;font-weight:700;font-size:16px;cursor:pointer">Confirm my email</button></p><p><a href="/">Go to Ezer →</a></p></div>
 <script>
 const token = new URLSearchParams(location.hash.slice(1)).get("token");
 history.replaceState(null, "", "/verify-email");
-(async () => {
-  if (!token) { t.textContent = "Link incomplete"; m.textContent = "This link is missing its code. Open the link from your email again."; return; }
+// Confirming needs a click: email security scanners (e.g. at schools and offices) open links automatically,
+// and used to "spend" the link before the person ever saw it.
+if (!token) { t.textContent = "Link incomplete"; m.textContent = "This link is missing its code. Open the link from your email again, or type the 6-digit code from the email into Ezer."; go.remove(); }
+go.onclick = async () => {
+  go.disabled = true; go.textContent = "Confirming…";
   try {
     const r = await fetch("/api/account/email/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw Error(d.error || "Something went wrong.");
     t.textContent = "Email confirmed ✅"; m.textContent = d.email + " is confirmed. You can now log in with it and reset your password if you ever forget it.";
-  } catch (e) { t.textContent = "Couldn't confirm"; m.textContent = e.message; }
-})();
+    go.remove();
+  } catch (e) { t.textContent = "Couldn't confirm"; m.textContent = e.message + " You can also type the 6-digit code from the email into Ezer (Settings → Email)."; go.remove(); }
+};
 </script></body></html>
