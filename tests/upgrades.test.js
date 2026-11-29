@@ -44,6 +44,17 @@ const up = require(repo + "/lib/self-upgrade.js");
     assert.equal(up.touchesProtected({ payload: { edits: [{ path: "public/index.html", search: "a", replace: "b" }] } }), false);
   });
 
+  await t("Sam never reads, edits, applies or merges the games Arcade, whatever auto mode is on", async () => {
+    assert.equal(up.safePath("public/games/kerb.html"), null);
+    assert.equal(up.safePath("/public/games/LOCK.json"), null);
+    assert.equal(up.safePath("ARCADE_RULES.md"), null);
+    assert.ok(!up.listFiles().some(f => /^public\/games\//.test(f.path) || f.path === "ARCADE_RULES.md"));
+    assert.throws(() => up.applyEdits(() => "x", [{ path: "public/games/kerb.html", search: "x", replace: "y" }]), /isn't a file Sam may change/);
+    assert.equal(up.touchesArcade({ payload: { edits: [{ path: "public/games/arcade.json" }] } }), true);
+    assert.equal(up.touchesArcade({ payload: { edits: [{ path: "public/index.html" }] } }), false);
+    assert.ok(up.safePath("public/index.html"));
+  });
+
   await t("diagnostics give Sam recent errors and health without secrets", async () => {
     await db.run("INSERT INTO error_log(route, message) VALUES('/api/x', 'boom happened')");
     const d = await up.diagnostics();
