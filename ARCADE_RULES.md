@@ -7,6 +7,10 @@ Read this at the start of any work on the ezer.uk games, and follow it exactly.
 - The site's top bar has an Arcade logo that links to `/games/`.
 - Render auto-deploys this repo, so anything pushed is live on ezer.uk within minutes.
 
+## Hands off Ezer's code
+Never change anything outside `public/games/` and this file. Ezer's own code (server.js, lib/, scripts/, tests/, package files, render.yaml, and every file in public/ other than public/games/) belongs to the site's owner and is never edited, not even for small fixes.
+The only exception is already in place: the Arcade buttons in public/index.html (top bar and login card). If they ever need changing, ask the owner. Don't edit them.
+
 ## Game rules
 - One HTML file per game. No libraries, no build step, nothing downloaded at runtime (no web fonts, CDNs or images from elsewhere).
 - Keyboard on desktop, on-screen touch buttons on phones.
