@@ -77,11 +77,12 @@ a.game{border-color:#2a2a30;-webkit-backdrop-filter:blur(7px);backdrop-filter:bl
 .about-team .made{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .about-team .made a,.about-team .made span{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;font:700 14px var(--body);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);color:var(--ink);text-decoration:none;text-shadow:0 2px 0 #000}
 .about-team .made a:hover,.about-team .made a:focus-visible{border-color:#c9cad0;background:rgba(255,255,255,.13);outline:none}
+.blog-btn{position:relative}.blog-btn i{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff3fd0;color:#fff;font:800 11px/18px var(--body);text-align:center;font-style:normal;box-shadow:0 0 10px #ff3fd0;text-shadow:none}
 </style>
 </head>
 <body>
 <header>
- <div><a class="ezer-btn" href="/" title="Back to Ezer" aria-label="Back to Ezer"><span class="ezer-logo" aria-hidden="true">E</span><span>Back to Ezer</span></a><h1 style="margin-top:12px">THE ARCADE</h1><p class="sub">Every game, one wallet. Coins you win in any game spend in every shop.</p></div>
+ <div><a class="ezer-btn" href="/" title="Back to Ezer" aria-label="Back to Ezer"><span class="ezer-logo" aria-hidden="true">E</span><span>Back to Ezer</span></a><a class="ezer-btn blog-btn" href="blog.html" title="Blog: what’s new in the Arcade" style="margin-left:8px;padding:0 14px"><span>Blog</span><i id="blogDot" hidden></i></a><h1 style="margin-top:12px">THE ARCADE</h1><p class="sub">Every game, one wallet. Coins you win in any game spend in every shop.</p></div>
  <div class="wallet"><span class="coin"></span><div><span id="coins">0</span><small>shared coins</small></div></div>
 </header>
 <main class="grid" id="grid"></main>
@@ -123,7 +124,8 @@ const ART=['linear-gradient(160deg,#3a2a6b,#e63946)','linear-gradient(160deg,#1f
 fetch('arcade.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!Array.isArray(j.games))return;
  j.games.forEach((x,i)=>{const g=G.find(g=>g.f===x.file);if(g){g.v=x.version;return}
   G.push({f:x.file,n:x.title||x.id,t:x.tagline||'',k:x.saveKey||'',bg:ART[i%ART.length],best:kitBest,own:s=>(s.owned||[]).length,v:x.version})});paint()}).catch(()=>{});
-paint();addEventListener('pageshow',paint);document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
+paint();addEventListener('pageshow',paint);
+fetch('updates.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.posts)return;let seen='';try{seen=localStorage.getItem('arcade.blog.seen')||''}catch(e){}const n=j.posts.findIndex(p=>p.id===seen),fresh=n<0?j.posts.length:n,d=document.getElementById('blogDot');if(fresh>0&&d){d.textContent=!seen?'new':fresh>9?'9+':fresh;d.hidden=false}}).catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
 </script>
 </body>
 </html>

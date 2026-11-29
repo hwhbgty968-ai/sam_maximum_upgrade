@@ -10,6 +10,12 @@ Read this at the start of any work on the ezer.uk games, and follow it exactly.
 ## Hands off Ezer's code
 Never change anything outside `public/games/` and this file. Ezer's own code (server.js, lib/, scripts/, tests/, package files, render.yaml, and every file in public/ other than public/games/) belongs to the site's owner and is never edited: no buttons, no links, no placement changes, not even small fixes. Only the games.
 
+## The blog
+The Arcade has a public blog at `public/games/blog.html`, opened by the Blog button on the Arcade page. Its posts are in `public/games/updates.json`.
+Every time you publish a change players would notice, add ONE post at the TOP of the `posts` list, in the same commit:
+`{"id":"YYYY-MM-DD-n","date":"YYYY-MM-DD","tag":"New game" | "Update" | "Fix" | "Arcade","title":"short and plain","items":["what changed, in words a player understands", "..."]}`
+The id must be unique (date plus a counter). Write for players, not for coders: no file names, no commit ids, nobody's real name beyond what the Arcade page already shows. Keep secrets secret (don't explain the hidden menu).
+
 ## Game rules
 - One HTML file per game. No libraries, no build step, nothing downloaded at runtime (no web fonts, CDNs or images from elsewhere).
 - Keyboard on desktop, on-screen touch buttons on phones.
