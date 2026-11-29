@@ -320,6 +320,11 @@ class GB{constructor(){this.a=[]}
   for(let i=0;i<4;i++){const j=(i+1)%4;this.quad(A[i],A[j],B[j],B[i],col)}this.quad(A[0],A[1],A[2],A[3],col);this.quad(B[0],B[1],B[2],B[3],col)}
  sph(c,r,col,sy=1){const N=8,M=6,p=(i,j)=>{const th=i/M*Math.PI,ph=j/N*TAU;return[c[0]+r*Math.sin(th)*Math.cos(ph),c[1]+r*Math.cos(th)*sy,c[2]+r*Math.sin(th)*Math.sin(ph)]};
   for(let i=0;i<M;i++)for(let j=0;j<N;j++){const a=p(i,j),b=p(i+1,j),cc=p(i+1,j+1),dd=p(i,j+1);if(i>0)this.tri(a,b,dd,col);if(i<M-1)this.tri(b,cc,dd,col)}}
+ // a cylinder along x, y or z: wheels, props, trunks, posts
+ cyl(c,ax,r,len,col,seg=12,cap){const P=(a,t)=>{const u=Math.cos(a)*r,v=Math.sin(a)*r;return ax==='x'?[c[0]+t,c[1]+u,c[2]+v]:ax==='y'?[c[0]+u,c[1]+t,c[2]+v]:[c[0]+u,c[1]+v,c[2]+t]};
+  for(let i=0;i<seg;i++){const a0=i/seg*TAU,a1=(i+1)/seg*TAU;this.quad(P(a0,-len/2),P(a1,-len/2),P(a1,len/2),P(a0,len/2),col);
+   const C0=ax==='x'?[c[0]-len/2,c[1],c[2]]:ax==='y'?[c[0],c[1]-len/2,c[2]]:[c[0],c[1],c[2]-len/2],C1=ax==='x'?[c[0]+len/2,c[1],c[2]]:ax==='y'?[c[0],c[1]+len/2,c[2]]:[c[0],c[1],c[2]+len/2];
+   this.tri(C0,P(a0,-len/2),P(a1,-len/2),cap||col);this.tri(C1,P(a1,len/2),P(a0,len/2),cap||col)}}
  f32(){return new Float32Array(this.a)}}
 function glInit(canvas){
  const gl=canvas.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'})||canvas.getContext('experimental-webgl');if(!gl)return null;
@@ -383,7 +388,7 @@ function drawSkin(g,sk,w,h){g.fillStyle='#2f7a3d';g.fillRect(0,0,w,h);for(let i=
 // ---- world (metres, seconds). The goal line is z=0, the ball sits out at +z, the goal is at -z beyond the line.
 const G0=9.81,MASS=.43,AREA=.038,RHO=1.2,K0=.5*RHO*AREA/MASS;
 let GW=3.66,GH=2.44,BR=.11;
-let R=null,ov,o2,meshes={},cam={p:[0,2,20],t:[0,1.1,0]},rng=Math.random,run,K,ball,keeper,wall=[],kicker,phase='idle',swipe=null,aimK={x:0,y:1.3,curve:0,charge:0,on:false},msg=null,slowUntil=0,flash=0,shake=0,net={x:0,y:1,amp:0},rec=[],replay=null,preview=null,wind=[0,0,0];
+let lie=null,OPP={shirt:[.95,.95,.95],shorts:[.1,.12,.3],socks:[.1,.12,.3],boot:[.1,.1,.1],hair:[.3,.2,.1]},kDyn,keDyn,R=null,ov,o2,meshes={},cam={p:[0,2,20],t:[0,1.1,0]},rng=Math.random,run,K,ball,keeper,wall=[],kicker,phase='idle',swipe=null,aimK={x:0,y:1.3,curve:0,charge:0,on:false},msg=null,slowUntil=0,flash=0,shake=0,net={x:0,y:1,amp:0},rec=[],replay=null,preview=null,wind=[0,0,0];
 const nrm=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(TAU*v)};
 const grav=()=>G0*Kit.slv('grav');
@@ -410,6 +415,27 @@ function playerGB(g,kit,x,z,yaw,pose='stand'){const c=Math.cos(yaw),s=Math.sin(y
  g.seg(P(0,.82,0),P(0,.98,0),.42,kit.shorts,.4);g.seg(P(0,.98,0),P(0,1.46,0),.42,kit.shirt,.46);
  const up=pose==='wall';for(const sx of[-1,1]){g.seg(P(sx*.25,1.42,0),P(sx*.3,up?1.05:1.15,up?.12:0),.11,kit.shirt);g.seg(P(sx*.3,up?1.05:1.15,up?.12:0),P(sx*(up?.08:.32),up?.92:.86,up?.18:.02),.09,skin)}
  g.sph(P(0,1.6,0),.12,skin);g.sph(P(0,1.66,-.01),.125,kit.hair||[.2,.14,.08],.7)}
+// ---- people: articulated bodies rebuilt from joint positions, so they run, strike, dive and jump like people
+const SKIN=[.86,.66,.5];
+function poseJ(o){const J={},H=o.hipY??.95,lean=o.lean||0;J.pelvis=[0,H,0];J.chest=[0,H+.5,-Math.sin(lean)*.5];J.head=[0,H+.76,-Math.sin(lean)*.74];
+ [['l',-1],['r',1]].forEach(([s,sx],i)=>{const[a,b]=o.legs[i],hip=[sx*.11,H,0],knee=[hip[0],H-Math.cos(a)*.45,-Math.sin(a)*.45],an=a-b,ankle=[hip[0],knee[1]-Math.cos(an)*.45,knee[2]-Math.sin(an)*.45];
+  J[s+'hip']=hip;J[s+'knee']=knee;J[s+'ankle']=ankle;J[s+'toe']=[hip[0],ankle[1]-.04,ankle[2]-.17];
+  const[p,ab,eb]=o.arms[i],sho=[sx*.22,J.chest[1]-.02,J.chest[2]],u=[sx*Math.sin(ab),-Math.cos(ab)*Math.cos(p),-Math.cos(ab)*Math.sin(p)],elb=sho.map((v,k)=>v+u[k]*.29),
+   p2=p+eb,u2=[sx*Math.sin(ab)*.75,-Math.cos(ab)*Math.cos(p2),-Math.cos(ab)*Math.sin(p2)],hand=elb.map((v,k)=>v+u2[k]*.27);J[s+'sho']=sho;J[s+'elb']=elb;J[s+'hand']=hand});return J}
+function body(g,kit,J){const S=kit.shirt,Sh=kit.shorts,So=kit.socks,Bo=kit.boot||[.1,.1,.1];
+ for(const s of['l','r']){g.seg(J[s+'hip'],J[s+'knee'],.17,Sh,.14);g.seg(J[s+'knee'],J[s+'ankle'],.12,So,.1);g.seg(J[s+'ankle'],J[s+'toe'],.11,Bo,.09);
+  g.seg(J[s+'sho'],J[s+'elb'],.12,S,.1);g.seg(J[s+'elb'],J[s+'hand'],.085,kit.gloves?[.96,.96,.96]:SKIN,kit.gloves?.11:.08)}
+ g.seg(J.pelvis,J.chest,.38,S,.44);g.seg(J.lsho,J.rsho,.15,S);g.seg(J.lhip,J.rhip,.3,Sh);g.seg(J.chest,[J.head[0],J.head[1]-.15,J.head[2]],.1,SKIN);
+ g.sph(J.head,.12,SKIN);g.sph([J.head[0],J.head[1]+.05,J.head[2]+.01],.125,kit.hair||[.2,.14,.08],.7)}
+function xfJ(J,x,z,yaw,y0=0){const c=Math.cos(yaw),s=Math.sin(yaw),o={};for(const k in J){const[a,b,dd]=J[k];o[k]=[x+a*c+dd*s,y0+b,z-a*s+dd*c]}return o}
+const RUN=.72;
+function kickPose(t){if(t<RUN-.22){const ph=t*8.5,s=Math.sin(ph);return poseJ({hipY:.93-.03*Math.abs(Math.cos(ph)),lean:.18,legs:[[.6*s,.25+.6*Math.max(0,s)],[-.6*s,.25+.6*Math.max(0,-s)]],arms:[[-.7*s,.15,.9],[.7*s,.15,.9]]})}
+ const k=clamp((t-(RUN-.22))/.22,0,1),f=clamp((t-RUN)/.35,0,1),thigh=t<RUN?lerp(.1,-.75,k):lerp(-.75,1.25,Math.min(1,f*1.8)),knee=t<RUN?lerp(.3,1.5,k):lerp(1.5,.15,Math.min(1,f*2.2));
+ return poseJ({hipY:.9,lean:t<RUN?.25:.1-f*.15,legs:[[.25,.35],[thigh,knee]],arms:[[.3,1.25,.4],[-.5,.65,.5]]})}
+function keeperPose(k,t){if(k.state==='dive')return poseJ({hipY:.95,legs:[[-.15,.1],[.12,.15]],arms:[[.2,2.9,.1],[.2,2.9,.1]]});
+ if(k.state==='block')return poseJ({hipY:.82,lean:.15,legs:[[.35,.6],[.35,.6]],arms:[[.9,k.ty>1.6?2.6:.45,.3],[.9,k.ty>1.6?2.6:.45,.3]]});
+ const b=Math.sin(t*9)*.03;return poseJ({hipY:.82+b,lean:.25,legs:[[.38,.75],[.38,.75]],arms:[[.55,.75,.5],[.55,.75,.5]]})}
+const wallPose=()=>poseJ({hipY:.95,lean:.05,legs:[[.04,.06],[.04,.06]],arms:[[.5,.12,.9],[.5,.12,.9]]});
 function keeperGB(kit){const g=new GB(),skin=[.86,.66,.5];
  for(const sx of[-1,1]){g.seg([sx*.15,.06,0],[sx*.2,.48,0],.13,kit.socks,.15);g.seg([sx*.2,.48,0],[sx*.14,.88,0],.18,kit.shorts,.2);g.box(sx*.15,.05,.06,.12,.09,.27,[.1,.1,.12])}
  g.seg([0,.85,0],[0,1.46,0],.44,kit.shirt,.48);for(const sx of[-1,1]){g.seg([sx*.26,1.42,0],[sx*.55,1.7,.05],.11,kit.shirt);g.seg([sx*.55,1.7,.05],[sx*.72,1.95,.08],.1,kit.shirt);g.sph([sx*.75,2.02,.08],.1,[.95,.95,.95])}
@@ -421,11 +447,12 @@ function buildStadium(){const g=new GB(),gr1=[.2,.5,.22],gr2=[.24,.57,.26],W=[.9
  for(let i=0;i<24;i++){const a0=Math.PI*.29+i/24*Math.PI*.42,a1=Math.PI*.29+(i+1)/24*Math.PI*.42;line(Math.cos(a0)*9.15,11+Math.sin(a0)*9.15,Math.cos(a1)*9.15,11+Math.sin(a1)*9.15)}
  g.box(0,.013,11,.22,.01,.22,W);line(-34,0,-34,52);line(34,0,34,52);
  for(let x=-30;x<30;x+=6)g.box(x+3,.5,-4.4,5.9,1,.12,((x/6)&1)?[.85,.15,.2]:[.1,.3,.75],[.95,.95,.95]);
- const cr=mulberry(5);
- for(let r=0;r<26;r++)for(let x=-40;x<40;x+=.9){const y=1.5+r*.62,z=-7-r*.9,c=cr()<.15?[.95,.95,.95]:cr()<.4?[.8,.15,.15]:[.15+cr()*.3,.15+cr()*.3,.2+cr()*.35];g.quad([x,y,z],[x+.81,y,z],[x+.81,y+.68,z-.3],[x,y+.68,z-.3],c)}
+ const cr=mulberry(5),cg=new GB(),fg=new GB();
+ for(let r=0;r<26;r++)for(let x=-40;x<40;x+=.9){const y=1.5+r*.62,z=-7-r*.9,c=cr()<.15?[.95,.95,.95]:cr()<.4?[.8,.15,.15]:[.15+cr()*.3,.15+cr()*.3,.2+cr()*.35];cg.quad([x,y,z],[x+.81,y,z],[x+.81,y+.68,z-.3],[x,y+.68,z-.3],c)}
  g.box(0,1.5+26*.62+3,-7-26*.9-1,80,1,2,[.25,.27,.3]);
- for(const sx of[-1,1])for(let r=0;r<20;r++)for(let z=-6;z<50;z+=.9){const y=1.5+r*.62,x=sx*(38+r*.9),c=cr()<.15?[.95,.95,.95]:cr()<.4?[.15,.25,.8]:[.15+cr()*.3,.15+cr()*.3,.2+cr()*.35];g.quad([x,y,z],[x,y,z+.8],[x+sx*.3,y+.68,z+.8],[x+sx*.3,y+.68,z],c)}
- for(const[x,z]of[[-44,-10],[44,-10],[-44,48],[44,48]]){g.box(x,18,z,.8,36,.8,[.35,.36,.4]);g.box(x,36,z,6,2.5,.5,[1,1,.92])}
+ for(const sx of[-1,1])for(let r=0;r<20;r++)for(let z=-6;z<50;z+=.9){const y=1.5+r*.62,x=sx*(38+r*.9),c=cr()<.15?[.95,.95,.95]:cr()<.4?[.15,.25,.8]:[.15+cr()*.3,.15+cr()*.3,.2+cr()*.35];cg.quad([x,y,z],[x,y,z+.8],[x+sx*.3,y+.68,z+.8],[x+sx*.3,y+.68,z],c)}
+ for(const[x,z]of[[-44,-10],[44,-10],[-44,48],[44,48]]){g.box(x,18,z,.8,36,.8,[.35,.36,.4]);fg.box(x,36,z,6,2.5,.5,[1,1,.92])}
+ meshes.crowd=R.mesh(cg.f32());meshes.flood=R.mesh(fg.f32());
  // corner flags show the wind
  meshes.stadium=R.mesh(g.f32());
  const b=new GB();b.sph([0,0,0],.11,[.97,.97,.97]);for(let i=0;i<12;i++){const th=Math.acos(1-2*(i+.5)/12),ph=i*2.4;b.sph([.103*Math.sin(th)*Math.cos(ph),.103*Math.cos(th),.103*Math.sin(th)*Math.sin(ph)],.032,[.12,.12,.14])}meshes.ball=R.mesh(b.f32());
@@ -444,24 +471,28 @@ function buildGoal(){if(meshes.goal)R.free(meshes.goal);const n=new GB(),post=[.
 
 // ---- the kick setup
 function levelSpec(n,r){const d=Math.min(33,17+n*.9+r()*2),ang=(r()<.5?-1:1)*Math.min(.62,.08+n*.035+r()*.12),wm=n>=3?Math.min(6,r()*n*.55):0,wa=r()*TAU;
- return{d,ang,wall:Math.min(5,1+Math.floor(n*.45)),skill:Math.min(.95,.25+n*.055),pen:false,wind:[Math.cos(wa)*wm,0,Math.sin(wa)*wm]}}
+ return{lie:n>=6,d,ang,wall:Math.min(5,1+Math.floor(n*.45)),skill:Math.min(.95,.25+n*.055),pen:false,wind:[Math.cos(wa)*wm,0,Math.sin(wa)*wm]}}
 function setupKick(spec){K=spec;wind=Kit.cheat.nowind?[0,0,0]:(K.wind||[0,0,0]);const bx=Math.sin(K.ang)*K.d,bz=Math.cos(K.ang)*K.d;
  ball={p:[bx,BR,bz],v:[0,0,0],w:[0,0,0],rq:M4.id(),live:false,knuckle:0,kt:0,res:null,t:0,crossed:false,post:false,inNet:false,done:false,under:false};
  const to=nrm([-bx,0,-bz]);
  // the keeper sets himself on the line that splits the angle between the ball and the two posts, a metre off his line
  const a1=Math.atan2(-GW-bx,-bz),a2=Math.atan2(GW-bx,-bz),bis=(a1+a2)/2,kz=.9,kx=clamp(bx+Math.tan(bis)*(kz-bz),-GW+.6,GW-.6)+(K.wall?-Math.sign(bx||1)*.45:0);
  const sk=Kit.cheat.butter?.05:K.skill;
- keeper={x:kx,y:0,z:kz,vx:0,vy:0,roll:0,state:'set',t:0,skill:sk,react:.42-.24*sk,maxv:4.2+2.6*sk,read:.25+.65*sk,tx:kx,ty:1.2,sgn:0,away:Kit.cheat.nokeeper};
+ keeper={x:K.cpu?0:kx,y:0,z:K.cpu?.35:kz,vx:0,vy:0,roll:0,state:'set',t:0,skill:sk,react:.42-.24*sk,maxv:4.2+2.6*sk,read:.25+.65*sk,tx:kx,ty:1.2,sgn:0,away:Kit.cheat.nokeeper||K.bar,user:!!K.cpu};
  wall=[];if(!K.pen&&K.wall>0&&!Kit.cheat.nowall){const near=[Math.sign(bx||1)*1.6,0,0],dir=nrm([near[0]-bx,0,near[2]-bz]),c=[bx+dir[0]*9.15,0,bz+dir[2]*9.15],side=[-dir[2],0,dir[0]];
   for(let i=0;i<K.wall;i++){const o=(i-(K.wall-1)/2)*.56;wall.push({x:c[0]+side[0]*o,z:c[2]+side[2]*o,jump:0,lift:0})}}
- if(meshes.wall)R.free(meshes.wall);meshes.wall=null;if(wall.length){const wg=new GB(),opp={shirt:[.95,.95,.95],shorts:[.1,.12,.3],socks:[.1,.12,.3],boot:[.1,.1,.1]};for(const w of wall)playerGB(wg,opp,w.x,w.z,Math.atan2(bx-w.x,bz-w.z),'wall');meshes.wall=R.mesh(wg.f32())}
- kicker={x:bx-to[2]*1.5-to[0]*1.5,z:bz+to[0]*1.5-to[2]*1.5,t:0,yaw:Math.atan2(to[0],to[2])};
- cam.p=[bx-to[0]*3.6,1.5,bz-to[2]*3.6];cam.t=[0,1.15,0];phase='aim';swipe=null;msg=null;rec=[];replay=null;preview=null;net.amp=0;buildGoal();aimK={x:0,y:1.3,curve:0,charge:0,on:false};
- if(Kit.state==='play'){const wm=Math.hypot(wind[0],wind[2]);Kit.pop(K.pen?`${run.turn===0?'Player 1':'Player 2'} penalty`:`${K.d.toFixed(0)} m free kick<small>${K.wall?K.wall+'-man wall':'no wall'}${wm>.5?` · wind ${wm.toFixed(1)} m/s`:''}</small>`)}}
+ if(meshes.wall)R.free(meshes.wall);meshes.wall=null;lie=null;if(wall.length){const wg=new GB(),opp=OPP;for(const w of wall)body(wg,opp,xfJ(wallPose(),w.x,w.z,Math.atan2(bx-w.x,bz-w.z)));
+  // on the harder kicks a defender lies down behind the wall to stop the low shot under it
+  if(K.lie&&wall.length>=3){const a=wall[0],z_=wall[wall.length-1],dir=nrm([-(z_.z-a.z),0,z_.x-a.x]),tg=nrm([-bx,0,-bz]),sgn=Math.sign(dir[0]*tg[0]+dir[2]*tg[2])||1,off=[dir[0]*sgn*.7,dir[2]*sgn*.7];lie={x1:a.x+off[0],z1:a.z+off[1],x2:z_.x+off[0],z2:z_.z+off[1]};
+   const J=wallPose(),yaw=Math.atan2(z_.x-a.x,z_.z-a.z),L={};for(const k in J){const[x,y,zz]=J[k];L[k]=[zz*.6,.16+x*.25,y-.95]}body(wg,opp,xfJ(L,(lie.x1+lie.x2)/2,(lie.z1+lie.z2)/2,yaw+Math.PI/2))}
+  meshes.wall=R.mesh(wg.f32())}
+ kicker={x:bx-to[2]*2.2-to[0]*1.1,z:bz+to[0]*2.2-to[2]*1.1,t:0,yaw:Math.atan2(to[0],to[2])};
+ cam.p=[bx-to[0]*3.6,1.5,bz-to[2]*3.6];cam.t=[0,1.15,0];phase=K.cpu?'cpurun':'aim';if(K.cpu){cam.p=[0,3.5,-4.6];cam.t=[0,.7,11]}swipe=null;msg=null;rec=[];replay=null;preview=null;net.amp=0;buildGoal();aimK={x:0,y:1.3,curve:0,charge:0,on:false};
+ if(Kit.state==='play'){const wm=Math.hypot(wind[0],wind[2]);Kit.pop(K.bar?`Crossbar Challenge<small>ball ${run.kick+1} of 10</small>`:K.cpu?'You’re in goal<small>dive with the arrows or a swipe</small>':K.pen?(run.mode==='pens'?'Your penalty':`${run.turn===0?'Player 1':'Player 2'} penalty`):`${K.d.toFixed(0)} m free kick<small>${K.wall?K.wall+'-man wall':'no wall'}${wm>.5?` · wind ${wm.toFixed(1)} m/s`:''}</small>`)}}
 function applyDims(){const gs=Kit.slv('goal');GW=3.66*gs;GH=2.44*Math.min(gs,1.7);BR=.11*Kit.slv('ball')}
 function newRun(mode){applyDims();rng=mode==='daily'?mulberry(dayKey()*13+5):Math.random;
  run={mode,score:0,coins:0,goals:0,bins:0,shots:0,balls:mode==='career'?5:0,lvl:1,kick:0,pens:null,turn:0,streak:0,best:0};
- if(mode==='shootout'){run.pens=[[],[]];setupKick({d:11,ang:0,wall:0,skill:.62,pen:true})}else setupKick(levelSpec(1,rng))}
+ run.saves=0;run.bars=0;run.cele=0;if(mode==='shootout'||mode==='pens'){run.pens=[[],[]];setupKick({d:11,ang:0,wall:0,skill:.62,pen:true})}else if(mode==='crossbar')setupKick({d:18,ang:(rng()-.5)*.3,wall:0,skill:0,bar:true});else setupKick(levelSpec(1,rng))}
 
 // ---- the strike. The ball follows the path you drew: it starts along your swipe and finishes where it ended.
 function shoot(target,speed,bend,dip){if(phase!=='aim')return;speed*=Kit.cheat.rocket?1.35:1;
@@ -474,7 +505,14 @@ function shoot(target,speed,bend,dip){if(phase!=='aim')return;speed*=Kit.cheat.r
  const pw=clamp((speed-14)/20,0,1),sd=(.0035+.014*pw*pw*pw)*(Kit.cheat.sniper?0:1);yaw+=gauss()*sd;el+=gauss()*sd*.7;
  const sp=speed*(1+gauss()*.015);b.pending={v:[Math.sin(yaw)*Math.cos(el)*sp,Math.sin(el)*sp,-Math.cos(yaw)*Math.cos(el)*sp],w};
  phase='runup';kicker.t=0;Kit.sfx(180,.06,'triangle',.05)}
-function strike(){const b=ball;b.v=b.pending.v;b.w=b.pending.w;const s=Math.hypot(...b.v),wm=Math.hypot(...b.w);
+function solveLaunch(target,speed,w){const b=ball;let yaw=Math.atan2(target[0]-b.p[0],b.p[2]),el=.14;const dist=Math.hypot(target[0]-b.p[0],b.p[2]);
+ for(let it=0;it<9;it++){const v=[Math.sin(yaw)*Math.cos(el)*speed,Math.sin(el)*speed,-Math.cos(yaw)*Math.cos(el)*speed],r=flyTo(b.p,v,w,true);yaw+=(target[0]-r.p[0])/dist*.95;el=clamp(el+(r.hit?target[1]-r.p[1]:Math.abs(target[1]-r.p[1])+1)/dist*.95,-.05,.85)}
+ return[Math.sin(yaw)*Math.cos(el)*speed,Math.sin(el)*speed,-Math.cos(yaw)*Math.cos(el)*speed]}
+function cpuStrike(){const k=keeper,early=k.state!=='set',side=early?-k.sgn:(rng()<.5?-1:1),x=side*(1.4+rng()*2),y=.25+rng()*1.9,sp=22+rng()*8,w=[0,(rng()-.5)*20,0];
+ const b=ball;b.v=solveLaunch([x,y,0],sp,w);b.v[0]+=gauss()*.25;b.w=w;b.live=true;b.t=0;phase='flight';run.info={kmh:Math.round(sp*3.6),rps:(Math.abs(w[1])/TAU).toFixed(1),dist:11,t:0};Kit.noise(.08,.28,2500);Kit.sfx(110,.12,'sine',.14,60)}
+function diveUser(dx,dy){const k=keeper;if(!k.user||k.state!=='set'||phase==='aim')return;const tx=-dx*2.9;k.ty=dy>0?2.05:dy<0?.35:1.15;k.tx=tx;
+ if(dx){k.state='dive';k.sgn=Math.sign(tx)||1;k.vx=k.sgn*6.2;k.vy=k.ty>1.5?4.3:k.ty<.5?.2:1.6}else{k.state='block';k.sgn=1;k.vx=0;k.vy=dy>0?3.8:0}Kit.noise(.15,.06,500)}
+function strike(){const b=ball;b.v=b.pending.v;b.w=b.pending.w;const s=Math.hypot(...b.v),wm=Math.hypot(...b.w);run.info={kmh:Math.round(s*3.6),rps:(wm/TAU).toFixed(1),dist:Math.round(K.d),t:0};
  if((s>27&&wm<14)||Kit.cheat.knuckle){b.knuckle=1;b.w=b.w.map(x=>x*.15);Kit.pop('Knuckleball')}
  b.live=true;b.t=0;phase='flight';run.shots++;Kit.noise(.08,.28,2500);Kit.sfx(110,.12,'sine',.14,60);
  if(Kit.cheat.laser){preview=[];flyTo(b.p,b.v,b.w,true,-2,preview)}
@@ -482,7 +520,7 @@ function strike(){const b=ball;b.v=b.pending.v;b.w=b.pending.w;const s=Math.hypo
  for(const w of wall)w.jump=.001}
 
 // ---- the keeper: reads the shot after his reaction time, keeps re-reading the curl as it travels, then commits to a dive
-function keeperThink(dt){const k=keeper,b=ball;if(k.away)return;k.t+=dt;
+function keeperThink(dt){const k=keeper,b=ball;if(k.away)return;k.t+=dt;if(k.user&&k.state==='set')return;
  if(k.state==='set'){if(k.t<k.react)return;k.state='track'}
  if(k.state==='track'){// his read of the spin improves with skill; noise shrinks as the ball gets closer
   k.et=(k.et||0)-dt;k.tl=(k.tl||1)-dt;
@@ -503,15 +541,22 @@ function keeperTouch(p){const k=keeper;if(k.away)return null;const c=Math.cos(k.
 
 function collide(b,dt){const p=b.p,v=b.v;
  for(const sx of[-1,1]){const dx=p[0]-sx*(GW+.06),dz=p[2],d=Math.hypot(dx,dz);if(d<BR+.06&&p[1]<GH+.06){const nx=dx/d,nz=dz/d,vn=v[0]*nx+v[2]*nz;if(vn<0){v[0]-=1.65*vn*nx;v[2]-=1.65*vn*nz;b.w=b.w.map(x=>x*.4);postHit()}}}
- {const dy=p[1]-(GH+.06),dz=p[2],d=Math.hypot(dy,dz);if(d<BR+.06&&Math.abs(p[0])<GW+.06){const ny=dy/d,nz=dz/d,vn=v[1]*ny+v[2]*nz;if(vn<0){v[1]-=1.65*vn*ny;v[2]-=1.65*vn*nz;b.w=b.w.map(x=>x*.4);postHit()}}}
+ {const dy=p[1]-(GH+.06),dz=p[2],d=Math.hypot(dy,dz);if(d<BR+.06&&Math.abs(p[0])<GW+.06){const ny=dy/d,nz=dz/d,vn=v[1]*ny+v[2]*nz;if(vn<0){v[1]-=1.65*vn*ny;v[2]-=1.65*vn*nz;b.w=b.w.map(x=>x*.4);postHit('bar')}}}
  for(const w of wall){const dx=p[0]-w.x,dz=p[2]-w.z,d=Math.hypot(dx,dz);
   if(!b.under&&w.lift>.22&&p[1]<w.lift-.02&&d<.5){b.under=true}
   const body=d<.33&&p[1]<w.lift+1.75&&p[1]>w.lift-.02,head=Math.hypot(dx,dz,p[1]-(w.lift+1.85))<.12+BR;
   if(body||head){const nx=dx/(d||1),nz=dz/(d||1),vn=v[0]*nx+v[2]*nz;if(vn<0){v[0]-=1.35*vn*nx+gauss()*1.5;v[2]-=1.35*vn*nz;v[1]=Math.abs(v[1])*.4+1.5;b.w=[0,0,0];b.knuckle=0;Kit.noise(.1,.15,700);if(!b.done){b.res='wall';outcome(head?'Off his head':'Blocked by the wall','miss')}}}}
+ if(lie&&!b.done&&p[1]<.34){const vx=lie.x2-lie.x1,vz=lie.z2-lie.z1,l2=vx*vx+vz*vz,u=clamp(((p[0]-lie.x1)*vx+(p[2]-lie.z1)*vz)/l2,0,1),dx=p[0]-lie.x1-vx*u,dz=p[2]-lie.z1-vz*u;if(Math.hypot(dx,dz)<.3){v[2]=Math.abs(v[2])*.3;v[0]*=.5;v[1]=1.5;b.res='wall';b.under=false;outcome('Blocked by the man on the floor','miss')}}
  if(b.inNet){if(p[2]<-1.9){p[2]=-1.9;v[2]=Math.abs(v[2])*.1}if(p[2]<-.2){const k=Math.exp(-5*dt);v[0]*=k;v[2]*=k}if(p[1]>GH-.12&&p[2]<0)v[1]=-Math.abs(v[1])*.3;if(Math.abs(p[0])>GW-.12){p[0]=Math.sign(p[0])*(GW-.12);v[0]*=-.2}}}
-function postHit(){if(!ball.post){ball.post=true;Kit.sfx(1400,.45,'triangle',.09,1250);Kit.sfx(2100,.32,'sine',.05);shake=.35;Kit.pop('Off the woodwork!')}}
+function postHit(kind){if(kind==='bar'&&run&&run.mode==='crossbar'&&!ball.done){ball.post=true;run.bars++;Kit.sfx(1400,.45,'triangle',.09,1250);Kit.sfx(2100,.32,'sine',.05);shake=.35;outcome('CROSSBAR!','bar');return}if(!ball.post){ball.post=true;Kit.sfx(1400,.45,'triangle',.09,1250);Kit.sfx(2100,.32,'sine',.05);shake=.35;Kit.pop('Off the woodwork!')}}
+const LINES={goal:['What a strike!','Into the net!','He’s buried it!','Unstoppable!'],bins:['Right in the top corner!','Top bins! The keeper had no chance!','Postage stamp!'],under:['Under the wall! Cheeky!'],postin:['In off the woodwork!'],knuckle:['A knuckleball! It moved all over the place!'],long:['From that distance! Incredible!'],
+ save:['What a save!','Brilliant from the keeper!','Kept out at full stretch!'],mysave:['What a save! You read that perfectly!','Massive save!'],cpugoal:['The CPU slots it home.','Sent the wrong way!'],wall:['Straight into the wall.','The wall does its job.'],wide:['Wide of the post.','Dragged it wide.'],over:['Over the bar.','Into the stands!'],near:['Inches away!','So close!'],bar:['CROSSBAR!','Ping! Right off the bar!']};
+const say=k=>{const a=LINES[k];return a[Math.floor(Math.random()*a.length)]};
 function outcome(text,kind){const b=ball;if(b.done)return;b.done=true;b.doneT=0;msg={text,kind:kind||'miss',t:0};
- if(kind==='goal'){const bins=Math.abs(b.p[0])>GW-.75&&b.p[1]>GH-.65;let pts=100+Math.round(K.d*5)+(bins?250:0)+Math.round(Math.abs(b.w[1])*1.3)+(b.post?80:0)+(b.under?120:0)+(b.knuckle?100:0);
+ if(K.cpu){if(kind==='goal'){msg.text='CPU SCORES';msg.sub=say('cpugoal');Kit.noise(1.4,.2,700)}else{if(kind==='save'){run.saves++;run.score+=150;run.coins+=8;msg.sub=say('mysave');flash=.6;run.cele=1;Kit.noise(2,.3,800)}else msg.sub=say(b.p[1]>GH?'over':'wide')}if(run.pens)run.pens[1].push(kind==='goal'?1:0);return}
+ if(kind==='bar'){run.score+=100;run.coins+=6;msg.sub=say('bar');flash=.7;run.cele=.7;Kit.noise(1.6,.25,800);return}
+ if(kind==='save')msg.sub=say('save');else if(kind==='miss'){const near=(Math.abs(Math.abs(b.p[0])-GW)<.7&&b.p[1]<GH+.5)||(Math.abs(b.p[1]-GH)<.6&&Math.abs(b.p[0])<GW+.5);msg.sub=b.res==='wall'?say('wall'):near?say('near'):b.p[1]>GH?say('over'):say('wide');if(near)Kit.noise(1.8,.22,600)}
+ if(kind==='goal'){const bins=Math.abs(b.p[0])>GW-.75&&b.p[1]>GH-.65;msg.sub=bins?say('bins'):b.under?say('under'):b.post?say('postin'):b.knuckle?say('knuckle'):K.d>28?say('long'):say('goal');run.cele=1;let pts=100+Math.round(K.d*5)+(bins?250:0)+Math.round(Math.abs(b.w[1])*1.3)+(b.post?80:0)+(b.under?120:0)+(b.knuckle?100:0);
   if(K.pen)pts=bins?150:100;run.goals++;run.streak++;if(bins){run.bins++;msg.text='TOP BINS!';Kit.sfx(880,.3,'triangle',.1,1320)}else if(b.under)msg.text='UNDER THE WALL!';
   run.score+=pts;run.coins+=bins?12:5;Kit.noise(2.4,.32,800);Kit.pop(`${bins?'Top bins':b.under?'Under the wall':'Goal'}<small>+${fmt(pts)}</small>`);flash=1;
   if(run.mode==='career'&&bins)run.balls=Math.min(9,run.balls+1)}
@@ -520,11 +565,13 @@ function outcome(text,kind){const b=ball;if(b.done)return;b.done=true;b.doneT=0;
 function next(){const m=run.mode;
  if(m==='career'){if(ball.res==='goal')run.lvl++;if(run.balls<=0)return end('Out of balls');setupKick(levelSpec(run.lvl,rng))}
  else if(m==='daily'){run.kick++;if(run.kick>=5)return end('Daily five done');setupKick(levelSpec(2+run.kick*2,rng))}
+ else if(m==='crossbar'){run.kick++;if(run.kick>=10)return end('Crossbar Challenge');setupKick({d:17+rng()*4,ang:(rng()-.5)*.35,wall:0,skill:0,bar:true})}
  else{const P=run.pens,sum=x=>x.reduce((s,v)=>s+v,0),a=sum(P[0]),b=sum(P[1]),na=P[0].length,nb=P[1].length;let done=false;
   if(na<=5&&nb<=5){if(a>b+(5-nb)||b>a+(5-na)||(na===5&&nb===5&&a!==b))done=true}else if(na===nb&&a!==b)done=true;
-  if(done)return end(a>b?'Player 1 wins':'Player 2 wins');run.turn=na>nb?1:0;setupKick({d:11,ang:0,wall:0,skill:.62,pen:true})}}
+  if(done)return end(m==='pens'?(a>b?'You win the shootout':'The CPU wins the shootout'):(a>b?'Player 1 wins':'Player 2 wins'));run.turn=na>nb?1:0;setupKick({d:11,ang:0,wall:0,skill:.62,pen:true,cpu:m==='pens'&&run.turn===1})}}
 function end(title){const m=run.mode,P=run.pens;
- if(m==='shootout'){const a=P[0].reduce((s,x)=>s+x,0),b=P[1].reduce((s,x)=>s+x,0);Kit.gameOver({title,noBest:true,score:0,scoreText:`${a} – ${b}`,coins:run.coins,lines:[['Player 1',P[0].map(x=>x?'●':'○').join(' ')],['Player 2',P[1].map(x=>x?'●':'○').join(' ')]]});return}
+ if(m==='shootout'||m==='pens'){const a=P[0].reduce((s,x)=>s+x,0),b=P[1].reduce((s,x)=>s+x,0);if(m==='pens'&&a>b)run.coins+=30;Kit.gameOver({title,noBest:m==='shootout',score:m==='pens'?a*100+run.saves*150:0,scoreText:`${a} – ${b}`,coins:run.coins,lines:[[m==='pens'?'You':'Player 1',P[0].map(x=>x?'●':'○').join(' ')],[m==='pens'?'CPU':'Player 2',P[1].map(x=>x?'●':'○').join(' ')],...(m==='pens'?[['Saves',String(run.saves)]]:[])]});return}
+ if(m==='crossbar'){Kit.gameOver({title,score:run.bars,scoreText:`${run.bars} / 10`,coins:run.coins+run.bars*6,lines:[['Crossbar hits',`${run.bars} of 10`]]});return}
  Kit.gameOver({title,score:run.score,coins:run.coins,lines:[['Goals',`${run.goals} from ${run.shots}`],['Top bins',fmt(run.bins)],...(m==='career'?[['Level reached',String(run.lvl)]]:[])]})}
 
 function update(dt){const b=ball;flash=Math.max(0,flash-dt);shake=Math.max(0,shake-dt*1.5);
@@ -534,15 +581,18 @@ function update(dt){const b=ball;flash=Math.max(0,flash-dt);shake=Math.max(0,sha
  if(phase==='aim'){const k=Kit.K;if(k.left||k.right||k.up||k.down)aimK.on=true;aimK.x=clamp(aimK.x+((k.right?1:0)-(k.left?1:0))*2.2*dt,-7,7);aimK.y=clamp(aimK.y+((k.up?1:0)-(k.down?1:0))*1.6*dt,.15,3.4);
   if(k.cl)aimK.curve=clamp(aimK.curve-dt*1.2,-1,1);if(k.cr)aimK.curve=clamp(aimK.curve+dt*1.2,-1,1);
   if(k.shoot){aimK.on=true;aimK.charge+=dt}else if(aimK.charge>0){const pw=(1-Math.cos(aimK.charge*2.6))/2;aimK.charge=0;shoot([aimK.x,aimK.y,0],16+pw*18,aimK.curve,0)}}
- if(phase==='runup'){kicker.t+=dt;if(kicker.t>.42)strike()}
- if(phase==='flight'){const n=8,h=dt/n;for(let i=0;i<n;i++){stepBall(b,h);collide(b,h);keeperThink(h);
+ if(phase==='runup'){kicker.t+=dt;if(kicker.t>RUN)strike()}
+ if(phase==='cpurun'||(phase==='flight'&&K.cpu)){const P=Kit.P;if(P.left||P.right||P.up||P.down||P.shoot)diveUser((P.right?1:0)-(P.left?1:0),(P.up||P.shoot?1:0)-(P.down?1:0))}
+ if(phase==='cpurun'){kicker.t+=dt;if(kicker.t>RUN)cpuStrike()}
+ if(run.info)run.info.t+=dt;run.cele=Math.max(0,(run.cele||0)-dt*.35);
+ if(phase==='flight'){kicker.t+=dt;if(K.cpu)keeperThink(0);const n=8,h=dt/n;for(let i=0;i<n;i++){stepBall(b,h);collide(b,h);keeperThink(h);
    const kp=b.p[2]<=keeper.z+.25&&b.p[2]>=keeper.z-.35&&!b.done?keeperTouch(b.p):null;
    if(kp&&!b.saved){b.saved=true;const s=Math.hypot(...b.v),fingertip=kp.hand&&kp.d>kp.r*.55,k=keeper;
     if(s>29&&fingertip&&Math.random()<.4){b.v=b.v.map(x=>x*.7);b.v[0]+=k.sgn*1.5;Kit.pop('Through his hands!')}
     else{b.res='saved';const over=b.p[1]>GH-.6&&fingertip,wide=fingertip&&!over;outcome(s<17&&!fingertip?'Caught':over?'Tipped over!':wide?'Tipped round the post!':'Saved!','save');
      if(s<17&&!fingertip){b.v=[0,0,0];b.caught=true}else{b.v=[(wide?k.sgn*3.5:k.sgn*1.5)+gauss(),over?4.5:2+Math.random()*2,Math.abs(b.v[2])*.22]}b.w=[0,0,0];b.knuckle=0;Kit.sfx(160,.16,'square',.07)}}
    if(b.caught){b.p=[keeper.x+Math.sin(keeper.roll)*-.6,keeper.y+1.6,keeper.z]}
-   if(!b.crossed&&b.p[2]<=0&&b.res!=='saved'){b.crossed=true;if(Math.abs(b.p[0])<GW-BR*.5&&b.p[1]<GH-BR*.5&&!b.done){b.res='goal';b.inNet=true;net.x=b.p[0];net.y=b.p[1];net.amp=clamp(Math.hypot(...b.v)*.035,.25,.9);outcome('GOAL!','goal')}}}
+   if(!b.crossed&&b.p[2]<=0&&b.res!=='saved'){b.crossed=true;if(Math.abs(b.p[0])<GW-BR*.5&&b.p[1]<GH-BR*.5&&!b.done){b.inNet=true;net.x=b.p[0];net.y=b.p[1];net.amp=clamp(Math.hypot(...b.v)*.035,.25,.9);if(run.mode==='crossbar'){b.res='net';outcome('In the net','miss');msg.sub='Needs to hit the bar!'}else{b.res='goal';outcome('GOAL!','goal')}}}}
   b.t+=dt;// spin the ball model about its real spin axis
   const wm=Math.hypot(...b.w),rollAx=[b.v[2],0,-b.v[0]],rs=Math.hypot(...b.v)*dt/BR*(b.p[1]<=BR+.01?1:.15);
   if(wm>.1){const a=wm*dt,ax=b.w.map(x=>x/wm);b.rq=M4.mul(axisRot(ax,a),b.rq)}if(rs>.001){const l=Math.hypot(...rollAx)||1;b.rq=M4.mul(axisRot(rollAx.map(x=>x/l),rs),b.rq)}
@@ -551,10 +601,10 @@ function update(dt){const b=ball;flash=Math.max(0,flash-dt);shake=Math.max(0,sha
   if(!slowUntil&&!b.done&&b.p[2]<5&&b.p[2]>1.2&&Math.abs(b.p[0])>GW-1&&Math.abs(b.p[0])<GW&&b.p[1]>GH-.9&&b.p[1]<GH){slowUntil=performance.now()+650;Kit.timeScale=.33*Kit.baseTS()}
   if(Kit.cheat.magnet&&!b.done&&b.p[2]<8&&b.p[2]>0){const tx=Math.sign(b.p[0]||1)*(GW-.35),ty=GH-.35;b.v[0]+=(tx-b.p[0])*6*dt;b.v[1]+=(ty-b.p[1])*6*dt}
   if(!b.done&&(b.p[2]<-3.5||(b.p[2]<0&&b.crossed&&b.res!=='goal')||b.t>6||(Math.hypot(...b.v)<.6&&b.t>1)))outcome(b.p[1]>GH&&Math.abs(b.p[0])<GW+3?'Over the bar':Math.abs(b.p[0])>GW?'Wide':'No goal','miss');
-  if(b.done){b.doneT+=dt;if(b.doneT>1.7){if(b.res==='goal'&&rec.length>20&&!Kit.cheat.noreplay){phase='replay';replay={t:0}}else next()}}}
+  if(b.done){b.doneT+=dt;if(b.doneT>1.7){if(b.res==='goal'&&!K.cpu&&rec.length>20&&!Kit.cheat.noreplay){phase='replay';replay={t:0}}else next()}}}
  if(msg)msg.t+=dt;Kit.amb.lvl=.1+(flash>0?.22:0);Kit.amb.f=520;Kit.amb.q=.35;hud()}
-function hud(){const sub=run.mode==='career'?`Level ${run.lvl} · balls ${'●'.repeat(Math.max(0,run.balls))}${Kit.cheat.infinite?' ∞':''}`:run.mode==='daily'?`Kick ${Math.min(5,run.kick+1)} of 5`:`P1 ${run.pens[0].reduce((s,x)=>s+x,0)} – ${run.pens[1].reduce((s,x)=>s+x,0)} P2 · ${run.turn?'Player 2':'Player 1'} shoots`;
- Kit.hud(run.mode==='shootout'?'Shootout':fmt(run.score),sub,phase==='aim'&&run.shots===0?'Swipe from the ball: the ball follows your swipe':phase==='replay'?'':'',fmt(run.coins))}
+function hud(){const sub=run.mode==='crossbar'?`Ball ${Math.min(10,run.kick+1)} of 10 · ${run.bars} hits`:run.mode==='pens'?`You ${run.pens[0].reduce((s,x)=>s+x,0)} – ${run.pens[1].reduce((s,x)=>s+x,0)} CPU · ${K.cpu?'you’re in goal':'your penalty'}`:run.mode==='career'?`Level ${run.lvl} · balls ${'●'.repeat(Math.max(0,run.balls))}${Kit.cheat.infinite?' ∞':''}`:run.mode==='daily'?`Kick ${Math.min(5,run.kick+1)} of 5`:`P1 ${run.pens[0].reduce((s,x)=>s+x,0)} – ${run.pens[1].reduce((s,x)=>s+x,0)} P2 · ${run.turn?'Player 2':'Player 1'} shoots`;
+ Kit.hud(run.mode==='shootout'?'Shootout':fmt(run.score),sub,phase==='cpurun'&&keeper.state==='set'?'Dive: ← → ↑ ↓ or swipe':phase==='aim'&&run.shots===0?'Swipe from the ball: the ball follows your swipe':phase==='replay'?'':'',fmt(run.coins))}
 function axisRot(a,ang){const c=Math.cos(ang),s=Math.sin(ang),t=1-c,[x,y,z]=a;return new Float32Array([t*x*x+c,t*x*y+s*z,t*x*z-s*y,0,t*x*y-s*z,t*y*y+c,t*y*z+s*x,0,t*x*z+s*y,t*y*z-s*x,t*z*z+c,0,0,0,0,1])}
 
 // screen point to a point on the goal plane
@@ -565,17 +615,17 @@ let VP=null;function proj(p){const W=Kit.W,H=Kit.H;if(!VP)return null;const c=M4
 
 function render(dt){if(!R)return;const W=Kit.canvas.width,H=Kit.canvas.height;let bp=ball?ball.p:[0,BR,20],kk=keeper?[keeper.x,keeper.y,keeper.roll]:[0,0,0],wl=wall.length?wall[0].lift:0,brq=ball?ball.rq:M4.id();
  if(Kit.state==='menu'){const t=performance.now()/4000;cam.p=[Math.sin(t)*16,4,14+Math.cos(t)*6];cam.t=[0,1,0]}
- else if(phase==='replay'&&replay){const i=Math.min(rec.length-1,replay.t|0),f=rec[i];bp=f.p;brq=f.rq;kk=f.k;wl=f.w;const tp=[bp[0]*.25,1.7,-7.5];cam.p=tp;cam.t=[bp[0]*.8,Math.max(.6,bp[1]),bp[2]]}
- else if(phase==='flight'&&ball.t>.12){const b=ball,tz=Math.max(5.5,b.p[2]+5.5);cam.p[2]=lerp(cam.p[2],Math.min(cam.p[2],tz),Math.min(1,dt*1.6));cam.p[0]=lerp(cam.p[0],b.p[0]*.6,Math.min(1,dt*1.2));cam.t=[lerp(cam.t[0],b.p[0]*.5,Math.min(1,dt*2)),1.15,0]}
+ else if(phase==='replay'&&replay){const i=Math.min(rec.length-1,replay.t|0),f=rec[i];bp=f.p;brq=f.rq;kk=f.k;wl=f.w;if(replay.t<rec.length*.55){cam.p=[bp[0]*.25,1.7,-7.5];cam.t=[bp[0]*.8,Math.max(.6,bp[1]),bp[2]]}else{cam.p=[(bp[0]>=0?1:-1)*13,2.4,Math.max(-1,bp[2]+3)];cam.t=[bp[0],Math.max(.6,bp[1]),bp[2]]}}
+ else if(phase==='flight'&&ball.t>.12&&!K.cpu){const b=ball,tz=Math.max(5.5,b.p[2]+5.5);cam.p[2]=lerp(cam.p[2],Math.min(cam.p[2],tz),Math.min(1,dt*1.6));cam.p[0]=lerp(cam.p[0],b.p[0]*.6,Math.min(1,dt*1.2));cam.t=[lerp(cam.t[0],b.p[0]*.5,Math.min(1,dt*2)),1.15,0]}
  const sh=shake*.12,e=cam.p.map(v=>v+(Math.random()-.5)*sh),V=M4.mul(M4.persp(fov(),W/H,.1,300),M4.look(e,cam.t)),sun=nrm([-.4,.6,-.5]);VP=V;
- R.frame({w:W,h:H,V,eye:e,sun,fog:[.55,.6,.72],fogr:[70,220],amb:.6,lc:[1,.96,.9],sky:{top:[.12,.2,.42],bot:[.85,.68,.55],sunc:[1,.75,.45],sunp:R.sunScreen(V,e,sun)}});
- R.draw(meshes.stadium);R.draw(meshes.goal,null,.25);
+ const night=!!Kit.save.night;R.frame({w:W,h:H,V,eye:e,sun,fog:night?[.06,.08,.13]:[.55,.6,.72],fogr:[70,230],amb:night?.62:.6,lc:night?[.95,.97,1.05]:[1,.96,.9],sky:night?{top:[.01,.02,.06],bot:[.07,.09,.17],sunc:[.2,.22,.3],sunp:[9,9],stars:.6}:{top:[.12,.2,.42],bot:[.85,.68,.55],sunc:[1,.75,.45],sunp:R.sunScreen(V,e,sun)}});
+ R.draw(meshes.stadium);R.draw(meshes.goal,null,.25);const tt=performance.now()/1000;R.draw(meshes.crowd,M4.T(0,run&&run.cele>0?Math.abs(Math.sin(tt*11))*.22*run.cele:0,0));R.draw(meshes.flood,null,night?1:.6);
  // corner flags lean with the wind
  const wa=Math.atan2(wind[2],wind[0]),wm=Math.hypot(wind[0],wind[2]);for(const[x,z]of[[-34,0],[34,0]])R.draw(meshes.flag,M4.chain(M4.T(x,0,z),M4.RY(-wa),M4.S(1,1,1+wm*.0)),.2);
  if(meshes.wall)R.draw(meshes.wall,M4.T(0,wl,0));
- if(ball){R.draw(meshes.keeper,M4.chain(M4.T(kk[0],kk[1],keeper.z),M4.RZ(kk[2])));
-  if(phase!=='replay'){const kq=kicker,to=nrm([-ball.p[0],0,-ball.p[2]]),ru=phase==='runup'?Math.min(1,kq.t/.42):phase==='flight'?1:0,kp=[lerp(kq.x,ball.p[0]-to[0]*.45+to[2]*.35,ru),0,lerp(kq.z,ball.p[2]-to[2]*.45-to[0]*.35,ru)];
-   if(!(phase==='flight'&&ball.t>.7))R.draw(kickerMesh(),M4.chain(M4.T(...kp),M4.RY(kq.yaw)))}
+ if(ball){const kp_=phase==='replay'?{state:'dive',ty:1}:keeper,kg=new GB(),kkit=K&&K.cpu?{...Kit.skinObj(),gloves:1}:{shirt:[.95,.85,.1],shorts:[.1,.1,.12],socks:[.95,.85,.1],gloves:1};body(kg,kkit,keeperPose(kp_,tt));R.update(keDyn,kg.f32());R.draw(keDyn,M4.chain(M4.T(kk[0],kk[1],keeper.z),M4.RZ(kk[2])));
+  if(phase!=='replay'){const kq=kicker,to=nrm([-ball.p[0],0,-ball.p[2]]),ru=phase==='runup'||phase==='cpurun'?Math.min(1,kq.t/(RUN-.04)):phase==='flight'?1:0,kp=[lerp(kq.x,ball.p[0]-to[0]*.45+to[2]*.35,ru),0,lerp(kq.z,ball.p[2]-to[2]*.45-to[0]*.35,ru)];
+   if(!(phase==='flight'&&ball.t>1.1&&!K.cpu)){const g=new GB();body(g,K.cpu?OPP:Kit.skinObj(),xfJ(kickPose(phase==='aim'?0:kq.t),kp[0],kp[2],kq.yaw));R.update(kDyn,g.f32());R.draw(kDyn)}}
   const ss=BR/.11;R.draw(meshes.shadow,M4.chain(M4.T(bp[0],.015,bp[2]),M4.S(ss*(1+bp[1]*.15),1,ss*(1+bp[1]*.15))),0,clamp(.55-bp[1]*.06,.12,.55));
   R.draw(meshes.ball,M4.chain(M4.T(...bp),brq,M4.S(ss)))}
  const c=o2,cw=Kit.W,ch=Kit.H,dp=Kit.dpr;if(ov.width!==Math.round(cw*dp)){ov.width=Math.round(cw*dp);ov.height=Math.round(ch*dp)}c.setTransform(dp,0,0,dp,0,0);c.clearRect(0,0,cw,ch);
@@ -592,12 +642,18 @@ function render(dt){if(!R)return;const W=Kit.canvas.width,H=Kit.canvas.height;le
  if(phase==='replay'){c.fillStyle='rgba(0,0,0,.35)';c.fillRect(0,0,cw,ch*.08);c.fillRect(0,ch*.92,cw,ch*.08);c.fillStyle='#ff3b3b';c.beginPath();c.arc(28,ch*.04+2,7,0,TAU);c.fill();c.fillStyle='#fff';c.font='800 18px Impact,"Arial Black",sans-serif';c.textAlign='left';c.fillText('REPLAY',42,ch*.04+8);c.font='600 12px "Trebuchet MS",sans-serif';c.textAlign='right';c.fillText('tap to skip',cw-14,ch*.04+6)}
  if(msg&&msg.t<1.9&&phase!=='replay'){const a=Math.min(1,msg.t*4)*Math.min(1,(1.9-msg.t)*2),big=msg.kind==='goal';c.globalAlpha=a;c.textAlign='center';let fz=big?96:54;c.font=`800 ${fz}px Impact,"Arial Black",sans-serif`;fz=Math.min(fz,fz*cw*.9/Math.max(1,c.measureText(msg.text).width));c.font=`800 ${fz}px Impact,"Arial Black",sans-serif`;
   c.lineWidth=6;c.strokeStyle='rgba(0,0,0,.5)';c.strokeText(msg.text,cw/2,ch*.32);c.fillStyle=big?'#ffd23f':'#fff';c.fillText(msg.text,cw/2,ch*.32);c.globalAlpha=1}
+ if(msg&&msg.sub&&msg.t<3&&phase!=='replay'){c.globalAlpha=Math.min(1,msg.t*3)*Math.min(1,(3-msg.t)*2);c.font='italic 700 18px "Trebuchet MS",sans-serif';c.textAlign='center';c.fillStyle='rgba(0,0,0,.45)';const tw=c.measureText(msg.sub).width+28;c.fillRect(cw/2-tw/2,ch*.32+22,tw,30);c.fillStyle='#fff';c.fillText(msg.sub,cw/2,ch*.32+43);c.globalAlpha=1}
+ // broadcast lower-third: shot speed, spin and distance
+ if(run&&run.info&&run.info.t<4.5&&phase!=='replay'){const I=run.info,a=Math.min(1,I.t*4)*Math.min(1,(4.5-I.t)*2),x=14,y=ch-(Kit.touch?170:86);c.globalAlpha=a;c.fillStyle='rgba(8,14,28,.82)';c.fillRect(x,y,262,58);c.fillStyle='#e8463a';c.fillRect(x,y,4,58);
+  c.fillStyle='rgba(255,255,255,.6)';c.font='700 10px "Trebuchet MS",sans-serif';c.textAlign='left';c.fillText('SHOT SPEED',x+14,y+18);c.fillText('SPIN',x+128,y+18);c.fillText('DISTANCE',x+192,y+18);
+  c.fillStyle='#fff';c.font='800 22px Impact,"Arial Black",sans-serif';c.fillText(I.kmh+' km/h',x+14,y+44);c.fillText(I.rps+'/s',x+128,y+44);c.fillText(I.dist+' m',x+192,y+44);c.globalAlpha=1}
  if(flash>0){c.fillStyle=`rgba(255,255,255,${flash*.18})`;c.fillRect(0,0,cw,ch)}}
 let kMesh=null,kFor='';function kickerMesh(){const sk=Kit.skinObj();if(kFor===sk.id)return kMesh;if(kMesh)R.free(kMesh);const g=new GB();playerGB(g,sk,0,0,0);kMesh=R.mesh(g.f32());kFor=sk.id;return kMesh}
 
 document.body.insertAdjacentHTML('beforeend','<canvas id="ov"></canvas><div id="nogl"><p>This game needs WebGL, which this browser has switched off.</p></div>');
 Kit.setup({id:'top-bins.v1',title:'Top Bins',tagline:'Curl it over the wall and into the top corner.',code:'bins',skins:SKINS,drawSkin,maxDpr:1.5,
- modes:[{id:'career',label:'Career',sub:'longer kicks, bigger walls, better keepers, wind'},{id:'daily',label:'Daily Five',sub:'same five free kicks for everyone today'},{id:'shootout',label:'2 Player Shootout',sub:'five penalties each, then sudden death'}],
+ modes:[{id:'career',label:'Career',sub:'longer kicks, bigger walls, better keepers, wind'},{id:'pens',label:'Penalties vs CPU',sub:'take five, then save five'},{id:'crossbar',label:'Crossbar Challenge',sub:'ten balls: hit the bar'},{id:'daily',label:'Daily Five',sub:'same five free kicks for everyone today'},{id:'shootout',label:'2 Player Shootout',sub:'five penalties each, then sudden death'}],
+ menuExtra:[{label:()=>'Kick-off: '+(Kit.save.night?'Night, under the lights':'Day'),fn:()=>{Kit.save.night=!Kit.save.night;Kit.persist()}}],
  keys:{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',KeyQ:'cl',KeyE:'cr',Space:'shoot',Enter:'skip'},
  cheats:[{id:'nokeeper',label:'Keeper goes for a pie'},{id:'butter',label:'Butterfingers keeper'},{id:'nowall',label:'No wall'},{id:'nowind',label:'No wind'},{id:'laser',label:'Laser guide (shows the flight)'},{id:'sniper',label:'Sniper boots (no aim error)'},
   {id:'banana',label:'Banana boots (huge curl)'},{id:'rocket',label:'Rocket boots (+35% power)'},{id:'knuckle',label:'Every shot a knuckleball'},{id:'magnet',label:'Top-corner magnet'},{id:'slowmo',label:'Slow-mo every shot'},{id:'infinite',label:'Infinite balls'},{id:'noreplay',label:'Skip replays'}],
@@ -607,16 +663,18 @@ Kit.setup({id:'top-bins.v1',title:'Top Bins',tagline:'Curl it over the wall and 
 <p><b>Bend your swipe</b> and the ball bends the same way, with real spin. Hook the end downward for dip. Swipe faster for a harder shot, but hard shots are less accurate. A very hard, almost spinless strike becomes a <b>knuckleball</b> that wobbles.</p>
 <p>The ball flies with real football aerodynamics: drag that drops as it gets faster, spin that fades, and wind on the harder levels (watch the gauge and the corner flags).</p>
 <p>The keeper sets himself on the angle and reads the curl as the ball travels. Better keepers read it sooner. He can catch it, parry it wide or tip it over. The wall jumps, so a low shot can sneak <b>under the wall</b>.</p>
+<p><b>Penalties vs CPU</b>: you take a penalty, then you're in goal. Dive with the arrow keys (or swipe the way you want to go): left or right, plus up for high or down for low. Go too early and the taker will put it the other way.</p>
+<p><b>Crossbar Challenge</b>: ten balls from the edge of the box. Only the bar counts.</p>
 <p><b>Keyboard</b>: arrows move the target, <kbd>Q</kbd> and <kbd>E</kbd> curl, hold <kbd>Space</kbd> and let go at the power you want. <kbd>Enter</kbd> skips a replay.</p>`,
  saveDefaults:{rec:{goals:0,bins:0,lvl:0}},
  records:()=>{const r=Kit.save.rec;return[['Goals, all time',fmt(r.goals)],['Top bins, all time',fmt(r.bins)],['Highest career level',String(r.lvl||'–')]]},
  onRecord:()=>{const r=Kit.save.rec;r.goals+=run.goals;r.bins+=run.bins;if(run.mode==='career')r.lvl=Math.max(r.lvl,run.lvl)},
  onStart:m=>newRun(m),onMenu:()=>{if(R){newRun('career');phase='idle'}}});
 ov=$('#ov');o2=ov.getContext('2d');
-const cv=Kit.canvas;
-cv.addEventListener('pointerdown',e=>{if(Kit.state!=='play')return;if(phase==='replay'){Kit.P.skip=true;return}if(phase!=='aim')return;cv.setPointerCapture(e.pointerId);swipe={pts:[{x:e.clientX,y:e.clientY,t:performance.now()}]}});
+let kswipe=null;const cv=Kit.canvas;
+cv.addEventListener('pointerdown',e=>{if(Kit.state!=='play')return;if(phase==='replay'){Kit.P.skip=true;return}if(K&&K.cpu&&(phase==='cpurun'||phase==='flight')){kswipe={x:e.clientX,y:e.clientY};return}if(phase!=='aim')return;cv.setPointerCapture(e.pointerId);swipe={pts:[{x:e.clientX,y:e.clientY,t:performance.now()}]}});
 cv.addEventListener('pointermove',e=>{if(swipe)swipe.pts.push({x:e.clientX,y:e.clientY,t:performance.now()})});
-cv.addEventListener('pointerup',e=>{const s=swipe;if(!s)return;s.pts.push({x:e.clientX,y:e.clientY,t:performance.now()});setTimeout(()=>{if(swipe===s)swipe=null},300);
+cv.addEventListener('pointerup',e=>{if(kswipe){const dx=e.clientX-kswipe.x,dy=e.clientY-kswipe.y,m=Math.max(30,Kit.H*.04);kswipe=null;diveUser(dx>m?1:dx<-m?-1:0,dy<-m?1:dy>m?-1:0);return}const s=swipe;if(!s)return;s.pts.push({x:e.clientX,y:e.clientY,t:performance.now()});setTimeout(()=>{if(swipe===s)swipe=null},300);
  const P=s.pts,a=P[0],z=P[P.length-1],len=Math.hypot(z.x-a.x,z.y-a.y),T=Math.max(.05,(z.t-a.t)/1000),H=Kit.H;if(len<H*.08||z.y>a.y-H*.04){swipe=null;return}
  const end=rayGoal(z.x,z.y);end[0]=clamp(end[0],-10,10);end[1]=clamp(end[1],.12,5);
  // bend: how far the middle of the swipe bowed off the straight line; a swipe that hooks right curls the ball right
@@ -624,16 +682,8 @@ cv.addEventListener('pointerup',e=>{const s=swipe;if(!s)return;s.pts.push({x:e.c
  const tail=P[Math.max(0,P.length-5)],dip=clamp((z.y-tail.y)/(H*.035),0,1);
  shoot(end,clamp(13+len/T/H*6.5,14,34),bend,dip)});
 try{R=glInit(Kit.canvas)}catch(e){console.error(e);R=null}
-if(!R){$('#nogl').style.display='grid'}else{buildStadium();meshes.keeper=R.mesh(keeperGB({shirt:[.95,.85,.1],shorts:[.1,.1,.12],socks:[.95,.85,.1]}).f32());newRun('career');phase='idle';Kit.loop(update,render)}
+if(!R){$('#nogl').style.display='grid'}else{buildStadium();kDyn=R.mesh(new Float32Array(9),true);keDyn=R.mesh(new Float32Array(9),true);meshes.keeper=R.mesh(keeperGB({shirt:[.95,.85,.1],shorts:[.1,.1,.12],socks:[.95,.85,.1]}).f32());newRun('career');phase='idle';Kit.loop(update,render)}
 
 </script>
-<!-- Back to the Arcade (same on every game) -->
-<a id="arcade-back" href="./" title="Back to the Arcade" aria-label="Back to the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a>
-<style>#arcade-back{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 72px);z-index:2147483000;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 3px;border-radius:9px;background:rgba(14,16,32,.72);border:1px solid rgba(255,255,255,.18);color:#fff;font:700 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;text-decoration:none;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(4px);opacity:.85;transition:opacity .15s,transform .12s;touch-action:manipulation;user-select:none;-webkit-user-select:none}#arcade-back:hover,#arcade-back:focus-visible{opacity:1;transform:translateY(-1px)}#arcade-back:focus-visible{outline:2px solid #FFC857;outline-offset:2px}#arcade-back svg{width:26px;height:26px;display:block;flex:none}@media (max-width:420px){#arcade-back span{display:none}#arcade-back{padding:0 3px}}</style>
-<script>(function(){var b=document.getElementById("arcade-back");if(!b)return;
-/* Keep the game's own keyboard/touch handlers from seeing (or cancelling) taps on this button. */
-["pointerdown","mousedown","touchstart","click"].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation()},{passive:true})});
-b.addEventListener("touchend",function(e){e.preventDefault();e.stopPropagation();location.href=b.href});
-b.addEventListener("keydown",function(e){e.stopPropagation()});})();</script>
 </body>
 </html>
