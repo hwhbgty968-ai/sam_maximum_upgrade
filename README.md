@@ -6,7 +6,8 @@ Ezer is a self-hosted AI platform with its own backend, database, accounts and A
 
 > **Naming (v4.4):** the platform is **Ezer** (website, logo, page titles, accounts, credits). The assistant inside it is **Sam** (chat replies, personality, the "Sam Council"). Internal names stay as they were, so nothing breaks: the repo, the `sam.sid` cookie, the `sam-backup-v1` backup format, database tables and API routes.
 
-## What works now (v5.5)
+## What works now (v5.6)
+- **Own domain (v5.6):** Ezer runs at https://ezer.uk. With `CANONICAL_HOST=ezer.uk`, page loads on the old onrender.com address and on `www` redirect there (API calls aren't redirected). `PUBLIC_URL=https://ezer.uk` makes invite links use it. Also added: `robots.txt`, `sitemap.xml`, page titles, search descriptions and structured data, and plain-English `/privacy` and `/terms` pages linked from the login screen.
 - **Sam's switches (v5.5, Creator only):**
   - **Keep producing upgrades:** Sam keeps writing upgrades until you switch it off.
   - **Full auto:** Sam applies his own upgrades with no approval step. Each one goes live only after the automatic tests pass and the database has been backed up. Changes to logins, roles and security still wait for you.
