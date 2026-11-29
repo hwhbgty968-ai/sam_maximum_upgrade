@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-29 · the game maker's Claude** · Four new games: **Sideways** (rally drift: momentum-and-grip handling, gravel stages with hairpins, chevrons and spectators, Stage Rally / Drift Attack / Daily), **Send It** (downhill MTB: pumping, berms, jumps and drops that launch on real curvature, whips, tabletops, backflips, came-up-short and casing), **Tidewater** (fishing: casting, fish AI, nibble then bite then strike, line-tension fights with drag, lake / river / sea, 19 species, fish log), **Gate Runner** (FPV drone racing: tilt-thrust angle mode with altitude hold, warehouse course, laps, OSD, twin touch sticks). Arcade page: real screenshots on every card (public/games/shots/), and a creator section waiting for the creator's name (set CREATOR.name in index.html). Save keys: sideways.v1, send-it.v1, tidewater.v1, gate-runner.v1.
+
 **2026-11-29 · the game maker's Claude** · New **cheat console** (Ctrl/Cmd+Shift+C, the code, or 7 taps on the title) in every Kit game: game cheats, sliders, game speed, visual FX, party mode, FPS, hide HUD, coins and skins, and a command line (type help). **Top Bins 2.0**: real ball aerodynamics, swipe path the ball follows, keeper that reads curl as it flies, wind, net bulge, replays. **Oche 2.0**: hold to steady, release meter, first-person hand, magnifier, deflections, TV scoreboard, Checkout Challenge. **Cock Peak 1.1**: proper superpipe and a visible edge bank instead of invisible walls. Merged on top of Ryder's Back to Arcade buttons (kept in all games).
 Still to do: Rooftop Rush and Cock Peak still have their older cheat menus (to be upgraded to the new console).
 

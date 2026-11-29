@@ -31,14 +31,43 @@ a.game:hover,a.game:focus-visible{transform:translateY(-3px);border-color:var(--
 .ezer-btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 5px;border-radius:10px;border:1px solid #2a2f52;background:rgba(255,255,255,.03);color:#e8edf5;text-decoration:none;font-weight:700;font-size:13px;transition:transform .12s,border-color .12s}.ezer-btn:hover{transform:translateY(-1px) scale(1.03);border-color:#5ad1ee}.ezer-btn:focus-visible{outline:2px solid #5ad1ee;outline-offset:2px}
 .ezer-logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#5ad1ee 0%,#a78bfa 100%);display:grid;place-items:center;color:#0b1220;font-weight:800;font-size:15px;box-shadow:0 4px 16px #5ad1ee33;flex:none}
 .note{max-width:1100px;margin:22px auto 0;color:var(--muted);font-size:13px}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s}
+a.game:hover .art img,a.game:focus-visible .art img{transform:scale(1.06)}
+.art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(5,7,15,.78))}
+.art span{position:absolute;left:12px;bottom:8px;z-index:1;font-size:24px}
+/* the creator section */
+#creator{max-width:1100px;margin:34px auto 0;position:relative;border-radius:22px;padding:2px;background:linear-gradient(120deg,#ffc857,#e63946 45%,#7b5cff 80%,#ffc857);background-size:300% 300%;animation:cr-glow 9s linear infinite}
+@keyframes cr-glow{to{background-position:300% 0}}
+#creator .in{border-radius:20px;background:radial-gradient(700px 300px at 85% -20%,rgba(255,200,87,.14),transparent),#10142a;padding:26px 26px 22px;display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center}
+#creator .mono{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;font:800 40px Impact,"Arial Black",sans-serif;color:#1b1033;background:radial-gradient(circle at 35% 30%,#fff3c4,#ffc857 55%,#c98a00);box-shadow:0 0 0 4px rgba(255,200,87,.25),0 10px 30px rgba(0,0,0,.4)}
+#creator .k{font:800 12px var(--body);letter-spacing:.18em;color:#ffc857}
+#creator h2{font:800 clamp(30px,5vw,46px)/1 Impact,"Arial Black",sans-serif;color:#fff;margin:6px 0 10px;letter-spacing:.01em}
+#creator .badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+#creator .badge{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;font:800 13px var(--body);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#f3f2ff}
+#creator .badge.gold{background:rgba(255,200,87,.14);border-color:rgba(255,200,87,.5);color:#ffd77a}
+#creator p{color:var(--muted);margin:0;max-width:640px}
+#creator .sig{grid-column:1/-1;margin-top:4px}
+#creator .sig svg{width:min(520px,100%);height:auto;display:block}
+#creator .sig text{font-family:"Segoe Script","Snell Roundhand","Brush Script MT","Lucida Handwriting","Apple Chancery",cursive;font-size:64px;fill:transparent;stroke:#ffc857;stroke-width:1.4;stroke-dasharray:1400;stroke-dashoffset:1400;animation:cr-sign 3.2s ease forwards .4s}
+@keyframes cr-sign{70%{fill:transparent}to{stroke-dashoffset:0;fill:#ffc857}}
+#creator .line{height:2px;width:min(420px,80%);background:linear-gradient(90deg,#ffc857,transparent);margin-top:-6px;opacity:.7}
+@media (max-width:560px){#creator .in{grid-template-columns:1fr;text-align:left}#creator .mono{width:72px;height:72px;font-size:30px}}
+@media (prefers-reduced-motion:reduce){#creator,#creator .sig text{animation:none}#creator .sig text{stroke-dashoffset:0;fill:#ffc857}}
 </style>
 </head>
 <body>
 <header>
- <div><a class="ezer-btn" href="/" title="Back to Ezer" aria-label="Back to Ezer"><span class="ezer-logo" aria-hidden="true">E</span><span>Back to Ezer</span></a><h1 style="margin-top:12px">THE ARCADE</h1><p class="sub">Seven games, one wallet. Coins you win in any game spend in every shop.</p></div>
+ <div><a class="ezer-btn" href="/" title="Back to Ezer" aria-label="Back to Ezer"><span class="ezer-logo" aria-hidden="true">E</span><span>Back to Ezer</span></a><h1 style="margin-top:12px">THE ARCADE</h1><p class="sub">Every game, one wallet. Coins you win in any game spend in every shop.</p></div>
  <div class="wallet"><span class="coin"></span><div><span id="coins">0</span><small>shared coins</small></div></div>
 </header>
 <main class="grid" id="grid"></main>
+<section id="creator" hidden aria-label="About the creator"><div class="in">
+ <div class="mono" id="crMono" aria-hidden="true"></div>
+ <div><div class="k">MEET THE CREATOR</div><h2 id="crName"></h2>
+  <div class="badges"><span class="badge gold">★ Co-founder, Ezer AI</span><span class="badge gold">🛡 Ezer admin</span><span class="badge">🕹 Arcade creator</span></div>
+  <p>Every game in this arcade was made by <b id="crName2" style="color:#fff"></b>, and they keep coming: new games and upgrades land here automatically.</p></div>
+ <div class="sig"><svg viewBox="0 0 620 110" role="img" id="crSigSvg"><text x="8" y="78" id="crSig"></text></svg><div class="line"></div></div>
+</div></section>
 <p class="note">Progress lives in this browser only. The shared wallet works when the games are opened from the same site or folder as this page.</p>
 <script>
 'use strict';
@@ -59,7 +88,7 @@ function paint(){const w=read('arcade.wallet.v1');let coins=w?w.coins:0;
  for(const g of G){const s=read(g.k);if(!s)continue;const id=g.k==='rr_save'?'rooftop-rush':g.k==='corkpeak-save-v1'?'cock-peak':g.k;if(!seen[id])coins+=(own[g.k]?own[g.k](s):s.coins)||0}
  document.getElementById('coins').textContent=fmt(coins);
  document.getElementById('grid').innerHTML=G.map(g=>{const s=read(g.k),b=s?g.best(s):null;
-  return`<a class="game" href="${g.f}"><div class="art"><i style="background:${g.bg}"></i><span style="position:relative">${g.n.split(' ')[0].toUpperCase()}</span></div>
+  return`<a class="game" href="${g.f}"><div class="art"><i style="background:${g.bg}"></i><img src="shots/${g.f.replace('.html','.jpg')}" alt="${g.n} in action" loading="lazy" onerror="this.remove()"><span>${g.n.toUpperCase()}</span></div>
   <div class="info"><b>${g.n}</b><p>${g.t}</p><div class="stats"><span>${g.bestLabel||'Best score'}</span><span>${b==null||b===0?'Not played yet':fmt(b)}</span></div>
   <div class="stats"><span>Skins owned</span><span>${s?g.own(s):1}</span></div></div></a>`}).join('')}
 // on the live site, arcade.json is the list: a new game added there gets a card automatically
@@ -67,6 +96,9 @@ const ART=['linear-gradient(160deg,#3a2a6b,#e63946)','linear-gradient(160deg,#1f
 fetch('arcade.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!Array.isArray(j.games))return;
  j.games.forEach((x,i)=>{const g=G.find(g=>g.f===x.file);if(g){g.v=x.version;return}
   G.push({f:x.file,n:x.title||x.id,t:x.tagline||'',k:x.saveKey||'',bg:ART[i%ART.length],best:kitBest,own:s=>(s.owned||[]).length,v:x.version})});paint()}).catch(()=>{});
+// the creator section appears once a name is set here
+const CREATOR={name:''};
+if(CREATOR.name){const n=CREATOR.name,ini=n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();document.getElementById('crName').textContent=n;document.getElementById('crName2').textContent=n;document.getElementById('crMono').textContent=ini;document.getElementById('crSig').textContent=n;document.getElementById('crSigSvg').setAttribute('aria-label',n+' signature');document.getElementById('creator').hidden=false}
 paint();addEventListener('pageshow',paint);document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
 </script>
 </body>
