@@ -374,7 +374,7 @@ app.get(P + "/conversations", guard, wrap(async (req, res) => {
 app.post(P + "/conversations", guard, wrap(async (req, res) => {
   const mode = MODES.includes(req.body.mode) ? req.body.mode : "chat";
   const assistant = req.body.assistant && (await library.resolveAssistant(req.user.id, req.body.assistant)) ? req.body.assistant : null;
-  const id = await chats.createConversation(req.user.id, mode, assistant, ownerMode);
+  const id = await chats.createConversation(req.user.id, mode, assistant);
   res.json({ id, title: "New chat", mode, assistant });
 }));
 
