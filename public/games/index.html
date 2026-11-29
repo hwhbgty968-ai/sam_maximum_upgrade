@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0f1d">
+<title>The Arcade</title>
+<link rel="icon" href="arcade-logo.svg" type="image/svg+xml">
+<!-- Launcher for the seven games. Put it in the same folder as the games (as index.html on Netlify). Reads the shared coin wallet and each game's save. -->
+<style>
+:root{--bg:#0c0f1d;--card:#161a2e;--ink:#f3f2ff;--muted:#a3a7c7;--accent:#ffc857;--disp:Impact,"Arial Black","Helvetica Neue",sans-serif;--body:"Trebuchet MS","Segoe UI",Roboto,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:radial-gradient(1200px 600px at 20% -10%,#26204f,transparent),radial-gradient(900px 500px at 110% 10%,#123b4a,transparent),var(--bg);color:var(--ink);font:600 16px/1.45 var(--body);padding:max(20px,env(safe-area-inset-top)) 18px 40px}
+header{max-width:1100px;margin:0 auto 22px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{font:800 clamp(46px,9vw,84px)/.9 var(--disp);color:var(--accent);text-shadow:4px 4px 0 #e63946;letter-spacing:.01em}
+.sub{color:var(--muted);margin-top:8px}
+.wallet{background:var(--card);border:2px solid #2a2f52;border-radius:16px;padding:12px 18px;display:flex;align-items:center;gap:10px;font:800 28px var(--disp)}
+.wallet small{display:block;font:700 12px var(--body);color:var(--muted)}
+.coin{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6b0,#ffc31f 45%,#c98a00);box-shadow:0 0 0 2px #8a5a00 inset;flex:none}
+.grid{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+a.game{display:flex;flex-direction:column;text-decoration:none;color:inherit;background:var(--card);border:2px solid #252a48;border-radius:18px;overflow:hidden;transition:transform .12s,border-color .12s}
+a.game:hover,a.game:focus-visible{transform:translateY(-3px);border-color:var(--accent);outline:none}
+.art{height:130px;position:relative;display:grid;place-items:center;font:800 44px var(--disp);color:rgba(255,255,255,.92);text-shadow:0 3px 0 rgba(0,0,0,.3)}
+.art i{position:absolute;inset:0}
+.info{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.info b{font:800 22px var(--disp);letter-spacing:.01em}
+.info p{color:var(--muted);font-size:14px;flex:1}
+.stats{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);border-top:1px solid #262b49;padding-top:8px;margin-top:6px}
+.stats span:last-child{color:var(--ink);font-weight:800}
+.note{max-width:1100px;margin:22px auto 0;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+ <div><a href="/" style="color:#a3a7c7;text-decoration:none;font-size:14px;font-weight:700">← Back to Ezer</a><h1 style="margin-top:6px">THE ARCADE</h1><p class="sub">Seven games, one wallet. Coins you win in any game spend in every shop.</p></div>
+ <div class="wallet"><span class="coin"></span><div><span id="coins">0</span><small>shared coins</small></div></div>
+</header>
+<main class="grid" id="grid"></main>
+<p class="note">Progress lives in this browser only. The shared wallet works when the games are opened from the same site or folder as this page.</p>
+<script>
+'use strict';
+const G=[
+ {f:'rooftop-rush.html',n:'Rooftop Rush',t:'Run the rooftops of London after dark.',k:'rr_save',bg:'linear-gradient(160deg,#1b1b4b,#6b2a5e 70%,#e63946)',best:s=>s.best,own:s=>(s.owned||[]).length},
+ {f:'cock-peak.html',n:'Cock Peak',t:'Endless freeski park. Corks, rails, a yeti.',k:'corkpeak-save-v1',bg:'linear-gradient(160deg,#5b9bd5,#dbeaf7 65%,#ffffff)',best:s=>Math.max(0,...Object.values(s.best||{})),own:s=>(s.owned||[]).length},
+ {f:'wingsuit.html',n:'Wingsuit',t:'Fly as close to the mountain as you dare.',k:'wingsuit.v1',bg:'linear-gradient(170deg,#2f5f99,#9cc0e6 60%,#e9f1fa)',best:kitBest,own:s=>(s.owned||[]).length},
+ {f:'swing-shift.html',n:'Swing Shift',t:'Crane-hook swinging across London building sites.',k:'swing-shift.v1',bg:'linear-gradient(160deg,#0b0d2a,#2b2163 60%,#d65a7c)',best:kitBest,own:s=>(s.owned||[]).length},
+ {f:'barrel.html',n:'Barrel',t:'Race the peel, launch the lip, get tubed.',k:'barrel.v1',bg:'linear-gradient(170deg,#3f8fd8,#0f6c80 55%,#0b3442)',best:kitBest,own:s=>(s.owned||[]).length},
+ {f:'kerb.html',n:'Kerb',t:'Street skating. Flip it, grind it, link it.',k:'kerb.v1',bg:'linear-gradient(170deg,#5fb6c9,#f6c58f 60%,#f08a5d)',best:kitBest,own:s=>(s.owned||[]).length},
+ {f:'crazy-golf.html',n:'Crazy Golf Daily',t:'Nine new holes every day.',k:'crazy-golf-daily.v1',bg:'linear-gradient(160deg,#2f6b3d,#5cc95c 70%,#a8e6a1)',best:s=>{const b=(s.best||{}).daily;return b==null?null:(b===0?'E':(b>0?'+':'−')+Math.abs(b))},bestLabel:'Best daily',own:s=>(s.owned||[]).length}];
+function kitBest(s){const v=Object.values(s.best||{}).filter(x=>typeof x==='number');return v.length?Math.max(...v):null}
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))||null}catch(e){return null}};
+const fmt=n=>typeof n==='number'?Math.round(n).toLocaleString('en-GB'):n;
+function paint(){const w=read('arcade.wallet.v1');let coins=w?w.coins:0;
+ // before a game has joined the wallet, its own coins still count
+ const seen=(w&&w.seen)||{},own={'rr_save':s=>s.bank,'corkpeak-save-v1':s=>s.coins};
+ for(const g of G){const s=read(g.k);if(!s)continue;const id=g.k==='rr_save'?'rooftop-rush':g.k==='corkpeak-save-v1'?'cock-peak':g.k;if(!seen[id])coins+=(own[g.k]?own[g.k](s):s.coins)||0}
+ document.getElementById('coins').textContent=fmt(coins);
+ document.getElementById('grid').innerHTML=G.map(g=>{const s=read(g.k),b=s?g.best(s):null;
+  return`<a class="game" href="${g.f}"><div class="art"><i style="background:${g.bg}"></i><span style="position:relative">${g.n.split(' ')[0].toUpperCase()}</span></div>
+  <div class="info"><b>${g.n}</b><p>${g.t}</p><div class="stats"><span>${g.bestLabel||'Best score'}</span><span>${b==null||b===0?'Not played yet':fmt(b)}</span></div>
+  <div class="stats"><span>Skins owned</span><span>${s?g.own(s):1}</span></div></div></a>`}).join('')}
+// on the live site, arcade.json is the list: a new game added there gets a card automatically
+const ART=['linear-gradient(160deg,#3a2a6b,#e63946)','linear-gradient(160deg,#1f6f8b,#99e1d9)','linear-gradient(160deg,#6b4a2f,#f4a259)','linear-gradient(160deg,#2b2d42,#8d99ae)'];
+fetch('arcade.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!Array.isArray(j.games))return;
+ j.games.forEach((x,i)=>{const g=G.find(g=>g.f===x.file);if(g){g.v=x.version;return}
+  G.push({f:x.file,n:x.title||x.id,t:x.tagline||'',k:x.saveKey||'',bg:ART[i%ART.length],best:kitBest,own:s=>(s.owned||[]).length,v:x.version})});paint()}).catch(()=>{});
+paint();addEventListener('pageshow',paint);document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
+</script>
+</body>
+</html>

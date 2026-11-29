@@ -1,0 +1,38 @@
+# Arcade rules
+
+Read this at the start of any work on the ezer.uk games, and follow it exactly.
+
+## What lives here
+- `games/` (served from `public/games/`, live at ezer.uk/games/) holds every game as one standalone HTML file, plus `index.html` (the Arcade launcher), `arcade.json` (the list) and `LOCK.json` (the lock).
+- The site's top bar has an Arcade logo that links to `/games/`.
+- Render auto-deploys this repo, so anything pushed is live on ezer.uk within minutes.
+
+## Game rules
+- One HTML file per game. No libraries, no build step, nothing downloaded at runtime (no web fonts, CDNs or images from elsewhere).
+- Keyboard on desktop, on-screen touch buttons on phones.
+- A skins shop bought with coins, and a hidden cheat menu that opens three ways: a typed code, seven taps on the title, or Cmd/Ctrl+Shift+C.
+- Rooftop Rush stays a single-line jump-and-slide runner. No lanes.
+- Never rename these localStorage keys: rr_save, corkpeak-save-v1, wingsuit.v1, swing-shift.v1, barrel.v1, kerb.v1, crazy-golf-daily.v1.
+- Coins are shared through `arcade.wallet.v1`. Games sync with it by difference (join / push / pull). Never write the wallet total directly.
+
+## Keys
+- Each person uses their own GitHub key, pasted into their own chat.
+- Never save a key to memory, never put one in a file or commit, and never paste one anywhere shared.
+
+## Notes
+Read `public/games/NOTES.md` before any games work, and add a short entry at the top when you finish: date, who, what changed, what's next. It's how everyone's Claude keeps up with the others.
+
+## The lock: before changing any game
+`LOCK.json` looks like `{"locks":{"kerb":{"by":"NAME","since":"ISO time"}}}`.
+
+1. Read `public/games/LOCK.json`. If someone else holds a lock on that game from less than 2 hours ago, stop. Tell the person who has it and since when, and change nothing.
+2. If it's free (or the lock is over 2 hours old), add your lock and commit `LOCK.json` immediately. If GitHub rejects the write because the file changed, read it again and go back to step 1.
+3. Download the newest version of the game from the repo. Never work from an older copy.
+4. Make the changes and test them: no syntax errors, and the game loads, starts and saves.
+5. Publish in ONE commit: the game file, `arcade.json` (bump `version`, set `updated`, `by` and `notes`) and your lock removed. If GitHub rejects it because the game file changed meanwhile, download it again, re-apply the changes and retry.
+6. "Release the arcade lock" means remove your lock straight away.
+
+Locks are per game, so two people can work at once on different games. A brand-new game needs its own lock entry (its new id) while being added, plus a new entry in `arcade.json`, which puts it on the Arcade automatically.
+
+## Commit messages
+`Kerb 1.4: added the S.K.A.T.E. mode (by NAME)`
