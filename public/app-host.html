@@ -1,0 +1,36 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ezer app</title>
+<style>html,body{margin:0;height:100%;background:#0a0e16;font-family:Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}iframe{border:0;width:100%;height:calc(100% - 30px);display:block;background:#fff}
+.bar{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;color:#8d97aa;font-size:12px;background:#0a0e16}.bar a{color:#7ad3f5;text-decoration:none;font-weight:600}
+.msg{color:#e8edf5;display:grid;place-items:center;height:100%;text-align:center;padding:20px}</style></head>
+<body><div class="bar"><span id="t">Loading…</span><a href="/" target="_blank" rel="noopener">Made with Ezer ✦</a></div><div id="box" style="height:calc(100% - 30px)"></div>
+<script>
+// Ezer 44 public host: this page is Ezer's own code. The app itself runs in a sandbox (its own blank origin, no access
+// to Ezer or cookies) and can only ask this page for its database through window.ezer.db, which goes to the public API.
+(function(){
+  var slug = location.pathname.split("/")[2] || "", vis;
+  try { vis = localStorage.getItem("ezer.visitor"); if (!/^[a-f0-9]{32}$/.test(vis || "")) { vis = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return b.toString(16).padStart(2, "0"); }).join(""); localStorage.setItem("ezer.visitor", vis); } }
+  catch (e) { vis = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return b.toString(16).padStart(2, "0"); }).join(""); }
+  var CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+  var SDK = '<script>(function(){var n=0,w={};window.addEventListener("message",function(e){var d=e.data;if(d&&d.ezerReply&&w[d.id]){var p=w[d.id];delete w[d.id];d.error?p[1](new Error(d.error)):p[0](d.result)}});function call(op,a){return new Promise(function(res,rej){var id=++n;w[id]=[res,rej];parent.postMessage({ezerCall:1,id:id,op:op,args:a},"*");setTimeout(function(){if(w[id]){delete w[id];rej(new Error("Ezer didn\'t answer"))}},15000)})}window.ezer={db:{list:function(c){return call("list",[c])},add:function(c,d){return call("add",[c,d])},update:function(c,i,p){return call("update",[c,i,p])},remove:function(c,i){return call("remove",[c,i])}}}})()<\/script>';
+  var box = document.getElementById("box"), frame = null;
+  function apiCall(op, a) {
+    var col = encodeURIComponent(String(a[0] || "")), base = "/api/public-apps/" + encodeURIComponent(slug) + "/data/" + col, h = { "Content-Type": "application/json", "X-Ezer-Visitor": vis };
+    var req = op === "list" ? fetch(base, { headers: h }) : op === "add" ? fetch(base, { method: "POST", headers: h, body: JSON.stringify({ data: a[1] }) })
+      : op === "update" ? fetch(base + "/" + encodeURIComponent(a[1]), { method: "PATCH", headers: h, body: JSON.stringify({ data: a[2] }) })
+      : op === "remove" ? fetch(base + "/" + encodeURIComponent(a[1]), { method: "DELETE", headers: h }) : Promise.reject(new Error("Unknown request"));
+    return req.then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Request failed"); return op === "list" ? d.records : op === "remove" ? true : d.record; }); });
+  }
+  window.addEventListener("message", function (e) {
+    if (!frame || e.source !== frame.contentWindow || !e.data || !e.data.ezerCall) return;
+    var d = e.data; apiCall(String(d.op), Array.isArray(d.args) ? d.args : [])
+      .then(function (r) { frame.contentWindow.postMessage({ ezerReply: 1, id: d.id, result: r }, "*"); })
+      .catch(function (err) { frame.contentWindow.postMessage({ ezerReply: 1, id: d.id, error: String(err.message || err) }, "*"); });
+  });
+  fetch("/api/public-apps/" + encodeURIComponent(slug)).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Not found"); return d; }); }).then(function (d) {
+    document.title = d.title + " · Ezer"; document.getElementById("t").textContent = d.title;
+    var html = String(d.html || ""); html = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, "<head$1>" + CSP + SDK) : CSP + SDK + html;
+    frame = document.createElement("iframe"); frame.title = d.title; frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups"); frame.setAttribute("referrerpolicy", "no-referrer");
+    frame.style.height = "100%"; box.append(frame); frame.srcdoc = html;
+  }).catch(function (e) { box.innerHTML = ""; var m = document.createElement("div"); m.className = "msg"; m.textContent = "This app isn't available (" + e.message + ")."; box.append(m); document.getElementById("t").textContent = "Ezer"; });
+})();
+</script></body></html>
