@@ -32,6 +32,7 @@ const appdata = require("./lib/appdata");
 const dms = require("./lib/messages");
 const tabGuide = require("./lib/tab-guide");
 const friends = require("./lib/friends");
+const stocks = require("./lib/stocks");
 const aiImport = require("./lib/ai-import");
 const emailAccounts = require("./lib/email-accounts");
 const notifications = require("./lib/notifications");
@@ -616,6 +617,43 @@ app.post("/api/telemetry", requireAuth, api(async (req, res) => {
   await db.run("INSERT INTO telemetry(user_id, event, detail) VALUES(?,?,?)", req.user.id, ev, String(req.body?.detail || "").replace(/[^\w .:-]/g, "").slice(0, 60)); res.json({ ok: true });
 }));
 app.get("/api/admin/telemetry", requireAuth, requireAdmin, wrap(async (req, res) => res.json({ events: await db.all("SELECT event, COUNT(*) AS count FROM telemetry GROUP BY event ORDER BY event") })));
+
+// ---------------- Stocks (Max members, admins and the Creator) ----------------
+async function stocksAccess(user) { const plan = await credits.planOf(user.id); return plan.id === "max" || plan.id === "admin" || ["admin", "owner"].includes(user.role); }
+const requireMax = wrap(async (req, res, next) => (await stocksAccess(req.user)) ? next() : res.status(403).json({ error: "Stocks is a Max feature. Upgrade to Max to use it.", code: "MAX_ONLY" }));
+async function stockProfile(userId) { const row = await db.get("SELECT settings FROM users WHERE id=?", userId); let st = {}; try { st = JSON.parse(row?.settings || "{}") || {}; } catch {} return stocks.cleanProfile(st.stocks || {}); }
+async function saveStockProfile(userId, p) { const row = await db.get("SELECT settings FROM users WHERE id=?", userId); let st = {}; try { st = JSON.parse(row?.settings || "{}") || {}; } catch {} st.stocks = stocks.cleanProfile(p); await db.run("UPDATE users SET settings=? WHERE id=?", JSON.stringify(st), userId); return st.stocks; }
+const stocksLimiter = rateLimit({ windowMs: 60 * 1000, limit: 40, keyGenerator: req => "stocks:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Too many refreshes: wait a moment." } });
+app.get("/api/stocks/profile", requireAuth, wrap(async (req, res) => res.json({ access: await stocksAccess(req.user), adult: Number(req.user.age) >= 18, profile: await stockProfile(req.user.id), questions: stocks.QUESTIONS, sectors: stocks.SECTORS, avoids: stocks.AVOIDS })));
+app.put("/api/stocks/profile", requireAuth, requireMax, api(async (req, res) => res.json({ profile: await saveStockProfile(req.user.id, { ...(await stockProfile(req.user.id)), ...(req.body || {}) }) })));
+app.get("/api/stocks/board", requireAuth, requireMax, stocksLimiter, api(async (req, res) => res.json(await stocks.board(await stockProfile(req.user.id)))));
+app.get("/api/stocks/quote/:symbol", requireAuth, requireMax, stocksLimiter, api(async (req, res) => { const p = await stockProfile(req.user.id), h = await stocks.history(req.params.symbol); res.json({ ...stocks.detail(h, String(req.query.range || "3m")), ...stocks.score(h, p) }); }));
+app.post("/api/stocks/:symbol/watch", requireAuth, requireMax, api(async (req, res) => {
+  const p = await stockProfile(req.user.id), s = String(req.params.symbol).toUpperCase(); if (!stocks.validSym(s)) return res.status(400).json({ error: "That isn't a valid stock symbol." });
+  if (req.body?.on !== false) await stocks.history(s); // must be a real, priced symbol
+  const watch = new Set(p.watch || []); req.body?.on === false ? watch.delete(s) : watch.add(s); res.json({ profile: await saveStockProfile(req.user.id, { ...p, watch: [...watch] }) });
+}));
+// Sam explains a stock from the real numbers only, fitted to the member's answers. Not financial advice.
+app.post("/api/stocks/:symbol/ask", requireAuth, requireMax, chatLimiter, api(async (req, res) => {
+  const p = await stockProfile(req.user.id), h = await stocks.history(req.params.symbol), sc = stocks.score(h, p), adult = Number(req.user.age) >= 18;
+  const candidates = ai.routeCandidates({ model: "auto", speed: "balanced", mode: "chat", message: "stock analysis", task: "chat" });
+  if (!candidates.length) return res.status(503).json({ error: "No AI model is available right now." });
+  const route = await planRoute(req.user.id, { feature: "chat", candidates });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
+  const prof = Object.entries(stocks.QUESTIONS).filter(([k]) => p[k]).map(([k, d]) => `${k}: ${d.o[p[k]]}`).join("; ") + (p.sectors?.length ? `; likes: ${p.sectors.map(x => stocks.SECTORS[x]).join(", ")}` : "") + (p.avoid?.length ? `; avoids: ${p.avoid.map(x => stocks.AVOIDS[x]).join(", ")}` : "");
+  let result;
+  try {
+    result = await ai.complete({ candidates: route.candidates, extra: { maxTokens: 900 }, messages: [
+      { role: "system", content: "You are Sam in Ezer Stocks. Explain one stock in plain, friendly English using ONLY the numbers given (never invent prices, news, earnings or forecasts; if something isn't in the data, say you don't have it). Structure: **What it is** (1 line), **How it's been doing** (2-3 bullets with the numbers), **Risk** (1-2 bullets), **Fit for you** (how it matches their answers), **Things to check before deciding** (2-3 bullets, e.g. latest results, valuation, news). Never tell them to buy or sell; say it's not financial advice in one short line at the end. Encourage spreading risk (index funds) for beginners." + (adult ? "" : " The user is under 18: they can't buy shares themselves in the UK; frame it as learning, and mention a parent/guardian (e.g. a Junior ISA) if they want to invest.") },
+      { role: "user", content: `Data: ${stocks.brief(h, p)}
+Ezer's fit score for them: ${sc.score} (reasons: ${sc.why.join("; ") || "none"}).
+Their answers: ${prof || "not given"}.
+${req.body?.question ? "Their question: " + String(req.body.question).slice(0, 500) : ""}` }] });
+  } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  record(req.user.id, "stocks", result);
+  const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  res.json({ answer: String(result.text || "").trim(), model: result.model, credits: bill });
+}));
 
 // ---------------- Friends, profile pictures, reports ----------------
 const dmLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: "You're sending messages very fast. Wait a moment." } });

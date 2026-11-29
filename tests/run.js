@@ -2,11 +2,11 @@
 const { execFileSync } = require("child_process");
 const path = require("path");
 const repo = path.join(__dirname, "..");
-const files = ["ai", "db", "chats", "library", "admin", "backup", "guests", "credits", "roles", "plugins", "plugins-extra", "connected", "creations", "appdata", "messages", "friends", "tab-guide", "workspaces", "private", "upgrades", "import"];
+const files = ["ai", "db", "chats", "library", "admin", "backup", "guests", "credits", "roles", "plugins", "plugins-extra", "connected", "creations", "appdata", "messages", "friends", "stocks", "tab-guide", "workspaces", "private", "upgrades", "import"];
 const engines = ["sqlite", ...(process.env.TEST_PG_URL ? ["postgres"] : [])];
 let failed = 0;
 for (const engine of engines) for (const f of files) {
-  if ((f === "ai" || f === "import") && engine !== "sqlite") continue; // no database involved
+  if ((f === "ai" || f === "import" || f === "stocks") && engine !== "sqlite") continue; // no database involved
   try { process.stdout.write(execFileSync(process.execPath, [path.join(__dirname, f + ".test.js"), repo, engine], { stdio: ["ignore", "pipe", "inherit"] })); }
   catch (e) { failed++; process.stdout.write(e.stdout || ""); }
 }
