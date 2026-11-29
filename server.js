@@ -533,6 +533,8 @@ app.get("/api/images",requireAuth,wrap(async(req,res)=>res.json({images:await im
 async function imageRequest(req,res,operation){
   const prompt=String((req.body&&req.body.prompt)||"").trim().slice(0,2000);
   if(prompt.length<5)return res.status(400).json({error:"Describe the image you want (at least 5 characters)."});
+  const api=imageStudio.getClient();
+  if(!api)return res.status(503).json({error:"Image generation isn't connected yet or the API key is invalid. Check EZER_IMAGE_API_KEY or OPENAI_API_KEY on the server."});
   const cfg=await credits.config();
   const charge=await credits.begin(req.user.id,{feature:"image_generation",quoteCredits:cfg.costs.imageGeneration,description:operation==="edit"?"Image edit":"Image generation"});
   if(!charge.ok)return res.status(charge.status).json({error:charge.message,code:charge.code,balance:charge.balance,quote:charge.quote});
