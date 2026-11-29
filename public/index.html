@@ -319,7 +319,15 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .studio-gallery figure{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
 .studio-gallery img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--panel2)}
 .studio-gallery figcaption{padding:8px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-.builder-preview{width:100%;height:min(68vh,720px);border:1px solid var(--line2);border-radius:14px;background:#fff}
+.builder-preview{width:100%;height:min(68vh,720px);border:1px solid var(--line2);border-radius:14px;background:#fff;display:block;margin:0 auto;transition:width .2s}
+.builder-stage{position:relative}.builder-stage.tablet .builder-preview{width:min(100%,820px)}.builder-stage.phone .builder-preview{width:min(100%,400px)}
+.builder-stage:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}.builder-stage:fullscreen .builder-preview{height:100vh;width:100vw;border:0;border-radius:0}
+.builder-code{width:100%;height:min(68vh,720px);overflow:auto;margin:0;padding:14px;border-radius:14px;background:#0d1117;color:#c9d1d9;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;box-sizing:border-box}
+.builder-code.typing::after{content:"▋";color:#58a6ff;animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.builder-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.builder-tabs button,.builder-devices button{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}.builder-tabs button.on,.builder-devices button.on{background:var(--accent,#5b6cff);color:#fff;border-color:transparent}
+.builder-devices{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.builder-status{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0}.builder-status .dot{width:9px;height:9px;border-radius:50%;background:#2ea043;animation:blink 1s infinite}
+.builder-console{border:1px solid #d29922;background:rgba(210,153,34,.08);border-radius:12px;padding:10px;margin:8px 0}.builder-console-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.builder-console ul{margin:6px 0 0;padding-left:18px;font:12px/1.4 ui-monospace,monospace}
+.builder-helper{margin-top:18px;border-top:1px solid var(--line2);padding-top:12px}.builder-plan{font-size:13px}.builder-plan ul{margin:4px 0;padding-left:18px}.builder-chips{display:flex;flex-wrap:wrap;gap:6px}.builder-chips button{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}.builder-chips button:disabled{opacity:.5}.builder-auto{display:flex;gap:6px;align-items:flex-start;font-size:12px;margin-top:10px}
 .studio-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .studio-message{font-size:13px;color:var(--muted);min-height:18px;margin-top:8px}
 @media(max-width:600px){.studio-grid{grid-template-columns:1fr}.builder-preview{height:60vh}}
@@ -571,17 +579,27 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 
 <section id="appbuilderSection" class="section page">
 <h2>Ezer App Builder</h2>
-<p class="muted">Describe a website or browser app and Sam will build a working front-end prototype. This first version runs in a secure browser preview. Server backends, user logins, external APIs and public deployment are not included yet.</p>
+<p class="muted">Describe a website, tool or game and Sam builds it live: you watch the code being written and the app appear, then play it, test it and ask Sam to change it. Apps run in a secure browser preview; server backends, real logins, external APIs and public hosting aren't included yet.</p>
 <div class="studio-grid">
   <div class="studio-card">
-    <h3>Build or improve an app</h3>
-    <div class="studio-form"><input id="builderTitle" class="field" maxlength="80" placeholder="App name"><input id="builderDescription" class="field" maxlength="2000" placeholder="Short description (optional)"><textarea id="builderPrompt" class="field" maxlength="4000" placeholder="Describe what the app should do, how it should look and what users should be able to do…"></textarea><button id="builderGenerate" class="primary">Build with Sam</button><div id="builderMsg" class="studio-message"></div></div>
+    <div class="builder-head"><h3 id="builderFormTitle">Build a new app</h3><button id="builderNew" class="secondary hidden">+ New app</button></div>
+    <div class="studio-form"><input id="builderTitle" class="field" maxlength="80" placeholder="App name"><input id="builderDescription" class="field" maxlength="2000" placeholder="Short description (optional)"><textarea id="builderPrompt" class="field" maxlength="4000" placeholder="Describe what the app should do, how it should look and what users should be able to do…"></textarea><button id="builderGenerate" class="primary">Build with Sam</button><button id="builderStop" class="secondary hidden">Stop</button><div id="builderMsg" class="studio-message"></div></div>
+    <div id="builderHelper" class="builder-helper">
+      <h3>Sam helper</h3>
+      <div id="builderPlan" class="builder-plan muted">Sam's build plan (every feature he's going to make) shows here while he builds.</div>
+      <p class="muted" style="margin:10px 0 6px">Quick changes for the open app:</p>
+      <div class="builder-chips" id="builderChips"><button data-ask="Make it look much more polished and professional: better colours, layout, animations and effects.">✨ Better graphics</button><button data-ask="Make it work great on phones: add large on-screen touch controls and make the layout fit small screens.">📱 Touch controls</button><button data-ask="Add sound effects using the Web Audio API, with a mute button.">🔊 Add sound</button><button data-ask="Make it more challenging: add levels, difficulty that increases over time, and more variety.">📈 Harder / levels</button><button data-ask="Add a best-score / high-score table saved in localStorage (wrapped in try/catch).">🏆 High scores</button><button data-ask="Test every feature carefully, find anything broken or unfinished, and fix it.">🧪 Find & fix bugs</button></div>
+      <label class="builder-auto"><input type="checkbox" id="builderAutoFix" checked> Auto-fix: if the finished app shows errors, Sam fixes them once automatically</label>
+    </div>
     <h3 style="margin-top:20px">Your apps</h3><div id="builderApps" class="studio-list"></div>
   </div>
   <div class="studio-card">
-    <h3 id="builderPreviewTitle">Live preview</h3>
-    <p class="muted">Preview scripts run in an isolated frame. They cannot access your Ezer account or call external services.</p>
-    <iframe id="builderPreview" class="builder-preview" title="App Builder preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+    <div class="builder-head"><h3 id="builderPreviewTitle">Live preview</h3><div class="builder-tabs"><button id="bTabPreview" class="on">▶ Preview</button><button id="bTabCode">&lt;/&gt; Code</button></div></div>
+    <div id="builderStatus" class="builder-status hidden"><span class="dot"></span><span id="builderStatusText">Sam is building…</span></div>
+    <div class="builder-devices"><button data-dev="" class="on">🖥 Desktop</button><button data-dev="tablet">Tablet</button><button data-dev="phone">📱 Phone</button><button id="builderReload">↻ Restart</button><button id="builderFull">⛶ Play full screen</button></div>
+    <div id="builderStage" class="builder-stage"><iframe id="builderPreview" class="builder-preview" title="App Builder preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><pre id="builderCode" class="builder-code hidden"></pre></div>
+    <div id="builderConsole" class="builder-console hidden"><div class="builder-console-head"><b>⚠️ Errors in the app</b><button id="builderFix" class="primary">🛠 Fix with Sam</button></div><ul id="builderErrors"></ul></div>
+    <p class="muted" style="font-size:12px">Preview scripts run in an isolated frame. They can't access your Ezer account or call external services.</p>
     <div class="studio-toolbar"><button id="builderDownload" class="secondary" disabled>Download HTML</button><button id="builderVersions" class="secondary" disabled>Version history</button><button id="builderDelete" class="secondary danger" disabled>Delete app</button></div>
     <div id="builderVersionList" class="studio-list"></div>
   </div>
@@ -1645,15 +1663,75 @@ $('noteCreate').onclick=async()=>{
 };
 
 // ---------------- Ezer App Builder v1 ----------------
-let currentBuilderApp=null;
+let currentBuilderApp=null,builderCtl=null,builderErrs=[],builderBuilding=false,builderAutoFixed=false;
+// A tiny reporter is put first in every preview so errors inside the app reach the helper. It only posts text.
+const BUILDER_REPORTER='<script>(function(){function s(m){try{parent.postMessage({ezerPreview:1,error:String(m).slice(0,300)},"*")}catch(e){}}window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""))});window.addEventListener("unhandledrejection",function(e){s("Unhandled promise: "+((e.reason&&e.reason.message)||e.reason))});var ce=console.error;console.error=function(){s([].slice.call(arguments).join(" "));ce&&ce.apply(console,arguments)}})()<\/script>';
 function previewBuilderHtml(raw){
   const frame=$('builderPreview');
   const csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; connect-src \'none\'; font-src \'none\'; object-src \'none\'; frame-src \'none\'; worker-src \'none\'; base-uri \'none\'; form-action \'none\'">';
   let html=String(raw||'');
-  if(/<head[^>]*>/i.test(html))html=html.replace(/<head([^>]*)>/i,'<head$1>'+csp);
-  else html=csp+html;
+  if(/<head[^>]*>/i.test(html))html=html.replace(/<head([^>]*)>/i,'<head$1>'+csp+BUILDER_REPORTER);
+  else html=csp+BUILDER_REPORTER+html;
   frame.srcdoc=html;
 }
+function builderClearErrors(){builderErrs=[];$('builderErrors').innerHTML='';$('builderConsole').classList.add('hidden')}
+window.addEventListener('message',e=>{
+  if(e.source!==$('builderPreview').contentWindow||!e.data||!e.data.ezerPreview||builderBuilding)return;
+  const m=String(e.data.error||'').slice(0,300);if(!m||builderErrs.includes(m)||builderErrs.length>=10)return;
+  builderErrs.push(m);const li=document.createElement('li');li.textContent=m;$('builderErrors').append(li);$('builderConsole').classList.remove('hidden');
+});
+function builderTab(code){$('bTabCode').classList.toggle('on',code);$('bTabPreview').classList.toggle('on',!code);$('builderCode').classList.toggle('hidden',!code);$('builderPreview').classList.toggle('hidden',code)}
+$('bTabCode').onclick=()=>builderTab(true);$('bTabPreview').onclick=()=>builderTab(false);
+document.querySelectorAll('.builder-devices [data-dev]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.builder-devices [data-dev]').forEach(x=>x.classList.toggle('on',x===b));$('builderStage').className='builder-stage '+b.dataset.dev});
+$('builderReload').onclick=()=>{if(currentBuilderApp&&!builderBuilding){builderClearErrors();previewBuilderHtml(currentBuilderApp.html)}};
+$('builderFull').onclick=()=>{builderTab(false);const st=$('builderStage');(st.requestFullscreen||st.webkitRequestFullscreen||(()=>{})).call(st);setTimeout(()=>$('builderPreview').focus(),300)};
+function builderStatus(t){$('builderStatus').classList.toggle('hidden',!t);if(t)$('builderStatusText').textContent=t}
+function builderPhase(code){const l=code.toLowerCase();if(l.lastIndexOf('</html>')>=0)return'Finishing up…';const sc=l.lastIndexOf('<script'),st=l.lastIndexOf('<style'),bd=l.lastIndexOf('<body');if(sc>Math.max(st,bd))return'Writing the logic (JavaScript)…';if(bd>st)return'Building the page layout (HTML)…';if(st>=0)return'Designing the look (CSS)…';if(/<!--\s*plan/i.test(code))return'Planning every feature…';return'Starting…'}
+function builderShowPlan(lines){const box=$('builderPlan');box.innerHTML='';if(!lines||!lines.length){box.textContent='No plan was given.';return}const b=mk('b',null,'Sam\'s build plan');const ul=document.createElement('ul');lines.forEach(l=>ul.append(mk('li',null,l)));box.append(b,ul)}
+function planFrom(code){const m=code.match(/<!--\s*PLAN:([\s\S]*?)(-->|$)/i);return m?m[1].split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,'').trim()).filter(Boolean):null}
+function builderSetBusy(b){builderBuilding=b;$('builderGenerate').disabled=b;$('builderGenerate').textContent='Building…';if(!b)setTimeout(builderMode,0);$('builderStop').classList.toggle('hidden',!b);$('builderFix').disabled=b;document.querySelectorAll('#builderChips button').forEach(x=>x.disabled=b)}
+async function builderRun(body){
+  const msg=$('builderMsg');msg.textContent='';builderClearErrors();builderSetBusy(true);
+  builderCtl=new AbortController();const code=$('builderCode');code.textContent='';code.classList.add('typing');
+  builderTab(true);builderStatus('Connecting to Sam…');
+  let text='',lastRender=0,shownPreview=false,done=null,err=null;
+  try{
+    const r=await fetch('/api/app-builder/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true}),signal:builderCtl.signal});
+    if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);throw Error(d.error||'Something went wrong')}
+    const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){
+      const {value,done:end}=await reader.read();if(end)break;
+      buf+=dec.decode(value,{stream:true});let k;
+      while((k=buf.indexOf('\n\n'))>=0){
+        const line=buf.slice(0,k);buf=buf.slice(k+2);if(!line.startsWith('data: '))continue;
+        let ev;try{ev=JSON.parse(line.slice(6))}catch{continue}
+        if(ev.model)builderStatus('Sam is building with '+ev.model+'…');
+        if(ev.delta){
+          text+=ev.delta;code.textContent=text;code.scrollTop=code.scrollHeight;
+          builderStatus(builderPhase(text)+' '+Math.round(text.length/100)/10+'k characters');
+          const p=planFrom(text);if(p)builderShowPlan(p);
+          // Render the app as it grows (about once a second) once the page body has started.
+          const now=Date.now();if(now-lastRender>1200&&/<body/i.test(text)){lastRender=now;previewBuilderHtml(text.slice(Math.max(0,text.search(/<!doctype|<html/i))));if(!shownPreview&&/<script/i.test(text)){shownPreview=true}}
+        }
+        if(ev.done)done=ev.done;if(ev.error)err=ev.error;
+      }
+    }
+  }catch(e){if(e.name==='AbortError'){err='Stopped. Nothing was saved; your last version is unchanged.'}else err=e.message}
+  code.classList.remove('typing');builderSetBusy(false);builderStatus('');
+  if(!done){msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';if(currentBuilderApp)previewBuilderHtml(currentBuilderApp.html);return false}
+  currentBuilderApp=done.app;builderTab(false);previewBuilderHtml(done.app.html);if(done.plan&&done.plan.length)builderShowPlan(done.plan);
+  $('builderPreviewTitle').textContent=done.app.title;$('builderTitle').value=done.app.title;$('builderDownload').disabled=false;$('builderVersions').disabled=false;$('builderDelete').disabled=false;
+  msg.textContent='Built with '+(done.model||'Sam')+' and saved. Play it on the right, or ask for changes. Earlier versions are kept.';loadCredits();loadBuilderList();
+  // Let the app run for a few seconds; if it throws errors, Sam fixes them once on his own (if switched on).
+  setTimeout(()=>{if(builderErrs.length&&$('builderAutoFix').checked&&!builderAutoFixed&&!builderBuilding){builderAutoFixed=true;msg.textContent='The app showed errors, so Sam is fixing them automatically…';builderFixNow()}},3500);
+  return true;
+}
+function builderFixNow(){if(!currentBuilderApp||!builderErrs.length)return;builderRun({appId:currentBuilderApp.id,prompt:'Fix the errors shown in the preview so the app works properly.',errors:builderErrs.slice()})}
+$('builderFix').onclick=()=>builderFixNow();
+function builderMode(){const ed=!!currentBuilderApp;$('builderFormTitle').textContent=ed?'Change "'+currentBuilderApp.title+'"':'Build a new app';$('builderNew').classList.toggle('hidden',!ed);$('builderGenerate').textContent=builderBuilding?'Building…':ed?'Update with Sam':'Build with Sam';$('builderPrompt').placeholder=ed?'Describe what to change or add…':'Describe what the app should do, how it should look and what users should be able to do…'}
+$('builderNew').onclick=()=>{if(builderBuilding)return;currentBuilderApp=null;builderClearErrors();$('builderTitle').value='';$('builderDescription').value='';$('builderPrompt').value='';$('builderCode').textContent='';$('builderPreview').srcdoc='';$('builderPreviewTitle').textContent='Live preview';$('builderPlan').textContent="Sam's build plan shows here while he builds.";$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true;builderMode();$('builderPrompt').focus()};
+$('builderStop').onclick=()=>{if(builderCtl)builderCtl.abort()};
+document.querySelectorAll('#builderChips button').forEach(b=>b.onclick=()=>{if(!currentBuilderApp){$('builderMsg').textContent='Build or open an app first, then use quick changes.';return}builderAutoFixed=false;builderRun({appId:currentBuilderApp.id,prompt:b.dataset.ask})});
 async function loadBuilderList(){
   const box=$('builderApps');box.innerHTML='';
   try{
@@ -1669,21 +1747,14 @@ async function loadBuilderList(){
 }
 async function openBuilderApp(id){
   const msg=$('builderMsg');msg.textContent='';
-  try{const d=await api('/api/app-builder/apps/'+id);currentBuilderApp=d.app;$('builderTitle').value=d.app.title;$('builderDescription').value=d.app.description||'';$('builderPrompt').value='';$('builderPreviewTitle').textContent=d.app.title;previewBuilderHtml(d.app.html);$('builderDownload').disabled=false;$('builderVersions').disabled=false;$('builderDelete').disabled=false;$('builderVersionList').innerHTML='';msg.textContent='Opened saved app.'}
+  try{const d=await api('/api/app-builder/apps/'+id);currentBuilderApp=d.app;builderClearErrors();builderTab(false);$('builderCode').textContent=d.app.html;$('builderTitle').value=d.app.title;$('builderDescription').value=d.app.description||'';$('builderPrompt').value='';$('builderPreviewTitle').textContent=d.app.title;previewBuilderHtml(d.app.html);$('builderDownload').disabled=false;$('builderVersions').disabled=false;$('builderDelete').disabled=false;$('builderVersionList').innerHTML='';msg.textContent='Opened saved app. Describe a change, or use a quick change.';builderMode()}
   catch(e){msg.textContent=e.message}
 }
 $('builderGenerate').onclick=async()=>{
-  const msg=$('builderMsg'),button=$('builderGenerate');msg.textContent='';
-  if(!$('builderPrompt').value.trim()){msg.textContent='Describe the app you want built.';return}
-  button.disabled=true;button.textContent='Building… Sam is creating your app';
-  try{
-    const body={title:$('builderTitle').value,description:$('builderDescription').value,prompt:$('builderPrompt').value};
-    if(currentBuilderApp)body.appId=currentBuilderApp.id;
-    const d=await api('/api/app-builder/generate',{method:'POST',body:JSON.stringify(body)});
-    currentBuilderApp=d.app;previewBuilderHtml(d.app.html);$('builderPreviewTitle').textContent=d.app.title;$('builderDownload').disabled=false;$('builderVersions').disabled=false;$('builderDelete').disabled=false;
-    msg.textContent='App built and saved. Your previous versions are kept.';loadCredits();await loadBuilderList();
-  }catch(e){msg.textContent=e.message}
-  finally{button.disabled=false;button.textContent='Build with Sam'}
+  if(!$('builderPrompt').value.trim()){$('builderMsg').textContent='Describe the app you want built.';return}
+  const body={title:$('builderTitle').value,description:$('builderDescription').value,prompt:$('builderPrompt').value};
+  if(currentBuilderApp)body.appId=currentBuilderApp.id;
+  builderAutoFixed=false;if(await builderRun(body))$('builderPrompt').value='';
 };
 $('builderDownload').onclick=()=>{
   if(!currentBuilderApp)return;
@@ -1705,10 +1776,10 @@ $('builderVersions').onclick=async()=>{
 };
 $('builderDelete').onclick=async()=>{
   if(!currentBuilderApp||!confirm('Delete this app and its saved versions?'))return;
-  try{await api('/api/app-builder/apps/'+currentBuilderApp.id,{method:'DELETE'});currentBuilderApp=null;$('builderPreview').srcdoc='';$('builderPreviewTitle').textContent='Live preview';$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true;$('builderVersionList').innerHTML='';$('builderMsg').textContent='App deleted.';await loadBuilderList()}
+  try{await api('/api/app-builder/apps/'+currentBuilderApp.id,{method:'DELETE'});currentBuilderApp=null;builderClearErrors();$('builderCode').textContent='';$('builderPreview').srcdoc='';$('builderPreviewTitle').textContent='Live preview';$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true;$('builderVersionList').innerHTML='';$('builderMsg').textContent='App deleted.';builderMode();await loadBuilderList()}
   catch(e){$('builderMsg').textContent=e.message}
 };
-async function loadAppBuilder(){await loadBuilderList();if(!currentBuilderApp){$('builderPreview').srcdoc='';$('builderPreviewTitle').textContent='Live preview';$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true}}
+async function loadAppBuilder(){await loadBuilderList();builderMode();if(!currentBuilderApp){$('builderPreview').srcdoc='';$('builderPreviewTitle').textContent='Live preview';$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true}}
 
 boot();
 </script></body></html>
