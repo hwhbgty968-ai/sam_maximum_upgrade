@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-29 · the game maker's Claude** · Arcade page fonts: Russo One for titles and Chakra Petch for everything else, self-hosted in public/games/fonts/ (SIL OFL licence), set through the --disp and --body variables with the old fonts as fallback. The games themselves still use their own system fonts.
+
 **2026-11-29 · the game maker's Claude** · Arcade page: the creator/profile section has been removed completely at the owner's request (section, script, styles and creator.jpg). Please don't add it back.
 
 **2026-11-29 · the game maker's Claude** · Arcade page: the creator section now shows Ryder's profile picture (public/games/creator.jpg) and the signature RGX17. Set in index.html: `const CREATOR={name,sig,pic}`.
