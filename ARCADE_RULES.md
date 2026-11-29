@@ -4,7 +4,7 @@ Read this at the start of any work on the ezer.uk games, and follow it exactly.
 
 ## What lives here
 - `games/` (served from `public/games/`, live at ezer.uk/games/) holds every game as one standalone HTML file, plus `index.html` (the Arcade launcher), `arcade.json` (the list) and `LOCK.json` (the lock).
-- The Arcade is reached directly at ezer.uk/games/.
+- The Arcade is at ezer.uk/games/. Ezer's top bar and login card have an Arcade button that opens it (owner's code: leave it alone).
 - Render auto-deploys this repo, so anything pushed is live on ezer.uk within minutes.
 
 ## Hands off Ezer's code
