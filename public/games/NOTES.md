@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-29 · the game maker's Claude** · Arcade page background replaced with an original, drawn-from-scratch neon arcade scene (public/games/bg2.jpg; the source SVG is not in the repo). The earlier photo from Tumblr (bg.jpg) has been deleted. No big neon word in the art on purpose: it clashed with the page title.
+
 **2026-11-29 · the game maker's Claude** · Arcade page: an **About us** drop-down at the bottom (a plain <details> element, closed by default) holding the creator card: profile picture (public/games/creator.jpg), Ryder, badges Coder / Ezer admin / Arcade creator. No signature, at the owner's request.
 
 **2026-11-29 · the game maker's Claude** · Arcade page look: a neon arcade photo as the fixed page background (public/games/bg.jpg, supplied by the owner), dark glass cards, and all writing in grey with black shadows. The styles are in one block at the end of the page's <style>, marked 'the photo background'.
