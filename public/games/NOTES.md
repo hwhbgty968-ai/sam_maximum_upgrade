@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-29 · the game maker's Claude** · Arcade page: the creator/profile section has been removed completely at the owner's request (section, script, styles and creator.jpg). Please don't add it back.
+
 **2026-11-29 · the game maker's Claude** · Arcade page: the creator section now shows Ryder's profile picture (public/games/creator.jpg) and the signature RGX17. Set in index.html: `const CREATOR={name,sig,pic}`.
 
 **2026-11-29 · the game maker's Claude** · Big update. **New game: Apex GP** (formula racing: downforce grip, DRS/ERS, three circuits, nine AI cars, lights-out starts, racing line, time trial; save key apex-gp.v1). **Exit to Arcade** button built into every Kit game's menu, pause and results screens (shared toolkit). **Sideways 2.0**: found and fixed a bug where a trailing comment had swallowed the tyre-grip line (no lateral grip at all); wider road, brake and steering assist, much less smoke. **Send It 2.0**: backflips on F / FLIP with flip assist, front flips, doubles, bigger jumps, animated rider. **Tidewater 2.0**: lure cam, rises, baits, goals. **Gate Runner 2.0**: snappier, auto-brake, height assist, bigger gates. **Wingsuit 2.0**: much harder canyon. Arcade page: creator section (Ryder) at the top.
