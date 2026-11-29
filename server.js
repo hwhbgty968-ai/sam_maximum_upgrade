@@ -611,6 +611,13 @@ app.post("/api/upgrades/:id/merge", ownerOnly, api(async (req, res) => {
   await roles.audit(db, { actorId: req.user.id, action: "upgrade_merged", detail: `#${u.id} ${u.pr_url}` });
   res.json({ upgrade: u });
 }));
+app.put("/api/upgrades/full-auto", ownerOnly, api(async (req, res) => {
+  const r = await upgrades.setFullAuto({ produce: req.body?.produce === true, apply: req.body?.apply === true, deleteFailed: req.body?.deleteFailed === true, dailyLimit: parseInt(req.body?.dailyLimit, 10) || null });
+  await roles.audit(db, { actorId: req.user.id, action: "upgrade_full_auto", detail: JSON.stringify({ produce: r.keepWorking.enabled, apply: r.autopilot.enabled, deleteFailed: r.autopilot.deleteFailed }) });
+  if (r.keepWorking.enabled) upgrades.keepWorkingTick(req.user.id, m => log("info", m)).catch(e => logError({ route: "keep working", error: e }));
+  if (r.autopilot.enabled) upgrades.autopilotTick(req.user.id, m => log("info", m)).catch(e => logError({ route: "autopilot", error: e }));
+  res.json(r);
+}));
 app.put("/api/upgrades/keep-working", ownerOnly, api(async (req, res) => {
   const k = await upgrades.setKeepWorking(req.body || {});
   await roles.audit(db, { actorId: req.user.id, action: "upgrade_keep_working", detail: JSON.stringify(k) });

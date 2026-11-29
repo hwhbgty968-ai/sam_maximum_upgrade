@@ -6,7 +6,12 @@ Ezer is a self-hosted AI platform with its own backend, database, accounts and A
 
 > **Naming (v4.4):** the platform is **Ezer** (website, logo, page titles, accounts, credits). The assistant inside it is **Sam** (chat replies, personality, the "Sam Council"). Internal names stay as they were, so nothing breaks: the repo, the `sam.sid` cookie, the `sam-backup-v1` backup format, database tables and API routes.
 
-## What works now (v5.4)
+## What works now (v5.5)
+- **Sam's switches (v5.5, Creator only):**
+  - **Keep producing upgrades:** Sam keeps writing upgrades until you switch it off.
+  - **Full auto:** Sam applies his own upgrades with no approval step. Each one goes live only after the automatic tests pass and the database has been backed up. Changes to logins, roles and security still wait for you.
+  - **Delete failed attempts instantly:** Sam learns from the error and redoes the upgrade; the failed attempt and its branch are removed.
+  - The daily limit is up to 50.
 - **Database backup before every upgrade (v5.4):** with `NEON_API_KEY` and `NEON_PROJECT_ID` set, Ezer copies the whole database into a new Neon branch before merging any Sam upgrade. If the backup fails, the upgrade isn't merged. Ezer only creates and lists branches; it never deletes or edits data through Neon.
 - **Import chats from other AIs (v5.3):** Chat history → Import takes ChatGPT, Claude and DeepSeek exports (the ZIP or `conversations.json`), Google Takeout `MyActivity.json` for Gemini, or any "User:/Assistant:" transcript (Grok, Copilot and others). Imported chats become normal Ezer chats (or private ones in Private Mode), and Sam can carry them on.
 - **Share with another AI (v5.3):** a button on every chat copies it, optionally with Sam's summary, and opens ChatGPT, Claude, Gemini, DeepSeek or Grok to carry on there. You can also download it as `.md`.
