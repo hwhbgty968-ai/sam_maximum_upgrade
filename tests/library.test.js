@@ -80,6 +80,14 @@ const ai = require(repo + "/lib/ai.js");
     assert.deepEqual(cat.map(p => p.id), ["gemini", "anthropic", "openai", "deepseek", "xai", "mistral"]);
     assert.ok(!JSON.stringify(cat).includes('"g"'));
   });
+  await t("welcome answers: cleaned, saved, and given to Sam (but nothing invented)", async () => {
+    const u = await db.insert("INSERT INTO users(username,password_hash,plan,role) VALUES('welcomer','h','free','user')");
+    const s = await L.saveSettings(u, { onboarded: 1, tourDone: 0, profile: { uses: ["coding", "hacking", "coding"], device: "laptop", level: "nope", interests: "  robotics\n and  aviation ", name: "Ry" } });
+    assert.deepEqual(s.profile, { uses: ["coding"], device: "laptop", interests: "robotics and aviation", name: "Ry" });
+    assert.equal(s.onboarded, true); assert.equal(s.tourDone, false);
+    const p = L.personaPrompt(s); assert.match(p, /mostly uses Ezer for coding/); assert.match(p, /usually uses a laptop/); assert.match(p, /robotics and aviation/); assert.match(p, /called Ry/);
+    assert.doesNotMatch(L.personaPrompt({ personality: "sam", responseStyle: "short" }), /About the user/);
+  });
   await db.close();
   done("library.js");
 })();

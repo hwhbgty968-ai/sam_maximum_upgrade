@@ -89,6 +89,13 @@ const M = require(repo + "/lib/messages.js");
     await assert.rejects(M.edit(alex, last.id, "x"), /only edit your own/);
     M.samTyping(dm, true); assert.deepEqual((await M.messages(alex, dm)).typing, ["Sam"]); M.samTyping(dm, false);
   });
+  await t("people dropdown: empty search lists everyone (people you talk to first), hides you and blocked people", async () => {
+    const all = await M.people(jo, ""); assert.ok(!all.some(u => u.username === "jo"));
+    assert.deepEqual(all.map(u => u.username).sort(), ["Ryder", "alex", "eve"].sort());
+    assert.equal(all[0].recent, true); assert.ok(["Ryder", "alex"].includes(all[0].username));
+    await M.block(jo, "eve"); assert.ok(!(await M.people(jo, "")).some(u => u.username === "eve")); assert.ok(!(await M.people(eve, "j")).some(u => u.username === "jo"));
+    assert.deepEqual((await M.people(ryder, "LE")).map(u => u.username), ["alex"]);
+  });
   done("messages");
   await db.close();
 })();
