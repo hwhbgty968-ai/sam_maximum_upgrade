@@ -93,6 +93,14 @@ const up = require(repo + "/lib/self-upgrade.js");
     assert.ok(prompts.some(x => /FAILED these checks/.test(x) && /appdata\.js/.test(x)));
     assert.ok(r.payload.log.some(l => /Round 1:/.test(l.text)) && r.payload.log.some(l => /test run passed/.test(l.text)));
   });
+  await t("big files: Sam gets an outline plus exact excerpts around what the request mentions", () => {
+    const big = Array.from({ length: 6000 }, (_, i) => i === 4200 ? '<button id="guideBtn">Guide</button>' : i === 100 ? "function showSection(name){" : `<div class="filler">line ${i} lorem</div>`).join("\n");
+    const ex = up.excerpt(big, "Add a Guide button to the top bar (guideBtn)", 30000);
+    assert.ok(ex.text.length <= 30000); assert.match(ex.text, /OUTLINE/); assert.match(ex.text, /101: function showSection/);
+    assert.ok(ex.text.includes('<button id="guideBtn">Guide</button>')); assert.ok(ex.shown.some(r => { const [a, b] = r.split("-").map(Number); return a <= 4201 && b >= 4201; }));
+    const idx = require("fs").readFileSync(repo + "/public/index.html", "utf8"); assert.ok(idx.length > 160000);
+    const e2 = up.excerpt(idx, "make the Guide button in the top bar bigger", 120000); assert.ok(e2.text.includes('id="guideBtn"') && e2.text.length <= 120000);
+  });
   done("upgrades");
   await db.close();
 })();
