@@ -771,10 +771,21 @@ app.delete("/api/account/email", requireAuth, wrap(async (req, res) => {
   if (roles.isOwner(req.user) || admin.isAdmin(req.user)) return res.status(400).json({ error: "Admins keep their email: it's how their invitation and account recovery work." });
   await emailAccounts.remove(req.user.id); res.json({ ok: true });
 }));
+app.post("/api/account/email/code", requireAuth, authLimiter, api(async (req, res) => res.json(await emailAccounts.confirmCode(req.user.id, req.body?.code))));
+app.post("/api/password/reset-code", authLimiter, async (req, res, next) => {
+  try {
+    const { identifier, code, password } = req.body || {};
+    if (!pwOk(password)) return res.status(400).json({ error: "Password must be at least 10 characters." });
+    let userId;
+    try { userId = await emailAccounts.resetWithCode(identifier, code); } catch (e) { if (e.status) return res.status(e.status).json({ error: e.message, code: e.code }); throw e; }
+    await accounts.setPasswordHash(userId, await bcrypt.hash(password, 12));
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
 app.post("/api/account/email/confirm", authLimiter, api(async (req, res) => { const r = await emailAccounts.confirm(req.body?.token); res.json({ ok: true, email: r.email }); }));
 app.post("/api/password/forgot", authLimiter, api(async (req, res) => {
   await emailAccounts.forgot(req.body?.identifier, inviteBase(req));
-  res.json({ ok: true, message: "If that account has a confirmed email, a reset link is on its way. It works once and expires in 60 minutes. Check your spam folder too." });
+  res.json({ ok: true, message: "If that account has a confirmed email, we've sent a 6-digit code (valid 15 minutes) and a reset link. Check your spam folder too." });
 }));
 app.get("/verify-email", (req, res) => res.sendFile(path.join(__dirname, "public", "verify-email.html")));
 app.get("/api/mail-status", (req, res) => res.json({ email: mailer.configured() }));
@@ -877,6 +888,43 @@ app.patch("/api/admin/users/:id", adminOnly, api(async (req, res) => {
     await roles.removeAdmin(req.user, id); // Creator only; the Creator's own role can't be changed
   }
   log("info", "admin changed user", { requestId: req.id, adminId: req.user.id, userId: id, disabled, role, plan });
+  res.json({ ok: true });
+}));
+// Creator only: permanently delete someone's account (never the Creator's own).
+// How it's confirmed is the Creator's choice: "ask" (an are-you-sure in the dashboard) or "email" (a 6-digit code
+// sent to the Creator's confirmed email, valid 15 minutes).
+const deleteMode = async () => ((await db.get("SELECT value FROM app_settings WHERE key='delete_confirm'"))?.value === "email" ? "email" : "ask");
+const deleteTarget = async (req, res) => {
+  if (!roles.isOwner(req.user)) { res.status(403).json({ error: "Only the Creator can delete accounts." }); return null; }
+  const id = idOf(req.params.id);
+  const target = id && await db.get("SELECT id, username, role FROM users WHERE id=?", id);
+  if (!target) { res.status(404).json({ error: "User not found." }); return null; }
+  if (target.role === "owner" || target.id === req.user.id) { res.status(403).json({ error: "The Creator's account can't be deleted." }); return null; }
+  return target;
+};
+app.get("/api/admin/delete-confirm", adminOnly, wrap(async (req, res) => res.json({ mode: await deleteMode(), owner: roles.isOwner(req.user) })));
+app.put("/api/admin/delete-confirm", adminOnly, api(async (req, res) => {
+  if (!roles.isOwner(req.user)) return res.status(403).json({ error: "Only the Creator can change this." });
+  const mode = req.body?.mode === "email" ? "email" : req.body?.mode === "ask" ? "ask" : null;
+  if (!mode) return res.status(400).json({ error: "Choose ask or email." });
+  if (mode === "email") { const u = await db.get("SELECT email_verified_at FROM users WHERE id=?", req.user.id); if (!u?.email_verified_at) return res.status(400).json({ error: "Add and confirm your email first (Settings → Email), so codes have somewhere to go." }); if (!mailer.configured()) return res.status(400).json({ error: "Email sending isn't set up on Ezer yet, so codes can't be sent." }); }
+  await db.run("INSERT INTO app_settings(key,value) VALUES('delete_confirm',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", mode);
+  await roles.audit(db, { actorId: req.user.id, action: "delete_confirm_changed", detail: mode });
+  res.json({ mode });
+}));
+app.post("/api/admin/users/:id/delete-code", adminOnly, authLimiter, api(async (req, res) => {
+  const target = await deleteTarget(req, res); if (!target) return;
+  res.json(await emailAccounts.sendActionCode(req.user.id, `delete_${target.id}`, `Delete ${target.username}'s account`, `You asked to permanently delete the Ezer account "${target.username}". Enter this code in the admin dashboard to confirm.`));
+}));
+app.delete("/api/admin/users/:id", adminOnly, api(async (req, res) => {
+  const target = await deleteTarget(req, res); if (!target) return;
+  if (await deleteMode() === "email") {
+    try { await emailAccounts.useActionCode(req.user.id, `delete_${target.id}`, req.body?.code); }
+    catch (e) { return res.status(e.status || 400).json({ error: e.message + " Nothing was deleted.", code: e.code }); }
+  } else if (req.body?.confirm !== true) return res.status(400).json({ error: "Please confirm the deletion. Nothing was deleted." });
+  await accounts.deleteUserData(target.id);
+  await roles.audit(db, { actorId: req.user.id, action: "account_deleted", detail: `#${target.id} ${target.username} (${target.role})` });
+  log("info", "creator deleted account", { requestId: req.id, adminId: req.user.id, userId: target.id });
   res.json({ ok: true });
 }));
 app.post("/api/admin/users/:id/reset-link", adminOnly, wrap(async (req, res) => {
