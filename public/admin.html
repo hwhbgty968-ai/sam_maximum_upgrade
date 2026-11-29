@@ -67,6 +67,7 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
 
     <section id="s-users" class="section">
       <div class="bar"><input id="userQ" placeholder="Search username…"><button id="userSearch">Search</button><span class="muted" id="userCount"></span></div>
+      <div id="deleteModeBox" class="bar" hidden><label for="deleteMode">Deleting accounts (Creator only):</label> <select id="deleteMode"><option value="ask">Ask me to double-check</option><option value="email">Email me a 6-digit code</option></select> <span class="muted" id="deleteModeMsg"></span></div>
       <div id="resetBox" class="notice" hidden></div>
       <div class="panel"><table id="userTable"></table></div>
     </section>
@@ -224,7 +225,8 @@ async function loadUsers() {
     el("span", {},
       u.id === me ? el("span", { class: "muted" }, "you") : u.isOwner ? el("span", { class: "muted" }, "protected") : [
         el("button", { class: u.disabled ? "" : "danger", onclick: () => toggleUser(u) }, u.disabled ? "Enable" : "Disable"), " ",
-        iAmOwner && u.isAdmin ? el("button", { onclick: () => setRole(u) }, "Remove admin") : null, " "],
+        iAmOwner && u.isAdmin ? el("button", { onclick: () => setRole(u) }, "Remove admin") : null, " ",
+        iAmOwner ? el("button", { class: "danger", onclick: () => deleteUser(u) }, "Delete account") : null, " "],
       el("button", { onclick: () => resetLink(u) }, "Reset link"))
   ]));
 }
@@ -247,6 +249,28 @@ async function adjustCredits(u) {
 async function toggleUser(u) {
   if (!u.disabled && !confirm(`Disable ${u.username}? They'll be logged out everywhere and can't log in.`)) return;
   try { await api(`/api/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify({ disabled: !u.disabled }) }); loadUsers(); } catch (e) { alert(e.message); }
+}
+// Creator only: permanently deletes the account and everything in it (chats, memories, files, apps).
+// Confirmed either with an are-you-sure, or with a 6-digit code emailed to the Creator (setting above the user list).
+async function deleteUser(u) {
+  try {
+    const { mode } = await api("/api/admin/delete-confirm");
+    if (mode === "email") {
+      const d = await api(`/api/admin/users/${u.id}/delete-code`, { method: "POST" });
+      const code = prompt(`To delete ${u.username}'s account, enter the 6-digit code we just emailed to ${d.sentTo} (valid 15 minutes):`);
+      if (code === null) return;
+      await api(`/api/admin/users/${u.id}`, { method: "DELETE", body: JSON.stringify({ code }) });
+    } else {
+      if (!confirm(`Are you sure you want to permanently delete ${u.username}'s account?\n\nTheir chats, memories, files, apps and credits are removed. This can't be undone (only a Neon backup could bring it back).`)) return;
+      await api(`/api/admin/users/${u.id}`, { method: "DELETE", body: JSON.stringify({ confirm: true }) });
+    }
+    alert(`${u.username}'s account was deleted.`); loadUsers();
+  } catch (e) { alert(e.message); }
+}
+async function loadDeleteMode() {
+  const box = $("deleteModeBox"); if (!box) return;
+  if (!iAmOwner) { box.hidden = true; return; }
+  try { const d = await api("/api/admin/delete-confirm"); box.hidden = false; $("deleteMode").value = d.mode; } catch { box.hidden = true; }
 }
 async function setRole(u) {
   const role = "user"; // admins are added only by invitation (Creator area); here the Creator can remove them
@@ -467,7 +491,8 @@ $("backupNow").onclick = async () => {
     iAmOwner = !!s.isOwner;
     $("gate").hidden = true; $("app").hidden = false;
     me = (await api("/api/admin/users?q=" + encodeURIComponent(s.username))).users.find(u => u.username === s.username)?.id ?? null;
-    await loadOverview();
+    await loadOverview(); loadDeleteMode();
+    $("deleteMode").onchange = async e => { const v = e.target.value; $("deleteModeMsg").textContent = ""; try { await api("/api/admin/delete-confirm", { method: "PUT", body: JSON.stringify({ mode: v }) }); $("deleteModeMsg").textContent = v === "email" ? "Saved: deletions need a code from your email." : "Saved: you'll be asked to double-check."; } catch (err) { $("deleteModeMsg").textContent = err.message; loadDeleteMode(); } };
   } catch (e) { $("gate").textContent = e.message; }
 })();
 </script>
