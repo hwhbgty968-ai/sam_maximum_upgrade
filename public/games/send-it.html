@@ -100,6 +100,11 @@ body.fx-noir #c{filter:grayscale(1) contrast(1.4) brightness(.95)}
 body.fx-dream #c{filter:blur(1.6px) saturate(1.7) brightness(1.08)}
 body.fx-retro #c{image-rendering:pixelated;filter:saturate(1.4) contrast(1.15)}
 
+.exitA{display:block;text-align:center;text-decoration:none;font-weight:800;opacity:.92}
+.exitA:hover,.exitA:focus-visible{opacity:1}
+#exitTop{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:12;display:none;padding:9px 14px;border-radius:999px;background:rgba(10,12,22,.78);color:#fff;font:800 13px var(--body);text-decoration:none;border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(6px)}
+body.inmenu #exitTop{display:block}
+
 :root{--bg:#17220f;--panel:#f8f9f1;--ink:#172010;--muted:#5f6a52;--accent:#e8541f;--accent2:#172010;--onaccent:#fff;--soft:#e7ecd9;--line:#d3dcc0;--veil:rgba(10,18,6,.45);--mode:#2c3d1d;--onmode:#f8f9f1}
 #nogl{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px;z-index:40;background:var(--bg);color:#fff}
 </style>
@@ -144,13 +149,13 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
 <div id="menu" class="panel"><div class="card">
  <h1 id="kTitle" class="disp">${esc(c.title)}</h1><p class="tag">${esc(c.tagline)}</p>
  <div id="modes">${c.modes.map(m=>`<button class="btn mode" data-mode="${m.id}"><span>${esc(m.label)}</span><small></small></button>`).join('')}</div>
- <div class="grid2"><button class="btn s" data-go="shop">Skins shop</button><button class="btn s" data-go="records">Records</button><button class="btn s" data-go="help">How to play</button><button class="btn s" id="sndB"></button>${(c.menuExtra||[]).map((m,i)=>`<button class="btn s" data-x="${i}"></button>`).join('')}</div>
+ <div class="grid2"><button class="btn s" data-go="shop">Skins shop</button><button class="btn s" data-go="records">Records</button><button class="btn s" data-go="help">How to play</button><button class="btn s" id="sndB"></button>${(c.menuExtra||[]).map((m,i)=>`<button class="btn s" data-x="${i}"></button>`).join('')}</div><a class="btn s exitA" href="./" style="margin-top:8px">← Exit to Arcade</a>
  <p class="foot"><span class="coin"></span><b id="mCoins">0</b>&nbsp;coins</p></div></div>
 <div id="shop" class="panel"><div class="card"><div class="ttl"><h2 class="disp">Skins</h2><span class="purse"><span class="coin"></span><b id="sCoins">0</b></span></div><div id="skins" class="skins"></div><button class="btn s back">Back</button></div></div>
 <div id="records" class="panel"><div class="card"><h2 class="disp">Records</h2><div id="recB"></div><button class="btn s back">Back</button></div></div>
 <div id="help" class="panel"><div class="card"><h2 class="disp">How to play</h2><div class="helpb">${c.help}</div><button class="btn s back">Back</button></div></div>
-<div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button></div></div>
-<div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button></div></div></div>
+<div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button><a class="btn s exitA" style="margin-top:8px" href="./">← Exit to Arcade</a></div></div>
+<div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button><a class="btn s exitA" href="./">← Exit to Arcade</a></div></div></div>
 <div id="cheats" class="panel"><div class="card"><div class="cx-title">CHEAT//CONSOLE</div><div class="cx-sub">// ${esc(c.title)} · scores don't count as bests while anything here is on</div><div id="chL"></div><div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX">[ close ]</button></div></div></div><div id="cxBadge">CHEATS ON</div><canvas id="fxc"></canvas><div id="fps"></div>`);
   for(const b of $$('[data-mode]'))b.onclick=()=>{Kit.audio();Kit.start(b.dataset.mode)};
   for(const b of $$('[data-go]'))b.onclick=()=>Kit.open(b.dataset.go);
@@ -387,7 +392,7 @@ function drawSkin(g,sk,w,h){const gr=g.createLinearGradient(0,0,0,h);gr.addColor
  g.strokeStyle='#2a2a30';g.lineWidth=6;g.beginPath();g.moveTo(-10,-14);g.lineTo(-2,-2);g.lineTo(-6,10);g.stroke();g.fillStyle=rgb(sk.helm);g.beginPath();g.arc(9,-40,7,0,TAU);g.fill();g.restore()}
 
 const SEG=2,CHK=50,OFF=[-34,-20,-12,-7,-4,-2.6,-1.3,0,1.3,2.6,4,7,12,20,34];
-let R=null,seed=1,rr=Math.random,trail=[],chunks=new Map(),B,run,cam={p:[0,4,10],t:[0,1,0]},bikeMesh,bikeFor='',wheelMesh,LEN=820,dust=[],pmesh,shake=0;
+let riderMesh,R=null,seed=1,rr=Math.random,trail=[],chunks=new Map(),B,run,cam={p:[0,4,10],t:[0,1,0]},bikeMesh,bikeFor='',wheelMesh,LEN=820,dust=[],pmesh,shake=0;
 const hs=(i,j)=>{const s=Math.sin(i*127.1+j*311.7+seed*74.7)*43758.5453;return s-Math.floor(s)};
 const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 // the trail: a downhill spline with features baked into its height
@@ -398,7 +403,7 @@ function buildTrail(){trail=[{x:0,z:0,a:0,k:0,h:0,fo:0,w:2.4,bank:0,f:''}];let k
  // features: rollers, jumps (lip, gap, landing), drops and rock gardens, kept away from the start and finish
  for(let i=24;i<LEN-30;){const r=rr(),straight=Math.abs(trail[i].k)<.035;
   if(r<.32&&straight){for(let j=0;j<10;j++)trail[i+j].fo+=.45*Math.sin(j/10*TAU);trail[i].f='roll';i+=12}
-  else if(r<.62&&straight){const big=rr()<.4,L=big?1.5:1.0;for(let j=0;j<3;j++)trail[i+j].fo+=L*(j+1)/3+(j+1)*.32;trail[i+2].f='lip';for(let j=3;j<6;j++)trail[i+j].fo-=big?.9:.6;for(let j=6;j<11;j++)trail[i+j].fo+=(L+.3)*(1-(j-6)/5);trail[i].f='jump';i+=14}
+  else if(r<.62&&straight){const big=rr()<.45,L=big?2.1:1.35;for(let j=0;j<3;j++)trail[i+j].fo+=L*Math.pow((j+1)/3,1.35)+(j+1)*.32;trail[i+2].f=big?'biglip':'lip';trail[i+1].f='lip';for(let j=3;j<6;j++)trail[i+j].fo-=big?.9:.6;for(let j=6;j<13;j++)trail[i+j].fo+=(L+.2)*(1-(j-6)/7);trail[i].f='jump';if(big&&i>8)trail[i-6].f='sign';i+=16}
   else if(r<.78&&straight){for(let j=0;j<7;j++)trail[i+j].fo+=1.4+j*.02;trail[i+6].f='drop';i+=10}
   else if(r<.88){for(let j=0;j<8;j++){trail[i+j].fo+=(hs(i+j,9)-.5)*.25;trail[i+j].f='rock'}i+=9}
   else i+=5}
@@ -408,13 +413,18 @@ const tH=(s,o)=>{const i=clamp(Math.floor(s),0,LEN-2),u=clamp(s-i,0,1),p=trail[i
  const edge=h+(-Math.sign(o)*w/2*bank*.9),t=sm(w/2,w/2+10,ao);return lerp(edge+.05,lerp(p.h,q.h,u)+(hs(Math.floor(s/3),Math.floor(o/3))-.5)*1.2+ao*.06,t)};
 const tP=(s,o)=>{const i=clamp(Math.floor(s),0,LEN-2),u=clamp(s-i,0,1),p=trail[i],q=trail[i+1],a=lerp(p.a,q.a,u),x=lerp(p.x,q.x,u)+Math.cos(a)*o,z=lerp(p.z,q.z,u)+Math.sin(a)*o;return[x,tH(s,o),z,a]};
 function buildChunk(c){const g=new GB(),i0=c*CHK,i1=Math.min(i0+CHK,LEN-2);if(i1<=i0)return null;
- const col=(o,w,s,f)=>{const ao=Math.abs(o),n=hs(Math.floor(s),Math.floor(o*3))*.05;if(ao<=w/2)return f==='lip'||f==='jump'?[.5+n,.34+n,.2+n]:f==='rock'?[.46+n,.43+n,.4+n]:[.42+n,.3+n,.19+n];return ao<w/2+3?[.3+n,.32+n,.16+n]:[.16+n,.28+n,.12+n]};
+ const col=(o,w,s,f)=>{const ao=Math.abs(o),n=hs(Math.floor(s),Math.floor(o*3))*.05;if(ao<=w/2)return f==='lip'||f==='biglip'?[.66+n,.5+n,.3+n]:f==='jump'?[.5+n,.34+n,.2+n]:f==='rock'?[.46+n,.43+n,.4+n]:[.42+n,.3+n,.19+n];return ao<w/2+3?[.3+n,.32+n,.16+n]:[.16+n,.28+n,.12+n]};
  for(let i=i0;i<i1;i++){const p=trail[i];for(let j=0;j<OFF.length-1;j++){let o0=OFF[j],o1=OFF[j+1];if(Math.abs(o0)===1.3||Math.abs(o0)===2.6){o0=Math.sign(o0)*Math.min(Math.abs(o0),p.w/2)}if(Math.abs(o1)===1.3||Math.abs(o1)===2.6){o1=Math.sign(o1)*Math.min(Math.abs(o1),p.w/2)}
    const A=tP(i,o0),Bq=tP(i,o1),C=tP(i+1,o1),D=tP(i+1,o0);g.quad(A,Bq,C,D,col((o0+o1)/2,p.w,i,p.f))}
   // forest: pines and birches right up to the edge, rocks and roots
   for(const side of[-1,1])for(let t=0;t<2;t++){if(hs(i*5+t,side+3)>.55)continue;const o=side*(p.w/2+1.9+hs(i,t+side*4)*18),[x,y,z]=tP(i,o),ht=8+hs(i,t+11)*9;
    if(hs(i,t+2)<.7){g.cyl([x,y+1.2,z],'y',.22,2.4,[.3,.2,.12],6);for(let k=0;k<3;k++)g.cone(x,y+2+k*ht*.22,z,2.1*(1-k*.25),ht*.4,[.08+k*.02,.24+k*.03,.13],7)}
    else{g.cyl([x,y+ht*.4,z],'y',.16,ht*.8,[.9,.9,.86],6);g.sph([x,y+ht*.85,z],ht*.22,[.4,.55,.18])}}
+  if(p.f==='lip'||p.f==='biglip'){for(let k=0;k<4;k++){const a=tP(i+k/4,-p.w/2),c2=tP(i+k/4,p.w/2);g.seg([a[0],a[1]+.03,a[2]],[c2[0],c2[1]+.03,c2[2]],.05,[.4,.28,.15])}}
+  if(p.f==='sign'){const[x,y,z]=tP(i,p.w/2+.9);g.box(x,y+.8,z,.07,1.6,.07,[.3,.3,.3]);g.box(x,y+1.55,z,.62,.62,.05,[1,.82,.1]);g.box(x,y+1.6,z-.03,.08,.3,.02,[.1,.1,.1]);g.box(x,y+1.36,z-.03,.08,.08,.02,[.1,.1,.1])}
+  if(!p.f&&hs(i,51)<.16){const a=tP(i,-p.w/2-.2),c2=tP(i+.4,p.w/2+.2);g.seg([a[0],a[1]+.02,a[2]],[c2[0],c2[1]+.02,c2[2]],.07,[.3,.2,.12])}
+  for(const side of[-1,1])if(hs(i*7,side+60)<.5){const[x,y,z]=tP(i,side*(p.w/2+.6+hs(i,side+61)*2.5));g.cone(x,y,z,.45,.5,[.2,.5,.18],5)}
+  if(hs(i,70)<.05){const side=hs(i,71)<.5?-1:1,a=tP(i,side*(p.w/2+2)),c2=tP(i+2.5,side*(p.w/2+5));g.seg([a[0],a[1]+.25,a[2]],[c2[0],c2[1]+.25,c2[2]],.45,[.33,.23,.14])}
   if(hs(i,31)<.35){const side=hs(i,32)<.5?-1:1,[x,y,z]=tP(i,side*(p.w/2+.5));g.sph([x,y+.1,z],.25+hs(i,33)*.3,[.45,.44,.42],.6)}
   if(p.f==='rock'&&i%2===0){const[x,y,z]=tP(i,(hs(i,40)-.5)*p.w*.7);g.sph([x,y+.05,z],.18,[.5,.48,.45],.55)}
   // tape on stakes through the fast stretches
@@ -436,6 +446,8 @@ function update(dt){const K=Kit.K,P=Kit.P,b=B,g=9.81*(Kit.cheat.moon?.45:1);run.
  if(!b.air){const sl=slopeAt(b.s),ang=Math.atan(sl),onTrail=Math.abs(b.o)<=w/2;
   let a=-g*Math.sin(ang)-.012*g-.0042*b.v*b.v*(Kit.cheat.aero?.3:1);if(K.up&&b.v<12)a+=(b.v<4?4.2:2.4)*Kit.slv('legs');if(K.down)a-=6.5;if(!onTrail)a-=4;
   // pumping: compress on the backsides of rollers and landings to gain speed, release up the faces
+  if(K.up)b.crank=(b.crank||0)+dt*(5+b.v*.5);else if(b.v>3){b.hub=(b.hub||0)-dt;if(b.hub<=0){b.hub=1.1/b.v;Kit.sfx(3400,.006,'square',.01)}}
+  if(K.down&&b.v>5&&Math.random()<dt*9)Kit.noise(.05,.025,5200);
   if(K.pump){b.pumpHeld=true;if(sl<-.05)a+=1.6*Math.min(1,-sl*4)}
   b.v=clamp(b.v+a*dt,0,(Kit.cheat.rocket?40:26));if(K.up&&b.v<1.2)b.v=1.2;   // stalled on a steep bit: you can always push on at walking pace
   const steer=(K.right?1:0)-(K.left?1:0);b.th+=steer*2*dt;b.th-=p.k*b.v*Math.cos(b.th)*dt/SEG*SEG;// the trail curves away under you
@@ -447,19 +459,23 @@ function update(dt){const K=Kit.K,P=Kit.P,b=B,g=9.81*(Kit.cheat.moon?.45:1);run.
   if(Math.abs(b.o)>w/2+1.6&&!Kit.cheat.ghost)return crashOut('Into the trees');
   const gh=tH(b.s,b.o);
   if(gh<pred-.22||(curv<0&&b.v*b.v*-curv>g*.9&&b.v>5)){// the ground fell away: you're airborne, carrying the slope you left on
-   b.air=true;b.arm={up:!K.up,down:!K.down,left:!K.left,right:!K.right};const slope=sl,c=1/Math.sqrt(1+slope*slope);b.vy=b.v*slope*c;b.vh=b.v*c;b.y=pred;b.airT=0;b.whip=b.flip=b.tab=0;b.startY=b.y;
-   if(b.pumpHeld&&!K.pump||P.pump){b.vy+=2.4;Kit.sfx(380,.06,'square',.04,600)}
+   b.air=true;b.arm={up:!K.up,down:!K.down,left:!K.left,right:!K.right,pump:!K.pump};b.fdir=0;const slope=sl,c=1/Math.sqrt(1+slope*slope);b.vy=b.v*slope*c;b.vh=b.v*c;b.y=pred;b.airT=0;b.whip=b.flip=b.tab=0;b.startY=b.y;
+   if(b.pumpHeld&&!K.pump||P.pump){b.vy+=3;Kit.sfx(380,.06,'square',.04,600)}
    if(Kit.cheat.mega)b.vy+=4;Kit.noise(.05,.05,900)}
   else{b.y=gh;b.pitch=lerp(b.pitch,-ang,Math.min(1,dt*10))}
   if(!K.pump)b.pumpHeld=false;
   if(onTrail&&b.v>6&&Math.random()<b.v/60)dust.push({p:tP(b.s,b.o).slice(0,3),v:[(Math.random()-.5),1+Math.random(),(Math.random()-.5)],l:.6,s:.15})}
  else{b.airT+=dt;b.vy-=g*dt;
   // a trick key only counts if you pressed it after leaving the ground, so pedalling or steering into a jump never starts a flip or a whip by accident
-  for(const k of['up','down','left','right'])if(!K[k])b.arm[k]=true;const T=k=>K[k]&&b.arm[k];b.y+=b.vy*dt;const ds=b.vh*Math.cos(b.th)*dt/SEG;b.s+=ds;b.o+=b.vh*Math.sin(b.th)*dt;
+  for(const k of['up','down','left','right','pump'])if(!K[k])b.arm[k]=true;const T=k=>K[k]&&b.arm[k];b.y+=b.vy*dt;const ds=b.vh*Math.cos(b.th)*dt/SEG;b.s+=ds;b.o+=b.vh*Math.sin(b.th)*dt;
   // tricks: whip with left/right, backflip with up, tabletop with down
   const ws=(T('right')?1:0)-(T('left')?1:0);if(ws)b.whip=clamp(b.whip+ws*3.2*dt,-1.3,1.3);else b.whip*=1-7*dt;   // whips start once you're properly airborne
-  if(T('up'))b.flip-=6.6*dt;else{const tg=Math.round(b.flip/TAU)*TAU;b.flip=lerp(b.flip,tg,Math.min(1,dt*3.5))}
-  if(T('down'))b.tab=Math.min(1,b.tab+dt*4);else b.tab=Math.max(0,b.tab-dt*4);
+  const hgt=b.y-tH(b.s,b.o),res=Math.abs(b.flip-Math.round(b.flip/TAU)*TAU),FR=(7+(Math.abs(b.flip)>TAU*.85?2.6:0)+(hgt<1.6&&b.vy<0&&res>.5?7:0))*(Kit.cheat.spin?1.6:1),back=(K.flip||T('down'))&&!(hgt<1.2&&b.vy<0),front=T('up')&&!(hgt<1.2&&b.vy<0);   // tucks spin faster, and the rider snaps the last bit round if the ground is coming
+  if(back){b.flip-=FR*dt;b.fdir=-1}else if(front){b.flip+=FR*dt;b.fdir=1}
+  else if(b.fdir){// flip assist: once you're past a quarter turn, the rotation carries on round to wheels-down
+   const turns=b.flip/TAU,frac=Math.abs(turns-Math.trunc(turns)),tg=(frac>.22?(b.fdir<0?Math.floor(turns):Math.ceil(turns)):Math.trunc(turns))*TAU,st=clamp(tg-b.flip,-FR*dt,FR*dt);b.flip+=st;if(Math.abs(tg-b.flip)<.01)b.fdir=0}
+  if(T('pump'))b.tab=Math.min(1,b.tab+dt*4);else b.tab=Math.max(0,b.tab-dt*4);
+  if(b.airT>.25&&!run.flipHint&&run.tricks===0){run.flipHint=true;Kit.pop('Hold <b>F</b> or ↓ to backflip')}
   b.pitch=lerp(b.pitch,Math.atan2(-b.vy,b.vh)*.6,Math.min(1,dt*3));
   const gh=tH(b.s,b.o);if(b.y<=gh&&b.vy<0)land(gh)}
  b.prevSl=b.air?undefined:b.prevSl;
@@ -473,58 +489,65 @@ function land(gh){const b=B,sl=slopeAt(b.s),ang=Math.atan(sl),vel=Math.atan2(b.v
  if(Math.cos(vel-ang)<.35&&!Kit.cheat.suspension)return crashOut('Came up short');if(impact>(Kit.cheat.suspension?30:12.5))return crashOut('Cased it');
  const keep=impact<4?1:clamp(1-(impact-4)*.06,.55,1);b.v=Math.hypot(b.vh,b.vy)*Math.cos(vel-ang)*keep;
  const flips=Math.round(Math.abs(b.flip)/TAU),names=[];let pts=0;
- if(flips){names.push(flips>1?flips+'× Backflip':'Backflip');pts+=600*flips}if(b.maxWhip>.6){names.push('Whip');pts+=200}if(b.maxTab>.6){names.push('Tabletop');pts+=150}
+ if(flips){const nm=b.flip<0?'Backflip':'Front flip';names.push(flips>1?(flips===2?'Double ':'Triple ')+nm:nm);pts+=(b.flip<0?600:750)*flips*(flips>1?1.5:1)}if(b.maxWhip>.6){names.push('Whip');pts+=200}if(b.maxTab>.6){names.push('Tabletop');pts+=150}
  if(b.airT>.6&&!names.length&&impact<4){names.push('Smooth');pts+=Math.round(b.airT*60)}
  if(b.airT>.4){pts+=Math.round(b.airT*80);if(impact<4&&names.length)pts=Math.round(pts*1.2)}
  if(names.length){run.score+=pts;run.tricks++;run.coins+=Math.floor(pts/150);Kit.pop(`${names.join(' + ')}<small>+${fmt(pts)}${impact<4?' · stomped':''}</small>`);Kit.sfx(780,.12,'triangle',.07,1170)}
- run.airTime+=b.airT;b.maxWhip=0;b.maxTab=0;shake=clamp(impact/14,0,.6);Kit.noise(.12,.12+impact*.01,700)}
+ run.airTime+=b.airT;b.maxWhip=0;b.maxTab=0;b.comp=clamp(impact/7+.25,0,1);shake=clamp(impact/14,0,.6);Kit.noise(.12,.12+impact*.01,700)}
 function crashOut(why){const b=B;b.crash=1.5;b.air=false;run.crashes++;Kit.pop(`${why}<small>back to the last checkpoint</small>`);Kit.noise(.6,.25,500);Kit.sfx(110,.3,'sawtooth',.07,40);shake=.8;b.v=0}
 function finish(){run.done=true;const m=run.mode;
  if(m==='freeride')Kit.gameOver({title:'Bottom of the hill',score:run.score,coins:run.coins+20,lines:[['Trick points',fmt(run.score)],['Tricks landed',String(run.tricks)],['Air time',run.airTime.toFixed(1)+' s'],['Crashes',String(run.crashes)]]});
  else Kit.gameOver({title:'Run complete',score:Math.round(run.time*100)/100,scoreText:run.time.toFixed(2)+' s',coins:30+run.coins,lines:[['Time',run.time.toFixed(2)+' s'],['Top speed',fmt(run.maxV*3.6)+' km/h'],['Air time',run.airTime.toFixed(1)+' s'],['Crashes',String(run.crashes)]]})}
-function hud(){const b=B;b.maxWhip=Math.max(b.maxWhip||0,Math.abs(b.whip));b.maxTab=Math.max(b.maxTab||0,b.tab);
+function hud(){const b=B;b.comp=(b.comp||0)*.9;b.maxWhip=Math.max(b.maxWhip||0,Math.abs(b.whip));b.maxTab=Math.max(b.maxTab||0,b.tab);
  Kit.hud(run.mode==='freeride'?fmt(run.score):run.time.toFixed(1)+' s',`${fmt(b.v*3.6)} km/h · ${Math.round(b.s/LEN*100)}% down`,run.time<4?'↑ pedal · ↓ brake · Space pump/pop':'',fmt(run.coins))}
 
-function bikeGeo(sk){const g=new GB(),F=sk.bike,J=sk.jersey,dark=[.12,.12,.13],skin=[.86,.66,.5],pants=[.18,.18,.22];
- // frame (local: forward is -z), wheels drawn separately
- g.seg([0,.38,.55],[0,.62,.05],.07,F);g.seg([0,.62,.05],[0,.98,-.55],.07,F);g.seg([0,.38,.55],[0,.98,.05],.06,F);g.seg([0,.98,.05],[0,1.02,-.45],.06,F);g.seg([0,.62,.05],[0,1.0,.05],.06,F);
- g.seg([0,1.02,-.55],[0,.38,-.72],.05,[.7,.7,.72]);g.seg([-.36,1.18,-.5],[.36,1.18,-.5],.035,dark);g.seg([0,1.02,-.55],[0,1.18,-.5],.05,dark);g.box(0,1.05,.15,.12,.05,.26,dark);
- // rider standing on the pedals, knees bent, elbows out, chest low
- for(const sx of[-1,1]){g.seg([sx*.13,.55,.02],[sx*.16,.86,-.18],.13,pants);g.seg([sx*.16,.86,-.18],[sx*.12,1.12,.12],.15,pants);g.seg([sx*.18,1.5,-.12],[sx*.38,1.36,-.32],.09,J);g.seg([sx*.38,1.36,-.32],[sx*.34,1.18,-.5],.08,skin)}
- g.seg([0,1.12,.12],[0,1.52,-.18],.34,J,.38);g.sph([0,1.72,-.3],.14,skin);g.sph([0,1.76,-.3],.17,sk.helm,.85);g.box(0,1.7,-.47,.22,.06,.06,dark);
- return g}
+function bikeGeo(sk){const g=new GB(),F=sk.bike,dark=[.12,.12,.13],sil=[.72,.72,.75];
+ g.seg([0,.38,.55],[0,.62,.05],.07,F);g.seg([0,.62,.05],[0,.98,-.55],.08,F);g.seg([0,.38,.55],[0,.98,.05],.06,F);g.seg([0,.98,.05],[0,1.02,-.45],.07,F);g.seg([0,.62,.05],[0,1.0,.05],.06,F);
+ for(const sx of[-.06,.06])g.seg([sx,1.02,-.55],[sx,.38,-.72],.045,sil);g.seg([0,1.02,-.55],[0,1.16,-.5],.05,dark);g.seg([-.38,1.18,-.5],[.38,1.18,-.5],.035,dark);for(const sx of[-1,1])g.seg([sx*.3,1.18,-.5],[sx*.39,1.18,-.5],.05,[.22,.22,.22]);
+ g.box(0,1.06,.16,.13,.05,.27,dark);g.seg([0,.92,.22],[0,.6,.3],.045,[.85,.7,.15]);g.cyl([0,.38,.05],'x',.1,.03,[.3,.3,.32],10);return g}
+// the rider: joints placed every frame, so he pedals, stands in attack position, soaks up landings and tucks for flips
+function ik(a,c,l1,l2,bend){const dx=c[0]-a[0],dy=c[1]-a[1],dz=c[2]-a[2],d=Math.min(l1+l2-.001,Math.hypot(dx,dy,dz))||.001,m=(d*d+l1*l1-l2*l2)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-m*m)),t=m/d;return[a[0]+dx*t+bend[0]*h,a[1]+dy*t+bend[1]*h,a[2]+dz*t+bend[2]*h]}
+function riderGeo(g,sk,b,K){const J=sk.jersey,skin=[.86,.66,.5],pants=[.18,.18,.22],shoe=[.1,.1,.1],ped=!b.air&&K.up&&b.crash<=0?1:0,flipping=Math.abs(b.flip-Math.round(b.flip/TAU)*TAU)>.3?1:0;
+ const comp=b.comp||0,tuck=flipping*.5+b.tab*.3,seat=ped&&b.v<9?1:0,hip=[0,lerp(1.2,1.07,seat)-comp*.22-tuck*.12,lerp(.12,.2,seat)],ca=b.crank||0;
+ const feet=[[-.13,.38+Math.sin(ca)*.17*ped,.05+Math.cos(ca)*.17],[.13,.38-Math.sin(ca)*.17*ped,.05-Math.cos(ca)*.17]];
+ feet.forEach((f,i)=>{const sx=i?1:-1,h=[sx*.1,hip[1],hip[2]],kn=ik(h,f,.44,.46,[sx*.08,.2,-.97]);g.seg(h,kn,.15,pants,.13);g.seg(kn,f,.11,pants,.09);g.box(f[0],f[1]-.03,f[2]-.05,.1,.06,.26,shoe)});
+ const lean=lerp(.75,.5,seat)+tuck*.3+comp*.15,sh=[0,hip[1]+Math.cos(lean)*.5,hip[2]-Math.sin(lean)*.5];g.seg(hip,sh,.34,J,.38);
+ for(const sx of[-1,1]){const s=[sx*.2,sh[1]-.02,sh[2]],hd=[sx*.33,1.2,-.5],el=ik(s,hd,.3,.3,[sx*.8,-.15,.3]);g.seg(s,el,.1,J,.09);g.seg(el,hd,.08,skin,.07)}
+ const head=[0,sh[1]+.2,sh[2]-.14];g.sph(head,.13,skin);g.sph([head[0],head[1]+.04,head[2]],.165,sk.helm,.85);g.box(0,head[1]-.02,head[2]-.17,.2,.05,.07,[.1,.1,.1]);g.box(0,head[1]-.08,head[2]-.14,.17,.07,.05,[.2,.25,.3])}
+
 function render(dt){if(!R)return;const W=Kit.canvas.width,H=Kit.canvas.height;if(!B)return;
  const b=B;let rp=tP(b.s,b.o);const ry=b.air?b.y:rp[1];
  if(Kit.state==='menu'){const t=performance.now()/9000,s=8+(t*60)%300,p=tP(s,0);cam.p=[p[0]+8,p[1]+6,p[2]+6];cam.t=[p[0],p[1],p[2]];ensure(s)}
  else{const back=tP(Math.max(0,b.s-2.3),b.o*.6),tp=[back[0],Math.max(back[1],ry)+2.1,back[2]],a=Math.min(1,dt*6);for(let i=0;i<3;i++)cam.p[i]=lerp(cam.p[i],tp[i],a);const ah=tP(b.s+3,b.o*.5);cam.t=[ah[0],Math.min(ah[1],ry)+.9,ah[2]]}
  const sh=shake*.2,e=cam.p.map(x=>x+(Math.random()-.5)*sh);shake=Math.max(0,shake-dt*2);
- const V=M4.mul(M4.persp((Kit.W<Kit.H?1.25:1)+clamp(b.v/26,0,1)*.18,W/H,.15,400),M4.look(e,cam.t)),sun=nrm3([-.3,.75,-.5]);
+ const cr=clamp((b.lean||0)*.28,-.14,.14),ch_=rp[3],V=M4.mul(M4.persp((Kit.W<Kit.H?1.25:1)+clamp(b.v/26,0,1)*.18,W/H,.15,400),M4.look(e,cam.t,[Math.cos(ch_)*Math.sin(cr),Math.cos(cr),Math.sin(ch_)*Math.sin(cr)])),sun=nrm3([-.3,.75,-.5]);
  R.frame({w:W,h:H,V,eye:e,sun,fog:[.55,.62,.5],fogr:[30,190],amb:.48,lc:[1,.95,.85],sky:{top:[.35,.55,.78],bot:[.75,.82,.72],sunc:[1,.85,.55],sunp:R.sunScreen(V,e,sun)}});
  for(const c of chunks.values())R.draw(c.mesh);
  const sk=Kit.skinObj();if(bikeFor!==sk.id){if(bikeMesh)R.free(bikeMesh);bikeMesh=R.mesh(bikeGeo(sk).f32());bikeFor=sk.id}
  const heading=rp[3]+b.th,M=M4.chain(M4.T(rp[0],ry,rp[2]),M4.RY(-heading),M4.RY(-b.whip*.9),M4.RX(b.pitch+b.flip),M4.RZ(b.lean+b.tab*1.1+(b.crash>0?1.4:0)));
- R.draw(bikeMesh,M);b.wa=(b.wa||0)+b.v*dt/.36;for(const z of[-.72,.55])R.draw(wheelMesh,M4.chain(M,M4.T(0,.37,z),M4.RX(-b.wa)));
+ R.draw(bikeMesh,M);{const rg=new GB();riderGeo(rg,sk,b,Kit.K);R.update(riderMesh,rg.f32());R.draw(riderMesh,M)}b.wa=(b.wa||0)+b.v*dt/.36;for(const z of[-.72,.55])R.draw(wheelMesh,M4.chain(M,M4.T(0,.37,z),M4.RX(-b.wa)));
  const pb=new GB();for(const q of dust){q.l-=dt;for(let i=0;i<3;i++)q.p[i]+=q.v[i]*dt;q.s+=dt*.8;pb.box(q.p[0],q.p[1],q.p[2],q.s,q.s,q.s,[.5,.38,.25])}dust=dust.filter(q=>q.l>0).slice(-90);R.update(pmesh,pb.f32());R.draw(pmesh,null,.4,.5)}
 const nrm3=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)};
 
 document.body.insertAdjacentHTML('beforeend','<div id="nogl"><p>This game needs WebGL, which this browser has switched off.</p></div>');
 Kit.setup({id:'send-it.v1',title:'Send It',tagline:'Downhill singletrack. Pump it, jump it, whip it, don’t case it.',code:'braaap',skins:SKINS,drawSkin,maxDpr:1.5,
  modes:[{id:'race',label:'Race Run',sub:'1.6 km to the bottom, against the clock',low:true,fmt:v=>v.toFixed(2)+' s'},{id:'freeride',label:'Freeride',sub:'a new trail every time, trick points'},{id:'daily',label:'Daily Run',sub:'same trail for everyone today',low:true,fmt:v=>v.toFixed(2)+' s'}],
- keys:{ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'pump'},
- pad:{l:[{k:'left',label:'◀'},{k:'right',label:'▶'}],r:[{k:'down',label:'▼<br><small>brake</small>'},{k:'up',label:'▲<br><small>pedal</small>'},{k:'pump',label:'PUMP / POP',wide:true}]},
- cheats:[{id:'suspension',label:'Bottomless suspension (no casing)'},{id:'grip',label:'Sticky tyres'},{id:'ghost',label:'Ghost rider (through the trees)'},{id:'mega',label:'Mega pop'},{id:'rocket',label:'E-bike turbo (top speed 144 km/h)'},{id:'aero',label:'Aero tuck (less drag)'},{id:'moon',label:'Moon gravity'}],
+ keys:{ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'pump',KeyF:'flip',ShiftLeft:'flip',ShiftRight:'flip'},
+ pad:{l:[{k:'left',label:'◀'},{k:'right',label:'▶'}],r:[{k:'down',label:'▼<br><small>brake</small>'},{k:'up',label:'▲<br><small>pedal</small>'},{k:'pump',label:'PUMP<br><small>pop</small>'},{k:'flip',label:'FLIP'}]},
+ cheats:[{id:'spin',label:'Fast flips'},{id:'suspension',label:'Bottomless suspension (no casing)'},{id:'grip',label:'Sticky tyres'},{id:'ghost',label:'Ghost rider (through the trees)'},{id:'mega',label:'Mega pop'},{id:'rocket',label:'E-bike turbo (top speed 144 km/h)'},{id:'aero',label:'Aero tuck (less drag)'},{id:'moon',label:'Moon gravity'}],
  cheatSliders:[{id:'legs',label:'Pedal power',min:.5,max:4,step:.1,def:1,unit:'×'}],
  cheatActions:[['Skip to the next checkpoint',()=>{if(B){B.s=Math.min(LEN-12,B.s+40);B.check=B.s;B.y=tH(B.s,0);B.o=0;ensure(B.s)}}],['Finish the run',()=>{if(B&&run&&!run.done){Kit.cheated=true;finish()}}]],
  help:`<p><kbd>↑</kbd> pedal, <kbd>↓</kbd> brake, <kbd>←</kbd> <kbd>→</kbd> steer. Gravity does most of the work.</p>
 <p><b>Pump</b>: hold <kbd>Space</kbd> on the backsides of rollers and landings to gain free speed. <b>Pop</b>: let go of <kbd>Space</kbd> right at a jump's lip to boost.</p>
 <p>The trail curves under you, so steer to stay on it. Banked berms let you carry more speed through the turns. Corner too fast on the flat and the tyres slide wide. Leave the trail and you're in the trees.</p>
-<p><b>In the air</b>: <kbd>←</kbd> <kbd>→</kbd> whip, hold <kbd>↑</kbd> to backflip, hold <kbd>↓</kbd> to tabletop. Straighten up before you land. Land smooth on a downslope to keep your speed, or land flat from height and you'll case it.</p>`,
+<p><b>Backflips</b>: in the air, hold <kbd>F</kbd> (or <kbd>Shift</kbd>, or pull back with <kbd>↓</kbd>, or the FLIP button). Let go once you're round and the bike finishes the rotation for you. Hold it longer on a big jump for a double. Press <kbd>↑</kbd> in the air for a front flip.</p>
+<p><b>More tricks</b>: <kbd>←</kbd> <kbd>→</kbd> whip, <kbd>Space</kbd> in the air for a tabletop. Straighten up before you land. Land smooth on a downslope to keep your speed, or land flat from height and you'll case it.</p>`,
  saveDefaults:{rec:{flips:0,air:0}},
  records:()=>{const r=Kit.save.rec;return[['Air time in one run',r.air.toFixed(1)+' s']]},
  onRecord:()=>{const r=Kit.save.rec;r.air=Math.max(r.air,+run.airTime.toFixed(1))},
  onStart:m=>newRun(m),onMenu:()=>{if(R)newRun('race')}});
 try{R=glInit(Kit.canvas)}catch(e){console.error(e);R=null}
-if(!R){$('#nogl').style.display='grid'}else{const w=new GB();w.cyl([0,0,0],'x',.37,.07,[.1,.1,.1],14,[.6,.62,.66]);wheelMesh=R.mesh(w.f32());pmesh=R.mesh(new Float32Array(9),true);newRun('race');Kit.loop(update,render)}
+if(!R){$('#nogl').style.display='grid'}else{const w=new GB();w.cyl([0,0,0],'x',.37,.07,[.1,.1,.1],16,[.16,.16,.17]);w.cyl([0,0,0],'x',.3,.075,[.6,.62,.66],16,[.2,.2,.22]);w.cyl([0,0,0],'x',.26,.08,[.18,.18,.2],16,[.18,.18,.2]);for(let i=0;i<4;i++){const a=i*Math.PI/4;w.seg([0,Math.cos(a)*.28,Math.sin(a)*.28],[0,-Math.cos(a)*.28,-Math.sin(a)*.28],.012,[.8,.8,.82])}for(let i=0;i<14;i++){const a=i/14*TAU;w.box(0,Math.cos(a)*.38,Math.sin(a)*.38,.085,.035,.05,[.07,.07,.07])}wheelMesh=R.mesh(w.f32());riderMesh=R.mesh(new Float32Array(9),true);pmesh=R.mesh(new Float32Array(9),true);newRun('race');Kit.loop(update,render)}
 
 </script>
 </body>

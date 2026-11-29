@@ -100,6 +100,11 @@ body.fx-noir #c{filter:grayscale(1) contrast(1.4) brightness(.95)}
 body.fx-dream #c{filter:blur(1.6px) saturate(1.7) brightness(1.08)}
 body.fx-retro #c{image-rendering:pixelated;filter:saturate(1.4) contrast(1.15)}
 
+.exitA{display:block;text-align:center;text-decoration:none;font-weight:800;opacity:.92}
+.exitA:hover,.exitA:focus-visible{opacity:1}
+#exitTop{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:12;display:none;padding:9px 14px;border-radius:999px;background:rgba(10,12,22,.78);color:#fff;font:800 13px var(--body);text-decoration:none;border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(6px)}
+body.inmenu #exitTop{display:block}
+
 :root{--bg:#1f1a12;--panel:#fbf7ef;--ink:#201a10;--muted:#6d6252;--accent:#ff6b1a;--accent2:#201a10;--onaccent:#fff;--soft:#efe6d6;--line:#e2d5bf;--veil:rgba(20,14,6,.45);--mode:#3a2f20;--onmode:#fbf7ef}
 #drift{position:fixed;left:0;right:0;top:16%;text-align:center;z-index:5;pointer-events:none;color:#fff;font:800 30px var(--disp);text-shadow:0 3px 0 rgba(0,0,0,.45)}
 #drift small{display:block;font:800 14px var(--body);color:#ffd23f}
@@ -146,13 +151,13 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
 <div id="menu" class="panel"><div class="card">
  <h1 id="kTitle" class="disp">${esc(c.title)}</h1><p class="tag">${esc(c.tagline)}</p>
  <div id="modes">${c.modes.map(m=>`<button class="btn mode" data-mode="${m.id}"><span>${esc(m.label)}</span><small></small></button>`).join('')}</div>
- <div class="grid2"><button class="btn s" data-go="shop">Skins shop</button><button class="btn s" data-go="records">Records</button><button class="btn s" data-go="help">How to play</button><button class="btn s" id="sndB"></button>${(c.menuExtra||[]).map((m,i)=>`<button class="btn s" data-x="${i}"></button>`).join('')}</div>
+ <div class="grid2"><button class="btn s" data-go="shop">Skins shop</button><button class="btn s" data-go="records">Records</button><button class="btn s" data-go="help">How to play</button><button class="btn s" id="sndB"></button>${(c.menuExtra||[]).map((m,i)=>`<button class="btn s" data-x="${i}"></button>`).join('')}</div><a class="btn s exitA" href="./" style="margin-top:8px">← Exit to Arcade</a>
  <p class="foot"><span class="coin"></span><b id="mCoins">0</b>&nbsp;coins</p></div></div>
 <div id="shop" class="panel"><div class="card"><div class="ttl"><h2 class="disp">Skins</h2><span class="purse"><span class="coin"></span><b id="sCoins">0</b></span></div><div id="skins" class="skins"></div><button class="btn s back">Back</button></div></div>
 <div id="records" class="panel"><div class="card"><h2 class="disp">Records</h2><div id="recB"></div><button class="btn s back">Back</button></div></div>
 <div id="help" class="panel"><div class="card"><h2 class="disp">How to play</h2><div class="helpb">${c.help}</div><button class="btn s back">Back</button></div></div>
-<div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button></div></div>
-<div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button></div></div></div>
+<div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button><a class="btn s exitA" style="margin-top:8px" href="./">← Exit to Arcade</a></div></div>
+<div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button><a class="btn s exitA" href="./">← Exit to Arcade</a></div></div></div>
 <div id="cheats" class="panel"><div class="card"><div class="cx-title">CHEAT//CONSOLE</div><div class="cx-sub">// ${esc(c.title)} · scores don't count as bests while anything here is on</div><div id="chL"></div><div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX">[ close ]</button></div></div></div><div id="cxBadge">CHEATS ON</div><canvas id="fxc"></canvas><div id="fps"></div>`);
   for(const b of $$('[data-mode]'))b.onclick=()=>{Kit.audio();Kit.start(b.dataset.mode)};
   for(const b of $$('[data-go]'))b.onclick=()=>Kit.open(b.dataset.go);
@@ -389,43 +394,43 @@ function drawSkin(g,sk,w,h){const gr=g.createLinearGradient(0,0,0,h);gr.addColor
  for(const x of[-32,32]){g.fillStyle='#151515';g.beginPath();g.arc(x,6,10,0,TAU);g.fill();g.fillStyle='#b8bcc2';g.beginPath();g.arc(x,6,5,0,TAU);g.fill()}g.restore()}
 
 // ---- the stage: a road spline through hills and forest
-const SEG=3,CHK=40,OFF=[-46,-30,-20,-13,-8,-5.4,-4.4,-3.6,0,3.6,4.4,5.4,8,13,20,30,46];
+const SEG=3,CHK=40,OFF=[-46,-30,-20,-13,-9,-6.4,-5.4,-4.6,0,4.6,5.4,6.4,9,13,20,30,46];
 let R=null,seed=1,rr=Math.random,road=[],chunks=new Map(),car,run,cam={p:[0,4,10],t:[0,1,0]},parts=[],pmesh,carMesh,carFor='',wheelMesh,gen={k:0,kt:0,left:0},STAGE=0;
 const hs=(i,j)=>{const s=Math.sin(i*127.1+j*311.7+seed*74.7)*43758.5453;return s-Math.floor(s)};
 const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);return lerp(lerp(hs(i,j),hs(i+1,j),u),lerp(hs(i,j+1),hs(i+1,j+1),u),v)};
 const terrain=(x,z)=>9*(vn(x/120,z/120)-.5)+3.2*(vn(x/33+40,z/33)-.5)+.8*(vn(x/9,z/9)-.5);
 const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function extend(n){while(road.length<n){const p=road[road.length-1];
- if(gen.left<=0){const r=rr();if(r<.25){gen.kt=0;gen.left=15+rr()*30}else if(r<.62){gen.kt=(rr()<.5?-1:1)*(.012+rr()*.02);gen.left=14+rr()*22}else if(r<.88){gen.kt=(rr()<.5?-1:1)*(.032+rr()*.022);gen.left=11+rr()*14}else{gen.kt=(rr()<.5?-1:1)*(.07+rr()*.025);gen.left=14+rr()*6}}
+ if(gen.left<=0){const r=rr();if(r<.25){gen.kt=0;gen.left=15+rr()*30}else if(r<.62){gen.kt=(rr()<.5?-1:1)*(.012+rr()*.02);gen.left=14+rr()*22}else if(r<.88){gen.kt=(rr()<.5?-1:1)*(.026+rr()*.016);gen.left=11+rr()*14}else{gen.kt=(rr()<.5?-1:1)*(.046+rr()*.016);gen.left=16+rr()*8}}
  gen.left--;gen.k+=(gen.kt-gen.k)*.16;const a=p.a+gen.k*SEG,x=p.x+Math.sin(a)*SEG,z=p.z-Math.cos(a)*SEG;road.push({x,z,a,k:gen.k,h:lerp(p.h,terrain(x,z),.07)})}}
 function perp(p){return[Math.cos(p.a),Math.sin(p.a)]}
-function cross_h(p,o){const[px,pz]=perp(p),x=p.x+px*o,z=p.z+pz*o,ao=Math.abs(o);if(ao<=3.6)return p.h;if(ao<=4.4)return p.h-.04;const t=sm(4.4,16,ao);return lerp(p.h-.1,terrain(x,z),t)}
+function cross_h(p,o){const[px,pz]=perp(p),x=p.x+px*o,z=p.z+pz*o,ao=Math.abs(o);if(ao<=4.6)return p.h;if(ao<=5.4)return p.h-.04;const t=sm(5.4,17,ao);return lerp(p.h-.1,terrain(x,z),t)}
 // nearest point on the road (searching around a hint index), signed sideways offset, and the ground height there
 function locate(x,z,hint){let best=hint|0,bd=1e9;const i0=Math.max(0,(hint|0)-12),i1=Math.min(road.length-2,(hint|0)+24);
  for(let i=i0;i<=i1;i++){const p=road[i],d=(x-p.x)**2+(z-p.z)**2;if(d<bd){bd=d;best=i}}
  const p=road[best],q=road[Math.min(best+1,road.length-1)],dx=q.x-p.x,dz=q.z-p.z,L=Math.hypot(dx,dz)||1,u=clamp(((x-p.x)*dx+(z-p.z)*dz)/(L*L),0,1),cx=p.x+dx*u,cz=p.z+dz*u,[px,pz]=perp(p),o=(x-cx)*px+(z-cz)*pz;
- const P={x:cx,z:cz,a:lerp(p.a,q.a,u),h:lerp(p.h,q.h,u)};return{i:best,o,h:cross_h(P,o),onRoad:Math.abs(o)<4.4,a:P.a,s:best+u}}
+ const P={x:cx,z:cz,a:lerp(p.a,q.a,u),h:lerp(p.h,q.h,u)};return{i:best,o,h:cross_h(P,o),onRoad:Math.abs(o)<5.4,a:P.a,s:best+u}}
 function buildChunk(c){const g=new GB(),trees=[],i0=c*CHK,i1=Math.min(i0+CHK,road.length-1);if(i1<=i0)return null;
- const col=(o,x,z)=>{const ao=Math.abs(o),n=hs(Math.floor(x),Math.floor(z))*.06;return ao<=3.6?[.56+n,.49+n,.38+n]:ao<=4.4?[.45+n,.4+n,.31+n]:ao<9?[.32+n,.45+n,.2+n]:[.22+n,.36+n,.16+n]};
+ const col=(o,x,z)=>{const ao=Math.abs(o),n=hs(Math.floor(x),Math.floor(z))*.06;return ao<=4.6?[.56+n,.49+n,.38+n]:ao<=5.4?[.45+n,.4+n,.31+n]:ao<10?[.32+n,.45+n,.2+n]:[.22+n,.36+n,.16+n]};
  for(let i=i0;i<i1;i++){const p=road[i],q=road[i+1],[ppx,ppz]=perp(p),[qpx,qpz]=perp(q);
   for(let j=0;j<OFF.length-1;j++){const o0=OFF[j],o1=OFF[j+1],A=[p.x+ppx*o0,cross_h(p,o0),p.z+ppz*o0],B=[p.x+ppx*o1,cross_h(p,o1),p.z+ppz*o1],C=[q.x+qpx*o1,cross_h(q,o1),q.z+qpz*o1],D=[q.x+qpx*o0,cross_h(q,o0),q.z+qpz*o0];
    g.quad(A,B,C,D,col((o0+o1)/2,p.x,p.z))}
   // ruts in the gravel
   if(i%2===0)for(const o of[-1.7,1.7]){const A=[p.x+ppx*(o-.25),p.h+.015,p.z+ppz*(o-.25)],B=[p.x+ppx*(o+.25),p.h+.015,p.z+ppz*(o+.25)],C=[q.x+qpx*(o+.25),q.h+.015,q.z+qpz*(o+.25)],D=[q.x+qpx*(o-.25),q.h+.015,q.z+qpz*(o-.25)];g.quad(A,B,C,D,[.47,.41,.32])}
   // trees beside the road, never on another bit of road
-  for(const side of[-1,1])if(hs(i*3+side,7)<.62){const o=side*(7+hs(i,side+9)*26),x=p.x+ppx*o,z=p.z+ppz*o;let clear=true;for(let k=Math.max(0,i-70);k<Math.min(road.length,i+70);k+=2)if((road[k].x-x)**2+(road[k].z-z)**2<64){clear=false;break}
+  for(const side of[-1,1])if(hs(i*3+side,7)<.62){const o=side*(10.5+hs(i,side+9)*24),x=p.x+ppx*o,z=p.z+ppz*o;let clear=true;for(let k=Math.max(0,i-70);k<Math.min(road.length,i+70);k+=2)if((road[k].x-x)**2+(road[k].z-z)**2<105){clear=false;break}
    if(clear){const y=cross_h(p,o),ht=7+hs(i,side)*7,pine=hs(i,side+3)<.65;g.cyl([x,y+1,z],'y',.25,2,[.32,.22,.14],6);
     if(pine)for(let t=0;t<3;t++)g.cone(x,y+1.6+t*ht*.24,z,2.4*(1-t*.25),ht*.42,[.1+t*.02,.28+t*.03,.15],7);else{g.sph([x,y+ht*.55,z],ht*.28,[.22,.42,.16]);g.sph([x+.8,y+ht*.45,z+.5],ht*.2,[.26,.46,.18])}
     trees.push({x,z,r:.45})}}
   // chevron boards on the outside of sharp corners, and spectators behind tape at hairpins
-  if(Math.abs(p.k)>.045&&i%4===0){const side=-Math.sign(p.k),o=side*5.6,x=p.x+ppx*o,z=p.z+ppz*o,y=cross_h(p,o);g.box(x,y+.9,z,.08,1.8,.08,[.3,.3,.3]);
+  if(Math.abs(p.k)>.036&&i%4===0){const side=-Math.sign(p.k),o=side*7,x=p.x+ppx*o,z=p.z+ppz*o,y=cross_h(p,o);g.box(x,y+.9,z,.08,1.8,.08,[.3,.3,.3]);
    const fx=Math.sin(p.a),fz=-Math.cos(p.a);for(let k=0;k<3;k++)g.box(x+fx*.02,y+1.3,z+fz*.02+0,1.1,.5,.06,k%2?[.95,.95,.95]:[.85,.1,.1]);trees.push({x,z,r:.15})}
-  if(Math.abs(p.k)>.065&&i%3===0){const side=-Math.sign(p.k),o=side*(10+hs(i,4)*3),x=p.x+ppx*o,z=p.z+ppz*o,y=cross_h(p,o),sh=[[.85,.15,.15],[.15,.3,.8],[.95,.8,.1],[.2,.6,.3],[.9,.9,.9]][Math.floor(hs(i,5)*5)];
+  if(Math.abs(p.k)>.048&&i%3===0){const side=-Math.sign(p.k),o=side*(12.5+hs(i,4)*3),x=p.x+ppx*o,z=p.z+ppz*o,y=cross_h(p,o),sh=[[.85,.15,.15],[.15,.3,.8],[.95,.8,.1],[.2,.6,.3],[.9,.9,.9]][Math.floor(hs(i,5)*5)];
    g.seg([x,y,z],[x,y+.9,z],.18,[.15,.15,.2]);g.seg([x,y+.9,z],[x,y+1.45,z],.34,sh);g.sph([x,y+1.62,z],.12,[.86,.66,.5]);
-   const tx=p.x+ppx*side*8,tz=p.z+ppz*side*8;g.box(tx,y+.9,tz,.06,.06,3,[1,.85,.1])}}
+   const tx=p.x+ppx*side*10.5,tz=p.z+ppz*side*10.5;g.box(tx,y+.9,tz,.06,.06,3,[1,.85,.1])}}
  // start and finish gantries
- for(const gi of[2,STAGE-6])if(STAGE&&gi>=i0&&gi<i1){const p=road[gi],[px,pz]=perp(p);for(const s of[-1,1])g.box(p.x+px*s*5,p.h+2.5,p.z+pz*s*5,.3,5,.3,[.2,.2,.25]);
-  const fx=Math.sin(p.a),fz=-Math.cos(p.a),l=[p.x-px*5,p.h+4.6,p.z-pz*5],r_=[p.x+px*5,p.h+4.6,p.z+pz*5];g.seg(l,r_,.8,gi===2?[.1,.5,.2]:[.95,.95,.95]);for(let k=0;k<8;k++)if(gi!==2&&k%2===0){const t=k/8;g.seg([lerp(l[0],r_[0],t),l[1],lerp(l[2],r_[2],t)],[lerp(l[0],r_[0],t+1/8),l[1],lerp(l[2],r_[2],t+1/8)],.82,[.1,.1,.1])}}
+ for(const gi of[2,STAGE-6])if(STAGE&&gi>=i0&&gi<i1){const p=road[gi],[px,pz]=perp(p);for(const s of[-1,1])g.box(p.x+px*s*6.2,p.h+2.5,p.z+pz*s*6.2,.3,5,.3,[.2,.2,.25]);
+  const fx=Math.sin(p.a),fz=-Math.cos(p.a),l=[p.x-px*6.2,p.h+4.6,p.z-pz*6.2],r_=[p.x+px*6.2,p.h+4.6,p.z+pz*6.2];g.seg(l,r_,.8,gi===2?[.1,.5,.2]:[.95,.95,.95]);for(let k=0;k<8;k++)if(gi!==2&&k%2===0){const t=k/8;g.seg([lerp(l[0],r_[0],t),l[1],lerp(l[2],r_[2],t)],[lerp(l[0],r_[0],t+1/8),l[1],lerp(l[2],r_[2],t+1/8)],.82,[.1,.1,.1])}}
  return{c,mesh:R.mesh(g.f32()),trees}}
 function ensure(i){if(!STAGE)extend(i+260);const c0=Math.max(0,Math.floor(i/CHK)-2),c1=Math.floor(i/CHK)+5;for(const[k,c]of chunks)if(k<c0||k>c1){R.free(c.mesh);chunks.delete(k)}
  for(let c=c0;c<=c1;c++)if(!chunks.has(c)){const ch=buildChunk(c);if(ch)chunks.set(c,ch)}}
@@ -436,14 +441,18 @@ function newCar(){const p=road[3];return{x:p.x,z:p.z,y:p.h,psi:p.a,vx:0,vy:0,wx:
 // The car points where you steer; its momentum carries on, and the tyres pull the sideways part of that motion back into line.
 // Strong grip on gravel keeps it tidy. The handbrake, or a spinning rear under power, lets the slide grow: that's a drift.
 function carStep(dt){const K=Kit.K,c=car,loc=locate(c.x,c.z,c.idx);c.idx=loc.i;
- const thr=+K.up||0,brk=+K.down||0,hb=K.hb?1:0,sIn=clamp((+K.right||0)-(+K.left||0),-1,1);c.steer=lerp(c.steer,sIn,Math.min(1,dt*(sIn?4:6)));
+ let thr=+K.up||0,brk=+K.down||0;const hb=K.hb?1:0,sIn=clamp((+K.right||0)-(+K.left||0),-1,1);c.steer=lerp(c.steer,sIn,Math.min(1,dt*(sIn?5:7)));
+ // brake assist: if you're coming into a corner too fast, the car scrubs the speed off for you
+ if(!Kit.cheat.sim&&(Kit.save.bassist??1)&&!hb){let km=0;for(let j=4;j<16;j++)km=Math.max(km,Math.abs(road[Math.min(road.length-1,c.idx+j)].k));const vt=Math.sqrt(15/Math.max(km,.004)),vnow=Math.hypot(c.wx,c.wz);if(vnow>vt*1.1){brk=Math.max(brk,.75);thr=0;c.assisting=.3}}c.assisting=Math.max(0,(c.assisting||0)-dt);
  const fx=Math.sin(c.psi),fz=-Math.cos(c.psi),rx=Math.cos(c.psi),rz=Math.sin(c.psi);let vf=c.wx*fx+c.wz*fz,vl=c.wx*rx+c.wz*rz;
  const surf=loc.onRoad?1:.6,gk=Kit.slv('grip')*(Kit.cheat.grip?1.6:1)*(Kit.cheat.moon?.5:1),pw=Kit.slv('power')*(Kit.cheat.nitro?1.5:1),sp=Math.abs(vf),slide=Math.abs(Math.atan2(vl,Math.max(1,sp)));
- let acc=thr*11.5*pw*clamp(1-vf/(50*Math.sqrt(pw)),0,1)*surf-(brk?(vf>1?15:-5):0)*surf-.0027*vf*Math.abs(vf)-(loc.onRoad?.35:2.4)*Math.sign(vf)*Math.min(1,Math.abs(vf));
+ let acc=thr*10.5*pw*clamp(1-vf/(43*Math.sqrt(pw)),0,1)*surf-(brk?(vf>1?17:-5):0)*surf-.0027*vf*Math.abs(vf)-(loc.onRoad?.35:2.4)*Math.sign(vf)*Math.min(1,Math.abs(vf));
  if(hb)acc-=3.5*Math.sign(vf);vf+=acc*dt;
- const rate=c.steer*clamp(sp/5,0,1)*lerp(2.3,1.15,clamp(sp/40,0,1))*(vf<-.5?-1:1),kick=1+hb*.85+(slide>.2?thr*.35:0)-(slide>.75?.6:0);
- c.r=lerp(c.r,rate*kick*(1-clamp((slide-.6)*1.6,0,.85)),Math.min(1,dt*5.5));c.psi+=c.r*dt;
- const grip=(loc.onRoad?5:2.8)*gk*(hb?.16:1)*(slide>.14&&thr?.5:1)*(slide>.7?2.2:1);   // past ~40° the tyres bite backvl*=Math.exp(-grip*dt);
+ let da=loc.a-c.psi;da=((da+Math.PI*3)%(Math.PI*2))-Math.PI;const assist=Kit.cheat.sim?0:clamp(da*1.6-loc.o*.02,-.55,.55)*(1-Math.abs(c.steer))*clamp(sp/8,0,1)*(loc.onRoad?1:.4);
+ const rate=c.steer*clamp(sp/5,0,1)*lerp(2.1,.9,clamp(sp/40,0,1))*(vf<-.5?-1:1)+assist,kick=1+hb*.9+(slide>.2?thr*.3:0)-(slide>.7?.5:0);
+ c.r=lerp(c.r,rate*kick*(1-clamp((slide-.75)*1.2,0,.55)),Math.min(1,dt*6.5));c.psi+=c.r*dt;
+ const grip=(loc.onRoad?8.2:4.6)*gk*(hb?.1:1)*(slide>.16&&thr?.42:1)*(slide>.75?1.9:1);   // past ~40° the tyres bite back
+ vl*=Math.exp(-grip*dt);   // the tyres pull the sideways slide back into line
  c.wx=fx*vf+rx*vl;c.wz=fz*vf+rz*vl;c.x+=c.wx*dt;c.z+=c.wz*dt;
  const nfx=Math.sin(c.psi),nfz=-Math.cos(c.psi),nrx=Math.cos(c.psi),nrz=Math.sin(c.psi);c.vx=c.wx*nfx+c.wz*nfz;c.vy=c.wx*nrx+c.wz*nrz;c.ax=lerp(c.ax,acc,Math.min(1,dt*8));c.ay=lerp(c.ay,c.r*sp,Math.min(1,dt*8));
  const nl=locate(c.x,c.z,c.idx);c.y=nl.h;c.idx=nl.i;c.loc=nl;c.wheelA+=c.vx*dt/.33;
@@ -463,15 +472,15 @@ function update(dt){const n=4;let loc;for(let i=0;i<n;i++)loc=carStep(dt/n);cons
  ensure(c.idx);run.time+=dt;if(run.mode==='drift'){run.left-=dt;if(run.left<=0)return finish()}
  // drift: sliding sideways at speed, on the road
  const beta=Math.abs(Math.atan2(c.vy,Math.max(1,Math.abs(c.vx)))),D=run.drift;
- if(beta>.24&&v>9&&loc.onRoad&&c.vx>0){if(!D.on){D.on=true;D.pts=0;D.mult=1;D.t=0}D.calm=0;D.t+=dt;D.mult=Math.min(5,1+Math.floor(D.t/2));D.pts+=v*beta*dt*9*D.mult}
- else if(D.on){D.calm+=dt;if(D.calm>.55||!loc.onRoad)bankDrift()}
+ if(beta>.17&&v>9&&loc.onRoad&&c.vx>0){if(!D.on){D.on=true;D.pts=0;D.mult=1;D.t=0}D.calm=0;D.t+=dt;D.mult=Math.min(5,1+Math.floor(D.t/2));D.pts+=v*beta*dt*9*D.mult}
+ else if(D.on){D.calm+=dt;if(D.calm>.7||!loc.onRoad)bankDrift()}
  if(STAGE){if(c.idx>=STAGE*(run.split+1)/3-6&&run.split<2){run.split++;Kit.pop(`Split ${run.split}<small>${run.time.toFixed(1)} s</small>`);Kit.sfx(880,.12,'triangle',.06)}
   if(c.idx>=STAGE-7&&!run.done)return finish()}
  run.dist=Math.max(run.dist,c.idx*SEG);
  const gear=Math.min(6,1+Math.floor(v/9.5)),rpm=(v-(gear-1)*9.5)/9.5;if(gear!==run.gear){run.gear=gear;Kit.sfx(140,.06,'square',.03,90)}
  Kit.amb.lvl=.08+(Kit.K.up?.14:.04)+(D.on?.06:0);Kit.amb.f=90+rpm*170+gear*12;Kit.amb.q=1.4;
  const de=$('#drift');de.innerHTML=D.on?`${fmt(D.pts)}<small>drift x${D.mult} · ${(beta*57.3).toFixed(0)}°</small>`:'';
- Kit.hud(run.mode==='drift'?fmt(run.score):run.time.toFixed(1)+' s',`${fmt(v*3.6)} km/h · gear ${gear}`,run.mode==='drift'?`${Math.ceil(run.left)} s`:'',fmt(run.coins))}
+ Kit.hud(run.mode==='drift'?fmt(run.score):run.time.toFixed(1)+' s',`${fmt(v*3.6)} km/h · gear ${gear}${c.assisting>0?' · braking for the corner':''}`,run.mode==='drift'?`${Math.ceil(run.left)} s`:'',fmt(run.coins))}
 function bankDrift(){const D=run.drift;if(D.pts>40){run.score+=Math.round(D.pts);run.totalDrift+=Math.round(D.pts);run.longest=Math.max(run.longest,D.t);run.coins+=Math.floor(D.pts/400);Kit.pop(`Drift ${fmt(D.pts)}<small>x${D.mult} · ${D.t.toFixed(1)} s</small>`)}run.drift={on:false,pts:0,mult:1,t:0,calm:0}}
 function finish(){if(run.done)return;run.done=true;bankDrift();$('#drift').innerHTML='';
  if(run.mode==='drift')Kit.gameOver({title:'Time up',score:run.score,coins:run.coins+Math.floor(run.dist/250),lines:[['Drift points',fmt(run.totalDrift)],['Longest drift',run.longest.toFixed(1)+' s'],['Distance',fmt(run.dist)+' m'],['Top speed',fmt(run.maxV*3.6)+' km/h'],['Crashes',String(run.crashes)]]});
@@ -499,23 +508,24 @@ function render(dt){if(!R)return;const W=Kit.canvas.width,H=Kit.canvas.height;
   const M=M4.chain(M4.T(c.x,c.y,c.z),M4.RY(-c.psi),M4.RX(c.pitch),M4.RZ(c.roll));R.draw(carMesh,M,0,1,.6);
   const delta=c.steer*.5;for(const[sx,sz,st]of[[-.82,-1.3,1],[.82,-1.3,1],[-.82,1.35,0],[.82,1.35,0]])R.draw(wheelMesh,M4.chain(M,M4.T(sx,.33,sz),M4.RY(st?-delta:0),M4.RX(-c.wheelA)));
   // dust and gravel thrown up by the tyres
-  const v=Math.hypot(c.vx,c.vy),slip=Math.abs(Math.atan2(c.vy,Math.max(1,Math.abs(c.vx))));if(Kit.state==='play'&&(v>8||slip>.2)&&parts.length<160)for(let k=0;k<(slip>.2?4:2);k++){const sx=(Math.random()<.5?-.8:.8),wx=c.x+Math.cos(c.psi)*sx-Math.sin(c.psi)*1.4,wz=c.z+Math.sin(c.psi)*sx+Math.cos(c.psi)*1.4;parts.push({p:[wx,c.y+.2,wz],v:[(Math.random()-.5)*2,1+Math.random()*1.5,(Math.random()-.5)*2],l:1+Math.random(),s:.25+slip})}
-  const pb=new GB();for(const q of parts){q.l-=dt;for(let i=0;i<3;i++)q.p[i]+=q.v[i]*dt;q.v[1]-=1.2*dt;q.s+=dt*1.4;pb.box(q.p[0],q.p[1],q.p[2],q.s,q.s*.7,q.s,[.72,.64,.5])}parts=parts.filter(q=>q.l>0);R.update(pmesh,pb.f32());R.draw(pmesh,null,.5,.45)}}
+  const v=Math.hypot(c.vx,c.vy),slip=Math.abs(Math.atan2(c.vy,Math.max(1,Math.abs(c.vx))));if(Kit.state==='play'&&slip>.2&&v>7&&parts.length<26&&Math.random()<.45)for(let k=0;k<1;k++){const sx=(Math.random()<.5?-.8:.8),wx=c.x+Math.cos(c.psi)*sx-Math.sin(c.psi)*1.4,wz=c.z+Math.sin(c.psi)*sx+Math.cos(c.psi)*1.4;parts.push({p:[wx,c.y+.15,wz],v:[(Math.random()-.5)*1.2,.5+Math.random()*.6,(Math.random()-.5)*1.2],l:.4+Math.random()*.25,s:.16})}
+  const pb=new GB();for(const q of parts){q.l-=dt;for(let i=0;i<3;i++)q.p[i]+=q.v[i]*dt;q.v[1]-=1.2*dt;q.s+=dt*.6;pb.box(q.p[0],q.p[1],q.p[2],q.s,q.s*.7,q.s,[.72,.64,.5])}parts=parts.filter(q=>q.l>0);R.update(pmesh,pb.f32());R.draw(pmesh,null,.5,.22)}}
 const nrm3=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)};
 
 document.body.insertAdjacentHTML('beforeend','<div id="drift"></div><div id="nogl"><p>This game needs WebGL, which this browser has switched off.</p></div>');
 Kit.setup({id:'sideways.v1',title:'Sideways',tagline:'Gravel stages, handbrake turns and long, smoky drifts.',code:'scandi',skins:SKINS,drawSkin,maxDpr:1.5,
  modes:[{id:'rally',label:'Stage Rally',sub:'2.7 km gravel stage, against the clock',low:true,fmt:v=>v.toFixed(2)+' s'},{id:'drift',label:'Drift Attack',sub:'90 seconds, biggest drift score'},{id:'daily',label:'Daily Stage',sub:'same stage for everyone today',low:true,fmt:v=>v.toFixed(2)+' s'}],
  keys:{ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'hb'},
+ menuExtra:[{label:()=>'Brake assist: '+((Kit.save.bassist??1)?'On':'Off'),fn:()=>{Kit.save.bassist=(Kit.save.bassist??1)?0:1;Kit.persist()}}],
  pad:{l:[{k:'left',label:'◀'},{k:'right',label:'▶'}],r:[{k:'down',label:'BRAKE'},{k:'up',label:'GAS'},{k:'hb',label:'HANDBRAKE',wide:true}]},
  cheats:[{id:'nitro',label:'Nitro (+50% power)'},{id:'grip',label:'Racing slicks (more grip)'},{id:'ghost',label:'Ghost car (drive through trees)'},{id:'moon',label:'Moon gravity'},{id:'sim',label:'Sim steering (no drift assist)'}],
  cheatSliders:[{id:'power',label:'Engine power',min:.5,max:3,step:.05,def:1,unit:'×'},{id:'grip',label:'Tyre grip',min:.3,max:2,step:.05,def:1,unit:'×'}],
  cheatActions:[['Back on the road',()=>{if(car)recover()}],['Skip ahead 300 m',()=>{if(car){const p=road[Math.min(road.length-10,car.idx+100)];Object.assign(car,{x:p.x,z:p.z,psi:p.a,vx:15,vy:0,wx:Math.sin(p.a)*15,wz:-Math.cos(p.a)*15,r:0});ensure(car.idx+100)}}],['Finish the stage',()=>{if(car&&run&&!run.done){Kit.cheated=true;finish()}}]],
  help:`<p><kbd>↑</kbd> gas, <kbd>↓</kbd> brake, <kbd>←</kbd> <kbd>→</kbd> steer, <kbd>Space</kbd> handbrake.</p>
 <p>The car carries its momentum and the tyres pull it back into line, strongly on gravel, weakly on grass. <b>To drift</b>: turn in and flick the handbrake to swing the rear out, then stay on the throttle to hold the slide, and steer to control the angle. Lift off and the tyres catch it again.</p>
-<p>Gravel grips less than you think, and grass even less. Trees stop you dead. Chevron boards mark the tight corners, and hairpins have spectators, so give them a show.</p>
+<p><b>Brake assist</b> (on by default, switch it off in the menu) slows the car for you if you arrive at a corner too fast. Let go of the steering and the car lines itself up with the road, so small corrections are all you need. Gravel grips less than you think, and grass even less. Trees stop you dead. Chevron boards mark the tight corners, and hairpins have spectators, so give them a show.</p>
 <p><b>Drift points</b> come from speed times angle, and holding a slide builds the multiplier up to x5.</p>`,
- saveDefaults:{rec:{drift:0,longest:0}},
+ saveDefaults:{bassist:1,rec:{drift:0,longest:0}},
  records:()=>{const r=Kit.save.rec;return[['Biggest drift score',fmt(r.drift)],['Longest single drift',r.longest.toFixed(1)+' s']]},
  onRecord:()=>{const r=Kit.save.rec;r.drift=Math.max(r.drift,run.totalDrift);r.longest=Math.max(r.longest,+run.longest.toFixed(1))},
  onStart:m=>{newRun(m);$('#drift').innerHTML=''},onMenu:()=>{if(R){newRun('rally');$('#drift').innerHTML=''}}});

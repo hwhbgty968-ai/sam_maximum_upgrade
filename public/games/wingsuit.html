@@ -100,6 +100,11 @@ body.fx-noir #c{filter:grayscale(1) contrast(1.4) brightness(.95)}
 body.fx-dream #c{filter:blur(1.6px) saturate(1.7) brightness(1.08)}
 body.fx-retro #c{image-rendering:pixelated;filter:saturate(1.4) contrast(1.15)}
 
+.exitA{display:block;text-align:center;text-decoration:none;font-weight:800;opacity:.92}
+.exitA:hover,.exitA:focus-visible{opacity:1}
+#exitTop{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:12;display:none;padding:9px 14px;border-radius:999px;background:rgba(10,12,22,.78);color:#fff;font:800 13px var(--body);text-decoration:none;border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(6px)}
+body.inmenu #exitTop{display:block}
+
 :root{--bg:#0f2a44;--panel:#f4f8fc;--ink:#0f2a44;--muted:#5d7187;--accent:#ff5a1f;--accent2:#0f2a44;--onaccent:#fff;--soft:#e2ebf4;--line:#cbd9e7;--veil:rgba(10,25,45,.4);--mode:#0f2a44;--onmode:#f4f8fc}
 #prox{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));width:min(320px,60vw);transform:translateX(-50%);z-index:5;display:none;text-align:center;color:#fff;font:800 13px var(--body);text-shadow:0 1px 2px rgba(0,0,0,.5);pointer-events:none}
 body.touching #prox{bottom:calc(120px + env(safe-area-inset-bottom))}
@@ -148,13 +153,13 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
 <div id="menu" class="panel"><div class="card">
  <h1 id="kTitle" class="disp">${esc(c.title)}</h1><p class="tag">${esc(c.tagline)}</p>
  <div id="modes">${c.modes.map(m=>`<button class="btn mode" data-mode="${m.id}"><span>${esc(m.label)}</span><small></small></button>`).join('')}</div>
- <div class="grid2"><button class="btn s" data-go="shop">Skins shop</button><button class="btn s" data-go="records">Records</button><button class="btn s" data-go="help">How to play</button><button class="btn s" id="sndB"></button>${(c.menuExtra||[]).map((m,i)=>`<button class="btn s" data-x="${i}"></button>`).join('')}</div>
+ <div class="grid2"><button class="btn s" data-go="shop">Skins shop</button><button class="btn s" data-go="records">Records</button><button class="btn s" data-go="help">How to play</button><button class="btn s" id="sndB"></button>${(c.menuExtra||[]).map((m,i)=>`<button class="btn s" data-x="${i}"></button>`).join('')}</div><a class="btn s exitA" href="./" style="margin-top:8px">← Exit to Arcade</a>
  <p class="foot"><span class="coin"></span><b id="mCoins">0</b>&nbsp;coins</p></div></div>
 <div id="shop" class="panel"><div class="card"><div class="ttl"><h2 class="disp">Skins</h2><span class="purse"><span class="coin"></span><b id="sCoins">0</b></span></div><div id="skins" class="skins"></div><button class="btn s back">Back</button></div></div>
 <div id="records" class="panel"><div class="card"><h2 class="disp">Records</h2><div id="recB"></div><button class="btn s back">Back</button></div></div>
 <div id="help" class="panel"><div class="card"><h2 class="disp">How to play</h2><div class="helpb">${c.help}</div><button class="btn s back">Back</button></div></div>
-<div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button></div></div>
-<div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button></div></div></div>
+<div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button><a class="btn s exitA" style="margin-top:8px" href="./">← Exit to Arcade</a></div></div>
+<div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button><a class="btn s exitA" href="./">← Exit to Arcade</a></div></div></div>
 <div id="cheats" class="panel"><div class="card"><div class="cx-title">CHEAT//CONSOLE</div><div class="cx-sub">// ${esc(c.title)} · scores don't count as bests while anything here is on</div><div id="chL"></div><div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX">[ close ]</button></div></div></div><div id="cxBadge">CHEATS ON</div><canvas id="fxc"></canvas><div id="fps"></div>`);
   for(const b of $$('[data-mode]'))b.onclick=()=>{Kit.audio();Kit.start(b.dataset.mode)};
   for(const b of $$('[data-go]'))b.onclick=()=>Kit.open(b.dataset.go);
@@ -323,6 +328,11 @@ class GB{constructor(){this.a=[]}
   for(let i=0;i<4;i++){const j=(i+1)%4;this.quad(A[i],A[j],B[j],B[i],col)}this.quad(A[0],A[1],A[2],A[3],col);this.quad(B[0],B[1],B[2],B[3],col)}
  sph(c,r,col,sy=1){const N=8,M=6,p=(i,j)=>{const th=i/M*Math.PI,ph=j/N*TAU;return[c[0]+r*Math.sin(th)*Math.cos(ph),c[1]+r*Math.cos(th)*sy,c[2]+r*Math.sin(th)*Math.sin(ph)]};
   for(let i=0;i<M;i++)for(let j=0;j<N;j++){const a=p(i,j),b=p(i+1,j),cc=p(i+1,j+1),dd=p(i,j+1);if(i>0)this.tri(a,b,dd,col);if(i<M-1)this.tri(b,cc,dd,col)}}
+ // a cylinder along x, y or z: wheels, props, trunks, posts
+ cyl(c,ax,r,len,col,seg=12,cap){const P=(a,t)=>{const u=Math.cos(a)*r,v=Math.sin(a)*r;return ax==='x'?[c[0]+t,c[1]+u,c[2]+v]:ax==='y'?[c[0]+u,c[1]+t,c[2]+v]:[c[0]+u,c[1]+v,c[2]+t]};
+  for(let i=0;i<seg;i++){const a0=i/seg*TAU,a1=(i+1)/seg*TAU;this.quad(P(a0,-len/2),P(a1,-len/2),P(a1,len/2),P(a0,len/2),col);
+   const C0=ax==='x'?[c[0]-len/2,c[1],c[2]]:ax==='y'?[c[0],c[1]-len/2,c[2]]:[c[0],c[1],c[2]-len/2],C1=ax==='x'?[c[0]+len/2,c[1],c[2]]:ax==='y'?[c[0],c[1]+len/2,c[2]]:[c[0],c[1],c[2]+len/2];
+   this.tri(C0,P(a0,-len/2),P(a1,-len/2),cap||col);this.tri(C1,P(a1,len/2),P(a0,len/2),cap||col)}}
  f32(){return new Float32Array(this.a)}}
 function glInit(canvas){
  const gl=canvas.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'})||canvas.getContext('experimental-webgl');if(!gl)return null;
@@ -386,8 +396,12 @@ function drawSkin(g,sk,w,h){const gr=g.createLinearGradient(0,0,0,h);gr.addColor
 const CH=160,SL=.36;let heli=null,canopy,target,heliMesh,rotor,peaks,flakeMesh,flakes=[],seed=1,R=null,chunks=new Map(),Pl,run,cam={p:[0,0,0],t:[0,0,0],fov:62},bank=0,tilt=null,tiltOn=false,shake=0,coinMesh,suitMesh,suitFor='',cableMeshes=[];
 const hs=(i,j)=>{const s=Math.sin(i*127.1+j*311.7+seed*74.7)*43758.5453;return s-Math.floor(s)};
 const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);return lerp(lerp(hs(i,j),hs(i+1,j),u),lerp(hs(i,j+1),hs(i+1,j+1),u),v)};
-const cen=s=>70*Math.sin(s*.0035+seed)+38*Math.sin(s*.0093+seed*2.1);
-function ht(x,z){const s=-z,d=x-cen(s);return -SL*s+.011*d*d+(vn(x/42,s/42)-.5)*20+(vn(x/13+50,s/13)-.5)*5+Math.max(0,vn(s/60,9)-.62)*90*Math.max(0,1-Math.abs(d-18*Math.sin(s*.02))/14)}
+const cen=s=>70*Math.sin(s*.0035+seed)+38*Math.sin(s*.0093+seed*2.1)+26*Math.sin(s*.019+seed*3)*clamp((s-400)/2500,0,1);
+// the canyon: half its width in metres. Wide at the drop-in, closing in the further you fly, with pinch points along the way
+const hw=s=>Math.max(11,lerp(64,36,clamp(s/420,0,1))-23*clamp((s-420)/4200,0,1))*(1-.32*Math.max(0,Math.sin(s*.0045+seed*1.3))*clamp((s-500)/800,0,1));
+// rock spires standing in the canyon floor, one roughly every 170 m once you're past the start
+function spire(x,s){let h=0;const k0=Math.floor(s/170);for(const k of[k0,k0+1]){if(k<4)continue;const ss=k*170+hs(k,29)*60,sx=cen(ss)+(hs(k,31)-.5)*hw(ss)*1.25,r=7+hs(k,33)*3,dd=((x-sx)**2+(s-ss)**2)/(r*r);if(dd<6)h=Math.max(h,(30+hs(k,35)*24)*Math.exp(-dd*1.1))}return h}
+function ht(x,z){const s=-z,d=x-cen(s);return -SL*s+2.5*Math.max(0,Math.abs(d)-hw(s))+spire(x,s)+.011*d*d+(vn(x/42,s/42)-.5)*20+(vn(x/13+50,s/13)-.5)*5+Math.max(0,vn(s/60,9)-.62)*90*Math.max(0,1-Math.abs(d-18*Math.sin(s*.02))/14)}
 const TOD=[{n:'Day',top:[.25,.5,.85],bot:[.75,.86,.97],fog:[.78,.86,.95],sun:[.4,.75,-.3],sunc:[1,.95,.8],lc:[1,1,1],amb:.5,st:0},
  {n:'Sunset',top:[.2,.25,.55],bot:[1,.62,.4],fog:[.92,.66,.52],sun:[-.6,.25,-.75],sunc:[1,.6,.3],lc:[1,.8,.65],amb:.45,st:0},
  {n:'Night',top:[.01,.02,.07],bot:[.08,.12,.25],fog:[.07,.1,.2],sun:[.3,.8,.4],sunc:[.15,.18,.3],lc:[.42,.5,.78],amb:.42,st:1}];
@@ -401,18 +415,18 @@ function buildChunk(k){const g=new GB(),trees=[],cables=[],coins=[],arches=[],s0
     const my=(a[1]+b[1]+c[1])/3,mx=(a[0]+b[0]+c[0])/3,rel=my+SL*(sa+2.5),n=hs(Math.floor(mx),Math.floor(sa))*.06;
     const band=Math.sin(my*.33)*.045,col=ny<.7?[.36+n+band,.37+n+band,.42+n+band]:ny<.82?[.66+n,.7+n,.77+n]:rel<6?[.84+n,.9+n,.98]:[.95+n,.97+n,1];g.tri(a,b,c,col)}}}
  // trees on gentle snow along the valley sides
- for(let s=s0+3;s<s0+CH;s+=7)for(let k2=0;k2<5;k2++){const d=(hs(s,k2*7)-.5)*230;if(Math.abs(d)<22||hs(s*3,k2)>.45)continue;const x=cen(s)+d,y=ht(x,-s),hh=8+hs(x,s)*8;
+ for(let s=s0+3;s<s0+CH;s+=7)for(let k2=0;k2<5;k2++){const hh_=hw(s),d=(hs(s,k2*7)<.5?-1:1)*(hh_*.5+hs(s*5,k2)*hh_*.55);if(hs(s*3,k2)>.4)continue;const x=cen(s)+d,y=ht(x,-s),hh=8+hs(x,s)*8;
   g.box(x,y+1,-s,.7,2.4,.7,[.3,.2,.12]);const sh=.85+hs(x*3,s)*.3;for(let k=0;k<4;k++){const rr=3.7*(1-k*.21),by=y+1.3+k*hh*.21,th=hh*.36;g.cone(x,by,-s,rr,th,[.09*sh,.25*sh,.16*sh],7);g.cone(x,by+th*.42,-s,rr*.62,th*.6,[.92,.95,.99],7)}   // tiered spruce, snow on every tier
   trees.push({x,y,z:-s,h:hh+1.6})}
  // a cable strung across the valley every 380 m: fly under it
- for(let cs=Math.ceil((s0-190)/380)*380+190;cs<s0+CH;cs+=380){if(cs<300)continue;const c=cen(cs),L=[c-58,ht(c-58,-cs)],Rr=[c+58,ht(c+58,-cs)],topY=Math.min(L[1],Rr[1])+22;
+ for(let cs=Math.ceil((s0-190)/260)*260+190;cs<s0+CH;cs+=260){if(cs<300)continue;const c=cen(cs),pw=hw(cs)+3,L=[c-pw,ht(c-pw,-cs)],Rr=[c+pw,ht(c+pw,-cs)],topY=Math.min(L[1],Rr[1])+12;
   for(const[x,y]of[L,Rr]){g.box(x,(y+topY)/2,-cs,1.6,topY-y+2,1.6,[.35,.36,.4]);g.box(x,topY+1,-cs,5,.8,.8,[.35,.36,.4])}
   const ya=topY,yb=topY;for(let i=0;i<20;i++){const t0=i/20,t1=(i+1)/20,sag=t=>-6*Math.sin(t*Math.PI);const x0=L[0]+(Rr[0]-L[0])*t0,x1=L[0]+(Rr[0]-L[0])*t1;g.box((x0+x1)/2,lerp(ya,yb,t0)+sag((t0+t1)/2),-cs,x1-x0+.1,.35,.35,[.9,.15,.1])}
   cables.push({s:cs,x0:L[0],x1:Rr[0],y:topY,passed:false})}
  // rock arches to fly under, and pairs of rock fins with a narrow slot between them
- for(let as=Math.ceil((s0-250)/520)*520+250;as<s0+CH;as+=520){if(as<450)continue;const c0=cen(as)+(hs(as,5)-.5)*30,gy=ht(c0,-as),rc=[.42,.39,.36],sn=[.93,.95,1];
+ for(let as=Math.ceil((s0-250)/330)*330+250;as<s0+CH;as+=330){if(as<450)continue;const c0=cen(as)+(hs(as,5)-.5)*Math.min(30,hw(as)*.5),gy=ht(c0,-as),rc=[.42,.39,.36],sn=[.93,.95,1];
   if(hs(as,6)<.5){const top=gy+15+hs(as,7)*6;for(const sx of[-1,1]){const px=c0+sx*15,py=ht(px,-as);g.box(px,(py+top)/2,-as,6,top-py+2,7,rc)}g.box(c0,top+2.5,-as,36,5,8,rc,sn);arches.push({kind:'arch',s:as,x:c0,top,passed:false})}
-  else{const half=3.5+hs(as,8)*1.5,top=gy+38;for(const sx of[-1,1]){const px=c0+sx*(half+2),py=ht(px,-as);g.box(px,(py+top)/2,-as,4,top-py+2,22,rc,sn)}arches.push({kind:'slot',s:as,x:c0,top,half,passed:false})}}
+  else{const half=3+hs(as,8)*1.2,top=gy+38;for(const sx of[-1,1]){const px=c0+sx*(half+2),py=ht(px,-as);g.box(px,(py+top)/2,-as,4,top-py+2,22,rc,sn)}arches.push({kind:'slot',s:as,x:c0,top,half,passed:false})}}
  // coin lines, low over the snow to reward flying close
  for(let s=s0+40;s<s0+CH;s+=120){const off=(hs(s,3)-.5)*60;for(let i=0;i<6;i++){const ss=s+i*9,x=cen(ss)+off+Math.sin(i*.8)*6;coins.push({x,y:ht(x,-ss)+5,z:-ss,got:false})}}
  return{k,mesh:R.mesh(g.f32()),trees,cables,coins,arches}}
@@ -451,7 +465,10 @@ function update(dt){const K=Kit.K,ch=Kit.cheat;run.t+=dt;
  const pT=py>0?-.3+py*.52:-.3+py*.42;Pl.pitch=lerp(Pl.pitch,Pl.v<18?Math.min(pT,-.55):pT,Math.min(1,dt*2.2));
  Pl.v+=(9.8*Math.sin(-Pl.pitch)-.00134*Pl.v*Pl.v)*dt;if(ch.rocket&&K.down)Pl.v+=22*dt;Pl.v=clamp(Pl.v,8,ch.rocket?130:95);
  const cp=Math.cos(Pl.pitch),dir=[Math.sin(Pl.yaw)*cp,Math.sin(Pl.pitch),-Math.cos(Pl.yaw)*cp];
- Pl.x+=dir[0]*Pl.v*dt;Pl.y+=dir[1]*Pl.v*dt;Pl.z+=dir[2]*Pl.v*dt;const s=-Pl.z;run.dist=Math.max(run.dist,s);run.maxV=Math.max(run.maxV,Pl.v);ensureChunks(s);
+ Pl.x+=dir[0]*Pl.v*dt;Pl.y+=dir[1]*Pl.v*dt;Pl.z+=dir[2]*Pl.v*dt;const s=-Pl.z;
+ // crosswinds: a gust shoves you sideways for a second or two, so leave yourself room
+ if(s>700&&!ch.inv){run.gustIn=(run.gustIn??5)-dt;if(run.gustIn<=0){run.gustIn=5+Math.random()*6;run.gust={dir:Math.random()<.5?-1:1,t:0,len:1.2+Math.random()};Kit.pop(run.gust.dir>0?'Crosswind →':'← Crosswind');Kit.noise(1.2,.12,500)}}
+ if(run.gust){const G_=run.gust;G_.t+=dt;Pl.x+=G_.dir*Math.sin(Math.min(1,G_.t/G_.len)*Math.PI)*(6+Math.min(5,s/1500))*dt;if(G_.t>=G_.len)run.gust=null}run.dist=Math.max(run.dist,s);run.maxV=Math.max(run.maxV,Pl.v);ensureChunks(s);
  const gh=ht(Pl.x,Pl.z),c=Pl.y-gh;
  if(c<.6){if(ch.inv){Pl.y=gh+.6;Pl.pitch=.35;Pl.v*=.85}else return crash('Hit the mountain')}
  const rx=Math.cos(Pl.yaw),rz=Math.sin(Pl.yaw);let side=99;for(const k of[3,6,10,15])for(const sg of[-1,1]){if(k>=side)continue;if(ht(Pl.x+rx*k*sg,Pl.z+rz*k*sg)>Pl.y-1.5)side=k}
@@ -515,6 +532,7 @@ Kit.setup({id:'wingsuit.v1',title:'Wingsuit',tagline:'Jump off the summit. Fly a
    else if(window.DeviceOrientationEvent)go();else Kit.toast('Tilt is not available here')}}],
  help:`<p><kbd>↓</kbd> dives (faster, drops quicker), <kbd>↑</kbd> pulls up (slower, holds height, stalls if you overdo it), <kbd>←</kbd> <kbd>→</kbd> turn.</p>
 <p>Points come from <b>proximity</b>: the closer you fly to snow, rock or trees, the faster they pile up, and staying close builds a multiplier up to x8. Drift away for more than a second and a half and the chain ends.</p>
+<p>The canyon <b>closes in</b> the further you fly, with tight pinch points, rock spires standing in the middle of it, and crosswind gusts that shove you sideways. It gets very hard, very quickly.</p>
 <p><b>Arches</b>: fly under rock arches, or through the narrow slot between two rock fins, for a big bonus.</p>
 <p><b>Pull the chute</b> (<kbd>Space</kbd>) once you're over 22 m up to end the run on your own terms. A target appears ahead: steer onto it, <kbd>↑</kbd> to flare and <kbd>↓</kbd> to drop faster. Landing within 3 m triples your whole score.</p>
 <p><b>Drop height</b> in the menu: a higher helicopter drop gives you more time, but every point is worth less.</p>

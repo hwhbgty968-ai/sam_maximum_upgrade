@@ -36,7 +36,7 @@ a.game:hover .art img,a.game:focus-visible .art img{transform:scale(1.06)}
 .art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(5,7,15,.78))}
 .art span{position:absolute;left:12px;bottom:8px;z-index:1;font-size:24px}
 /* the creator section */
-#creator{max-width:1100px;margin:34px auto 0;position:relative;border-radius:22px;padding:2px;background:linear-gradient(120deg,#ffc857,#e63946 45%,#7b5cff 80%,#ffc857);background-size:300% 300%;animation:cr-glow 9s linear infinite}
+#creator{max-width:1100px;margin:0 auto 26px;position:relative;border-radius:22px;padding:2px;background:linear-gradient(120deg,#ffc857,#e63946 45%,#7b5cff 80%,#ffc857);background-size:300% 300%;animation:cr-glow 9s linear infinite}
 @keyframes cr-glow{to{background-position:300% 0}}
 #creator .in{border-radius:20px;background:radial-gradient(700px 300px at 85% -20%,rgba(255,200,87,.14),transparent),#10142a;padding:26px 26px 22px;display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center}
 #creator .mono{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;font:800 40px Impact,"Arial Black",sans-serif;color:#1b1033;background:radial-gradient(circle at 35% 30%,#fff3c4,#ffc857 55%,#c98a00);box-shadow:0 0 0 4px rgba(255,200,87,.25),0 10px 30px rgba(0,0,0,.4)}
@@ -60,14 +60,14 @@ a.game:hover .art img,a.game:focus-visible .art img{transform:scale(1.06)}
  <div><a class="ezer-btn" href="/" title="Back to Ezer" aria-label="Back to Ezer"><span class="ezer-logo" aria-hidden="true">E</span><span>Back to Ezer</span></a><h1 style="margin-top:12px">THE ARCADE</h1><p class="sub">Every game, one wallet. Coins you win in any game spend in every shop.</p></div>
  <div class="wallet"><span class="coin"></span><div><span id="coins">0</span><small>shared coins</small></div></div>
 </header>
-<main class="grid" id="grid"></main>
-<section id="creator" hidden aria-label="About the creator"><div class="in">
+<section id="creator" aria-label="About the creator"><div class="in">
  <div class="mono" id="crMono" aria-hidden="true"></div>
  <div><div class="k">MEET THE CREATOR</div><h2 id="crName"></h2>
   <div class="badges"><span class="badge gold">★ Co-founder, Ezer AI</span><span class="badge gold">🛡 Ezer admin</span><span class="badge">🕹 Arcade creator</span></div>
   <p>Every game in this arcade was made by <b id="crName2" style="color:#fff"></b>, and they keep coming: new games and upgrades land here automatically.</p></div>
  <div class="sig"><svg viewBox="0 0 620 110" role="img" id="crSigSvg"><text x="8" y="78" id="crSig"></text></svg><div class="line"></div></div>
 </div></section>
+<main class="grid" id="grid"></main>
 <p class="note">Progress lives in this browser only. The shared wallet works when the games are opened from the same site or folder as this page.</p>
 <script>
 'use strict';
@@ -97,7 +97,7 @@ fetch('arcade.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(
  j.games.forEach((x,i)=>{const g=G.find(g=>g.f===x.file);if(g){g.v=x.version;return}
   G.push({f:x.file,n:x.title||x.id,t:x.tagline||'',k:x.saveKey||'',bg:ART[i%ART.length],best:kitBest,own:s=>(s.owned||[]).length,v:x.version})});paint()}).catch(()=>{});
 // the creator section appears once a name is set here
-const CREATOR={name:''};
+const CREATOR={name:'Ryder'};
 if(CREATOR.name){const n=CREATOR.name,ini=n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();document.getElementById('crName').textContent=n;document.getElementById('crName2').textContent=n;document.getElementById('crMono').textContent=ini;document.getElementById('crSig').textContent=n;document.getElementById('crSigSvg').setAttribute('aria-label',n+' signature');document.getElementById('creator').hidden=false}
 paint();addEventListener('pageshow',paint);document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
 </script>
