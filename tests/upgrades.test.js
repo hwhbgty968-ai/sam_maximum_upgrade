@@ -62,6 +62,37 @@ const up = require(repo + "/lib/self-upgrade.js");
     assert.doesNotMatch(d, /SESSION_SECRET|xxxxxxxx/);
   });
 
+  await t("HTML pages: a broken inline script is caught; JSON data scripts are skipped", () => {
+    const good = { "public/x.html": { after: '<script>const a=1;</script><script type="application/json">{not js</script><script src="/a.js"></script>' } };
+    assert.deepEqual(up.checkHtmlScripts(good), []);
+    const bad = up.checkHtmlScripts({ "public/x.html": { after: "<p>\n</p>\n<script>function(){</script>" } });
+    assert.equal(bad.length, 1); assert.match(bad[0], /script 1 \(starts line 3\)/);
+  });
+  await t("Sam's own test run: a change that breaks a module's tests fails; a good one passes", () => {
+    assert.ok(up.testsFor("lib/appdata.js").includes("appdata"));
+    const orig = require("fs").readFileSync(repo + "/lib/appdata.js", "utf8");
+    const broken = up.selfTest({ "lib/appdata.js": { after: orig.replace("const MAX_ROWS = Number(process.env.APP_DATA_MAX_ROWS) || 5000", "const MAX_ROWS = 0") } });
+    assert.ok(broken.problems.length, "should fail"); assert.match(broken.problems.join(" "), /appdata tests failed/);
+    const fine = up.selfTest({ "lib/appdata.js": { after: orig + "\n// harmless comment\n" } });
+    assert.deepEqual(fine.problems, []); assert.ok(fine.ran.includes("appdata tests"));
+    const throws = up.selfTest({ "lib/appdata.js": { after: orig.replace('require("./db")', 'require("./no-such-module")') } });
+    assert.match(throws.problems[0], /loading lib\/appdata.js failed/);
+  });
+  await t("Sam reads his failed checks and fixes his own draft before anyone sees it", async () => {
+    const uid = await db.insert("INSERT INTO users(username,password_hash,plan,role) VALUES('upfix','h','free','owner')");
+    const prompts = [];
+    up.setAI({ routeCandidates: () => [{ model: "fake" }], complete: async ({ messages }) => {
+      const u = messages.map(m => m.content).join("\n"); prompts.push(u);
+      if (/Pick the files/.test(messages[0].content)) return { text: '{"files":["lib/appdata.js"]}', model: "fake" };
+      const fixing = /FAILED these checks/.test(u);
+      return { model: "fake", text: JSON.stringify({ title: "Tweak", summary: "s", edits: [{ path: "lib/appdata.js", search: "MAX_BYTES = 10000,", replace: fixing ? "MAX_BYTES = 10000 /* tidy */," : "MAX_BYTES = 10000 +," }] }) };
+    } });
+    const p = await up.start(uid, { request: "tidy a constant" });
+    let r; for (let i = 0; i < 300; i++) { r = await up.get(uid, p.id); if (r.status !== "working") break; await new Promise(z => setTimeout(z, 100)); }
+    assert.equal(r.status, "ready", JSON.stringify(r.payload.error || r.payload.log?.slice(-3)));
+    assert.ok(prompts.some(x => /FAILED these checks/.test(x) && /appdata\.js/.test(x)));
+    assert.ok(r.payload.log.some(l => /Round 1:/.test(l.text)) && r.payload.log.some(l => /test run passed/.test(l.text)));
+  });
   done("upgrades");
   await db.close();
 })();

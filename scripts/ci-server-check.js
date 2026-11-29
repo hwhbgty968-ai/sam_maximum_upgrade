@@ -18,6 +18,8 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   r = await a("GET", "/api/status"); check("logged in", r.data.loggedIn === true, JSON.stringify(r.data));
   r = await a("POST", "/api/conversations", { mode: "chat" }); const id = r.data && r.data.id; check("new chat", r.status === 200 && !!id, JSON.stringify(r.data));
   r = await a("GET", "/api/conversations"); check("chat list", r.status === 200 && r.data.conversations.some(c => c.id === id), JSON.stringify(r.data));
+  r = await a("GET", "/api/messages/threads"); check("messages: chat list", r.status === 200 && Array.isArray(r.data.threads), JSON.stringify(r.data));
+  r = await a("GET", "/api/messages/unread"); check("messages: unread count", r.status === 200 && r.data.unread === 0, JSON.stringify(r.data));
   r = await a("GET", `/api/conversations/${id}`); check("open chat", r.status === 200, JSON.stringify(r.data));
   r = await a("POST", "/api/chat", { message: "hello", conversationId: id }); check("sending a message answers cleanly (no AI key: a clear error, not a crash)", r.status < 500 || /AI|provider|key|model/i.test(JSON.stringify(r.data)), r.status + " " + JSON.stringify(r.data));
   for (const u of ["/api/settings", "/api/credits", "/api/app-builder/apps", "/api/plugins", "/api/assistants"]) { r = await a("GET", u); check("GET " + u, r.status < 500 && r.status !== 404, r.status + " " + JSON.stringify(r.data)); }
