@@ -333,6 +333,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .bell-item{border:1px solid var(--line2);border-radius:12px;padding:10px;margin-bottom:8px}.bell-item.unread{border-color:var(--accent,#5b6cff);background:rgba(91,108,255,.07)}.bell-item h4{margin:0 0 4px;font-size:14px}.bell-item p{margin:4px 0;font-size:13px;white-space:pre-wrap}.bell-item .meta{font-size:11px;opacity:.65}.bell-item .acts{display:flex;gap:8px;margin-top:8px}
 .user-pick{position:relative}.user-drop{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--panel,#111826);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.4);z-index:50;max-height:280px;overflow:auto}.user-drop button{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:0;color:inherit;padding:11px 14px;font-size:14px;cursor:pointer}.user-drop button:hover,.user-drop button:focus{background:rgba(127,127,127,.12)}.user-drop .role{font-size:11px;opacity:.6}
 .idea-card{max-width:560px;max-height:86vh;overflow:auto}.idea-item{border:1px solid var(--line2);border-radius:12px;padding:10px;margin-bottom:8px}.idea-item h4{margin:0 0 4px;font-size:14px}.idea-item p{margin:4px 0;font-size:13px;white-space:pre-wrap}.idea-item .meta{font-size:11px;opacity:.65}.idea-item .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.ezer-action{border:1px solid var(--line2);border-radius:14px;padding:12px;margin:.6em 0;background:rgba(127,127,127,.06)}.ezer-action .ea-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}.ezer-action .ea-kind{font-size:11px;font-weight:600;opacity:.65;text-transform:uppercase;letter-spacing:.04em}.ezer-action .ea-prev{font-size:13px;white-space:pre-wrap;max-height:9.5em;overflow:auto;margin:8px 0;opacity:.9}.ezer-action .ea-btns{display:flex;flex-wrap:wrap;gap:6px}.ezer-action .ea-btns button{font-size:13px;padding:6px 11px;border-radius:9px;border:1px solid var(--line2);background:transparent;color:inherit;cursor:pointer}.ezer-action .ea-btns button.main{background:var(--accent,#4cc3e6);color:var(--accent-ink,#06202b);border-color:transparent;font-weight:700}.ezer-action .ea-note{font-size:12px;opacity:.7;margin-top:6px;min-height:1em}
 .builder-chat{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:4px 2px}.bc-msg{border-radius:14px;padding:9px 12px;font-size:13.5px;line-height:1.45;max-width:92%;white-space:pre-wrap;word-break:break-word}.bc-msg b{display:block;font-size:11px;opacity:.7;margin-bottom:2px}.bc-msg.me{align-self:flex-end;background:var(--accent,#5b6cff);color:#fff}.bc-msg.sam{align-self:flex-start;background:rgba(127,127,127,.12);border:1px solid var(--line2)}.bc-msg ul{margin:4px 0;padding-left:18px;white-space:normal}.bc-msg .bc-status{font-size:12px;opacity:.8;margin-top:4px}.bc-msg .bc-status.live::before{content:"● ";color:#2ea043}
 .builder-helper{margin-top:18px;border-top:1px solid var(--line2);padding-top:12px}.builder-plan{font-size:13px}.builder-plan ul{margin:4px 0;padding-left:18px}.builder-chips{display:flex;flex-wrap:wrap;gap:6px}.builder-chips button{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}.builder-chips button:disabled{opacity:.5}.builder-auto{display:flex;gap:6px;align-items:flex-start;font-size:12px;margin-top:10px}
 .studio-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
@@ -771,7 +772,7 @@ return d}
 let registering=false,guestMode=false,guestInfo=null,guestAvailable=false;
 function setAuthMode(mode){registering=mode;$('ageField').hidden=!mode;$('emailField').hidden=!mode;$('forgotBtn').classList.toggle('hidden',mode);$('forgotBox').classList.add('hidden');$('usernameLabel').textContent=mode?'Username':'Username or email';$('username').placeholder=mode?'3–24 letters, numbers, _ or -':'Your username or email';$('login').textContent=mode?'Back to log in':'Log in';$('register').textContent=mode?'Sign up':'Create account';$('authMessage').textContent=mode?'Choose a username, enter your email and age, and pick a password.':'Log in with your username (or confirmed email) and password.'}
 function showAuth(msg='',mode=false){if(typeof pvOpen!=='undefined'&&pvOpen){pvOpen=false;document.body.classList.remove('pv-on','owner-private');$('pvBanner').classList.add('hidden');document.title='Ezer'}guestMode=false;document.body.classList.remove('guest');setAuthMode(mode);$('guestBtn').classList.toggle('hidden',!guestAvailable);$('guestBtn').textContent=guestInfo?'← Back to my guest chat':'Try Ezer without an account →';$('keepGuestRow').classList.toggle('hidden',!(guestInfo&&guestInfo.hasChat));$('keepGuest').checked=false;$('adminLink').classList.add('hidden');document.body.classList.remove('drawer-open');$('authView').classList.remove('hidden');$('appView').classList.add('hidden');$('logout').classList.add('hidden');if(msg)$('authMessage').textContent=msg}
-function showApp(username){guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!s.isAdmin);samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
+function showApp(username){guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!s.isAdmin);samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
 async function boot(){try{const s=await api('/api/status');guestAvailable=!!s.guestMode;guestInfo=s.guest;if(s.loggedIn)showApp(s.username);else if(s.guest)showGuest();else showAuth();const n=(s.providers||[]).length;$('aiState').textContent=s.aiConfigured?n+' AI provider'+(n===1?'':'s'):'No AI key configured';$('systemStatus').textContent=s.aiConfigured?'Sam · Online & Learning':'Sam · Setup needed';$('systemStatus').classList.toggle('warn',!s.aiConfigured);$('chipOnline').textContent=s.aiConfigured?'Online':'AI offline';$('chipOnline').classList.toggle('on',!!s.aiConfigured)}catch(e){showAuth('Could not reach the Ezer server. Start it using npm start.')}} 
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
@@ -924,6 +925,7 @@ function renderMarkdown(src){
   src=String(src).replace(/<summary>\s*(?:<b>)?([\s\S]*?)(?:<\/b>)?\s*<\/summary>/gi,'**$1**').replace(/<\/?details>/gi,'');
   const parts=src.split(/```/);let html='';
   parts.forEach((part,i)=>{
+    if(i%2===1&&/^ezer-action\s*\n/.test(part)){html+='<div class="ezer-action" data-a="'+esc(part.replace(/^ezer-action\s*\n/,'').trim())+'"></div>';return}
     if(i%2===1){const nl=part.indexOf('\n');const lang=(nl>-1?part.slice(0,nl):'').trim().replace(/[^\w+#.-]/g,'').slice(0,20);const code=(nl>-1?part.slice(nl+1):part).replace(/\n$/,'');const n=code.split('\n').length;
       const pre='<pre><button class="copy">Copy</button><code>'+esc(code)+'</code></pre>';
       // Long code folds away so it doesn't fill the chat: tap to open, tap again to close.
@@ -954,6 +956,7 @@ function setSamText(el,text){
   let body=el.querySelector('.md');
   if(!body){body=document.createElement('div');body.className='md';el.append(body)}
   body.innerHTML=renderMarkdown(text);
+  body.querySelectorAll('.ezer-action').forEach(hydrateAction);
   body.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.nextElementSibling.textContent);b.textContent='Copied!';setTimeout(()=>b.textContent='Copy',1200)});
 }
 function addMsg(text,who,imageUrl=null,model=null){showWelcome(false);const el=document.createElement('div');el.className='msg '+who;if(who==='sam'){const l=document.createElement('span');l.className='label';l.textContent='SAM';el.append(l)}if(imageUrl){const img=document.createElement('img');img.src=imageUrl;img.alt='Attached photo';img.style.cssText='display:block;max-width:240px;max-height:240px;object-fit:contain;border-radius:10px;margin-bottom:8px';el.append(img)}if(who==='sam')setSamText(el,text||'');else if(text)el.append(document.createTextNode(text));if(model)setVia(el,model);$('messages').append(el);$('chatScroll').scrollTop=$('chatScroll').scrollHeight;return el}
@@ -1401,7 +1404,7 @@ $('prSave').onclick=async()=>{$('prMsg').textContent='';try{await api('/api/prom
 
 // ---- v4.6 Marketplace: consent, plan rules and revocation are enforced by the server ----
 let mkData=null,mkCat='all';
-async function loadMarket(){try{mkData=await api('/api/plugins');renderMarket();loadMarketActivity()}catch(e){$('mkGrid').textContent=e.message}}
+async function loadMarket(){try{mkData=await api('/api/plugins');myApps=(mkData.plugins||[]).filter(p=>p.action&&p.usable).map(p=>({id:p.id,name:p.name,icon:p.icon,action:p.action}));renderMarket();loadMarketActivity()}catch(e){$('mkGrid').textContent=e.message}}
 async function loadMarketActivity(){try{const d=await api('/api/plugins/activity');const t=$('mkActivity');t.innerHTML='';const names=Object.fromEntries((mkData?.plugins||[]).map(p=>[p.id,p.name]));
   if(!d.activity.length){const tr=mk('tr');tr.append(mk('td','muted','Nothing yet.'));t.append(tr);return}
   d.activity.forEach(a=>{const tr=mk('tr');tr.append(mk('td',null,new Date(a.created_at.replace(' ','T')+'Z').toLocaleString()),mk('td',null,names[a.plugin_id]||a.plugin_id),mk('td',null,{connected:'Connected',disconnected:'Disconnected',used:'Used',failed:'Failed'}[a.action]||a.action),mk('td','muted',a.detail||''));t.append(tr)})}catch(e){}}
@@ -1591,6 +1594,86 @@ async function ideaLoad(){const box=$('ideaList');if(!samIsAdmin){$('ideaAdmin')
 $('ideaBtn').onclick=()=>{$('ideaMsg').textContent='';$('ideaModal').classList.remove('hidden');ideaLoad();setTimeout(()=>$('ideaText').focus(),50)};
 $('ideaClose').onclick=()=>$('ideaModal').classList.add('hidden');
 $('ideaSend').onclick=async()=>{$('ideaSend').disabled=true;$('ideaMsg').textContent='';try{await api('/api/advice',{method:'POST',body:JSON.stringify({text:$('ideaText').value})});$('ideaText').value='';$('ideaMsg').textContent='✅ Thanks! Sam will read it. Good ideas go straight to the Creator.';setTimeout(()=>{ideaLoad();ideaCount()},2500)}catch(e){$('ideaMsg').textContent=e.message}finally{$('ideaSend').disabled=false}};
+
+// ---- App plugins: Sam's ```ezer-action``` blocks become cards with a button per connected app ----
+let myApps=[];
+async function loadMyApps(){try{const d=await api('/api/plugins');myApps=(d.plugins||[]).filter(p=>p.action&&p.usable).map(p=>({id:p.id,name:p.name,icon:p.icon,action:p.action}))}catch{}}
+const ea=encodeURIComponent;
+function eaDownload(name,type,content){const b=new Blob([content],{type}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+const eaSafe=t=>String(t||'ezer').replace(/[^\w\- ]+/g,'').trim().slice(0,60)||'ezer';
+const eaStamp=t=>{const m=String(t||'').match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);return m?{d:m[1]+m[2]+m[3],t:(m[4]||'00')+(m[5]||'00')+'00',iso:`${m[1]}-${m[2]}-${m[3]}T${m[4]||'00'}:${m[5]||'00'}:00`}:null};
+function eaPlain(a){
+  if(a.type==='email')return(a.to?'To: '+a.to+'\n':'')+'Subject: '+(a.subject||'')+'\n\n'+(a.body||'');
+  if(a.type==='doc')return(a.title?a.title+'\n\n':'')+(a.content||'');
+  if(a.type==='sheet')return(a.rows||[]).map(r=>r.join('\t')).join('\n');
+  if(a.type==='slides')return(a.title||'')+'\n'+(a.slides||[]).map((sl,i)=>`\nSlide ${i+1}: ${sl.title||''}\n`+(sl.bullets||[]).map(b=>'\t'+b).join('\n')+(sl.notes?'\n\t(Notes: '+sl.notes+')':'')).join('\n');
+  if(a.type==='design')return[a.title,a.text,a.style?'Style: '+a.style:''].filter(Boolean).join('\n\n');
+  if(a.type==='event')return`${a.title||''}\n${a.start||''}${a.end?' – '+a.end:''}${a.location?'\n'+a.location:''}${a.details?'\n\n'+a.details:''}`;
+  if(a.type==='directions')return`Directions${a.from?' from '+a.from:''} to ${a.to||''}`;
+  if(a.type==='task')return(a.title||'')+(a.due?' (due '+a.due+')':'')+(a.notes?'\n'+a.notes:'');
+  if(a.type==='music')return a.query||'';
+  return(a.title?a.title+'\n\n':'')+(a.text||'');
+}
+function eaIcs(a){const s=eaStamp(a.start),e=eaStamp(a.end)||s,esc2=t=>String(t||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/[,;]/g,m=>'\\'+m);
+  const dt=(x,end)=>a.allDay?`;VALUE=DATE:${end?(()=>{const d=new Date(Date.UTC(+x.d.slice(0,4),+x.d.slice(4,6)-1,+x.d.slice(6)+1));return d.toISOString().slice(0,10).replace(/-/g,'')})():x.d}`:`:${x.d}T${x.t}`;
+  return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ezer//Sam//EN','BEGIN:VEVENT','UID:'+Date.now()+'@ezer.uk','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','DTSTART'+dt(s),'DTEND'+dt(e,true),'SUMMARY:'+esc2(a.title),a.location?'LOCATION:'+esc2(a.location):'',a.details?'DESCRIPTION:'+esc2(a.details):'','END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n')}
+function eaDocHtml(a){return`<html><head><meta charset="utf-8"><title>${esc(a.title||'Document')}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.5;max-width:720px;margin:24px auto}h1,h2,h3{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px}</style></head><body>${a.title?'<h1>'+esc(a.title)+'</h1>':''}${renderMarkdown(a.content||'')}</body></html>`}
+async function eaCopyOpen(text,url,note){try{await navigator.clipboard.writeText(text)}catch{}note.textContent='📋 Copied: paste it in (Ctrl/⌘+V) in the page that just opened.';window.open(url,'_blank','noopener')}
+const CANVA={presentation:'presentations',poster:'posters','instagram-post':'instagram-posts',flyer:'flyers',logo:'logos',invitation:'invitations',resume:'resumes',card:'cards'};
+function eaRun(app,a,note){const T=eaPlain(a);
+  const open=u=>window.open(u,'_blank','noopener');
+  switch(app){
+    case'gmail':return open(`https://mail.google.com/mail/?view=cm&fs=1&to=${ea(a.to||'')}&cc=${ea(a.cc||'')}&su=${ea(a.subject||'')}&body=${ea(a.body||'')}`);
+    case'outlook-mail':return open(`https://outlook.office.com/mail/deeplink/compose?to=${ea(a.to||'')}&cc=${ea(a.cc||'')}&subject=${ea(a.subject||'')}&body=${ea(a.body||'')}`);
+    case'yahoo-mail':return open(`https://compose.mail.yahoo.com/?to=${ea(a.to||'')}&cc=${ea(a.cc||'')}&subject=${ea(a.subject||'')}&body=${ea(a.body||'')}`);
+    case'mail-app':location.href=`mailto:${ea(a.to||'')}?${a.cc?'cc='+ea(a.cc)+'&':''}subject=${ea(a.subject||'')}&body=${ea(a.body||'')}`;return;
+    case'google-calendar':{const s=eaStamp(a.start),e=eaStamp(a.end)||s;if(!s){note.textContent='This event has no date.';return}
+      const dates=a.allDay?`${s.d}/${new Date(Date.UTC(+e.d.slice(0,4),+e.d.slice(4,6)-1,+e.d.slice(6)+1)).toISOString().slice(0,10).replace(/-/g,'')}`:`${s.d}T${s.t}/${e.d}T${e.t}`;
+      return open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${ea(a.title||'')}&dates=${dates}&details=${ea(a.details||'')}&location=${ea(a.location||'')}`)}
+    case'outlook-calendar':{const s=eaStamp(a.start),e=eaStamp(a.end)||s;if(!s){note.textContent='This event has no date.';return}
+      return open(`https://outlook.office.com/calendar/deeplink/compose?subject=${ea(a.title||'')}&body=${ea(a.details||'')}&location=${ea(a.location||'')}&startdt=${ea(s.iso)}&enddt=${ea(e.iso)}&allday=${a.allDay?'true':'false'}`)}
+    case'apple-calendar':note.textContent='⬇️ Downloaded: open it to add the event to your calendar.';return eaDownload(eaSafe(a.title)+'.ics','text/calendar',eaIcs(a));
+    case'google-docs':return eaCopyOpen(T,'https://docs.new',note);
+    case'notion':return eaCopyOpen((a.title?'# '+a.title+'\n\n':'')+(a.content||''),'https://www.notion.so/new',note);
+    case'word':note.textContent='⬇️ Downloaded a Word document.';return eaDownload(eaSafe(a.title)+'.doc','application/msword',eaDocHtml(a));
+    case'pdf':{const w=window.open('','_blank');if(!w){note.textContent='Allow pop-ups to make the PDF.';return}w.document.write(eaDocHtml(a)+'<script>setTimeout(()=>print(),300)<\/script>');w.document.close();note.textContent='🖨️ Choose "Save as PDF" in the print window.';return}
+    case'google-sheets':return eaCopyOpen(T,'https://sheets.new',note);
+    case'excel':{const csv=(a.rows||[]).map(r=>r.map(c=>{c=String(c??'');return/[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n');note.textContent='⬇️ Downloaded: it opens in Excel.';return eaDownload(eaSafe(a.title)+'.csv','text/csv;charset=utf-8','\ufeff'+csv)}
+    case'google-slides':return eaCopyOpen(T,'https://slides.new',note);
+    case'powerpoint':return eaCopyOpen(T,'https://powerpoint.new',note);
+    case'canva':return eaCopyOpen(T,`https://www.canva.com/create/${CANVA[a.format]||'designs'}/`,note);
+    case'adobe-express':return eaCopyOpen(T,'https://new.express.adobe.com/',note);
+    case'whatsapp':return open(`https://wa.me/?text=${ea(a.text||T)}`);
+    case'telegram':return open(`https://t.me/share/url?url=${ea(' ')}&text=${ea(a.text||T)}`);
+    case'sms':location.href=`sms:?&body=${ea(a.text||T)}`;return;
+    case'x':return open(`https://twitter.com/intent/tweet?text=${ea(a.text||'')}`);
+    case'reddit':return open(`https://www.reddit.com/submit?type=TEXT&title=${ea(a.title||String(a.text||'').slice(0,100))}&text=${ea(a.text||'')}`);
+    case'linkedin':return open(`https://www.linkedin.com/feed/?shareActive=true&text=${ea(a.text||'')}`);
+    case'threads':return open(`https://www.threads.net/intent/post?text=${ea(a.text||'')}`);
+    case'bluesky':return open(`https://bsky.app/intent/compose?text=${ea(a.text||'')}`);
+    case'google-maps':return open(`https://www.google.com/maps/dir/?api=1${a.from?'&origin='+ea(a.from):''}&destination=${ea(a.to||'')}&travelmode=${({cycling:'bicycling'})[a.mode]||a.mode||'driving'}`);
+    case'apple-maps':return open(`https://maps.apple.com/?${a.from?'saddr='+ea(a.from)+'&':''}daddr=${ea(a.to||'')}&dirflg=${({walking:'w',transit:'r'})[a.mode]||'d'}`);
+    case'waze':return open(`https://waze.com/ul?q=${ea(a.to||'')}&navigate=yes`);
+    case'todoist':return open(`https://todoist.com/add?content=${ea(a.title||'')}${a.due?'&date='+ea(a.due):''}`);
+    case'trello':return open(`https://trello.com/add-card?mode=popup&name=${ea(a.title||'')}&desc=${ea([a.notes,a.due?'Due '+a.due:''].filter(Boolean).join('\n'))}`);
+    case'microsoft-todo':return eaCopyOpen(a.title||'','https://to-do.office.com/tasks/',note);
+    case'spotify':return open(`https://open.spotify.com/search/${ea(a.query||'')}`);
+    case'youtube':return open(`https://www.youtube.com/results?search_query=${ea(a.query||'')}`);
+    case'apple-music':return open(`https://music.apple.com/search?term=${ea(a.query||'')}`);
+  }}
+const EA_LABEL={email:'Email',event:'Calendar event',doc:'Document',sheet:'Spreadsheet',slides:'Presentation',design:'Design',message:'Message',post:'Post',directions:'Directions',task:'To-do',music:'Music'};
+const EA_VERB={email:'Open in',event:'Add to',doc:'Open in',sheet:'Open in',slides:'Open in',design:'Design in',message:'Send with',post:'Post on',directions:'Open in',task:'Add to',music:'Play on'};
+function hydrateAction(box){let a;try{a=JSON.parse(box.dataset.a)}catch{box.className='';box.innerHTML='<pre><code>'+esc(box.dataset.a)+'</code></pre>';return}
+  if(!a||!EA_LABEL[a.type]){box.remove();return}
+  const head=mk('div','ea-head'),title=a.subject||a.title||(a.type==='directions'?'To '+(a.to||''):a.type==='music'?a.query:'')||EA_LABEL[a.type];
+  head.append(mk('span','ea-kind',EA_LABEL[a.type]),mk('span',null,title));
+  const prev=mk('div','ea-prev',a.type==='sheet'?(a.rows||[]).slice(0,6).map(r=>r.join(' | ')).join('\n')+((a.rows||[]).length>6?'\n…':''):eaPlain(a).slice(0,800));
+  const btns=mk('div','ea-btns'),note=mk('div','ea-note');
+  const apps=myApps.filter(x=>x.action===a.type);
+  apps.forEach((x,i)=>{const b=mk('button',i?null:'main',`${x.icon} ${EA_VERB[a.type]} ${x.name.replace(/ \(.*\)$/,'')}`);b.onclick=()=>{note.textContent='';eaRun(x.id,a,note)};btns.append(b)});
+  const c=mk('button',null,'📋 Copy');c.onclick=async()=>{try{await navigator.clipboard.writeText(eaPlain(a));note.textContent='Copied.'}catch{note.textContent='Couldn\'t copy.'}};btns.append(c);
+  if(!apps.length)note.textContent='Connect an app for '+EA_LABEL[a.type].toLowerCase()+'s in Marketplace to open it in one tap.';
+  box.innerHTML='';box.append(head,prev,btns,note)}
 let codeEmail='';
 function openCodeModal(email){codeEmail=email;$('codeText').textContent=`We sent a 6-digit code to ${email}. Enter it below. It expires in 15 minutes. Check your spam folder if it isn't there.`;$('codeModalInput').value='';$('codeModalMsg').textContent='';$('codeModal').classList.remove('hidden');setTimeout(()=>$('codeModalInput').focus(),50)}
 $('codeModalGo').onclick=async()=>{$('codeModalGo').disabled=true;try{await api('/api/account/email/code',{method:'POST',body:JSON.stringify({code:$('codeModalInput').value})});$('codeModal').classList.add('hidden');addMsg(`✅ Email confirmed: **${codeEmail}**. You can now log in with it and reset your password if you forget it.`,'sam');if(typeof loadEmail==='function')loadEmail()}catch(e){$('codeModalMsg').textContent=e.message;$('codeModalInput').select()}finally{$('codeModalGo').disabled=false}};

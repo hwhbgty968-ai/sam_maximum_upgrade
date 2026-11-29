@@ -33,6 +33,20 @@ Ezer is a self-hosted AI platform with its own backend, database, accounts and A
   - Needs `GITHUB_TOKEN` on Render to apply: a fine-grained token for this repo only, with Contents and Pull requests set to Read and write, and Checks and Commit statuses set to Read.
 - **Private Mode has every normal feature (v4.9):** Private Mode now uses the full Ezer interface (model and speed pickers, web search, Council, coding/research/study modes, image upload, regenerate, edit, copy, pin, archive, search, Chat history, Pinned and Memory) on its own private tables. The same chat code runs on both pairs of tables (`chats.makeChats`), and every `/api/private/*` route and every `private: true` chat checks the Creator role from the database.
 - **Creator Private Mode (v4.8):** the Private Mode button (Creator only) opens a separate workspace with its own chats, history, search, memory and context. It lives in its own database tables, so private chats never appear in normal history, search, pins or memory, and normal chats never appear in it. Every `/api/private/*` endpoint checks the Creator role from the database on each request; admins, users and visitors get "not found". Admin backups leave private chats out; the Creator's own backup and data export include them. Sam is more direct here, but the normal safety rules and the AI providers' policies still apply.
+- **App plugins (v5.15):** 33 apps that Sam makes things for.
+  - Email: Gmail, Outlook, Yahoo, Mail app.
+  - Calendars: Google, Outlook, Apple (.ics).
+  - Docs: Google Docs, Word, Notion, PDF.
+  - Sheets: Google Sheets, Excel.
+  - Slides: Google Slides, PowerPoint.
+  - Design: Canva, Adobe Express.
+  - Messages: WhatsApp, Telegram, SMS.
+  - Posts: X, Reddit, LinkedIn, Threads, Bluesky.
+  - Maps: Google, Apple, Waze.
+  - To-dos: Todoist, Trello, Microsoft To Do.
+  - Music: Spotify, YouTube, Apple Music.
+
+  Sam writes the thing as a card. Each connected app adds a button that opens it filled in (or downloads a file the app opens). Ezer never logs into those apps and never sends anything for you. Full inbox, calendar and Canva-account sync needs each company's app approval; those are listed as Planned.
 - **17 more plugins (v5.12):** Currency converter, Dictionary, World clock, Country facts, Public holidays, Crypto prices, Unit converter, Date calculator, Word finder, Books, Recipes, Translator, UK postcodes, Earthquakes, ISS tracker, Air quality & pollen, and Dice & coin.
   - They're all free and need no account. Each one is opt-in from the Marketplace.
   - Each sends only the words it needs; units, dates and dice run on Ezer's own server.
