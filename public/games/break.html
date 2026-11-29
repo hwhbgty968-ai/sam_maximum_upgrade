@@ -327,7 +327,7 @@ function say(t){G.msg=t;msgT=0}
 function rotBall(b,dx,dy){const d=Math.hypot(dx,dy);if(d<1e-7)return;const ax=-dy/d,ay=dx/d,an=d/BR,c=Math.cos(an),s=Math.sin(an),t=1-c,R=b.R,
  M=[t*ax*ax+c,t*ax*ay,s*ay,t*ax*ay,t*ay*ay+c,-s*ax,-s*ay,s*ax,c],o=new Array(9);for(let i=0;i<3;i++)for(let j=0;j<3;j++)o[i*3+j]=M[i*3]*R[j]+M[i*3+1]*R[3+j]+M[i*3+2]*R[6+j];b.R=o}
 function step(dt){const C=cue();
- for(const b of balls){if(b.in)continue;const sp=Math.hypot(b.vx,b.vy);if(!sp)continue;const ns=Math.max(0,sp-(.2+.012*sp)*dt*Kit.slv('felt'));b.vx*=ns/sp;b.vy*=ns/sp;if(ns<.004){b.vx=b.vy=0;continue}
+ for(const b of balls){if(b.in)continue;const sp=Math.hypot(b.vx,b.vy);if(!sp)continue;const ns=Math.max(0,sp-(.2+.012*sp+(sp<.3?.32:0))*dt*Kit.slv('felt'));b.vx*=ns/sp;b.vy*=ns/sp;if(ns<.004){b.vx=b.vy=0;continue}
   const dx=b.vx*dt,dy=b.vy*dt;b.x+=dx;b.y+=dy;rotBall(b,dx,dy);
   for(const[px,py,pr]of POCK){if(Math.hypot(b.x-px,b.y-py)<pr*(Kit.cheat.bigpockets?1.5:1)){pot(b);break}}if(b.in)continue;
   const nearC=Math.abs(Math.abs(b.x)-TW)<.085&&Math.abs(Math.abs(b.y)-TH)<.085,nearS=Math.abs(b.x)<.062;
