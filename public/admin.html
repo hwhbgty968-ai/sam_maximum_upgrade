@@ -59,6 +59,7 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <button class="tab" data-s="providers">AI providers</button>
       <button class="tab" data-s="credits">Plans &amp; credits</button>
       <button class="tab" data-s="plugins">Plugins</button>
+      <button class="tab" data-s="ideas">💡 Ideas</button>
       <button class="tab" data-s="errors">Errors</button>
       <button class="tab" data-s="backups">Backups</button>
     </nav>
@@ -141,6 +142,13 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <div class="panel"><table id="plTable"></table></div>
       <h3>Planned integrations</h3><p class="muted">Shown to members as "Planned". They have no Connect button until they're built and tested.</p>
       <div class="panel"><table id="plPlanned"></table></div>
+    </section>
+
+    <section id="s-ideas" class="section">
+      <p class="muted">Ideas members sent with the 💡 button. Sam deletes nonsense and things Ezer already has; these are the ones worth a look. Only the Creator can send them to Sam Upgrades.</p>
+      <div class="panel"><h3 style="margin-top:0">Suggest an idea yourself</h3><textarea id="idText" rows="3" maxlength="1000" style="width:100%;box-sizing:border-box" placeholder="What should Ezer do better?"></textarea><div class="bar"><button id="idSend">Send idea</button><span class="muted" id="idMsg"></span></div></div>
+      <div class="bar" id="idOwnerBar" hidden><button id="idAll">Apply all</button><button id="idNone" class="danger">Deny all</button><span class="muted" id="idAllMsg"></span></div>
+      <div id="idList"></div>
     </section>
 
     <section id="s-errors" class="section">
@@ -453,7 +461,47 @@ $("plTest").onclick = async () => {
   catch (e) { $("plMsg").textContent = e.message; } finally { $("plTest").disabled = false; }
 };
 
-const loaders = { plugins: loadPlugins, overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
+// ---- 💡 Ideas ----
+async function loadIdeas() {
+  const d = await api("/api/advice"), box = $("idList"); box.innerHTML = "";
+  $("idOwnerBar").hidden = !d.canBuild;
+  if (!d.ideas.length) { box.append(el("p", { class: "muted" }, "No ideas waiting.")); return; }
+  for (const a of d.ideas) {
+    const card = el("div", { class: "panel" }, el("b", {}, a.title || (a.status === "new" ? "Waiting for Sam to review…" : "Idea")),
+      a.sam_note ? el("p", {}, "Sam: " + a.sam_note) : null, el("p", { class: "muted" }, "“" + a.text + "”"),
+      el("div", { class: "muted", style: "font-size:12px" }, `From ${a.username || "a deleted account"} · ${when(a.created_at)}${a.status === "queued" ? ` · ✓ sent to Sam Upgrades (#${a.upgrade_id})` : a.status === "new" ? " · not reviewed yet" : ""}`));
+    if (d.canBuild && a.status === "kept") card.append(el("div", { class: "bar" },
+      el("button", { onclick: async () => { try { const r = await api(`/api/advice/${a.id}/build`, { method: "POST", body: "{}" }); alert(`Sent: Sam Upgrade #${r.upgrade.id} started.`); loadIdeas(); } catch (e) { alert(e.message); } } }, "✓ Apply"),
+      el("button", { class: "danger", onclick: async () => { try { await api(`/api/advice/${a.id}`, { method: "DELETE" }); loadIdeas(); } catch (e) { alert(e.message); } } }, "✕ Deny")));
+    box.append(card);
+  }
+}
+$("idSend").onclick = async () => { $("idMsg").textContent = ""; try { await api("/api/advice", { method: "POST", body: JSON.stringify({ text: $("idText").value }) }); $("idText").value = ""; $("idMsg").textContent = "✅ Sent. Sam will review it."; setTimeout(() => loadIdeas().catch(() => {}), 2500); } catch (e) { $("idMsg").textContent = e.message; } };
+$("idAll").onclick = async () => { if (!confirm("Send every waiting idea to Sam Upgrades as one upgrade (up to 10)?")) return; try { const r = await api("/api/advice/build-all", { method: "POST", body: "{}" }); $("idAllMsg").textContent = `✅ ${r.count} sent: Sam Upgrade #${r.upgrade.id}.`; loadIdeas(); } catch (e) { $("idAllMsg").textContent = e.message; } };
+$("idNone").onclick = async () => { if (!confirm("Delete every waiting idea?")) return; try { const r = await api("/api/advice/deny-all", { method: "POST", body: "{}" }); $("idAllMsg").textContent = `Deleted ${r.deleted}.`; loadIdeas(); } catch (e) { $("idAllMsg").textContent = e.message; } };
+
+// ---- Username picker: tap the box to see every username, type to filter, tap one to pick ----
+function userPicker(input, onPick) {
+  let t = null, box = null; const close = () => { if (box) { box.remove(); box = null; } };
+  const wrapEl = input.parentElement; wrapEl.style.position = "relative";
+  const show = async () => {
+    try {
+      const q = input.value.trim(), d = await api("/api/usernames?q=" + encodeURIComponent(q)); close();
+      if (!d.users.length || document.activeElement !== input) return;
+      box = el("div", { style: "position:absolute;left:0;top:100%;margin-top:4px;min-width:260px;max-height:300px;overflow:auto;background:#111826;border:1px solid #2a3548;border-radius:10px;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.4)" });
+      if (!q) box.append(el("div", { class: "muted", style: "padding:8px 12px;font-size:12px" }, `${d.users.length} accounts · type to search`));
+      for (const u of d.users) { const b = el("button", { type: "button", style: "display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;padding:9px 12px;cursor:pointer", onmousedown: e => e.preventDefault(), onclick: () => { input.value = u.username; close(); onPick?.(u.username); } }, el("span", {}, u.username), el("span", { class: "muted", style: "font-size:11px" }, u.role === "owner" ? "Creator" : u.role === "admin" ? "admin" : "")); box.append(b); }
+      wrapEl.append(box);
+    } catch { close(); }
+  };
+  input.setAttribute("autocomplete", "off");
+  input.addEventListener("input", () => { clearTimeout(t); t = setTimeout(show, 150); });
+  input.addEventListener("focus", show); input.addEventListener("blur", () => setTimeout(close, 150));
+  input.addEventListener("keydown", e => { if (e.key === "Escape" || e.key === "Enter") close(); });
+}
+userPicker($("userQ"), () => $("userSearch").click());
+
+const loaders = { ideas: loadIdeas, plugins: loadPlugins, overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
 document.querySelectorAll("nav .tab").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav .tab").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === "s-" + b.dataset.s));

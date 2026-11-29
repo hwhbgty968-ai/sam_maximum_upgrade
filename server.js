@@ -467,12 +467,14 @@ app.post("/api/creator/invites", requireAuth, requireOwner, authLimiter, api(asy
 }));
 // Invite an existing account by username: it lands in their notifications with Accept / Decline.
 app.post("/api/creator/invite-user", requireAuth, requireOwner, authLimiter, api(async (req, res) => res.json({ ok: true, invite: await roles.inviteUser(req.user, req.body?.username, inviteBase(req)) })));
-// Username lookup for the Creator's pickers (invite / notify): up to 8 matches, usernames only.
-app.get("/api/creator/usernames", requireAuth, requireOwner, wrap(async (req, res) => {
+// Username list for every username picker (Creator + admins): all usernames, filtered as you type (max 500).
+const usernames = wrap(async (req, res) => {
   const q = String(req.query.q || "").trim().replace(/^@/, "").toLowerCase().replace(/[%_\\]/g, "").slice(0, 24);
-  const rows = await db.all("SELECT username, role FROM users WHERE lower(username) LIKE ? ORDER BY (lower(username) LIKE ?) DESC, lower(username) LIMIT 8", `%${q}%`, `${q}%`);
+  const rows = await db.all("SELECT username, role FROM users WHERE lower(username) LIKE ? ORDER BY (lower(username) LIKE ?) DESC, lower(username) LIMIT 500", `%${q}%`, `${q}%`);
   res.json({ users: rows.map(r => ({ username: r.username, role: r.role })) });
-}));
+});
+app.get("/api/usernames", requireAuth, requireAdmin, usernames);
+app.get("/api/creator/usernames", requireAuth, requireAdmin, usernames);
 // Send a notification (message) to someone's account by username. It appears in their bell.
 app.post("/api/creator/notify", requireAuth, requireOwner, authLimiter, api(async (req, res) => {
   const name = String(req.body?.username || "").trim().replace(/^@/, "");
@@ -673,6 +675,22 @@ app.get("/api/advice", requireAuth, requireAdmin, wrap(async (req, res) => {
 }));
 app.get("/api/advice/count", requireAuth, requireAdmin, wrap(async (req, res) => res.json({ count: await advice.count() })));
 app.delete("/api/advice/:id", requireAuth, requireOwner, wrap(async (req, res) => { await advice.remove(idOf(req.params.id)); res.json({ ok: true }); }));
+// Creator: deny (delete) every kept idea, or send them all to Sam as one upgrade (max 10 at a time).
+app.post("/api/advice/deny-all", requireAuth, requireOwner, wrap(async (req, res) => {
+  const n = await db.run("DELETE FROM advice WHERE status IN ('kept','new')");
+  await roles.audit(db, { actorId: req.user.id, action: "advice_denied_all", detail: `${n} ideas` });
+  res.json({ ok: true, deleted: n });
+}));
+app.post("/api/advice/build-all", requireAuth, requireOwner, api(async (req, res) => {
+  const list = await db.all("SELECT * FROM advice WHERE status='kept' ORDER BY id LIMIT 10");
+  if (!list.length) return res.status(404).json({ error: "No ideas waiting." });
+  if (!ai.isConfigured()) return res.status(503).json({ error: "No AI provider is configured." });
+  const request = "Build these member ideas for Ezer (each one separately, keep everything else working):\n\n" + list.map((a, k) => `${k + 1}. ${a.title || "Idea"}: ${a.text}${a.sam_note ? " (Sam's note: " + a.sam_note + ")" : ""}`).join("\n");
+  const u = await upgrades.start(req.user.id, { request: request.slice(0, 6000), kind: "upgrade" });
+  for (const a of list) await advice.markQueued(a.id, u.id);
+  await roles.audit(db, { actorId: req.user.id, action: "advice_to_upgrade", detail: `${list.length} ideas → upgrade #${u.id}` });
+  res.json({ upgrade: u, count: list.length });
+}));
 // Only the Creator decides whether Sam builds an idea: it becomes a normal Sam Upgrade (shown for approval as usual).
 app.post("/api/advice/:id/build", requireAuth, requireOwner, api(async (req, res) => {
   const a = await advice.get(idOf(req.params.id));
