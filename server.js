@@ -27,6 +27,7 @@ const imageStudio = require("./lib/image-studio");
 const upgrades = require("./lib/self-upgrade");
 const aiImport = require("./lib/ai-import");
 const emailAccounts = require("./lib/email-accounts");
+const notifications = require("./lib/notifications");
 const { log, logError } = require("./lib/log");
 
 const app = express();
@@ -463,6 +464,19 @@ app.post("/api/creator/invites", requireAuth, requireOwner, authLimiter, api(asy
   try { res.json({ ok: true, invite: await roles.createInvite(req.user, req.body?.email, inviteBase(req)) }); }
   catch (e) { if (e.cause) logError({ requestId: req.id, userId: req.user.id, route: "invite email", error: e.cause }); if (e.status && e.status < 600) return res.status(e.status).json({ error: e.message, code: e.code }); throw e; }
 }));
+// Invite an existing account by username: it lands in their notifications with Accept / Decline.
+app.post("/api/creator/invite-user", requireAuth, requireOwner, authLimiter, api(async (req, res) => res.json({ ok: true, invite: await roles.inviteUser(req.user, req.body?.username, inviteBase(req)) })));
+// Send a notification (message) to someone's account by username. It appears in their bell.
+app.post("/api/creator/notify", requireAuth, requireOwner, authLimiter, api(async (req, res) => {
+  const name = String(req.body?.username || "").trim().replace(/^@/, "");
+  const u = name && await db.get("SELECT id, username FROM users WHERE lower(username)=?", name.toLowerCase());
+  if (!u) return res.status(404).json({ error: "No Ezer account has that username." });
+  const title = String(req.body?.title || "").trim(), body = String(req.body?.message || "").trim();
+  if (!title && !body) return res.status(400).json({ error: "Write a title or a message." });
+  await notifications.send(u.id, { kind: "message", title: title || "Message from the Creator", body, fromId: req.user.id });
+  await roles.audit(db, { actorId: req.user.id, action: "notification_sent", targetId: u.id, detail: (title || body).slice(0, 80) });
+  res.json({ ok: true, username: u.username });
+}));
 app.post("/api/creator/invites/:id/revoke", requireAuth, requireOwner, api(async (req, res) => {
   const id = idOf(req.params.id);
   if (!id) return res.status(404).json({ error: "Invitation not found." });
@@ -481,6 +495,19 @@ app.post("/api/creator/mail/test", requireAuth, requireOwner, authLimiter, api(a
   catch (e) { if (e.cause) logError({ requestId: req.id, userId: req.user.id, route: "test email", error: e.cause }); return res.status(e.status || 502).json({ error: e.message, code: e.code }); }
   await roles.audit(null, { actorId: req.user.id, action: "mail_test", detail: { to } });
   res.json({ ok: true });
+}));
+
+// ---------------- Notifications (the bell) ----------------
+app.get("/api/notifications", requireAuth, wrap(async (req, res) => res.json({ notifications: await notifications.list(req.user.id), unread: await notifications.unread(req.user.id) })));
+app.get("/api/notifications/unread", requireAuth, wrap(async (req, res) => res.json({ unread: await notifications.unread(req.user.id) })));
+app.post("/api/notifications/read", requireAuth, wrap(async (req, res) => { await notifications.markRead(req.user.id, req.body?.id ? idOf(req.body.id) : null); res.json({ ok: true }); }));
+app.delete("/api/notifications/:id", requireAuth, wrap(async (req, res) => { await notifications.remove(req.user.id, idOf(req.params.id)); res.json({ ok: true }); }));
+app.post("/api/notifications/:id/respond", requireAuth, authLimiter, api(async (req, res) => {
+  const n = await notifications.get(req.user.id, idOf(req.params.id));
+  if (n.kind !== "admin_invite" || !n.data?.inviteId) return res.status(400).json({ error: "Nothing to answer here." });
+  const r = await roles.respondInvite(req.user, n.data.inviteId, req.body?.accept === true);
+  await notifications.markRead(req.user.id, n.id);
+  res.json(r);
 }));
 
 // ---------------- Admin invitations (the invitee's side) ----------------
@@ -922,10 +949,21 @@ app.delete("/api/admin/users/:id", adminOnly, api(async (req, res) => {
     try { await emailAccounts.useActionCode(req.user.id, `delete_${target.id}`, req.body?.code); }
     catch (e) { return res.status(e.status || 400).json({ error: e.message + " Nothing was deleted.", code: e.code }); }
   } else if (req.body?.confirm !== true) return res.status(400).json({ error: "Please confirm the deletion. Nothing was deleted." });
+  const contact = await db.get("SELECT email, email_verified_at FROM users WHERE id=?", target.id);
   await accounts.deleteUserData(target.id);
+  // Tell them by email (confirmed addresses only). The account is already gone, so a send failure doesn't undo anything.
+  let emailed = false;
+  if (contact?.email && contact.email_verified_at && mailer.configured()) {
+    try {
+      await mailer.send({ to: contact.email, subject: "Your Ezer account has been closed",
+        text: `Hi ${target.username},\n\nYour Ezer account (${target.username}) has been closed by Ezer's Creator, and its data has been deleted.\n\nIf you think this was a mistake, email hello@ezer.uk.\n\n— Ezer`,
+        html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#111"><h2>Your Ezer account has been closed</h2><p>Hi ${String(target.username).replace(/[<>&"]/g, "")},</p><p>Your Ezer account (<b>${String(target.username).replace(/[<>&"]/g, "")}</b>) has been closed by Ezer's Creator, and its data has been deleted.</p><p style="color:#666">If you think this was a mistake, email hello@ezer.uk.</p><p>— Ezer</p></div>` });
+      emailed = true;
+    } catch (e) { logError({ requestId: req.id, route: "account closed email", error: e }); }
+  }
   await roles.audit(db, { actorId: req.user.id, action: "account_deleted", detail: `#${target.id} ${target.username} (${target.role})` });
   log("info", "creator deleted account", { requestId: req.id, adminId: req.user.id, userId: target.id });
-  res.json({ ok: true });
+  res.json({ ok: true, emailed });
 }));
 app.post("/api/admin/users/:id/reset-link", adminOnly, wrap(async (req, res) => {
   const id = idOf(req.params.id);
