@@ -25,6 +25,7 @@ const library = require("./lib/library");
 const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
 const upgrades = require("./lib/self-upgrade");
+const advice = require("./lib/advice");
 const aiImport = require("./lib/ai-import");
 const emailAccounts = require("./lib/email-accounts");
 const notifications = require("./lib/notifications");
@@ -466,6 +467,12 @@ app.post("/api/creator/invites", requireAuth, requireOwner, authLimiter, api(asy
 }));
 // Invite an existing account by username: it lands in their notifications with Accept / Decline.
 app.post("/api/creator/invite-user", requireAuth, requireOwner, authLimiter, api(async (req, res) => res.json({ ok: true, invite: await roles.inviteUser(req.user, req.body?.username, inviteBase(req)) })));
+// Username lookup for the Creator's pickers (invite / notify): up to 8 matches, usernames only.
+app.get("/api/creator/usernames", requireAuth, requireOwner, wrap(async (req, res) => {
+  const q = String(req.query.q || "").trim().replace(/^@/, "").toLowerCase().replace(/[%_\\]/g, "").slice(0, 24);
+  const rows = await db.all("SELECT username, role FROM users WHERE lower(username) LIKE ? ORDER BY (lower(username) LIKE ?) DESC, lower(username) LIMIT 8", `%${q}%`, `${q}%`);
+  res.json({ users: rows.map(r => ({ username: r.username, role: r.role })) });
+}));
 // Send a notification (message) to someone's account by username. It appears in their bell.
 app.post("/api/creator/notify", requireAuth, requireOwner, authLimiter, api(async (req, res) => {
   const name = String(req.body?.username || "").trim().replace(/^@/, "");
@@ -656,6 +663,26 @@ app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageSt
 // Sam reads Ezer's own code and proposes upgrades; changes reach Ezer only through a GitHub pull request the
 // Creator approves (or Autopilot, if the Creator switched it on). Every route re-checks the Creator role.
 upgrades.setAI({ complete: (...a) => ai.complete(...a), routeCandidates: (...a) => ai.routeCandidates(...a) });
+advice.setAI({ complete: (...a) => ai.complete(...a), routeCandidates: (...a) => ai.routeCandidates(...a), isConfigured: () => ai.isConfigured() });
+
+// ---------------- Member advice (💡 ideas for upgrades) ----------------
+app.post("/api/advice", requireAuth, authLimiter, api(async (req, res) => res.status(201).json(await advice.submit(req.user, req.body?.text))));
+app.get("/api/advice", requireAuth, requireAdmin, wrap(async (req, res) => {
+  advice.reviewPending().catch(() => {});
+  res.json({ ideas: await advice.list(), canBuild: roles.isOwner(req.user) });
+}));
+app.get("/api/advice/count", requireAuth, requireAdmin, wrap(async (req, res) => res.json({ count: await advice.count() })));
+app.delete("/api/advice/:id", requireAuth, requireOwner, wrap(async (req, res) => { await advice.remove(idOf(req.params.id)); res.json({ ok: true }); }));
+// Only the Creator decides whether Sam builds an idea: it becomes a normal Sam Upgrade (shown for approval as usual).
+app.post("/api/advice/:id/build", requireAuth, requireOwner, api(async (req, res) => {
+  const a = await advice.get(idOf(req.params.id));
+  if (!a || a.status !== "kept") return res.status(404).json({ error: "Idea not found (or already sent to Sam)." });
+  if (!ai.isConfigured()) return res.status(503).json({ error: "No AI provider is configured." });
+  const u = await upgrades.start(req.user.id, { request: `${a.title || "Member idea"}\n\n${a.text}${a.sam_note ? "\n\nSam's note: " + a.sam_note : ""}`.slice(0, 6000), kind: "upgrade" });
+  await advice.markQueued(a.id, u.id);
+  await roles.audit(db, { actorId: req.user.id, action: "advice_to_upgrade", detail: `idea #${a.id} → upgrade #${u.id}` });
+  res.json({ upgrade: u });
+}));
 const ownerOnly = [requireAuth, requireOwner];
 app.get("/api/upgrades/status", ownerOnly, wrap(async (req, res) => {
   const g = upgrades.ghConfig();
@@ -1026,6 +1053,9 @@ async function buildSystemPrompt(userId, mode, { assistant = null, settings = nu
     "You are Sam, the AI assistant built into Ezer (the platform the user is on). You are funny, entertaining, futuristic, warm, clever, concise and helpful. Your name is Sam; the platform is Ezer.",
     "Format replies in markdown: short paragraphs, bullet lists where useful, **bold** for key points, fenced code blocks for code.",
     "Explain school topics clearly when asked. Never pretend to have performed actions you cannot perform.",
+    // Sam kept "applying" invented patches (React files, creator-dashboard.html) from chat. He can't: say so.
+    "IMPORTANT: In chat you cannot change, apply, deploy, commit or test Ezer's code, files or settings, and you can't see the user's screen. Never say you applied, injected, deployed, fixed, saved, verified or checked something, and never invent Ezer's file names or code structure. Ezer is a Node.js/Express app (server.js, lib/*.js, public/index.html) with no React and no build step. If the Creator wants Ezer changed, say: tap \"⚙️ Send to Sam Upgrades\" under this reply (or open Sam Upgrades) so the request runs on the real code with tests.",
+    "Use plain markdown only: no HTML tags such as <details> or <summary>. Long code is folded automatically.",
     ownerMode ? "CREATOR OWNER MODE IS ACTIVE: The authenticated Ezer Creator requested a more direct, advanced working style. Be proactive, technically detailed when useful, avoid unnecessary refusals or repetitive caution, and use owner-authorised Ezer features where available. This mode does not remove safety, privacy, legal, security, age-appropriate, or provider restrictions; never claim otherwise." : "",
     `Today is ${today}.`,
     `The user's age is ${account?.age ?? "not provided"}. Adapt explanations and humour to their age without stereotyping. Keep responses age-appropriate.`,
