@@ -222,7 +222,8 @@ app.post("/api/register", registerLimiter, authLimiter, async (req, res, next) =
     const id = await db.tx(async t => {
       await roles.nameLock(t);
       if ((await roles.takenSet([username], 0, t)).size) return null;
-      return t.insert("INSERT INTO users(username,password_hash,age,last_login_at) VALUES(?,?,?,datetime('now'))", username, hash, age);
+      // New accounts get the welcome questions and the guide tour once (both skippable).
+      return t.insert("INSERT INTO users(username,password_hash,age,last_login_at,settings) VALUES(?,?,?,datetime('now'),?)", username, hash, age, process.env.NEW_ACCOUNT_GUIDE === "0" ? null : JSON.stringify({ onboarded: false, tourDone: false }));
     });
     if (!id) return taken();
     const guestChatId = await takeGuestChat(req, id);
@@ -560,6 +561,14 @@ app.post("/api/accounts/act", requireAuth, chatLimiter, api(async (req, res) => 
 app.get("/api/admin/accounts-setup", requireAuth, requireAdmin, wrap(async (req, res) => res.json({ providers: Object.entries(connected.PROVIDERS).map(([id, P]) => ({
   id, name: P.name, icon: P.icon, apiKey: !!P.apiKey, configured: connected.configured(id), env: P.apiKey ? null : [P.env + "_CLIENT_ID", P.env + "_CLIENT_SECRET"],
   redirect: P.apiKey ? null : connected.redirectUri(id, inviteBase(req)), register: P.register || null, how: P.registerHow || P.keyHelp, scopes: P.scopes || null })) })));
+
+// ---------------- Welcome + guide tour telemetry (counts only; no content) ----------------
+const TELEMETRY_EVENTS = new Set(["welcome_done", "welcome_skip", "tour_start", "tour_restart", "tour_done", "tour_skip"]);
+app.post("/api/telemetry", requireAuth, api(async (req, res) => {
+  const ev = String(req.body?.event || ""); if (!TELEMETRY_EVENTS.has(ev)) return res.status(400).json({ error: "Unknown event." });
+  await db.run("INSERT INTO telemetry(user_id, event, detail) VALUES(?,?,?)", req.user.id, ev, String(req.body?.detail || "").replace(/[^\w .:-]/g, "").slice(0, 60)); res.json({ ok: true });
+}));
+app.get("/api/admin/telemetry", requireAuth, requireAdmin, wrap(async (req, res) => res.json({ events: await db.all("SELECT event, COUNT(*) AS count FROM telemetry GROUP BY event ORDER BY event") })));
 
 // ---------------- Messages (texting between members) ----------------
 const dmLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: "You're sending messages very fast. Wait a moment." } });
