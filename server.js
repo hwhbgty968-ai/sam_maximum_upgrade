@@ -499,6 +499,7 @@ app.get("/api/creator/extensions/tab-viewer", requireAuth, requireOwner, wrap(as
   res.json(ext);
 }));
 
+
 app.post("/api/creator/invites/:id/revoke", requireAuth, requireOwner, api(async (req, res) => {
   const id = idOf(req.params.id);
   if (!id) return res.status(404).json({ error: "Invitation not found." });
