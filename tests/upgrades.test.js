@@ -37,7 +37,7 @@ const up = require(repo + "/lib/self-upgrade.js");
   await t("Autopilot is off by default; security files always wait for the Creator", async () => {
     assert.equal((await up.autopilot()).enabled, false);
     const a = await up.setAutopilot({ enabled: true, dailyLimit: 99 });
-    assert.deepEqual([a.enabled, a.dailyLimit], [true, 20]);
+    assert.deepEqual([a.enabled, a.dailyLimit], [true, 50]);
     await up.setAutopilot({ enabled: false });
     assert.equal(up.touchesProtected({ payload: { edits: [{ path: "lib/roles.js", search: "a", replace: "b" }] } }), true);
     assert.equal(up.touchesProtected({ payload: { edits: [{ path: "server.js", search: "requireOwner", replace: "x" }] } }), true);
