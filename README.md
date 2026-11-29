@@ -33,6 +33,17 @@ Ezer is a self-hosted AI platform with its own backend, database, accounts and A
   - Needs `GITHUB_TOKEN` on Render to apply: a fine-grained token for this repo only, with Contents and Pull requests set to Read and write, and Checks and Commit statuses set to Read.
 - **Private Mode has every normal feature (v4.9):** Private Mode now uses the full Ezer interface (model and speed pickers, web search, Council, coding/research/study modes, image upload, regenerate, edit, copy, pin, archive, search, Chat history, Pinned and Memory) on its own private tables. The same chat code runs on both pairs of tables (`chats.makeChats`), and every `/api/private/*` route and every `private: true` chat checks the Creator role from the database.
 - **Creator Private Mode (v4.8):** the Private Mode button (Creator only) opens a separate workspace with its own chats, history, search, memory and context. It lives in its own database tables, so private chats never appear in normal history, search, pins or memory, and normal chats never appear in it. Every `/api/private/*` endpoint checks the Creator role from the database on each request; admins, users and visitors get "not found". Admin backups leave private chats out; the Creator's own backup and data export include them. Sam is more direct here, but the normal safety rules and the AI providers' policies still apply.
+- **Connected accounts (v5.16):** members log in to their own accounts so Sam can really act there. Nothing happens until they press a button on Sam's card and confirm.
+  - GitHub: open issues, see repos.
+  - Google: send from Gmail, add to Calendar, see upcoming events.
+  - Microsoft: send from Outlook, add to the Outlook calendar.
+  - Notion: save pages.
+  - Canva: start designs.
+  - Spotify: make playlists.
+  - Render: by API key; see services, start deploys.
+
+  How it's protected: one-time state, plus PKCE where supported; tokens encrypted with AES-GCM, never sent to the browser and left out of backups; auto-refresh; Disconnect deletes them.
+  To switch a service on: the Creator registers Ezer with that company, then sets `<SERVICE>_CLIENT_ID` and `<SERVICE>_CLIENT_SECRET` (`GITHUB_OAUTH_…` for GitHub). The admin dashboard's Plugins tab shows each redirect URL.
 - **App plugins (v5.15):** 33 apps that Sam makes things for.
   - Email: Gmail, Outlook, Yahoo, Mail app.
   - Calendars: Google, Outlook, Apple (.ics).

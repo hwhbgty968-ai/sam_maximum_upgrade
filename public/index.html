@@ -334,6 +334,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .user-pick{position:relative}.user-drop{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--panel,#111826);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.4);z-index:50;max-height:280px;overflow:auto}.user-drop button{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:0;color:inherit;padding:11px 14px;font-size:14px;cursor:pointer}.user-drop button:hover,.user-drop button:focus{background:rgba(127,127,127,.12)}.user-drop .role{font-size:11px;opacity:.6}
 .idea-card{max-width:560px;max-height:86vh;overflow:auto}.idea-item{border:1px solid var(--line2);border-radius:12px;padding:10px;margin-bottom:8px}.idea-item h4{margin:0 0 4px;font-size:14px}.idea-item p{margin:4px 0;font-size:13px;white-space:pre-wrap}.idea-item .meta{font-size:11px;opacity:.65}.idea-item .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .ezer-action{border:1px solid var(--line2);border-radius:14px;padding:12px;margin:.6em 0;background:rgba(127,127,127,.06)}.ezer-action .ea-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}.ezer-action .ea-kind{font-size:11px;font-weight:600;opacity:.65;text-transform:uppercase;letter-spacing:.04em}.ezer-action .ea-prev{font-size:13px;white-space:pre-wrap;max-height:9.5em;overflow:auto;margin:8px 0;opacity:.9}.ezer-action .ea-btns{display:flex;flex-wrap:wrap;gap:6px}.ezer-action .ea-btns button{font-size:13px;padding:6px 11px;border-radius:9px;border:1px solid var(--line2);background:transparent;color:inherit;cursor:pointer}.ezer-action .ea-btns button.main{background:var(--accent,#4cc3e6);color:var(--accent-ink,#06202b);border-color:transparent;font-weight:700}.ezer-action .ea-note{font-size:12px;opacity:.7;margin-top:6px;min-height:1em}
+.acc-box{border:1px solid var(--line2);border-radius:16px;padding:14px;margin:12px 0 16px;background:rgba(127,127,127,.05)}.acc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.acc-card{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.acc-card .t{display:flex;align-items:center;gap:8px;font-weight:700}.acc-card ul{margin:0;padding-left:18px;font-size:12px;opacity:.8}.acc-card .st{font-size:12px}.acc-card .st.on{color:var(--green,#3ddc97)}.acc-card .row{display:flex;gap:6px;flex-wrap:wrap}.acc-card button{font-size:13px;padding:6px 11px}
 .builder-chat{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:4px 2px}.bc-msg{border-radius:14px;padding:9px 12px;font-size:13.5px;line-height:1.45;max-width:92%;white-space:pre-wrap;word-break:break-word}.bc-msg b{display:block;font-size:11px;opacity:.7;margin-bottom:2px}.bc-msg.me{align-self:flex-end;background:var(--accent,#5b6cff);color:#fff}.bc-msg.sam{align-self:flex-start;background:rgba(127,127,127,.12);border:1px solid var(--line2)}.bc-msg ul{margin:4px 0;padding-left:18px;white-space:normal}.bc-msg .bc-status{font-size:12px;opacity:.8;margin-top:4px}.bc-msg .bc-status.live::before{content:"● ";color:#2ea043}
 .builder-helper{margin-top:18px;border-top:1px solid var(--line2);padding-top:12px}.builder-plan{font-size:13px}.builder-plan ul{margin:4px 0;padding-left:18px}.builder-chips{display:flex;flex-wrap:wrap;gap:6px}.builder-chips button{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}.builder-chips button:disabled{opacity:.5}.builder-auto{display:flex;gap:6px;align-items:flex-start;font-size:12px;margin-top:10px}
 .studio-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
@@ -540,6 +541,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <section id="marketSection" class="section page">
 <h2>Marketplace</h2>
 <p class="muted">Plugins Sam can use for you. Nothing runs until you connect it, and you can disconnect any time. Plugins only receive the words they need (like a town name), never your chats or account.</p>
+<div class="acc-box"><h3 style="margin:0 0 4px">🔐 Your accounts</h3><p class="muted" style="margin:0 0 10px;font-size:13px">Log in to your own accounts so Sam can really send, add, save and create things there for you. Nothing happens until you press a button on one of Sam's cards and confirm. Your logins are stored encrypted, and Disconnect deletes them.</p><div id="accMsg" class="notice"></div><div id="accGrid" class="acc-grid"></div></div>
 <div class="mk-bar"><input id="mkSearch" class="field" placeholder="Search plugins" autocomplete="off"><select id="mkShow" class="pick" aria-label="Show"><option value="all">All plugins</option><option value="connected">Connected</option><option value="available">Available now</option><option value="planned">Planned</option></select></div>
 <div id="mkCats" class="mk-cats"></div>
 <div id="mkGrid" class="mk-grid"><p class="muted">Loading…</p></div>
@@ -772,7 +774,7 @@ return d}
 let registering=false,guestMode=false,guestInfo=null,guestAvailable=false;
 function setAuthMode(mode){registering=mode;$('ageField').hidden=!mode;$('emailField').hidden=!mode;$('forgotBtn').classList.toggle('hidden',mode);$('forgotBox').classList.add('hidden');$('usernameLabel').textContent=mode?'Username':'Username or email';$('username').placeholder=mode?'3–24 letters, numbers, _ or -':'Your username or email';$('login').textContent=mode?'Back to log in':'Log in';$('register').textContent=mode?'Sign up':'Create account';$('authMessage').textContent=mode?'Choose a username, enter your email and age, and pick a password.':'Log in with your username (or confirmed email) and password.'}
 function showAuth(msg='',mode=false){if(typeof pvOpen!=='undefined'&&pvOpen){pvOpen=false;document.body.classList.remove('pv-on','owner-private');$('pvBanner').classList.add('hidden');document.title='Ezer'}guestMode=false;document.body.classList.remove('guest');setAuthMode(mode);$('guestBtn').classList.toggle('hidden',!guestAvailable);$('guestBtn').textContent=guestInfo?'← Back to my guest chat':'Try Ezer without an account →';$('keepGuestRow').classList.toggle('hidden',!(guestInfo&&guestInfo.hasChat));$('keepGuest').checked=false;$('adminLink').classList.add('hidden');document.body.classList.remove('drawer-open');$('authView').classList.remove('hidden');$('appView').classList.add('hidden');$('logout').classList.add('hidden');if(msg)$('authMessage').textContent=msg}
-function showApp(username){guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!s.isAdmin);samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
+function showApp(username){guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();loadAccounts();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!s.isAdmin);samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
 async function boot(){try{const s=await api('/api/status');guestAvailable=!!s.guestMode;guestInfo=s.guest;if(s.loggedIn)showApp(s.username);else if(s.guest)showGuest();else showAuth();const n=(s.providers||[]).length;$('aiState').textContent=s.aiConfigured?n+' AI provider'+(n===1?'':'s'):'No AI key configured';$('systemStatus').textContent=s.aiConfigured?'Sam · Online & Learning':'Sam · Setup needed';$('systemStatus').classList.toggle('warn',!s.aiConfigured);$('chipOnline').textContent=s.aiConfigured?'Online':'AI offline';$('chipOnline').classList.toggle('on',!!s.aiConfigured)}catch(e){showAuth('Could not reach the Ezer server. Start it using npm start.')}} 
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
@@ -1404,7 +1406,7 @@ $('prSave').onclick=async()=>{$('prMsg').textContent='';try{await api('/api/prom
 
 // ---- v4.6 Marketplace: consent, plan rules and revocation are enforced by the server ----
 let mkData=null,mkCat='all';
-async function loadMarket(){try{mkData=await api('/api/plugins');myApps=(mkData.plugins||[]).filter(p=>p.action&&p.usable).map(p=>({id:p.id,name:p.name,icon:p.icon,action:p.action}));renderMarket();loadMarketActivity()}catch(e){$('mkGrid').textContent=e.message}}
+async function loadMarket(){loadAccounts(true);try{mkData=await api('/api/plugins');myApps=(mkData.plugins||[]).filter(p=>p.action&&p.usable).map(p=>({id:p.id,name:p.name,icon:p.icon,action:p.action}));renderMarket();loadMarketActivity()}catch(e){$('mkGrid').textContent=e.message}}
 async function loadMarketActivity(){try{const d=await api('/api/plugins/activity');const t=$('mkActivity');t.innerHTML='';const names=Object.fromEntries((mkData?.plugins||[]).map(p=>[p.id,p.name]));
   if(!d.activity.length){const tr=mk('tr');tr.append(mk('td','muted','Nothing yet.'));t.append(tr);return}
   d.activity.forEach(a=>{const tr=mk('tr');tr.append(mk('td',null,new Date(a.created_at.replace(' ','T')+'Z').toLocaleString()),mk('td',null,names[a.plugin_id]||a.plugin_id),mk('td',null,{connected:'Connected',disconnected:'Disconnected',used:'Used',failed:'Failed'}[a.action]||a.action),mk('td','muted',a.detail||''));t.append(tr)})}catch(e){}}
@@ -1595,6 +1597,36 @@ $('ideaBtn').onclick=()=>{$('ideaMsg').textContent='';$('ideaModal').classList.r
 $('ideaClose').onclick=()=>$('ideaModal').classList.add('hidden');
 $('ideaSend').onclick=async()=>{$('ideaSend').disabled=true;$('ideaMsg').textContent='';try{await api('/api/advice',{method:'POST',body:JSON.stringify({text:$('ideaText').value})});$('ideaText').value='';$('ideaMsg').textContent='✅ Thanks! Sam will read it. Good ideas go straight to the Creator.';setTimeout(()=>{ideaLoad();ideaCount()},2500)}catch(e){$('ideaMsg').textContent=e.message}finally{$('ideaSend').disabled=false}};
 
+
+// ---- Your accounts: real logins (OAuth) or the member's own API key ----
+let myAccounts=new Set();
+async function loadAccounts(render){try{const d=await api('/api/accounts');myAccounts=new Set(d.accounts.filter(a=>a.connected).map(a=>a.id));if(render)renderAccounts(d.accounts)}catch(e){if(render)$('accGrid').textContent=e.message}}
+function renderAccounts(list){const g=$('accGrid');g.innerHTML='';
+  list.forEach(a=>{const c=mk('div','acc-card'),t=mk('div','t');t.append(mk('span',null,a.icon),mk('span',null,a.name));c.append(t);
+    const ul=document.createElement('ul');a.does.forEach(x=>ul.append(mk('li',null,x)));c.append(ul);
+    const row=mk('div','row');
+    if(a.connected){c.append(mk('div','st on','✓ Connected'+(a.account?' as '+a.account:'')));const b=mk('button','secondary','Disconnect');b.onclick=async()=>{if(!confirm('Disconnect '+a.name+'? Ezer deletes your login straight away.'))return;try{await api('/api/accounts/'+a.id,{method:'DELETE'});loadAccounts(true)}catch(e){alert(e.message)}};row.append(b)}
+    else if(!a.available){c.append(mk('div','st muted','Not set up on Ezer yet (the Creator needs to register Ezer with '+a.name.split(' (')[0]+').'))}
+    else if(a.apiKey){const i=document.createElement('input');i.className='field';i.type='password';i.placeholder='Paste your API key';i.autocomplete='off';i.style.flex='1';const b=mk('button','primary','Connect');
+      b.onclick=async()=>{b.disabled=true;try{const r=await api('/api/accounts/'+a.id+'/key',{method:'POST',body:JSON.stringify({key:i.value})});i.value='';$('accMsg').textContent='✅ '+a.name+' connected as '+r.label;loadAccounts(true)}catch(e){$('accMsg').textContent=e.message}finally{b.disabled=false}};
+      c.append(mk('div','st muted',a.keyHelp||''));row.append(i,b)}
+    else{const b=mk('button','primary','Log in & connect');b.onclick=()=>{location.href='/oauth/'+a.id+'/start'};row.append(b)}
+    c.append(row);g.append(c)})}
+// Back from a login page: say how it went, then show the Marketplace.
+(function(){const q=new URLSearchParams(location.search).get('accounts');if(!q)return;history.replaceState(null,'',location.pathname+location.hash);
+  const [kind,...rest]=q.split(':'),msg=rest.join(':');setTimeout(()=>{try{showSection('market')}catch{}const m=$('accMsg');if(m)m.textContent=(kind==='ok'?'✅ ':'⚠️ ')+msg},1200)})();
+// Card buttons that act in a connected account (after a confirm).
+const ACC_ACTIONS={email:[['google','📤 Send now from Gmail','send-email'],['microsoft','📤 Send now from Outlook','send-email']],event:[['google','📅 Add to my Google Calendar','add-event'],['microsoft','📅 Add to my Outlook calendar','add-event']],
+  doc:[['notion','🗒️ Save to my Notion','save-doc']],design:[['canva','🎨 Create in my Canva','create-design']],music:[['spotify','🎵 Make a Spotify playlist','make-playlist']],issue:[['github','🐙 Create the issue','create-issue']],deploy:[['render','🚀 Deploy now','deploy']]};
+async function accAct(provider,action,a,note,btn){
+  if(action==='send-email'){if(!a.to){const to=prompt('Who should the email go to? (email address)');if(!to)return;a.to=to.trim()}if(!confirm(`Send this email now to ${a.to}?\n\nSubject: ${a.subject||''}`))return}
+  if(action==='create-issue'&&!confirm(`Open this issue in ${a.repo}?`))return;
+  if(action==='deploy'&&!confirm(`Start a deploy of ${a.name||a.serviceId} on Render now?`))return;
+  if(action==='create-design'){try{await navigator.clipboard.writeText(eaPlain(a))}catch{}}
+  btn.disabled=true;note.textContent='Working…';
+  try{const r=await api('/api/accounts/act',{method:'POST',body:JSON.stringify({provider,action,data:a,tz:Intl.DateTimeFormat().resolvedOptions().timeZone})});
+    note.textContent='✅ '+r.done;if(r.url){const l=document.createElement('a');l.href=r.url;l.target='_blank';l.rel='noopener noreferrer';l.textContent=' Open →';note.append(l)}btn.textContent='✓ Done'}
+  catch(e){btn.disabled=false;note.textContent='⚠️ '+e.message}}
 // ---- App plugins: Sam's ```ezer-action``` blocks become cards with a button per connected app ----
 let myApps=[];
 async function loadMyApps(){try{const d=await api('/api/plugins');myApps=(d.plugins||[]).filter(p=>p.action&&p.usable).map(p=>({id:p.id,name:p.name,icon:p.icon,action:p.action}))}catch{}}
@@ -1612,6 +1644,8 @@ function eaPlain(a){
   if(a.type==='directions')return`Directions${a.from?' from '+a.from:''} to ${a.to||''}`;
   if(a.type==='task')return(a.title||'')+(a.due?' (due '+a.due+')':'')+(a.notes?'\n'+a.notes:'');
   if(a.type==='music')return a.query||'';
+  if(a.type==='issue')return`${a.repo||''}: ${a.title||''}\n\n${a.body||''}`;
+  if(a.type==='deploy')return`Deploy ${a.name||a.serviceId||''}`;
   return(a.title?a.title+'\n\n':'')+(a.text||'');
 }
 function eaIcs(a){const s=eaStamp(a.start),e=eaStamp(a.end)||s,esc2=t=>String(t||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/[,;]/g,m=>'\\'+m);
@@ -1661,7 +1695,7 @@ function eaRun(app,a,note){const T=eaPlain(a);
     case'youtube':return open(`https://www.youtube.com/results?search_query=${ea(a.query||'')}`);
     case'apple-music':return open(`https://music.apple.com/search?term=${ea(a.query||'')}`);
   }}
-const EA_LABEL={email:'Email',event:'Calendar event',doc:'Document',sheet:'Spreadsheet',slides:'Presentation',design:'Design',message:'Message',post:'Post',directions:'Directions',task:'To-do',music:'Music'};
+const EA_LABEL={issue:'GitHub issue',deploy:'Render deploy',email:'Email',event:'Calendar event',doc:'Document',sheet:'Spreadsheet',slides:'Presentation',design:'Design',message:'Message',post:'Post',directions:'Directions',task:'To-do',music:'Music'};
 const EA_VERB={email:'Open in',event:'Add to',doc:'Open in',sheet:'Open in',slides:'Open in',design:'Design in',message:'Send with',post:'Post on',directions:'Open in',task:'Add to',music:'Play on'};
 function hydrateAction(box){let a;try{a=JSON.parse(box.dataset.a)}catch{box.className='';box.innerHTML='<pre><code>'+esc(box.dataset.a)+'</code></pre>';return}
   if(!a||!EA_LABEL[a.type]){box.remove();return}
@@ -1669,10 +1703,12 @@ function hydrateAction(box){let a;try{a=JSON.parse(box.dataset.a)}catch{box.clas
   head.append(mk('span','ea-kind',EA_LABEL[a.type]),mk('span',null,title));
   const prev=mk('div','ea-prev',a.type==='sheet'?(a.rows||[]).slice(0,6).map(r=>r.join(' | ')).join('\n')+((a.rows||[]).length>6?'\n…':''):eaPlain(a).slice(0,800));
   const btns=mk('div','ea-btns'),note=mk('div','ea-note');
+  (ACC_ACTIONS[a.type]||[]).filter(([p])=>myAccounts.has(p)).forEach(([p,label,action],i)=>{const b=mk('button',i?null:'main',label);b.onclick=()=>accAct(p,action,{...a},note,b);btns.append(b)});
   const apps=myApps.filter(x=>x.action===a.type);
-  apps.forEach((x,i)=>{const b=mk('button',i?null:'main',`${x.icon} ${EA_VERB[a.type]} ${x.name.replace(/ \(.*\)$/,'')}`);b.onclick=()=>{note.textContent='';eaRun(x.id,a,note)};btns.append(b)});
+  const hasAcc=btns.children.length;
+  apps.forEach((x,i)=>{const b=mk('button',i||hasAcc?null:'main',`${x.icon} ${EA_VERB[a.type]} ${x.name.replace(/ \(.*\)$/,'')}`);b.onclick=()=>{note.textContent='';eaRun(x.id,a,note)};btns.append(b)});
   const c=mk('button',null,'📋 Copy');c.onclick=async()=>{try{await navigator.clipboard.writeText(eaPlain(a));note.textContent='Copied.'}catch{note.textContent='Couldn\'t copy.'}};btns.append(c);
-  if(!apps.length)note.textContent='Connect an app for '+EA_LABEL[a.type].toLowerCase()+'s in Marketplace to open it in one tap.';
+  if(!apps.length&&!hasAcc)note.textContent='Connect an app for '+EA_LABEL[a.type].toLowerCase()+'s in Marketplace to open it in one tap.';
   box.innerHTML='';box.append(head,prev,btns,note)}
 let codeEmail='';
 function openCodeModal(email){codeEmail=email;$('codeText').textContent=`We sent a 6-digit code to ${email}. Enter it below. It expires in 15 minutes. Check your spam folder if it isn't there.`;$('codeModalInput').value='';$('codeModalMsg').textContent='';$('codeModal').classList.remove('hidden');setTimeout(()=>$('codeModalInput').focus(),50)}

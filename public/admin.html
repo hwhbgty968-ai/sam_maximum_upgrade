@@ -140,6 +140,9 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <div class="bar"><button id="plTest">Test every plugin now</button><button id="plSave">Save plugin settings</button><span class="muted" id="plMsg"></span></div>
       <p class="muted">Members connect plugins themselves in Marketplace (nothing runs until they do; web search starts on, as before). Here you switch a plugin off for everyone or choose which plans include it. Admins with full access can use every plugin.</p>
       <div class="panel"><table id="plTable"></table></div>
+      <h3>🔐 Account logins (members connect their own accounts)</h3>
+      <p class="muted">Each service needs Ezer registered as an app with that company (free). Register it, give them the <b>redirect URL</b> below, then add the two values in Render → Environment. The service switches on for everyone automatically. Never paste secrets anywhere else.</p>
+      <div id="accSetup"></div>
       <h3>Planned integrations</h3><p class="muted">Shown to members as "Planned". They have no Connect button until they're built and tested.</p>
       <div class="panel"><table id="plPlanned"></table></div>
     </section>
@@ -501,7 +504,19 @@ function userPicker(input, onPick) {
 }
 userPicker($("userQ"), () => $("userSearch").click());
 
-const loaders = { ideas: loadIdeas, plugins: loadPlugins, overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
+async function loadAccSetup() {
+  const d = await api("/api/admin/accounts-setup"), box = $("accSetup"); box.innerHTML = "";
+  for (const p of d.providers) box.append(el("div", { class: "panel" },
+    el("b", {}, `${p.icon} ${p.name} `), el("span", { class: p.configured ? "ok" : "bad" }, p.configured ? (p.apiKey ? "✓ Ready (members paste their own key)" : "✓ Switched on") : "Not set up yet"),
+    p.apiKey ? el("p", { class: "muted" }, p.how) : el("div", {},
+      el("p", { class: "muted", style: "margin:6px 0" }, "1. Register: ", p.register ? el("a", { href: p.register, target: "_blank", rel: "noopener noreferrer" }, p.how) : p.how),
+      el("p", { class: "muted", style: "margin:6px 0" }, "2. Redirect URL: ", el("code", {}, p.redirect), " ", el("button", { onclick: () => navigator.clipboard.writeText(p.redirect) }, "Copy")),
+      p.scopes ? el("p", { class: "muted", style: "margin:6px 0" }, "3. Permissions (scopes): ", el("code", {}, p.scopes)) : null,
+      el("p", { class: "muted", style: "margin:6px 0" }, `${p.scopes ? 4 : 3}. Render → Environment: add `, el("code", {}, p.env[0]), " and ", el("code", {}, p.env[1])))));
+}
+const _loadPlugins = loadPlugins;
+loadPlugins = async (...a) => { await _loadPlugins(...a); await loadAccSetup().catch(e => { $("accSetup").textContent = e.message; }); };
+const loaders = { ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
 document.querySelectorAll("nav .tab").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav .tab").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === "s-" + b.dataset.s));
