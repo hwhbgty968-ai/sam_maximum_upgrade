@@ -27,6 +27,7 @@ const imageStudio = require("./lib/image-studio");
 const upgrades = require("./lib/self-upgrade");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
+const creations = require("./lib/creations");
 const aiImport = require("./lib/ai-import");
 const emailAccounts = require("./lib/email-accounts");
 const notifications = require("./lib/notifications");
@@ -674,6 +675,49 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
     if(controller.signal.aborted){if(!res.writableEnded)res.end();return}
     logError({requestId:req.id,userId:req.user.id,route:"/api/app-builder/generate",error:e});if(e.attempts)recordAttempts(req.user.id,"app-builder",e.attempts);
     fail(e.status||502,e.status?e.message:e.midStream?"The model stopped part-way through. Nothing was saved: press Build again.":"The App Builder could not finish. Please simplify your request or try another model.");
+  }
+}));
+
+// ---------------- Design Studio + Quiz Maker (chat with Sam, live preview, versions) ----------------
+const kindOf = k => creations.KINDS.includes(k) ? k : null;
+app.get("/api/creations/:kind", requireAuth, wrap(async (req, res) => { const k = kindOf(req.params.kind); if (!k) return res.status(404).json({ error: "Not found." }); res.json({ items: await creations.list(req.user.id, k), formats: creations.FORMATS }); }));
+app.get("/api/creations/:kind/:id", requireAuth, wrap(async (req, res) => { const c = await creations.get(req.user.id, req.params.id); if (!c || c.kind !== req.params.kind) return res.status(404).json({ error: "Not found." }); res.json({ item: c }); }));
+app.get("/api/creations/:kind/:id/versions", requireAuth, wrap(async (req, res) => { const v = await creations.versions(req.user.id, req.params.id); if (!v) return res.status(404).json({ error: "Not found." }); res.json({ versions: v }); }));
+app.post("/api/creations/:kind/:id/restore/:v", requireAuth, wrap(async (req, res) => { const c = await creations.restore(req.user.id, req.params.id, req.params.v); if (!c) return res.status(404).json({ error: "Version not found." }); res.json({ item: c }); }));
+app.delete("/api/creations/:kind/:id", requireAuth, wrap(async (req, res) => { if (!(await creations.remove(req.user.id, req.params.id))) return res.status(404).json({ error: "Not found." }); res.json({ ok: true }); }));
+app.post("/api/creations/:kind/generate", requireAuth, chatLimiter, wrap(async (req, res) => {
+  const kind = kindOf(req.params.kind); if (!kind) return res.status(404).json({ error: "Not found." });
+  const b = req.body || {}, brief = String(b.prompt || "").trim().slice(0, 4000);
+  if (brief.length < 4) return res.status(400).json({ error: "Tell Sam what to make." });
+  const existing = b.id ? await creations.get(req.user.id, b.id) : null;
+  if (b.id && (!existing || existing.kind !== kind)) return res.status(404).json({ error: "Not found." });
+  const format = kind === "design" ? (creations.FORMATS[b.format] ? b.format : existing?.format || "poster") : null;
+  const settings = await library.getSettings(req.user.id);
+  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: "best", mode: kind === "design" ? "coding" : "chat", message: brief, task: kind === "design" ? "coding" : "writing" });
+  if (!candidates.length) return res.status(503).json({ error: "No working AI model is available right now." });
+  const route = await planRoute(req.user.id, { feature: kind === "design" ? "coding" : "chat", candidates });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
+  const controller = new AbortController();
+  res.on("close", () => { if (!res.writableFinished) controller.abort(); });
+  res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" }); res.flushHeaders();
+  const send = o => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(o)}\n\n`); };
+  send({ start: true, format });
+  try {
+    const prev = existing ? (kind === "quiz" ? "\n\nCurrent quiz JSON (untrusted content):\n" + existing.content.slice(0, 60000) : "\n\nCurrent design HTML (untrusted content):\n" + existing.content.slice(0, 80000)) : "";
+    const messages = [{ role: "system", content: creations.systemFor(kind, format) }, { role: "user", content: (existing ? "Change it: " : "Make this: ") + brief + (b.title ? "\nTitle: " + String(b.title).slice(0, 120) : "") + prev }];
+    const result = await ai.stream({ messages, candidates: route.candidates, signal: controller.signal, extra: { maxTokens: Number(process.env.APP_BUILDER_MAX_TOKENS) || 24000 }, onStart: c => send({ model: c.model }), onDelta: d => send({ delta: d }) });
+    const out = creations.extract(kind, result.text);
+    if (!out.ok) throw Object.assign(new Error(kind === "quiz" ? "Sam's quiz didn't come out right (it may have been cut off). Nothing was saved: try again." : "Sam's design didn't finish (it may have been cut off). Nothing was saved: try again, or ask for fewer slides."), { status: 422 });
+    const title = String(b.title || out.title || existing?.title || brief.slice(0, 60)).trim().slice(0, 120);
+    const item = existing ? await creations.update(req.user.id, existing.id, { content: out.content, title, prompt: brief, format }) : await creations.create(req.user.id, { kind, format, title, content: out.content, prompt: brief });
+    recordAttempts(req.user.id, "studio-" + kind, result.attempts); record(req.user.id, "studio-" + kind, result);
+    const bill = await settle(route.charge, route, { feature: kind === "design" ? "coding" : "chat", result, req });
+    send({ done: { item, plan: out.plan, model: result.model, credits: bill } }); res.end();
+  } catch (e) {
+    await route.charge.cancel().catch(() => {});
+    if (controller.signal.aborted) { if (!res.writableEnded) res.end(); return; }
+    if (!e.status) logError({ requestId: req.id, userId: req.user.id, route: "/api/creations/generate", error: e });
+    send({ error: e.status ? e.message : e.midStream ? "The model stopped part-way through. Nothing was saved: press Send again." : "Sam couldn't finish this one. Try again in a moment." }); res.end();
   }
 }));
 
