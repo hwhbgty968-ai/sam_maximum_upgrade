@@ -26,6 +26,7 @@ const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
 const upgrades = require("./lib/self-upgrade");
 const aiImport = require("./lib/ai-import");
+const emailAccounts = require("./lib/email-accounts");
 const { log, logError } = require("./lib/log");
 
 const app = express();
@@ -200,6 +201,12 @@ app.post("/api/register", registerLimiter, authLimiter, async (req, res, next) =
     if (password.length < 10) return res.status(400).json({ error: "Use a password with at least 10 characters." });
     const taken = async () => res.status(409).json({ error: `"${username}" is already taken. Try one of these, or another name.`, code: "USERNAME_TAKEN", suggestions: await roles.suggestions(username, { kind: "username" }) });
     if ((await roles.takenSet([username])).size) return taken();
+    // Email: required once Ezer can send email (so members can confirm it and reset a forgotten password).
+    let email = null;
+    if (req.body.email || mailer.configured()) {
+      try { email = emailAccounts.cleanEmail(req.body.email); } catch (e) { return res.status(400).json({ error: mailer.configured() && !req.body.email ? "Enter your email address. You'll use it to confirm your account and reset your password." : e.message, code: "EMAIL_REQUIRED" }); }
+      if (await emailAccounts.emailInUse(email)) return res.status(409).json({ error: "That email is already used by another Ezer account. Log in, or use Forgot password.", code: "EMAIL_TAKEN" });
+    }
 
     const hash = await bcrypt.hash(password, 12);
     // Check + insert inside one lock, so "Alex" and "alex" signing up at the same moment can't both succeed.
@@ -211,7 +218,9 @@ app.post("/api/register", registerLimiter, authLimiter, async (req, res, next) =
     if (!id) return taken();
     const guestChatId = await takeGuestChat(req, id);
     await startSession(req, { id, username, password_changed_at: null });
-    res.json({ ok: true, username, age, guestChatId });
+    let emailSent = false;
+    if (email) { try { await emailAccounts.requestConfirm(id, email, inviteBase(req)); emailSent = true; } catch (e) { await db.run("UPDATE users SET email=? WHERE id=? AND email IS NULL", email, id).catch(() => {}); logError({ requestId: req.id, userId: id, route: "sign-up email", error: e }); } }
+    res.json({ ok: true, username, age, guestChatId, email, emailSent });
   } catch (e) {
     // Two sign-ups racing for the same name: SQLite and Postgres report it differently.
     if (String(e.code).startsWith("SQLITE_CONSTRAINT") || e.code === "23505" || /UNIQUE constraint/i.test(e.message)) return res.status(409).json({ error: "That username is already taken.", code: "USERNAME_TAKEN", suggestions: await roles.suggestions(String(req.body.username || ""), { kind: "username" }).catch(() => []) });
@@ -223,8 +232,10 @@ app.post("/api/login", authLimiter, async (req, res, next) => {
   try {
     const username = String(req.body.username || "").trim();
     const password = String(req.body.password || "");
-    const user = await findUserByUsername(username);
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: "Incorrect username or password." });
+    // Log in with a username, or with a confirmed email address.
+    const byEmail = username.includes("@") ? await emailAccounts.userIdForLogin(username) : null;
+    const user = byEmail ? await db.get("SELECT * FROM users WHERE id=?", byEmail) : await findUserByUsername(username);
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: "Incorrect username, email or password." });
     if (user.disabled) return res.status(403).json({ error: "This account has been disabled. Contact the site admin.", code: "ACCOUNT_DISABLED" });
     const guestChatId = await takeGuestChat(req, user.id);
     await startSession(req, user);
@@ -621,7 +632,7 @@ app.post("/api/upgrades/:id/merge", ownerOnly, api(async (req, res) => {
   res.json({ upgrade: u });
 }));
 app.put("/api/upgrades/full-auto", ownerOnly, api(async (req, res) => {
-  const r = await upgrades.setFullAuto({ produce: req.body?.produce === true, apply: req.body?.apply === true, deleteFailed: req.body?.deleteFailed === true, dailyLimit: parseInt(req.body?.dailyLimit, 10) || null });
+  const r = await upgrades.setFullAuto({ produce: req.body?.produce === true, apply: req.body?.apply === true, merge: req.body?.merge !== false, deleteFailed: req.body?.deleteFailed === true, dailyLimit: parseInt(req.body?.dailyLimit, 10) || null });
   await roles.audit(db, { actorId: req.user.id, action: "upgrade_full_auto", detail: JSON.stringify({ produce: r.keepWorking.enabled, apply: r.autopilot.enabled, deleteFailed: r.autopilot.deleteFailed }) });
   if (r.keepWorking.enabled) upgrades.keepWorkingTick(req.user.id, m => log("info", m)).catch(e => logError({ route: "keep working", error: e }));
   if (r.autopilot.enabled) upgrades.autopilotTick(req.user.id, m => log("info", m)).catch(e => logError({ route: "autopilot", error: e }));
@@ -697,6 +708,21 @@ app.post("/api/account/password", requireAuth, authLimiter, async (req, res, nex
     req.session.save(() => res.json({ ok: true }));
   } catch (e) { next(e); }
 });
+
+// ---------------- Member email: confirm, change, remove; forgot password ----------------
+app.get("/api/account/email", requireAuth, wrap(async (req, res) => res.json(await emailAccounts.status(req.user.id))));
+app.post("/api/account/email", requireAuth, authLimiter, api(async (req, res) => res.json(await emailAccounts.requestConfirm(req.user.id, req.body?.email, inviteBase(req)))));
+app.delete("/api/account/email", requireAuth, wrap(async (req, res) => {
+  if (roles.isOwner(req.user) || admin.isAdmin(req.user)) return res.status(400).json({ error: "Admins keep their email: it's how their invitation and account recovery work." });
+  await emailAccounts.remove(req.user.id); res.json({ ok: true });
+}));
+app.post("/api/account/email/confirm", authLimiter, api(async (req, res) => { const r = await emailAccounts.confirm(req.body?.token); res.json({ ok: true, email: r.email }); }));
+app.post("/api/password/forgot", authLimiter, api(async (req, res) => {
+  await emailAccounts.forgot(req.body?.identifier, inviteBase(req));
+  res.json({ ok: true, message: "If that account has a confirmed email, a reset link is on its way. It works once and expires in 60 minutes. Check your spam folder too." });
+}));
+app.get("/verify-email", (req, res) => res.sendFile(path.join(__dirname, "public", "verify-email.html")));
+app.get("/api/mail-status", (req, res) => res.json({ email: mailer.configured() }));
 
 app.post("/api/reset-password", authLimiter, async (req, res, next) => {
   try {
