@@ -996,7 +996,8 @@ async function streamChat(body){
         if(d.fairUse)fairNote=d.status;if(d.task||d.plugin||d.pluginHint)routeNotes.push(d.status);
         if(d.status&&!answer){md().innerHTML='';const sp=document.createElement('span');sp.className='status-line';sp.textContent=d.status;md().append(sp)}
         if(d.model)setVia(el,d.model);
-        if(d.delta){answer+=d.delta;setSamText(el,answer);md().classList.add('typing');$('chatScroll').scrollTop=$('chatScroll').scrollHeight}
+        if(d.final!=null){answer=d.final;setSamText(el,answer)} // the server rewrote the answer (e.g. started a Sam Upgrade)
+        if(d.delta){answer+=d.delta;setSamText(el,answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/,''));md().classList.add('typing');$('chatScroll').scrollTop=$('chatScroll').scrollHeight}
         if(d.conversationId)meta={...meta,conversationId:d.conversationId,mode:d.mode};
         if(d.done)meta={...meta,title:d.title,model:d.model,userMessageId:d.userMessageId,assistantMessageId:d.assistantMessageId,council:d.meta,credits:d.credits};
       }
