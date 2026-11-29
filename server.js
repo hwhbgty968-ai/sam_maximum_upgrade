@@ -490,6 +490,15 @@ app.post("/api/creator/notify", requireAuth, requireOwner, authLimiter, api(asyn
   await roles.audit(db, { actorId: req.user.id, action: "notification_sent", targetId: u.id, detail: (title || body).slice(0, 80) });
   res.json({ ok: true, username: u.username });
 }));
+const { generateTabViewerExtension } = require("./lib/extensions");
+
+app.get("/api/creator/extensions/tab-viewer", requireAuth, requireOwner, wrap(async (req, res) => {
+  const ext = generateTabViewerExtension();
+  res.setHeader("Content-Type", "application/json");
+  res.setHeader("Content-Disposition", 'attachment; filename="ezer-tab-viewer-extension.json"');
+  res.json(ext);
+}));
+
 app.post("/api/creator/invites/:id/revoke", requireAuth, requireOwner, api(async (req, res) => {
   const id = idOf(req.params.id);
   if (!id) return res.status(404).json({ error: "Invitation not found." });
