@@ -527,6 +527,8 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <input id="crNotifyTitle" class="field" maxlength="120" placeholder="Title" style="margin-top:6px"><textarea id="crNotifyBody" class="field" maxlength="2000" rows="3" placeholder="Message" style="margin-top:6px"></textarea>
 <button id="crNotifySend" class="primary" style="margin-top:6px">Send notification</button><div id="crNotifyMsg" class="notice"></div></div>
 </div>
+<div class="c-card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">💡 Ideas from members</h3><div style="display:flex;gap:8px"><button id="crIdeasAll" class="primary">Apply all</button><button id="crIdeasNone" class="secondary danger">Deny all</button></div></div>
+<p class="muted" style="margin:6px 0 10px">Sam already deleted nonsense and ideas Ezer has. <b>Apply</b> sends an idea to Sam Upgrades (you still approve the result, or auto-merge does); <b>Deny</b> deletes it.</p><div id="crIdeas"></div><div id="crIdeasMsg" class="notice"></div></div>
 <div class="c-card" style="margin-top:14px"><h3>Invitations</h3><div class="c-scroll"><table class="c-table" id="crInvites"></table></div></div>
 <div class="creator-grid">
 <div class="c-card"><h3>Admins</h3><div class="c-scroll"><table class="c-table" id="crAdmins"></table></div></div>
@@ -856,7 +858,7 @@ function afterCharge(cr){if(!cr||!samCredits)return;if(!cr.unlimited&&cr.balance
 const fmtTime=t=>t?new Date(String(t).replace(' ','T')+'Z').toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
 const ACTIONS={owner_set:'became the Creator',handle_claimed:'set the Creator username',invite_sent:'sent an admin invitation',invite_revoked:'revoked an invitation',invite_accepted:'accepted an admin invitation',admin_added:'added an admin',admin_removed:'removed an admin',invite_email_mismatch:'tried an invitation with the wrong email',invite_reuse_blocked:'tried to reuse an invitation',invite_failed:'invitation email failed',mail_test:'sent a test email'};
 function cell(tr,text,cls){const td=document.createElement('td');if(cls)td.className=cls;if(text instanceof Node)td.append(text);else td.textContent=text;tr.append(td);return td}
-async function loadCreator(){
+async function loadCreator(){renderIdeas($('crIdeas'),{labels:true});
   let d;try{d=await api('/api/creator')}catch(e){$('crSub').textContent=e.message;return}
   const p=d.profile;$('crHandle').textContent=p.handle?'@'+p.handle:'No Creator username yet';
   $('crSub').textContent=`Creator & owner of Ezer · logs in as ${p.username} · full access to everything`;$('crHandleInput').value=p.handle||'';
@@ -880,8 +882,9 @@ $('crHandleSave').onclick=async()=>{const h=$('crHandleInput').value.trim();$('c
 let crCheckTimer=null;$('crHandleInput').addEventListener('input',()=>{clearTimeout(crCheckTimer);const h=$('crHandleInput').value.trim();if(h.length<3)return;crCheckTimer=setTimeout(async()=>{try{const d=await api('/api/creator/handle/check?name='+encodeURIComponent(h));$('crHandleMsg').textContent=d.available?`✓ "${h}" is available.`:d.reason;showSuggestions($('crHandleSugg'),d.available?[]:d.suggestions,n=>{$('crHandleInput').value=n;$('crHandleSugg').innerHTML='';$('crHandleMsg').textContent=`"${n}" is free. Press Save to claim it.`})}catch{}},350)});
 // Tap-to-pick username dropdown for the Creator's invite / notify boxes.
 function userPicker(input){let t=null,box=null;const close=()=>{if(box){box.remove();box=null}};
-  const show=async()=>{const q=input.value.trim();try{const d=await api('/api/creator/usernames?q='+encodeURIComponent(q));close();if(!d.users.length||document.activeElement!==input)return;
+  const show=async()=>{const q=input.value.trim();try{const d=await api('/api/usernames?q='+encodeURIComponent(q));close();if(!d.users.length||document.activeElement!==input)return;
     box=document.createElement('div');box.className='user-drop';
+    if(!q){const h=mk('div','muted',d.users.length+' account'+(d.users.length===1?'':'s')+' · type to search');h.style.cssText='padding:8px 14px;font-size:12px';box.append(h)}
     d.users.forEach(u=>{const b=document.createElement('button');b.type='button';b.append(mk('span',null,u.username),mk('span','role',u.role==='owner'?'Creator':u.role==='admin'?'admin':''));b.onmousedown=e=>e.preventDefault();b.onclick=()=>{input.value=u.username;close();input.dispatchEvent(new Event('change'))};box.append(b)});
     input.parentElement.append(box)}catch{close()}};
   input.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(show,150)});input.addEventListener('focus',show);input.addEventListener('blur',()=>setTimeout(close,150));
@@ -1566,6 +1569,17 @@ document.addEventListener('click',e=>{const p=$('bellPanel');if(!p.classList.con
 setInterval(()=>{if(!$('appView').classList.contains('hidden')&&!guestMode)bellRefresh()},60000);
 // ---- 💡 Ideas: anyone suggests, Sam filters, admins read, only the Creator sends one to Sam Upgrades ----
 async function ideaCount(){if(!samIsAdmin)return;try{const d=await api('/api/advice/count');$('ideaCount').textContent=d.count>9?'9+':d.count;$('ideaCount').classList.toggle('hidden',!d.count)}catch{}}
+async function renderIdeas(box,{labels=false}={}){box.textContent='Loading…';
+  try{const d=await api('/api/advice');box.innerHTML='';const list=d.ideas.filter(a=>a.status!=='queued'||!labels);if(!list.length){box.append(mk('p','muted','No ideas waiting.'));return d}
+    list.forEach(a=>{const it=mk('div','idea-item');it.append(mk('h4',null,a.title||(a.status==='new'?'Waiting for Sam to review…':'Idea')));if(a.sam_note)it.append(mk('p',null,'Sam: '+a.sam_note));it.append(mk('p','muted','“'+a.text+'”'));
+      it.append(mk('div','meta','From '+(a.username||'a deleted account')+' · '+new Date(String(a.created_at).replace(' ','T')+'Z').toLocaleString('en-GB')+(a.status==='queued'?' · ✓ sent to Sam Upgrades (#'+a.upgrade_id+')':a.status==='new'?' · not reviewed yet':'')));
+      if(d.canBuild&&a.status!=='queued'){const acts=mk('div','acts'),go=mk('button','primary',labels?'✓ Apply':'⚙️ Have Sam build it'),no=mk('button','secondary',labels?'✕ Deny':'Dismiss');
+        if(a.status==='new')go.disabled=true;
+        go.onclick=async()=>{try{const r=await api('/api/advice/'+a.id+'/build',{method:'POST',body:'{}'});it.querySelector('.meta').textContent+=' · ✓ sent to Sam Upgrades (#'+r.upgrade.id+')';acts.remove();ideaCount()}catch(e){alert(e.message)}};
+        no.onclick=async()=>{try{await api('/api/advice/'+a.id,{method:'DELETE'});it.remove();ideaCount()}catch(e){alert(e.message)}};acts.append(go,no);it.append(acts)}
+      box.append(it)});return d}catch(e){box.textContent=e.message}}
+$('crIdeasAll').onclick=async()=>{if(!confirm('Send every waiting idea to Sam Upgrades as one upgrade (up to 10)?'))return;$('crIdeasMsg').textContent='';try{const r=await api('/api/advice/build-all',{method:'POST',body:'{}'});$('crIdeasMsg').textContent=`✅ ${r.count} idea${r.count===1?'':'s'} sent: Sam Upgrade #${r.upgrade.id} started.`;renderIdeas($('crIdeas'),{labels:true});ideaCount()}catch(e){$('crIdeasMsg').textContent=e.message}};
+$('crIdeasNone').onclick=async()=>{if(!confirm('Delete every waiting idea?'))return;$('crIdeasMsg').textContent='';try{const r=await api('/api/advice/deny-all',{method:'POST',body:'{}'});$('crIdeasMsg').textContent=`Deleted ${r.deleted} idea${r.deleted===1?'':'s'}.`;renderIdeas($('crIdeas'),{labels:true});ideaCount()}catch(e){$('crIdeasMsg').textContent=e.message}};
 async function ideaLoad(){const box=$('ideaList');if(!samIsAdmin){$('ideaAdmin').classList.add('hidden');return}$('ideaAdmin').classList.remove('hidden');box.textContent='Loading…';
   try{const d=await api('/api/advice');box.innerHTML='';if(!d.ideas.length){box.append(mk('p','muted','No ideas yet.'));return}
     d.ideas.forEach(a=>{const it=mk('div','idea-item');it.append(mk('h4',null,a.title||(a.status==='new'?'Waiting for Sam to review…':'Idea')));if(a.sam_note)it.append(mk('p',null,'Sam: '+a.sam_note));it.append(mk('p','muted','“'+a.text+'”'));
