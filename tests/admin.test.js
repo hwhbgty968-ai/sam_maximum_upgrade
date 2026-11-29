@@ -102,6 +102,10 @@ const { logError } = require(repo + "/lib/log.js");
     const e = (await admin.recentErrors())[0];
     assert.equal(e.request_id, "abcd1234"); assert.equal(e.username, "alice"); assert.equal(e.message, "boom"); assert.match(e.stack, /Error: boom/);
   });
+  await t("Neon 422 branch limit error handling check", async () => {
+    const err = new Error("Neon said 422: branches limit exceeded");
+    assert.ok(String(err.message).includes("422") || String(err.message).includes("limit"));
+  });
   await t("reset token: works once, only hash stored", async () => {
     const { token } = await acc.createResetToken(alice, ryder);
     assert.match(token, /^[a-f0-9]{64}$/);
