@@ -290,6 +290,7 @@ body.pv-on #creatorNav,body.pv-on #creatorLink{display:none!important}
 .up-diff .a{color:#7ee2a2;display:block}.up-diff .r{color:#ff9a9a;display:block}.up-diff .f{color:#9fdcff;display:block;font-weight:700;margin-top:6px}
 .up-log{font-size:12px;color:var(--muted);max-height:180px;overflow:auto;border-left:2px solid var(--line2);padding-left:10px}
 .up-sugg button{margin:3px 6px 3px 0}
+.up-switch{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}.up-switch input{transform:scale(1.25)}
 .up-live{border:1px solid #2b4566;border-radius:12px;overflow:hidden;margin-top:8px}
 .up-live .bar{display:flex;gap:8px;align-items:center;padding:6px 10px;background:#0c1929;font-size:12px;color:#9fdcff}
 .up-live .dot{width:8px;height:8px;border-radius:50%;background:#5fd38d;animation:upblink 1s infinite}@keyframes upblink{50%{opacity:.25}}
@@ -586,6 +587,13 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <h2>Sam Upgrades</h2>
 <p class="muted">Ask Sam to improve himself. He reads Ezer's own code (never secrets or the database), plus its recent errors and health tests, then writes the exact changes and explains them. Nothing changes until you approve: <b>Apply</b> opens a pull request on GitHub, where the automatic tests run, and <b>Merge &amp; deploy</b> puts it live once they pass. Only you can see this page.</p>
 <div id="upSetup" class="notice"></div>
+<div class="up-approve" id="upSwitches" style="border-color:#b49bff66;background:linear-gradient(180deg,rgba(180,155,255,.10),transparent)">
+<h3 style="margin:0 0 6px">Sam's switches</h3>
+<label class="up-switch"><input type="checkbox" id="swProduce"> <b>Keep producing upgrades</b> <span class="muted">Sam keeps finding and writing upgrades, one after another, until you switch this off.</span></label>
+<label class="up-switch"><input type="checkbox" id="swApply"> <b>Full auto: apply them himself</b> <span class="muted">No approval step. Each upgrade goes live once the automatic tests pass, after a database backup. Changes to logins, roles or security still wait for you.</span></label>
+<label class="up-switch"><input type="checkbox" id="swDelete"> <b>Delete failed attempts instantly</b> <span class="muted">Sam learns from the error, redoes it, and the failed attempt is removed.</span></label>
+<div class="muted" style="margin-top:4px">Up to <input id="swLimit" type="number" min="1" max="50" class="field" style="width:70px;display:inline-block"> upgrades a day · <span id="swState"></span></div>
+</div>
 <div id="upLiveNow" class="up-approve hidden" style="border-color:#75c8ee55;background:linear-gradient(180deg,rgba(117,200,238,.08),transparent)"></div>
 <div id="upApprove" class="up-approve hidden"></div>
 <div class="up-grid">
@@ -1376,6 +1384,8 @@ async function loadUpgrades(){
       acc.append(d)});
     $('apRev').checked=st.autopilot.reviewer!==false;$('apOff').value=st.autopilot.offlineMinutes||15;$('apSec').value=st.autopilot.reviewSeconds||90;
     $('apRevState').textContent='Reviewers: '+st.reviewers.map(r=>`${r.name} ${r.connected?'✓ connected':'✕ not connected'}`).join(', ')+(st.reviewers.some(r=>r.connected)?'':' — with neither connected, offline upgrades wait for you.');
+    $('swProduce').checked=!!st.keepWorking.enabled;$('swApply').checked=!!(st.autopilot.enabled&&!st.autopilot.reviewer&&st.autopilot.autoMerge);$('swDelete').checked=!!st.autopilot.deleteFailed;$('swLimit').value=Math.max(st.keepWorking.dailyLimit||12,st.autopilot.dailyLimit||3);
+    $('swState').textContent=(st.keepWorking.enabled?'▶ producing':'⏸ not producing')+' · '+($('swApply').checked?(st.github.connected?'applying automatically':'full auto is on, but GitHub isn\'t connected, so nothing can be applied yet'):'waiting for your approval');
     $('apOn').checked=st.autopilot.enabled;$('apMerge').checked=st.autopilot.autoMerge;$('apLimit').value=st.autopilot.dailyLimit;
     if(!upFilesLoaded){upFilesLoaded=true;const f=await api('/api/upgrades/files');const sel=$('upFiles');sel.innerHTML='<option value="">Choose a file…</option>';f.files.forEach(x=>{const o=document.createElement('option');o.value=x.path;o.textContent=x.path+' ('+Math.round(x.size/1024)+' KB)';sel.append(o)})}
     renderUpgrades((await api('/api/upgrades')).upgrades)}catch(e){$('upMsg').textContent=e.message}}
@@ -1432,6 +1442,9 @@ $('upFix').onclick=()=>startUpgrade({request:'Look at the recent server errors a
 $('upIdeas').onclick=()=>startUpgrade({kind:'ideas',instructions:$('upIns').value});
 const kwSet=async on=>{try{const d=await api('/api/upgrades/keep-working',{method:'PUT',body:JSON.stringify({enabled:on,dailyLimit:Number($('kwLimit').value)||12,focus:$('kwFocus').value})});$('kwState').textContent=d.keepWorking.enabled?'▶ Sam is working continuously. Press Stop to pause him.':'Stopped.';setTimeout(loadUpgrades,800)}catch(e){$('kwState').textContent=e.message}};
 $('kwStart').onclick=()=>kwSet(true);$('kwStop').onclick=()=>kwSet(false);
+async function saveSwitches(ev){if(ev&&ev.target.id==='swApply'&&ev.target.checked&&!confirm('Turn on Full auto?\n\nSam will apply his own upgrades without asking you. Each one goes live once the automatic tests pass, after a database backup. Changes to logins, roles or security still wait for you.')){ev.target.checked=false;return}
+  try{await api('/api/upgrades/full-auto',{method:'PUT',body:JSON.stringify({produce:$('swProduce').checked,apply:$('swApply').checked,deleteFailed:$('swDelete').checked,dailyLimit:Number($('swLimit').value)||12})});loadUpgrades()}catch(e){$('swState').textContent=e.message}}
+['swProduce','swApply','swDelete','swLimit'].forEach(id=>$(id).addEventListener('change',saveSwitches));
 $('apSave').onclick=async()=>{$('apMsg').textContent='';if($('apOn').checked&&!confirm('Turn on Autopilot? Sam will open'+($('apMerge').checked?' and merge':'')+' his own upgrades without asking you first (only when the automatic tests pass, and never for security files).'))return;try{const d=await api('/api/upgrades/autopilot',{method:'PUT',body:JSON.stringify({enabled:$('apOn').checked,autoMerge:$('apMerge').checked,dailyLimit:Number($('apLimit').value),reviewer:$('apRev').checked,offlineMinutes:Number($('apOff').value),reviewSeconds:Number($('apSec').value)})});$('apMsg').textContent=d.autopilot.enabled?'Autopilot is on.':'Autopilot is off.'}catch(e){$('apMsg').textContent=e.message}};
 $('upFiles').onchange=async e=>{if(!e.target.value){$('upFileView').textContent='';return}try{$('upFileView').textContent=(await api('/api/upgrades/file?path='+encodeURIComponent(e.target.value))).text}catch(x){$('upFileView').textContent=x.message}};
 
