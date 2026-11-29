@@ -50,6 +50,15 @@ const idOf = v => { const n = Number(v); return Number.isSafeInteger(n) && n > 0
 if (IS_PROD || process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
 
 app.use(helmet({ contentSecurityPolicy: false }));
+// Custom domain: send visitors from the old onrender.com address (and www) to the main domain, so search
+// engines index one address. Only page loads (GET, not /api) are redirected. Set CANONICAL_HOST=ezer.uk.
+app.use((req, res, next) => {
+  const canon = process.env.CANONICAL_HOST;
+  if (!canon || req.method !== "GET" || req.path.startsWith("/api/") || req.path === "/healthz") return next();
+  const host = String(req.headers.host || "").toLowerCase().split(":")[0];
+  if (host && host !== canon && (host.endsWith(".onrender.com") || host === "www." + canon)) return res.redirect(301, `https://${canon}${req.originalUrl}`);
+  next();
+});
 app.use(express.json({ limit: "40kb" }));
 
 // Every request gets a short ID. It's shown in error messages and stored in the error log,
@@ -1125,6 +1134,12 @@ app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
 
 app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
 app.get("/reset", (req, res) => res.sendFile(path.join(__dirname, "public", "reset.html")));
+app.get("/privacy", (req, res) => res.sendFile(path.join(__dirname, "public", "legal", "privacy.html")));
+app.get("/terms", (req, res) => res.sendFile(path.join(__dirname, "public", "legal", "terms.html")));
+// Search engines: what may be indexed (the public pages, not the app's private areas), and where.
+const siteUrl = req => (process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
+app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
+app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
 app.get("/invite", (req, res) => res.sendFile(path.join(__dirname, "public", "invite.html")));
 app.use(express.static(path.join(__dirname, "public")));
 app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
