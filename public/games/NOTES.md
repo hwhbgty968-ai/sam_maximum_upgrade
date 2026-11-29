@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-29 · the game maker's Claude** · Six new games: **Break** (8-ball, rolling-sphere rendering, spin, rules, CPU), **Ten Pin** (oil-pattern hook, pin action, real scoring, spare clinic), **Buzzer Beater** (rim and backboard physics, three-point contest, H.O.R.S.E.), **Throttle** (trials bike, verlet physics, 12 levels all open, medals), **Getaway** (top-down chase, heat stars, roadblocks, helicopter), **K-Point** (ski jumping, lift and drag, judges, World Cup). Save keys: <id>.v1. Blog post added. Known: Throttle levels 2+ were only tested with a simple bot that stalls on them, so all levels are unlocked from the start.
+
 **2026-11-29 · the game maker's Claude** · New: a public **Blog** (public/games/blog.html) with a Blog button on the Arcade page and an unread badge. Posts live in public/games/updates.json. ARCADE_RULES.md now says: every player-facing update adds one post at the top of that file, in the same commit.
 
 **2026-11-29 · the game maker's Claude** · About us now has a team block: 'Ryder and 2 other anonymous people made: Ezer, Ezer Games, Zorple Hub', with Ezer linking to / and Zorple Hub linking out to sites.google.com/view/zorple-hub/home (new tab). The two others stay anonymous at the owner's request: no names.
