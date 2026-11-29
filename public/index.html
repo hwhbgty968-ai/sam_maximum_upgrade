@@ -507,6 +507,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <button class="nav-item" data-tool="vision"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>File analysis</button>
 <button class="nav-item" data-tool="creative"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg>Creative studio</button>
 <button class="nav-item" data-tab="images"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg>Image Studio</button>
+<button class="nav-item" data-tab="docs"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">📄</span>Docs Studio</button>
 <button class="nav-item" data-tab="productivity"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg>Design Studio</button>
 <button class="nav-item" data-tab="appbuilder"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg>App Builder</button>
 <div class="nav-sep"></div>
@@ -742,6 +743,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
  </div>
 </div>
 </section>
+<section id="docsSection" class="section page"><h2>📄 Docs Studio</h2><p class="muted">Essays, reports, CVs, letters, revision notes and worksheets, written live on the page while you chat with Sam. Download as Word or PDF.</p><div id="docsStudio" class="studio-app"></div></section>
 <section id="quizSection" class="section page">
 <h2>🧠 Quiz Maker</h2>
 <p class="muted">Tell Sam the topic and level: he writes the quiz while you watch, then you can play it, flip through flashcards, print a worksheet with the answers, or keep asking for changes ("make it harder", "add 5 more on volcanoes").</p>
@@ -1955,6 +1957,8 @@ function makeStudio(root,cfg){
     if(cfg.kind==='design'){const f=formats[cur.format]||{};
       T('⬇️ PDF / Print',()=>stPrint(cur.content),'primary');
       if(f.slides)T('▶ Present',()=>stPresent(cur.content,f.w,f.h));
+      if(f.doc)T('📄 Word (.doc)',()=>stDownload(eaSafe(cur.title)+'.doc','application/msword','<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">'+stSanitize(cur.content).replace(/^[\s\S]*?<html[^>]*>/i,'')));
+      if(f.doc)T('📋 Copy text',async()=>{const d=new DOMParser().parseFromString(stSanitize(cur.content),'text/html');try{await navigator.clipboard.writeText(d.body.innerText)}catch{}});
       T('💾 HTML',()=>stDownload(eaSafe(cur.title)+'.html','text/html',stSanitize(cur.content)));
       const copyOpen=async(url,msg)=>{try{await navigator.clipboard.writeText(stText(cur.content))}catch{}note.textContent=msg;window.open(url,'_blank','noopener')};
       if(myAccounts.has('canva'))T('🎨 Create in my Canva',async e=>{await accAct('canva','create-design',{format:cur.format,title:cur.title,text:stText(cur.content)},note,e.target)});
@@ -1970,7 +1974,7 @@ function makeStudio(root,cfg){
     T('🗑 Delete',async()=>{if(!confirm('Delete this and its history?'))return;await api(`/api/creations/${cfg.kind}/${cur.id}`,{method:'DELETE'}).catch(()=>{});cur=null;fresh();loadList()},'secondary danger');
     tools.append(note)}
   // --- list / open / new ---
-  async function loadList(){try{const d=await api(`/api/creations/${cfg.kind}`);formats=d.formats||formats;const fs=q('.st-fmt');if(fs&&!fs.options.length)Object.entries(formats).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v.label;fs.append(o)});
+  async function loadList(){try{const d=await api(`/api/creations/${cfg.kind}`);if(d.formats){formats=cfg.kind==='design'?Object.fromEntries(Object.entries(d.formats).filter(([,v])=>!!v.doc===!!cfg.docs)):d.formats;if(cfg.kind==='design')d.items=d.items.filter(x=>!x.format||!d.formats[x.format]||!!d.formats[x.format].doc===!!cfg.docs)}const fs=q('.st-fmt');if(fs&&!fs.options.length)Object.entries(formats).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v.label;fs.append(o)});
     const sel=q('.st-list');sel.innerHTML='';const o0=document.createElement('option');o0.value='';o0.textContent=d.items.length?`Your ${cfg.noun}s (${d.items.length})…`:`No ${cfg.noun}s yet`;sel.append(o0);d.items.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.title+(x.format&&formats[x.format]?' · '+formats[x.format].label:'');sel.append(o)});if(cur)sel.value=cur.id}catch(e){q('.st-msg').textContent=e.message}}
   async function open(item){cur=item;q('.st-title').textContent=item.title;if(q('.st-fmt')&&item.format){q('.st-fmt').value=item.format;q('.st-fmt').disabled=true}code.textContent=item.content;tab('p');drawTools();
     const v=await api(`/api/creations/${cfg.kind}/${item.id}/versions`).catch(()=>({versions:[]}));intro();chat.firstChild.lastChild.textContent=`Opened "${item.title}". Tell me what to change.`;
@@ -2009,6 +2013,10 @@ const designStudio=makeStudio($('designStudio'),{kind:'design',noun:'design',nee
   intro:"Tell me what to design: a poster, flyer, invitation, certificate, Instagram post or a slide presentation. Pick the format below, describe it, and watch it appear. Then keep chatting to change anything.",
   empty:'Your design appears here as Sam makes it.',
   chips:[['✨ More eye-catching','Make it much more eye-catching and professional: bolder headline, better colours and layout, more depth.'],['🎨 Change colours','Try a completely different, stylish colour scheme.'],['✂️ Less text','Cut the text down: shorter, punchier wording.'],['🖼 Add illustration','Add a bigger, better illustration that fits the theme (inline SVG).'],['➕ More slides','Add 3 more useful slides.'],['🔠 Bigger text','Make all the text bigger and easier to read.']]});
+const docsStudio=makeStudio($('docsStudio'),{kind:'design',docs:true,noun:'document',needsItem:true,placeholder:'e.g. A 1000-word essay on whether social media is good for teenagers, for Year 10… (Enter to send)',
+  intro:"Tell me what to write: an essay, report, CV, letter, revision notes or a worksheet. Pick the type below, describe it, and watch it appear on the page. Then keep chatting to change anything, and download it as Word or PDF.",
+  empty:'Your document appears here as Sam writes it.',
+  chips:[['✍️ Improve the writing','Improve the writing: clearer, more precise, better flow, stronger vocabulary. Keep the meaning.'],['➕ Longer','Make it longer and more detailed, adding substance (not filler).'],['✂️ Shorter','Make it about 30% shorter, keeping the strongest points.'],['🎓 More formal','Make the tone more formal and academic.'],['📚 Add sources','Add a references section with real, well-known sources (Harvard style) and cite them in the text.'],['✅ Check & fix','Proofread: fix spelling, grammar and punctuation (UK English) and anything unclear.']]});
 const quizStudio=makeStudio($('quizStudio'),{kind:'quiz',noun:'quiz',needsItem:true,placeholder:'e.g. 10 questions on the water cycle for Year 8, mostly multiple choice… (Enter to send)',
   intro:"What should the quiz be about? Tell me the topic, level and how many questions. I'll write it, then you can play it, use flashcards or print a worksheet.",
   empty:'Your quiz appears here as Sam writes it.',
@@ -2083,7 +2091,7 @@ async function loadEmail(){try{const d=await api('/api/account/email');$('emailS
 $('emailSave').onclick=async()=>{$('emailMsg').textContent='';$('emailSave').disabled=true;try{const d=await api('/api/account/email',{method:'POST',body:JSON.stringify({email:$('emailInput').value})});await loadEmail();$('emailMsg').textContent=`We sent a 6-digit code to ${d.email} (valid 15 minutes).`;openCodeModal(d.email)}catch(e){$('emailMsg').textContent=e.message}finally{$('emailSave').disabled=false}};
 $('emailRemove').onclick=async()=>{if(!confirm('Remove your email? You won\'t be able to reset your password by email.'))return;try{await api('/api/account/email',{method:'DELETE'});loadEmail()}catch(e){$('emailMsg').textContent=e.message}};
 // ---- v3.4 redesign: sections, welcome, composer toggles, drawer ----
-const SECTIONS=['messages','chat','history','memory','pinned','library','models','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
+const SECTIONS=['docs','messages','chat','history','memory','pinned','library','models','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
 let webOn=false,councilToggleOn=false,lastConvs=[],ownerModeOn=false;
 function showSection(name){
   if(!SECTIONS.includes(name))name='chat';
@@ -2093,7 +2101,7 @@ function showSection(name){
   if(name==='messages')dmOpenSection();else dmLeave();
   if(name==='memory')loadMemories();if(name==='pinned')loadPins();if(name==='library'||name==='models')loadLibrary();
   if(name==='settings'){loadSettings();loadCredits();loadEmail();tgRefresh()}if(name==='market')tgRefresh();
-  if(name==='creator')loadCreator();if(name==='market')loadMarket();if(name==='upgrades')loadUpgrades();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();if(name==='productivity')designStudio.load();if(name==='quiz')quizStudio.load();if(name==='code')csLoad();
+  if(name==='creator')loadCreator();if(name==='market')loadMarket();if(name==='upgrades')loadUpgrades();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();if(name==='productivity')designStudio.load();if(name==='quiz')quizStudio.load();if(name==='docs')docsStudio.load();if(name==='code')csLoad();
 }
 function showWelcome(on){$('welcome').hidden=!on;document.querySelector('.quick').classList.toggle('hidden',!on);if(on){renderChips();renderRecent()}}
 function renderChips(){$('chipMemory').textContent='Memory '+(samSettings.useMemories===false?'off':'on');$('chipWeb').textContent='Web '+(webOn?'on':'off');$('chipAuto').textContent=samSettings.autoMode===false?'Auto routing off':'Auto routing'}
@@ -2296,6 +2304,7 @@ const TOUR=[
   ['.nav-item[data-tool="vision"]','📄 File analysis','Your file on one side, Sam\'s findings on the other.'],
   ['.nav-item[data-tool="creative"]','✍️ Creative studio','Stories, scripts and posts on a clean draft desk with quick rewrites.'],
   ['.nav-item[data-tab="images"]','🖼️ Image Studio','Create and edit images.'],
+  ['.nav-item[data-tab="docs"]','📄 Docs Studio','Essays, reports, CVs, letters and revision notes, written live on the page. Download as Word or PDF.'],
   ['.nav-item[data-tab="productivity"]','🎨 Design Studio','Posters and presentations with a live preview while Sam designs.'],
   ['.nav-item[data-tab="appbuilder"]','🧱 Ezer 44 App Builder','Describe an app or game: Sam builds it live, gives it a database, and you can publish it to a public link.'],
   ['.nav-item[data-tab="market"]','🧩 Marketplace','Plugins and your own accounts (Gmail, Outlook, Canva, Spotify, WhatsApp…) so Sam can actually do things for you.'],
@@ -2341,7 +2350,7 @@ document.querySelectorAll('[data-tg]').forEach(c=>{
 const CMDK={items:[],sel:0};
 function cmdkBase(){const go=(t)=>()=>showSection(t),tool=t=>()=>document.querySelector(`.nav-item[data-tool="${t}"]`)?.click();
   return[['Go to','💬','Messages',go('messages')],['Go to','✏️','New Sam chat',()=>$('newChat').click()],['Go to','🗂️','Chat history',go('history')],['Tools','🔬','Research',tool('research')],['Tools','🎓','Study & learning',tool('study')],['Tools','🧠','Quiz Maker',go('quiz')],['Tools','💻','Code Studio',go('code')],
-  ['Tools','📄','File analysis',tool('vision')],['Tools','✍️','Creative studio',tool('creative')],['Tools','🖼️','Image Studio',go('images')],['Tools','🎨','Design Studio',go('productivity')],['Tools','🧱','Ezer 44 App Builder',go('appbuilder')],['Go to','🧩','Marketplace & accounts',go('market')],
+  ['Tools','📄','File analysis',tool('vision')],['Tools','✍️','Creative studio',tool('creative')],['Tools','🖼️','Image Studio',go('images')],['Tools','📄','Docs Studio (essays, CVs, letters)',go('docs')],['Tools','📄','Docs Studio (essays, CVs, letters)',go('docs')],['Tools','🎨','Design Studio',go('productivity')],['Tools','🧱','Ezer 44 App Builder',go('appbuilder')],['Go to','🧩','Marketplace & accounts',go('market')],
   ['Go to','🧠','Memory',go('memory')],['Go to','📌','Pinned',go('pinned')],['Go to','⚙️','Settings & themes',go('settings')],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Tools','🧭','Ezer Tab Guide (Chrome extension)',()=>{showSection('settings');setTimeout(()=>$('tabguide').scrollIntoView({behavior:'smooth'}),300)}],['Do','💡','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
   ...(!$('creatorNav').classList.contains('hidden')?[['Creator','👑','Creator area',go('creator')],['Creator','⚙️','Sam Upgrades',go('upgrades')]]:[])]}
 async function cmdkOpen(){$('cmdk').classList.remove('hidden');$('cmdkIn').value='';CMDK.items=cmdkBase().map(([g,i,t,f])=>({g,i,t,f})).sort((a,b)=>['Go to','Tools','Do','Creator'].indexOf(a.g)-['Go to','Tools','Do','Creator'].indexOf(b.g));cmdkRender();$('cmdkIn').focus();

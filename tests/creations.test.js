@@ -36,5 +36,11 @@ const C = require(repo + "/lib/creations.js");
     assert.equal((await C.list(u, "quiz")).length, 1); assert.equal((await C.list(u, "design")).length, 0);
     assert.equal(await C.remove(u, a.id), true); assert.equal((await db.get("SELECT COUNT(*) AS c FROM creation_versions WHERE creation_id=?", a.id)).c * 1, 0);
   });
+  await t("Docs Studio: document types get writing rules (CV never invents details); designs keep design rules", () => {
+    const C = require(repo + "/lib/creations.js");
+    for (const f of ["essay", "report", "cv", "letter", "notes", "worksheet"]) { assert.equal(C.FORMATS[f].doc, true); assert.match(C.systemFor("design", f), /Ezer Docs Studio/); }
+    assert.match(C.systemFor("design", "cv"), /never invent/); assert.match(C.systemFor("design", "essay"), /@page\{size:A4/);
+    assert.match(C.systemFor("design", "poster"), /Ezer Design Studio/); assert.ok(!C.FORMATS.poster.doc);
+  });
   done("creations"); await db.close();
 })();
