@@ -327,6 +327,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .builder-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.builder-tabs button,.builder-devices button{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}.builder-tabs button.on,.builder-devices button.on{background:var(--accent,#5b6cff);color:#fff;border-color:transparent}
 .builder-devices{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.builder-status{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0}.builder-status .dot{width:9px;height:9px;border-radius:50%;background:#2ea043;animation:blink 1s infinite}
 .builder-console{border:1px solid #d29922;background:rgba(210,153,34,.08);border-radius:12px;padding:10px;margin:8px 0}.builder-console-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.builder-console ul{margin:6px 0 0;padding-left:18px;font:12px/1.4 ui-monospace,monospace}
+.builder-chat{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:4px 2px}.bc-msg{border-radius:14px;padding:9px 12px;font-size:13.5px;line-height:1.45;max-width:92%;white-space:pre-wrap;word-break:break-word}.bc-msg b{display:block;font-size:11px;opacity:.7;margin-bottom:2px}.bc-msg.me{align-self:flex-end;background:var(--accent,#5b6cff);color:#fff}.bc-msg.sam{align-self:flex-start;background:rgba(127,127,127,.12);border:1px solid var(--line2)}.bc-msg ul{margin:4px 0;padding-left:18px;white-space:normal}.bc-msg .bc-status{font-size:12px;opacity:.8;margin-top:4px}.bc-msg .bc-status.live::before{content:"● ";color:#2ea043}
 .builder-helper{margin-top:18px;border-top:1px solid var(--line2);padding-top:12px}.builder-plan{font-size:13px}.builder-plan ul{margin:4px 0;padding-left:18px}.builder-chips{display:flex;flex-wrap:wrap;gap:6px}.builder-chips button{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}.builder-chips button:disabled{opacity:.5}.builder-auto{display:flex;gap:6px;align-items:flex-start;font-size:12px;margin-top:10px}
 .studio-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .studio-message{font-size:13px;color:var(--muted);min-height:18px;margin-top:8px}
@@ -583,7 +584,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <div class="studio-grid">
   <div class="studio-card">
     <div class="builder-head"><h3 id="builderFormTitle">Build a new app</h3><button id="builderNew" class="secondary hidden">+ New app</button></div>
-    <div class="studio-form"><input id="builderTitle" class="field" maxlength="80" placeholder="App name"><input id="builderDescription" class="field" maxlength="2000" placeholder="Short description (optional)"><textarea id="builderPrompt" class="field" maxlength="4000" placeholder="Describe what the app should do, how it should look and what users should be able to do…"></textarea><button id="builderGenerate" class="primary">Build with Sam</button><button id="builderStop" class="secondary hidden">Stop</button><div id="builderMsg" class="studio-message"></div></div>
+    <div class="studio-form"><input id="builderTitle" class="field" maxlength="80" placeholder="App name"><input id="builderDescription" class="field" maxlength="2000" placeholder="Short description (optional)"><div id="builderChat" class="builder-chat" aria-live="polite"><div class="bc-msg sam"><b>Sam</b><div>Tell me what to build — a game, a tool, a website. I'll plan it, write it live on the right, then you can keep chatting with me to change anything.</div></div></div><textarea id="builderPrompt" class="field" maxlength="4000" rows="3" placeholder="Message Sam: describe the app… (Enter to send, Shift+Enter for a new line)"></textarea><button id="builderGenerate" class="primary">Send to Sam ➤</button><button id="builderStop" class="secondary hidden">Stop</button><div id="builderMsg" class="studio-message"></div></div>
     <div id="builderHelper" class="builder-helper">
       <h3>Sam helper</h3>
       <div id="builderPlan" class="builder-plan muted">Sam's build plan (every feature he's going to make) shows here while he builds.</div>
@@ -1690,10 +1691,15 @@ function builderPhase(code){const l=code.toLowerCase();if(l.lastIndexOf('</html>
 function builderShowPlan(lines){const box=$('builderPlan');box.innerHTML='';if(!lines||!lines.length){box.textContent='No plan was given.';return}const b=mk('b',null,'Sam\'s build plan');const ul=document.createElement('ul');lines.forEach(l=>ul.append(mk('li',null,l)));box.append(b,ul)}
 function planFrom(code){const m=code.match(/<!--\s*PLAN:([\s\S]*?)(-->|$)/i);return m?m[1].split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,'').trim()).filter(Boolean):null}
 function builderSetBusy(b){builderBuilding=b;$('builderGenerate').disabled=b;$('builderGenerate').textContent='Building…';if(!b)setTimeout(builderMode,0);$('builderStop').classList.toggle('hidden',!b);$('builderFix').disabled=b;document.querySelectorAll('#builderChips button').forEach(x=>x.disabled=b)}
-async function builderRun(body){
+function bcScroll(){const c=$('builderChat');c.scrollTop=c.scrollHeight}
+function bcAdd(who,text){const m=mk('div','bc-msg '+who);m.append(mk('b',null,who==='me'?'You':'Sam'),mk('div',null,text));$('builderChat').append(m);bcScroll();return m}
+function bcReset(intro){const c=$('builderChat');c.innerHTML='';bcAdd('sam',intro||"Tell me what to build — a game, a tool, a website. I'll plan it, write it live on the right, then you can keep chatting with me to change anything.")}
+async function builderRun(body,said){
+  bcAdd('me',said||body.prompt);const bubble=bcAdd('sam','On it…'),bText=bubble.lastChild,bStat=mk('div','bc-status live','Connecting…');bubble.append(bStat);
+  const bPlan=t=>{let ul=bubble.querySelector('ul');if(!ul){bText.textContent=currentBuilderApp&&body.appId?'Here\'s what I\'m changing:':'Here\'s my plan:';ul=document.createElement('ul');bubble.insertBefore(ul,bStat)}ul.innerHTML='';t.forEach(l=>ul.append(mk('li',null,l)));bcScroll()};
   const msg=$('builderMsg');msg.textContent='';builderClearErrors();builderSetBusy(true);
   builderCtl=new AbortController();const code=$('builderCode');code.textContent='';code.classList.add('typing');
-  builderTab(true);builderStatus('Connecting to Sam…');
+  builderTab(true);builderStatus('Connecting to Sam…');const _bs=builderStatus;builderStatus=t=>{_bs(t);if(t)bStat.textContent=t};
   let text='',lastRender=0,shownPreview=false,done=null,err=null;
   try{
     const r=await fetch('/api/app-builder/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true}),signal:builderCtl.signal});
@@ -1709,7 +1715,7 @@ async function builderRun(body){
         if(ev.delta){
           text+=ev.delta;code.textContent=text;code.scrollTop=code.scrollHeight;
           builderStatus(builderPhase(text)+' '+Math.round(text.length/100)/10+'k characters');
-          const p=planFrom(text);if(p)builderShowPlan(p);
+          const p=planFrom(text);if(p){builderShowPlan(p);bPlan(p)}
           // Render the app as it grows (about once a second) once the page body has started.
           const now=Date.now();if(now-lastRender>1200&&/<body/i.test(text)){lastRender=now;previewBuilderHtml(text.slice(Math.max(0,text.search(/<!doctype|<html/i))));if(!shownPreview&&/<script/i.test(text)){shownPreview=true}}
         }
@@ -1717,21 +1723,21 @@ async function builderRun(body){
       }
     }
   }catch(e){if(e.name==='AbortError'){err='Stopped. Nothing was saved; your last version is unchanged.'}else err=e.message}
-  code.classList.remove('typing');builderSetBusy(false);builderStatus('');
-  if(!done){msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';if(currentBuilderApp)previewBuilderHtml(currentBuilderApp.html);return false}
+  code.classList.remove('typing');builderStatus=_bs;builderSetBusy(false);builderStatus('');bStat.classList.remove('live');
+  if(!done){msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';bStat.textContent='✗ '+msg.textContent;bcScroll();if(currentBuilderApp)previewBuilderHtml(currentBuilderApp.html);return false}
   currentBuilderApp=done.app;builderTab(false);previewBuilderHtml(done.app.html);if(done.plan&&done.plan.length)builderShowPlan(done.plan);
   $('builderPreviewTitle').textContent=done.app.title;$('builderTitle').value=done.app.title;$('builderDownload').disabled=false;$('builderVersions').disabled=false;$('builderDelete').disabled=false;
-  msg.textContent='Built with '+(done.model||'Sam')+' and saved. Play it on the right, or ask for changes. Earlier versions are kept.';loadCredits();loadBuilderList();
+  msg.textContent='Built with '+(done.model||'Sam')+' and saved. Play it on the right, or ask for changes. Earlier versions are kept.';if(done.plan&&done.plan.length)bPlan(done.plan);else bText.textContent='Done.';bStat.textContent='✓ Done with '+(done.model||'Sam')+' and saved. Try it on the right, then tell me what to change.';bcScroll();loadCredits();loadBuilderList();
   // Let the app run for a few seconds; if it throws errors, Sam fixes them once on his own (if switched on).
   setTimeout(()=>{if(builderErrs.length&&$('builderAutoFix').checked&&!builderAutoFixed&&!builderBuilding){builderAutoFixed=true;msg.textContent='The app showed errors, so Sam is fixing them automatically…';builderFixNow()}},3500);
   return true;
 }
-function builderFixNow(){if(!currentBuilderApp||!builderErrs.length)return;builderRun({appId:currentBuilderApp.id,prompt:'Fix the errors shown in the preview so the app works properly.',errors:builderErrs.slice()})}
+function builderFixNow(){if(!currentBuilderApp||!builderErrs.length)return;builderRun({appId:currentBuilderApp.id,prompt:'Fix the errors shown in the preview so the app works properly.',errors:builderErrs.slice()},'🛠 Fix these errors: '+builderErrs.slice(0,3).join(' · '))}
 $('builderFix').onclick=()=>builderFixNow();
-function builderMode(){const ed=!!currentBuilderApp;$('builderFormTitle').textContent=ed?'Change "'+currentBuilderApp.title+'"':'Build a new app';$('builderNew').classList.toggle('hidden',!ed);$('builderGenerate').textContent=builderBuilding?'Building…':ed?'Update with Sam':'Build with Sam';$('builderPrompt').placeholder=ed?'Describe what to change or add…':'Describe what the app should do, how it should look and what users should be able to do…'}
-$('builderNew').onclick=()=>{if(builderBuilding)return;currentBuilderApp=null;builderClearErrors();$('builderTitle').value='';$('builderDescription').value='';$('builderPrompt').value='';$('builderCode').textContent='';$('builderPreview').srcdoc='';$('builderPreviewTitle').textContent='Live preview';$('builderPlan').textContent="Sam's build plan shows here while he builds.";$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true;builderMode();$('builderPrompt').focus()};
+function builderMode(){const ed=!!currentBuilderApp;$('builderFormTitle').textContent=ed?'Change "'+currentBuilderApp.title+'"':'Build a new app';$('builderNew').classList.toggle('hidden',!ed);$('builderGenerate').textContent=builderBuilding?'Building…':'Send to Sam ➤';$('builderPrompt').placeholder=ed?'Message Sam: what should change or be added? (Enter to send)':'Message Sam: describe the app… (Enter to send, Shift+Enter for a new line)'}
+$('builderNew').onclick=()=>{if(builderBuilding)return;currentBuilderApp=null;bcReset();builderClearErrors();$('builderTitle').value='';$('builderDescription').value='';$('builderPrompt').value='';$('builderCode').textContent='';$('builderPreview').srcdoc='';$('builderPreviewTitle').textContent='Live preview';$('builderPlan').textContent="Sam's build plan shows here while he builds.";$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true;builderMode();$('builderPrompt').focus()};
 $('builderStop').onclick=()=>{if(builderCtl)builderCtl.abort()};
-document.querySelectorAll('#builderChips button').forEach(b=>b.onclick=()=>{if(!currentBuilderApp){$('builderMsg').textContent='Build or open an app first, then use quick changes.';return}builderAutoFixed=false;builderRun({appId:currentBuilderApp.id,prompt:b.dataset.ask})});
+document.querySelectorAll('#builderChips button').forEach(b=>b.onclick=()=>{if(!currentBuilderApp){$('builderMsg').textContent='Build or open an app first, then use quick changes.';return}builderAutoFixed=false;builderRun({appId:currentBuilderApp.id,prompt:b.dataset.ask},b.textContent+' — '+b.dataset.ask)});
 async function loadBuilderList(){
   const box=$('builderApps');box.innerHTML='';
   try{
@@ -1747,14 +1753,16 @@ async function loadBuilderList(){
 }
 async function openBuilderApp(id){
   const msg=$('builderMsg');msg.textContent='';
-  try{const d=await api('/api/app-builder/apps/'+id);currentBuilderApp=d.app;builderClearErrors();builderTab(false);$('builderCode').textContent=d.app.html;$('builderTitle').value=d.app.title;$('builderDescription').value=d.app.description||'';$('builderPrompt').value='';$('builderPreviewTitle').textContent=d.app.title;previewBuilderHtml(d.app.html);$('builderDownload').disabled=false;$('builderVersions').disabled=false;$('builderDelete').disabled=false;$('builderVersionList').innerHTML='';msg.textContent='Opened saved app. Describe a change, or use a quick change.';builderMode()}
+  try{const d=await api('/api/app-builder/apps/'+id);currentBuilderApp=d.app;builderClearErrors();builderTab(false);$('builderCode').textContent=d.app.html;$('builderTitle').value=d.app.title;$('builderDescription').value=d.app.description||'';$('builderPrompt').value='';$('builderPreviewTitle').textContent=d.app.title;previewBuilderHtml(d.app.html);$('builderDownload').disabled=false;$('builderVersions').disabled=false;$('builderDelete').disabled=false;$('builderVersionList').innerHTML='';msg.textContent='Opened saved app. Describe a change, or use a quick change.';builderMode();
+    bcReset('Opened "'+d.app.title+'". Tell me what to change.');api('/api/app-builder/apps/'+id+'/versions').then(v=>{if(!currentBuilderApp||currentBuilderApp.id!==d.app.id)return;const c=$('builderChat');const intro=c.firstChild;(v.versions||[]).slice().reverse().forEach((x,i)=>{if(x.prompt){c.insertBefore(Object.assign(bcAdd('me',x.prompt)),intro);c.insertBefore(bcAdd('sam','✓ Saved as version '+(i+1)+'.'),intro)}});c.append(intro);bcScroll()}).catch(()=>{})}
   catch(e){msg.textContent=e.message}
 }
+$('builderPrompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!builderBuilding)$('builderGenerate').click()}});
 $('builderGenerate').onclick=async()=>{
   if(!$('builderPrompt').value.trim()){$('builderMsg').textContent='Describe the app you want built.';return}
   const body={title:$('builderTitle').value,description:$('builderDescription').value,prompt:$('builderPrompt').value};
   if(currentBuilderApp)body.appId=currentBuilderApp.id;
-  builderAutoFixed=false;if(await builderRun(body))$('builderPrompt').value='';
+  builderAutoFixed=false;$('builderPrompt').value='';if(!await builderRun(body))$('builderPrompt').value=body.prompt;
 };
 $('builderDownload').onclick=()=>{
   if(!currentBuilderApp)return;
