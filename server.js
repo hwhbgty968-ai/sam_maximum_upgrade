@@ -29,6 +29,7 @@ const advice = require("./lib/advice");
 const aiImport = require("./lib/ai-import");
 const emailAccounts = require("./lib/email-accounts");
 const notifications = require("./lib/notifications");
+const community = require("./lib/community");
 const { log, logError } = require("./lib/log");
 
 const app = express();
@@ -504,6 +505,15 @@ app.post("/api/creator/mail/test", requireAuth, requireOwner, authLimiter, api(a
   catch (e) { if (e.cause) logError({ requestId: req.id, userId: req.user.id, route: "test email", error: e.cause }); return res.status(e.status || 502).json({ error: e.message, code: e.code }); }
   await roles.audit(null, { actorId: req.user.id, action: "mail_test", detail: { to } });
   res.json({ ok: true });
+}));
+
+// ---------------- Community Chat ----------------
+app.get("/api/community/messages", requireAuth, wrap(async (req, res) => res.json({ messages: await community.listMessages(req.query.limit) })));
+app.post("/api/community/messages", requireAuth, chatLimiter, wrap(async (req, res) => {
+  const content = String(req.body.content || "").trim().slice(0, 2000);
+  if (!content) return res.status(400).json({ error: "Message cannot be empty." });
+  const msg = await community.sendMessage(req.user.id, content, req.body.recipientId ? idOf(req.body.recipientId) : null);
+  res.json({ ok: true, message: msg });
 }));
 
 // ---------------- Notifications (the bell) ----------------
