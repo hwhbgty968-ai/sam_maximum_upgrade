@@ -5,11 +5,13 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-29 · the game maker's Claude** · Arcade page: an **About us** drop-down at the bottom (a plain <details> element, closed by default) holding the creator card: profile picture (public/games/creator.jpg), Ryder, badges Coder / Ezer admin / Arcade creator. No signature, at the owner's request.
+
 **2026-11-29 · the game maker's Claude** · Arcade page look: a neon arcade photo as the fixed page background (public/games/bg.jpg, supplied by the owner), dark glass cards, and all writing in grey with black shadows. The styles are in one block at the end of the page's <style>, marked 'the photo background'.
 
 **2026-11-29 · the game maker's Claude** · Arcade page fonts: Russo One for titles and Chakra Petch for everything else, self-hosted in public/games/fonts/ (SIL OFL licence), set through the --disp and --body variables with the old fonts as fallback. The games themselves still use their own system fonts.
 
-**2026-11-29 · the game maker's Claude** · Arcade page: the creator/profile section has been removed completely at the owner's request (section, script, styles and creator.jpg). Please don't add it back.
+**2026-11-29 · the game maker's Claude** · Arcade page: the creator/profile section has been removed completely at the owner's request (section, script, styles and creator.jpg). [Superseded: the owner later asked for it back as an About us drop-down, see above.]
 
 **2026-11-29 · the game maker's Claude** · Arcade page: the creator section now shows Ryder's profile picture (public/games/creator.jpg) and the signature RGX17. Set in index.html: `const CREATOR={name,sig,pic}`.
 
