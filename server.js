@@ -356,7 +356,7 @@ app.post(P + "/conversations", guard, wrap(async (req, res) => {
   // Owner Mode is honoured only when the authenticated account is the database-verified Creator.
   const ownerMode = roles.isOwner(req.user) && req.body.ownerMode === true;
   const assistant = req.body.assistant && (await library.resolveAssistant(req.user.id, req.body.assistant)) ? req.body.assistant : null;
-  const id = await chats.createConversation(req.user.id, mode, assistant);
+  const id = await chats.createConversation(req.user.id, mode, assistant, ownerMode);
   res.json({ id, title: "New chat", mode, assistant });
 }));
 
