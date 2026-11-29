@@ -388,6 +388,14 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 /* ---- Command palette ---- */
 .cmdk{width:min(620px,94vw);background:var(--bg,#0b0f17);border:1px solid var(--line2);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.55);overflow:hidden;align-self:flex-start;margin-top:12vh}.cmdk input{width:100%;border:0;border-bottom:1px solid var(--line2);background:transparent;color:var(--text);font:inherit;font-size:17px;padding:16px 18px;outline:none}
 .cmdk-list{max-height:52vh;overflow:auto;padding:6px}.cmdk-list .grp{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 10px 4px}.cmdk-list button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:var(--text);text-align:left;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:14px}.cmdk-list button .k{margin-left:auto;color:var(--muted);font-size:12px}.cmdk-list button.on{background:var(--panel);box-shadow:inset 3px 0 0 var(--accent)}.cmdk-foot{font-size:11.5px;padding:8px 14px;border-top:1px solid var(--line2)}
+/* ---- Friends, avatars, safety ---- */
+.dm-av img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}.dm-av{overflow:hidden}
+.dm-tabs{display:flex;gap:4px;background:var(--panel);border-radius:12px;padding:3px}.dm-tabs button{flex:1;border:0;background:none;color:var(--muted);padding:7px;border-radius:9px;cursor:pointer;font-weight:600;font-size:13.5px;display:flex;gap:6px;justify-content:center;align-items:center}.dm-tabs button.on{background:var(--bg);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.dm-friends{flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px;margin:0 -2px}.dm-fsec h4{margin:0 0 6px;font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}.dm-fr{display:flex;align-items:center;gap:9px;padding:6px 4px;border-radius:10px}.dm-fr:hover{background:var(--panel)}.dm-fr .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dm-fr .nm small{display:block;color:var(--muted);font-size:11.5px}.dm-fr button{font-size:12px;padding:4px 9px}
+.dm-me{display:flex;align-items:center;gap:10px;border:1px solid var(--line2);border-radius:14px;padding:10px}.dm-me .dm-av{width:52px;height:52px;font-size:20px}.dm-me .grow{flex:1}.dm-addf{display:flex;gap:6px}.dm-addf>div{position:relative;flex:1}
+.dm-notfriends{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:6px 16px 12px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);font-size:13.5px;flex-wrap:wrap}
+.dm-reasons{display:grid;gap:6px;margin:10px 0}.dm-reasons button{border:1px solid var(--line2);background:var(--panel);color:var(--text);border-radius:10px;padding:8px 12px;text-align:left;cursor:pointer;font-size:14px}.dm-reasons button.on{border-color:#ef4444;background:rgba(239,68,68,.12);box-shadow:0 0 0 1px #ef4444 inset}
+.dm-fmenu{display:flex;gap:4px;flex-wrap:wrap}
 /* ---- Messages ---- */
 .dm-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#ef4444;color:#fff;font-size:11.5px;font-weight:700;display:inline-grid;place-items:center}
 .dm-wrap{padding:0!important}.dm-app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(260px,340px) 1fr;height:100%}
@@ -632,6 +640,8 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 <div class="dm-app" id="dmApp">
   <aside class="dm-side">
     <div class="dm-side-head"><h2>Messages</h2><div class="dm-new"><button id="dmNewChat" class="primary" title="New chat">✏️ New</button><button id="dmNewGroup" class="secondary" title="New group">👥 Group</button></div></div>
+    <div class="dm-tabs" role="tablist"><button id="dmTabChats" class="on" role="tab">💬 Chats</button><button id="dmTabFriends" role="tab">👥 Friends <span id="dmReqBadge" class="dm-badge hidden"></span></button></div>
+    <div id="dmFriends" class="dm-friends hidden"></div>
     <input id="dmSearch" class="field" placeholder="🔎 Search chats and messages" autocomplete="off">
     <div id="dmStart" class="dm-start hidden"><input id="dmGroupName" class="field hidden" placeholder="Group name" maxlength="60"><div class="dm-start-row" style="position:relative"><input id="dmTo" class="field" placeholder="Username" autocomplete="off"></div><div id="dmChosen" class="dm-chosen hidden"></div><div class="dm-start-row"><button id="dmStartGo" class="primary">Start chat</button><button id="dmStartCancel" class="secondary">Cancel</button></div><div id="dmStartMsg" class="muted" style="font-size:12.5px"></div></div>
     <div id="dmThreads" class="dm-threads"></div>
@@ -645,13 +655,16 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
       <div id="dmTyping" class="dm-typing hidden"><span class="dots"><i></i><i></i><i></i></span><span id="dmTypingText"></span></div>
       <div id="dmReplyBar" class="dm-replybar hidden"><span>↩️ Replying to <b id="dmReplyWho"></b>: <span id="dmReplyText" class="muted"></span></span><button id="dmReplyX" aria-label="Cancel reply">×</button></div>
       <div id="dmEditBar" class="dm-replybar hidden"><span>✏️ Editing your message</span><button id="dmEditX" aria-label="Cancel edit">×</button></div>
-      <div class="dm-compose"><input type="file" id="dmPhoto" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+      <div id="dmNotFriends" class="dm-notfriends hidden"><span id="dmNotFriendsText"></span><button id="dmNotFriendsBtn" class="primary">👋 Send friend request</button></div>
+      <div class="dm-compose" id="dmCompose"><input type="file" id="dmPhoto" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
         <button id="dmPhotoBtn" class="dm-ibtn" title="Send a photo" aria-label="Send a photo">📷</button><button id="dmShareBtn" class="dm-ibtn" title="Share one of your Sam chats" aria-label="Share a Sam chat">🤖</button><button id="dmEmojiBtn" class="dm-ibtn" title="Emoji" aria-label="Emoji">😊</button>
         <textarea id="dmText" rows="1" maxlength="4000" placeholder="Message… (type @Sam to ask Sam)"></textarea><button id="dmSend" class="dm-send" aria-label="Send">➤</button>
         <div id="dmEmojiPop" class="dm-pop hidden"></div><div id="dmSharePop" class="dm-pop dm-sharepop hidden"></div></div>
     </div>
   </main>
 </div>
+<div id="dmSafety" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="dmSafetyTitle"><div class="code-card" style="max-width:460px"><h2 id="dmSafetyTitle"></h2><p id="dmSafetyText" class="muted"></p><div id="dmSafetyReasons" class="dm-reasons" role="radiogroup"></div><textarea id="dmSafetyDetails" class="field" rows="2" maxlength="1000" placeholder="Anything else the admins should know? (optional)"></textarea><label id="dmSafetyAlsoWrap" class="muted" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="dmSafetyAlso" style="width:auto"> Also report them to Ezer's admins</label><div id="dmSafetyMsg" class="muted" style="font-size:12.5px;margin-top:6px"></div><div class="st-row" style="margin-top:12px"><button id="dmSafetyGo" class="primary danger" disabled></button><button id="dmSafetyCancel" class="secondary">Cancel</button></div><p class="muted" style="font-size:12px;margin:10px 0 0">Reports are checked by Sam first. Admins only see the conversation if Sam thinks they need to. If someone is in danger right now, tell a trusted adult or call 999.</p></div></div>
+<input type="file" id="avatarFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 <div id="dmChatModal" class="code-modal hidden" role="dialog" aria-modal="true"><div class="dm-chatview"><div class="dm-cv-head"><div><b id="dmCvTitle"></b><div id="dmCvSub" class="muted" style="font-size:12.5px"></div></div><div class="grow"></div><button id="dmCvCopy" class="primary">📥 Copy to my chats</button><button id="dmCvClose" class="secondary">Close</button></div><div id="dmCvBody" class="dm-cv-body"></div></div></div>
 <div id="dmPhotoModal" class="code-modal hidden" role="dialog" aria-modal="true"><img id="dmPhotoBig" alt="Photo" style="max-width:94vw;max-height:90vh;border-radius:12px"></div>
 </section>
@@ -2433,14 +2446,19 @@ function wbRender(){const body=$('wbBody'),k=WB.kind;if(!k)return;const keep=bod
 const DM={threads:[],cur:null,lastId:0,firstId:0,since:null,timer:null,listTimer:null,reply:null,editing:null,emoji:['👍','❤️','😂','😮','😢','🔥','🎉','👏','🙏','💯'],typingAt:0,group:[],mode:'direct',msgs:new Map(),seen:[]};
 const DM_PICK='😀😃😄😁😆😅🤣😂🙂😉😊😇🥰😍🤩😘😋😛😜🤪😎🤓🧐🤔🤗🤭😶😏😬🙄😴🥳🤯😱😭😤😡🥺👍👎👏🙌🙏💪👋✌️🤞👌❤️🧡💛💚💙💜🖤💯🔥✨🎉🎂⚽🏀🎮🎧📚✏️💡✅❌⭐🌈☀️🌙🍕🍔🍟🍩☕🚀✈️🏔️⛷️🐶🐱'.match(/\p{Extended_Pictographic}(️|‍\p{Extended_Pictographic})*/gu);
 function dmColor(n){let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))%360;return`hsl(${h} 62% 45%)`}
-function dmAv(name,sm){const a=mk('div','dm-av'+(sm?' sm':''),name==='Sam'?'✦':String(name||'?').replace(/^@/,'').slice(0,1));a.style.background=name==='Sam'?'linear-gradient(135deg,#8a6cff,#3ab0e6)':dmColor(name);return a}
+// Profile pictures: AV maps username → picture version; letters are shown when someone has no picture.
+const AV={};
+function avNote(list){(list||[]).forEach(u=>{if(u&&u.username)AV[u.username]=u.avatar||null})}
+async function avLoad(names){names=[...new Set(names.filter(n=>n&&n!=='Sam'&&!(n in AV)))];if(!names.length)return false;try{const d=await api('/api/avatars?names='+encodeURIComponent(names.join(',')));names.forEach(n=>AV[n]=d.avatars[n]||null);return true}catch{return false}}
+function dmAv(name,sm){const n=String(name||'?').replace(/^@/,''),a=mk('div','dm-av'+(sm?' sm':''),name==='Sam'?'✦':n.slice(0,1));a.style.background=name==='Sam'?'linear-gradient(135deg,#8a6cff,#3ab0e6)':dmColor(n);
+  if(AV[n]){const i=document.createElement('img');i.alt='';i.src='/api/avatars/'+encodeURIComponent(n)+'?v='+encodeURIComponent(AV[n]);i.onerror=()=>i.remove();a.textContent='';a.append(i)}return a}
 function dmTime(iso){const d=new Date(String(iso).replace(' ','T')+(/Z|[+-]\d\d:?\d\d$/.test(iso)?'':'Z'));return isNaN(d)?new Date():d}
 function dmShort(iso){const d=dmTime(iso),n=new Date();if(d.toDateString()===n.toDateString())return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});const y=new Date(n-864e5);if(d.toDateString()===y.toDateString())return'Yesterday';return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
 async function dmBadge(){try{const d=await api('/api/messages/unread');const b=$('dmBadge');b.textContent=d.unread>99?'99+':d.unread;b.classList.toggle('hidden',!d.unread)}catch{}}
 setInterval(()=>{if(document.visibilityState==='visible'&&!$('messagesSection').classList.contains('active'))dmBadge()},20000);setTimeout(dmBadge,3000);
-async function dmOpenSection(){await dmLoadThreads();clearInterval(DM.listTimer);DM.listTimer=setInterval(()=>{if(document.visibilityState==='visible')dmLoadThreads()},8000);if(DM.cur)dmPoll()}
+async function dmOpenSection(){dmSideTab(false);frLoad();await dmLoadThreads();clearInterval(DM.listTimer);DM.listTimer=setInterval(()=>{if(document.visibilityState==='visible')dmLoadThreads()},8000);if(DM.cur)dmPoll()}
 function dmLeave(){clearInterval(DM.listTimer);clearInterval(DM.timer);DM.listTimer=DM.timer=null;dmBadge()}
-async function dmLoadThreads(){try{const d=await api('/api/messages/threads');DM.threads=d.threads;dmRenderThreads();const t=d.threads.reduce((a,x)=>a+(x.muted?0:x.unread),0);$('dmBadge').textContent=t;$('dmBadge').classList.toggle('hidden',!t)}catch(e){$('dmThreads').textContent=e.message}}
+async function dmLoadThreads(){try{const d=await api('/api/messages/threads');DM.threads=d.threads;if(await avLoad(d.threads.flatMap(t=>t.members))&&DM.cur)dmRender();dmRenderThreads();const t=d.threads.reduce((a,x)=>a+(x.muted?0:x.unread),0);$('dmBadge').textContent=t;$('dmBadge').classList.toggle('hidden',!t)}catch(e){$('dmThreads').textContent=e.message}}
 function dmRenderThreads(){const box=$('dmThreads'),q=$('dmSearch').value.trim().toLowerCase();box.innerHTML='';
   const list=DM.threads.filter(t=>!q||t.title.toLowerCase().includes(q)||t.members.some(m=>m.toLowerCase().includes(q)));
   if(!DM.threads.length)box.append(mk('p','muted','No chats yet. Press ✏️ New to message someone.'));
@@ -2452,19 +2470,60 @@ $('dmSearch').addEventListener('input',()=>{clearTimeout(DM.st);DM.st=setTimeout
 
 // Username dropdown for Messages: tap the box to see everyone (people you already talk to first), type to filter,
 // ↑↓ + Enter or tap to pick. onPick(username); exclude() returns names to grey out.
-function dmPicker(input,onPick,{exclude=()=>[]}={}){let box=null,list=[],sel=0,t=null;
+function dmPicker(input,onPick,{exclude=()=>[],url='/api/messages/people',empty='Add friends first (Friends tab): you can only message friends.'}={}){let box=null,list=[],sel=0,t=null;
   const close=()=>{if(box){box.remove();box=null}};
   const draw=()=>{if(!box){box=mk('div','dm-pick');box.setAttribute('role','listbox');input.parentElement.append(box)}box.innerHTML='';const ex=new Set(exclude().map(x=>x.toLowerCase()));
-    if(!list.length){box.append(mk('div','hd',input.value.trim()?'No one called that':'No other members yet'));return}
+    if(!list.length){box.append(mk('div','hd',input.value.trim()?'No one called that'+(url.includes('messages')?' in your friends':''):empty));return}
     const q=input.value.trim();if(!q){box.append(mk('div','hd',list.some(u=>u.recent)?'People you talk to · then everyone':'Everyone on Ezer · '+list.length))}
     list.forEach((u,i)=>{const b=mk('button',(i===sel?'on ':'')+(ex.has(u.username.toLowerCase())?'added':''));b.type='button';b.setAttribute('role','option');b.append(dmAv(u.username,true),mk('span',null,'@'+u.username));
       if(ex.has(u.username.toLowerCase()))b.append(mk('span','tag','added'));else if(u.recent)b.append(mk('span','tag','recent'));
       b.onmousedown=e=>e.preventDefault();b.onclick=()=>{if(ex.has(u.username.toLowerCase()))return;onPick(u.username);input.value='';close()};box.append(b)});
     box.querySelector('.on')?.scrollIntoView({block:'nearest'})};
-  const load=async()=>{try{const d=await api('/api/messages/people?q='+encodeURIComponent(input.value.trim()));list=d.users;sel=0;if(document.activeElement===input)draw()}catch{close()}};
+  const load=async()=>{try{const d=await api(url+'?q='+encodeURIComponent(input.value.trim()));list=d.users;avNote(list);sel=0;if(document.activeElement===input)draw()}catch{close()}};
   input.addEventListener('focus',load);input.addEventListener('click',()=>{if(!box)load()});input.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(load,120)});input.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==input)close()},160));
   input.addEventListener('keydown',e=>{if(!box)return;if(e.key==='ArrowDown'){e.preventDefault();sel=Math.min(sel+1,list.length-1);draw()}else if(e.key==='ArrowUp'){e.preventDefault();sel=Math.max(sel-1,0);draw()}else if(e.key==='Enter'&&list[sel]){e.preventDefault();e.stopImmediatePropagation();const u=list[sel].username;if(!exclude().map(x=>x.toLowerCase()).includes(u.toLowerCase())){onPick(u);input.value='';close()}}else if(e.key==='Escape')close()});
   return{refresh:load,close}}
+
+// ---------------- Friends, profile pictures, blocking & reporting ----------------
+const FR={data:{friends:[],incoming:[],sent:[]},blocked:[],reasons:null,blockReasons:null};
+async function frLoad(){try{const [d,b]=await Promise.all([api('/api/friends'),api('/api/messages/blocked')]);FR.data=d;FR.blocked=b.blocked;avNote([...d.friends,...d.incoming,...d.sent]);const n=d.incoming.length;$('dmReqBadge').textContent=n;$('dmReqBadge').classList.toggle('hidden',!n);if(!$('dmFriends').classList.contains('hidden'))frRender()}catch(e){}}
+function dmSideTab(f){$('dmTabChats').classList.toggle('on',!f);$('dmTabFriends').classList.toggle('on',f);$('dmFriends').classList.toggle('hidden',!f);$('dmThreads').classList.toggle('hidden',f);$('dmSearch').classList.toggle('hidden',f);document.querySelector('.dm-new').classList.toggle('hidden',f);$('dmStart').classList.add('hidden');if(f){frRender();frLoad()}}
+$('dmTabChats').onclick=()=>dmSideTab(false);$('dmTabFriends').onclick=()=>dmSideTab(true);
+function frRender(){const box=$('dmFriends'),d=FR.data,keep=document.activeElement&&document.activeElement.id==='frAddIn';if(keep)return;box.innerHTML='';
+  const me=mk('div','dm-me');me.append(dmAv(myUsername));const t=mk('div','grow');t.append(mk('b',null,'@'+myUsername),mk('div','muted',AV[myUsername]?'Your profile picture':'Add a profile picture so friends know it\'s you'));me.append(t);
+  const ch=mk('button','secondary',AV[myUsername]?'Change':'📷 Add');ch.id='avatarBtn';ch.onclick=()=>$('avatarFile').click();me.append(ch);if(AV[myUsername]){const rm=mk('button','secondary','Remove');rm.onclick=avRemove;me.append(rm)}box.append(me);
+  const add=mk('div','dm-fsec');add.append(mk('h4',null,'Add a friend'));const row=mk('div','dm-addf'),wrap=mk('div'),inp=document.createElement('input');inp.className='field';inp.placeholder='Tap to see everyone, or type a username';inp.autocomplete='off';inp.id='frAddIn';wrap.append(inp);const go=mk('button','primary','Send request');row.append(wrap,go);const msg=mk('div','muted');msg.id='frMsg';msg.style.fontSize='12.5px';add.append(row,msg);box.append(add);
+  const send=async name=>{name=(name||inp.value).trim().replace(/^@/,'');if(!name)return;try{const r=await api('/api/friends/request',{method:'POST',body:JSON.stringify({username:name})});inp.value='';inp.blur();await frLoad();frRender();$('frMsg').textContent=r.status==='friends'?'🎉 You and @'+r.username+' are friends now.':'✅ Friend request sent to @'+r.username+'.'}catch(e){msg.textContent=e.message}};
+  go.onclick=()=>send();inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.defaultPrevented){e.preventDefault();send()}});
+  dmPicker(inp,u=>send(u),{url:'/api/friends/search',empty:'No other members yet',exclude:()=>[...d.friends,...d.sent].map(x=>x.username)});
+  const sec=(title,list,btns)=>{if(!list.length)return;const s=mk('div','dm-fsec');s.append(mk('h4',null,title+' · '+list.length));list.forEach(u=>{const r=mk('div','dm-fr');r.dataset.user=u.username;r.append(dmAv(u.username,true));const nm=mk('div','nm');nm.append(mk('span',null,'@'+u.username));if(u.reason)nm.append(mk('small',null,u.reason));r.append(nm);btns(u).forEach(([l,cls,f])=>{const b=mk('button',cls,l);b.onclick=async()=>{try{await f()}catch(e){alert(e.message)}};r.append(b)});s.append(r)});box.append(s)};
+  sec('Friend requests',d.incoming,u=>[['Accept','primary',async()=>{await api('/api/friends/respond',{method:'POST',body:JSON.stringify({username:u.username,accept:true})});await frLoad();frRender();dmLoadThreads()}],['Decline','secondary',async()=>{await api('/api/friends/respond',{method:'POST',body:JSON.stringify({username:u.username,accept:false})});await frLoad();frRender()}]]);
+  sec('Friends',d.friends,u=>[['Message','primary',async()=>{const r=await api('/api/messages/direct',{method:'POST',body:JSON.stringify({username:u.username})});dmSideTab(false);await dmLoadThreads();dmOpen(r.id)}],['💔','secondary',async()=>{if(!confirm('Unfriend @'+u.username+'? You won\'t be able to message each other until you\'re friends again.'))return;await api('/api/friends/'+encodeURIComponent(u.username),{method:'DELETE'});await frLoad();frRender()}],['🚫','secondary',async()=>safetyOpen('block',{username:u.username})],['🚩','secondary',async()=>safetyOpen('report',{username:u.username})]]);
+  sec('Sent requests',d.sent,u=>[['Cancel','secondary',async()=>{await api('/api/friends/'+encodeURIComponent(u.username),{method:'DELETE'});await frLoad();frRender()}]]);
+  sec('Blocked',FR.blocked,u=>[['Unblock','secondary',async()=>{if(!confirm('Unblock @'+u.username+'? You\'ll need to be friends again to message.'))return;await api('/api/messages/block',{method:'POST',body:JSON.stringify({username:u.username,on:false})});await frLoad();frRender()}]]);
+  if(!d.friends.length&&!d.incoming.length)box.append(mk('p','muted','Send a friend request: once they accept, you can message each other. Only friends can message you.'))}
+// Profile picture: cropped to a square and resized to 256px in the browser
+$('avatarFile').onchange=async()=>{const f=$('avatarFile').files[0];$('avatarFile').value='';if(!f)return;try{const url=await new Promise((res,rej)=>{const r=new FileReader();r.onerror=()=>rej(new Error("Couldn't read that picture."));r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256);res(c.toDataURL('image/jpeg',.85))};im.onerror=()=>rej(new Error("That isn't a picture Ezer can open."));im.src=r.result};r.readAsDataURL(f)});
+  const d=await api('/api/profile/avatar',{method:'PUT',body:JSON.stringify({image:url})});AV[myUsername]=d.avatar;avRefreshMine()}catch(e){alert(e.message)}};
+async function avRemove(){if(!confirm('Remove your profile picture?'))return;try{await api('/api/profile/avatar',{method:'DELETE'});AV[myUsername]=null;avRefreshMine()}catch(e){alert(e.message)}}
+function avRefreshMine(){if(!$('dmFriends').classList.contains('hidden'))frRender();if(DM.cur)dmRender()}
+// Block / report pop-up: a reason is required for both.
+const SF={mode:null,target:null,reason:null};
+async function safetyOpen(mode,target){if(!FR.reasons){try{const d=await api('/api/reports/reasons');FR.reasons=d.reasons;FR.blockReasons=d.blockReasons}catch(e){alert(e.message);return}}
+  SF.mode=mode;SF.target=target;SF.reason=null;const who='@'+(target.username||target.who||'them');
+  $('dmSafetyTitle').textContent=mode==='block'?'🚫 Block '+who:'🚩 Report '+(target.messageId?'this message from '+who:who);
+  $('dmSafetyText').textContent=mode==='block'?'Why are you blocking them? They won\'t be told. You\'ll stop being friends and neither of you can message or friend-request the other.':'Why are you reporting this? Pick the closest reason.';
+  const box=$('dmSafetyReasons');box.innerHTML='';Object.entries(mode==='block'?FR.blockReasons:FR.reasons).forEach(([k,l])=>{const b=mk('button',null,l);b.type='button';b.dataset.r=k;b.setAttribute('role','radio');b.onclick=()=>{SF.reason=k;box.querySelectorAll('button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)});$('dmSafetyGo').disabled=false};box.append(b)});
+  $('dmSafetyDetails').value='';$('dmSafetyDetails').classList.toggle('hidden',mode==='block');$('dmSafetyAlsoWrap').classList.toggle('hidden',mode!=='block');$('dmSafetyAlso').checked=false;$('dmSafetyMsg').textContent='';
+  $('dmSafetyGo').textContent=mode==='block'?'Block':'Send report';$('dmSafetyGo').disabled=true;$('dmSafety').classList.remove('hidden')}
+$('dmSafetyCancel').onclick=()=>$('dmSafety').classList.add('hidden');
+$('dmSafetyGo').onclick=async()=>{const t=SF.target,name=t.username||t.who;$('dmSafetyGo').disabled=true;try{
+    if(SF.mode==='block'){await api('/api/messages/block',{method:'POST',body:JSON.stringify({username:name,reason:SF.reason})});
+      if($('dmSafetyAlso').checked){const map={racism:'racism',bullying:'bullying',hate:'hate',sexual:'sexual',spam:'spam'};await api('/api/reports',{method:'POST',body:JSON.stringify({username:name,reason:map[SF.reason]||'other',details:'Blocked: '+(FR.blockReasons[SF.reason]||'')})})}
+      $('dmSafetyMsg').textContent='✅ @'+name+' is blocked.'+($('dmSafetyAlso').checked?' Report sent.':'')}
+    else{await api('/api/reports',{method:'POST',body:JSON.stringify({username:t.messageId?undefined:name,messageId:t.messageId||undefined,reason:SF.reason,details:$('dmSafetyDetails').value})});$('dmSafetyMsg').textContent='✅ Thanks. Sam is checking it now and will pass it to the admins if it needs them.'}
+    await frLoad();if(!$('dmFriends').classList.contains('hidden'))frRender();dmLoadThreads();if(DM.cur)dmPoll();setTimeout(()=>$('dmSafety').classList.add('hidden'),1600)}catch(e){$('dmSafetyMsg').textContent=e.message;$('dmSafetyGo').disabled=false}};
+setInterval(()=>{if(document.visibilityState==='visible'&&$('messagesSection').classList.contains('active'))frLoad()},15000);
 // New chat / group
 function dmStartUI(mode){DM.mode=mode;DM.group=[];$('dmStart').classList.remove('hidden');$('dmGroupName').classList.toggle('hidden',mode!=='group');$('dmChosen').classList.toggle('hidden',mode!=='group');$('dmChosen').innerHTML='';$('dmStartGo').textContent=mode==='group'?'Make group':'Start chat';$('dmTo').placeholder=mode==='group'?'Add people by username':'Username';$('dmStartMsg').textContent=mode==='group'?'Pick people one by one from the list.':'';$('dmTo').value='';(mode==='group'?$('dmGroupName'):$('dmTo')).focus()}
 $('dmNewChat').onclick=()=>dmStartUI('direct');$('dmNewGroup').onclick=()=>dmStartUI('group');$('dmStartCancel').onclick=()=>$('dmStart').classList.add('hidden');
@@ -2479,7 +2538,8 @@ async function dmOpen(id,jumpTo){const t=DM.threads.find(x=>x.id===id);DM.cur=t|
   try{const d=await api('/api/messages/threads/'+id);DM.since=new Date(Date.now()-2000).toISOString();d.messages.forEach(m=>DM.msgs.set(m.id,m));DM.seen=d.seen;DM.firstId=d.messages[0]?.id||0;dmRender(true);dmTypingShow(d.typing);dmRead();
     if(jumpTo){const el=$('dmList').querySelector(`[data-id="${jumpTo}"]`);if(el){el.scrollIntoView({block:'center'});el.querySelector('.dm-b').animate([{outline:'2px solid #3ab0e6'},{outline:'2px solid transparent'}],{duration:1800})}}}catch(e){$('dmList').textContent=e.message}
   clearInterval(DM.timer);DM.timer=setInterval(()=>{if(document.visibilityState==='visible')dmPoll()},2500);$('dmText').focus()}
-function dmHead(){const t=DM.cur;$('dmTitle').textContent=t.title;$('dmHeadAv').replaceWith(Object.assign(t.kind==='group'?Object.assign(dmAv('g'),{textContent:'👥'}):dmAv(t.title),{id:'dmHeadAv'}));$('dmSub').textContent=t.kind==='group'?t.members.map(m=>'@'+m).join(', '):'Direct message'}
+function dmFriendGate(){const t=DM.cur,off=!!t&&t.kind==='direct'&&t.friend===false;$('dmNotFriends').classList.toggle('hidden',!off);$('dmCompose').classList.toggle('hidden',off);if(off){const o=t.title.replace(/^@/,'');$('dmNotFriendsText').textContent='You and @'+o+' aren\'t friends, so you can\'t message each other. You can still read old messages.';$('dmNotFriendsBtn').onclick=async()=>{try{const r=await api('/api/friends/request',{method:'POST',body:JSON.stringify({username:o})});$('dmNotFriendsText').textContent=r.status==='friends'?'🎉 You\'re friends now!':'✅ Friend request sent. You can message once @'+o+' accepts.';if(r.status==='friends')dmRefreshCur()}catch(e){$('dmNotFriendsText').textContent=e.message}}}}
+function dmHead(){const t=DM.cur;dmFriendGate();$('dmTitle').textContent=t.title;$('dmHeadAv').replaceWith(Object.assign(t.kind==='group'?Object.assign(dmAv('g'),{textContent:'👥'}):dmAv(t.title),{id:'dmHeadAv'}));$('dmSub').textContent=t.kind==='group'?t.members.map(m=>'@'+m).join(', '):'Direct message'}
 $('dmTitle').style.cursor='pointer';$('dmTitle').onclick=()=>$('dmPeople').classList.contains('hidden')?dmPeopleOpen(false):$('dmPeople').classList.add('hidden');
 $('dmBack').onclick=()=>{$('dmApp').classList.remove('open');clearInterval(DM.timer);DM.cur=null;dmRenderThreads()};
 async function dmPoll(){const t=DM.cur;if(!t)return;try{const [d,c]=await Promise.all([api('/api/messages/threads/'+t.id+'?after='+DM.lastId),api('/api/messages/threads/'+t.id+'/changes?since='+encodeURIComponent(DM.since||''))]);if(DM.cur!==t)return;
@@ -2505,6 +2565,7 @@ function dmRender(scroll){const list=$('dmList'),nearBottom=list.scrollHeight-li
     if(!m.deleted){const acts=mk('div','dm-acts');const add=(t,label,f)=>{const x=mk('button',null,t);x.title=label;x.setAttribute('aria-label',label);x.onclick=f;acts.append(x)};
       DM.emoji.slice(0,4).forEach(e=>add(e,'React '+e,()=>dmReact(m.id,e)));add('➕','More reactions',ev=>dmReactPick(ev,m.id));add('↩️','Reply',()=>{DM.reply=m;DM.editing=null;dmBars();$('dmText').focus()});
       if(m.kind==='text')add('📋','Copy',()=>navigator.clipboard.writeText(m.text).catch(()=>{}));if(m.mine&&m.kind==='text')add('✏️','Edit',()=>{DM.editing=m;DM.reply=null;$('dmText').value=m.text;dmBars();$('dmText').focus()});
+      if(!m.mine&&!m.sam)add('🚩','Report this message',()=>safetyOpen('report',{who:m.who,messageId:m.id}));
       if(m.mine)add('🗑️','Delete for everyone',async()=>{if(!confirm('Delete this message for everyone?'))return;try{await api('/api/dm/messages/'+m.id,{method:'DELETE'});DM.msgs.set(m.id,{...m,deleted:true,text:'',image:null,chat:null});dmRender()}catch(e){alert(e.message)}});row.append(acts)}
     list.append(row);
     if(lastMine&&m.id===lastMine.id){const who=DM.seen.filter(s=>s.upTo>=m.id).map(s=>s.who);list.append(mk('div','dm-seen',who.length?(DM.cur.kind==='group'?'Seen by '+who.map(w=>'@'+w).join(', '):'Seen'):'Sent'))}});
@@ -2555,7 +2616,7 @@ $('dmMenuBtn').onclick=e=>{e.stopPropagation();const m=$('dmMenu'),t=DM.cur;if(!
   const patch=async body=>{await api('/api/messages/threads/'+t.id,{method:'PATCH',body:JSON.stringify(body)});await dmLoadThreads();DM.cur=DM.threads.find(x=>x.id===t.id)||t;dmHead()};
   item(t.pinned?'📌 Unpin chat':'📌 Pin chat',()=>patch({pinned:!t.pinned}));item(t.muted?'🔔 Unmute':'🔕 Mute notifications',()=>patch({muted:!t.muted}));
   if(t.kind==='group'){item('✏️ Rename group',async()=>{const n=prompt('New group name',t.title);if(n)await patch({title:n})});item('➕ Add people',()=>dmPeopleOpen(true));item('👥 People ('+t.members.length+')',()=>dmPeopleOpen(false))}
-  else{const other=t.title.replace(/^@/,'');item('👥 Make a group with @'+other,()=>{dmStartUI('group');dmGroupAdd(other)});item('🚫 Block @'+other,async()=>{if(!confirm('Block @'+other+'? They won\'t be able to message you.'))return;await api('/api/messages/block',{method:'POST',body:JSON.stringify({username:other})});alert('@'+other+' is blocked.')});}
+  else{const other=t.title.replace(/^@/,'');item('👥 Make a group with @'+other,()=>{dmStartUI('group');dmGroupAdd(other)});item('🚩 Report @'+other,()=>safetyOpen('report',{username:other}));item('🚫 Block @'+other,()=>safetyOpen('block',{username:other}));if(t.friend)item('💔 Unfriend @'+other,async()=>{if(!confirm('Unfriend @'+other+'?'))return;await api('/api/friends/'+encodeURIComponent(other),{method:'DELETE'});await dmRefreshCur();frLoad()});}
   item(t.kind==='group'?'🚪 Leave group':'🗑️ Remove chat from my list',async()=>{if(!confirm(t.kind==='group'?'Leave this group?':'Remove this chat from your list? It comes back if they message you.'))return;await api('/api/messages/threads/'+t.id+'/leave',{method:'POST'});DM.cur=null;$('dmConv').classList.add('hidden');$('dmEmpty').classList.remove('hidden');$('dmApp').classList.remove('open');clearInterval(DM.timer);dmLoadThreads()},'danger');
   m.classList.remove('hidden')};
 // From a Sam chat: send it to a friend
