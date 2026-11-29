@@ -122,6 +122,20 @@ P._setFetch(async url => {
   await t("plugins only send the lookup words: never the whole message", () => {
     assert.ok(calls.every(u => !/homework|teacher/.test(u)));
   });
+  await t("app plugins: 33 apps, honest (no logins), and Sam only learns the formats for apps you connected", async () => {
+    const apps = Object.entries(P.BUILTIN).filter(([, p]) => p.action);
+    assert.ok(apps.length >= 30);
+    for (const id of ["gmail", "outlook-mail", "google-calendar", "outlook-calendar", "google-docs", "word", "excel", "google-slides", "powerpoint", "canva", "whatsapp", "x", "google-maps", "spotify", "notion", "todoist"]) assert.ok(P.BUILTIN[id]?.action, id);
+    assert.ok(apps.every(([, p]) => /never logs in|your device/.test(p.permissions.join(" "))));
+    assert.ok(!P.PLANNED.gmail && !P.PLANNED.canva, "no duplicate 'planned' entries for apps that now work");
+    const uid = await db.insert("INSERT INTO users(username,password_hash,plan,role) VALUES('appy','h','free','user')");
+    const user = { id: uid, plan: "free", role: "user", disabled: 0 };
+    assert.equal(await P.actionPrompt(user), "", "nothing connected → Sam isn't told about app cards");
+    await P.connect(user, "gmail", { accept: true }); await P.connect(user, "google-calendar", { accept: true });
+    const pr = await P.actionPrompt(user);
+    assert.match(pr, /emails, calendar events/); assert.match(pr, /"type":"email"/); assert.match(pr, /"type":"event"/);
+    assert.doesNotMatch(pr, /"type":"slides"/); assert.match(pr, /never say you did/);
+  });
   done("plugins-extra");
   await db.close();
 })();
