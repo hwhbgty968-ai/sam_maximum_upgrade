@@ -60,6 +60,7 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <button class="tab" data-s="credits">Plans &amp; credits</button>
       <button class="tab" data-s="plugins">Plugins</button>
       <button class="tab" data-s="ideas">💡 Ideas</button>
+      <button class="tab" data-s="reports">🚩 Reports <span id="repCount" class="muted"></span></button>
       <button class="tab" data-s="errors">Errors</button>
       <button class="tab" data-s="backups">Backups</button>
     </nav>
@@ -152,6 +153,12 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <div class="panel"><h3 style="margin-top:0">Suggest an idea yourself</h3><textarea id="idText" rows="3" maxlength="1000" style="width:100%;box-sizing:border-box" placeholder="What should Ezer do better?"></textarea><div class="bar"><button id="idSend">Send idea</button><span class="muted" id="idMsg"></span></div></div>
       <div class="bar" id="idOwnerBar" hidden><button id="idAll">Apply all</button><button id="idNone" class="danger">Deny all</button><span class="muted" id="idAllMsg"></span></div>
       <div id="idList"></div>
+    </section>
+
+    <section id="s-reports" class="section">
+      <p class="muted">Reports from Messages. Sam checks each one first. You only see the conversation when Sam decided it needs a person to look (🔴 escalated); otherwise you see just the report. Disabling an account logs them out straight away; admins and the Creator can't be disabled here.</p>
+      <div class="bar"><button id="repOpen">Open</button><button id="repClosed" class="secondary">Closed</button><span class="muted" id="repMsg"></span></div>
+      <div id="repList"></div>
     </section>
 
     <section id="s-errors" class="section">
@@ -527,7 +534,37 @@ async function loadAccSetup() {
 }
 const _loadPlugins = loadPlugins;
 loadPlugins = async (...a) => { await _loadPlugins(...a); await loadAccSetup().catch(e => { $("accSetup").textContent = e.message; }); };
-const loaders = { ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
+let repStatus = "open";
+async function loadReports() {
+  const d = await api("/api/admin/reports?status=" + repStatus), box = $("repList"); box.innerHTML = "";
+  $("repCount").textContent = repStatus === "open" && d.reports.length ? "(" + d.reports.length + ")" : "";
+  if (!d.reports.length) { box.append(el("p", { class: "muted" }, repStatus === "open" ? "No open reports. 🎉" : "No closed reports yet.")); return; }
+  const sev = { urgent: "🔴 Urgent", high: "🔴 High", medium: "🟠 Medium", low: "🟢 Low" };
+  for (const r of d.reports) {
+    const ai = r.ai || {}, esc = ai.status === "escalated";
+    const card = el("div", { class: "panel", style: "margin-bottom:10px" + (esc ? ";border-color:#ef4444" : "") },
+      el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:baseline" }, el("b", {}, `#${r.id} · @${r.reported}`), el("span", { class: "muted" }, `reported by @${r.reporter} · ${String(r.createdAt).slice(0, 16)}`),
+        el("span", { class: "pill" }, d.reasons[r.reason] || r.reason), r.totalAgainst > 1 ? el("span", { class: "pill" }, `${r.totalAgainst} reports about them`) : null, r.reportedDisabled ? el("span", { class: "pill" }, "⛔ disabled") : null),
+      r.details ? el("p", {}, "Their note: ", el("i", {}, r.details)) : null,
+      el("p", { class: "muted", style: "margin:6px 0" }, ai.status === "pending" ? "⏳ Sam is still checking this…" : esc ? `${sev[ai.severity] || "🔴"} · Sam escalated this: ${ai.summary || ""}` : ai.status === "cleared" ? `✅ Sam checked this and didn't find a problem: ${ai.summary || ""} (the conversation stays private)` : ""));
+    if (esc && r.evidence) {
+      const ev = el("details", { open: ai.severity === "urgent" || ai.severity === "high" ? "" : null }, el("summary", {}, `💬 View the conversation (${r.evidence.length} messages)`));
+      const list = el("div", { style: "max-height:340px;overflow:auto;margin-top:6px;font-size:13px" });
+      r.evidence.forEach(m => list.append(el("div", { style: "padding:4px 8px;border-radius:6px;" + (m.reported ? "background:rgba(239,68,68,.15);border-left:3px solid #ef4444" : "") }, el("b", {}, "@" + m.who + ": "), m.text, el("span", { class: "muted", style: "font-size:11px" }, "  " + String(m.at || "").slice(5, 16)))));
+      ev.append(list); card.append(ev);
+    }
+    if (r.status === "open") {
+      const noteIn = el("input", { placeholder: "Note (optional): what you did", style: "flex:1;min-width:180px" });
+      card.append(el("div", { class: "bar", style: "margin-top:8px" },
+        r.reportedDisabled ? null : el("button", { class: "danger", onclick: async () => { if (!confirm(`Disable @${r.reported}'s account? They're logged out and can't log in until re-enabled (Users tab).`)) return; try { await api(`/api/admin/users/${r.reportedId}`, { method: "PATCH", body: JSON.stringify({ disabled: true }) }); await api(`/api/admin/reports/${r.id}/close`, { method: "POST", body: JSON.stringify({ note: "Account disabled. " + noteIn.value }) }); loadReports(); } catch (e) { alert(e.message); } } }, "⛔ Disable account"),
+        noteIn, el("button", { onclick: async () => { try { await api(`/api/admin/reports/${r.id}/close`, { method: "POST", body: JSON.stringify({ note: noteIn.value }) }); loadReports(); } catch (e) { alert(e.message); } } }, "✓ Close report")));
+    } else if (r.adminNote) card.append(el("p", { class: "muted" }, "Admin note: " + r.adminNote));
+    box.append(card);
+  }
+}
+$("repOpen").onclick = () => { repStatus = "open"; loadReports().catch(e => alert(e.message)); };
+$("repClosed").onclick = () => { repStatus = "closed"; loadReports().catch(e => alert(e.message)); };
+const loaders = { reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
 document.querySelectorAll("nav .tab").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav .tab").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === "s-" + b.dataset.s));

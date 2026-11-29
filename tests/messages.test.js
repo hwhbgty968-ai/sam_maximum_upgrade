@@ -9,6 +9,8 @@ const M = require(repo + "/lib/messages.js");
   await init();
   const mk = async n => ({ id: await db.insert("INSERT INTO users(username,password_hash,plan,role) VALUES(?,?,?,?)", n, "h", "free", "user"), username: n });
   const ryder = await mk("Ryder"), alex = await mk("alex"), jo = await mk("jo"), eve = await mk("eve");
+  const pairUp = async (a, b) => { const [x, y] = a.id < b.id ? [a.id, b.id] : [b.id, a.id]; await db.run("DELETE FROM dm_friends WHERE user_a=? AND user_b=?", x, y); await db.run("INSERT INTO dm_friends(user_a,user_b,requested_by,status) VALUES(?,?,?,'accepted')", x, y, a.id); };
+  for (const [a, b] of [[ryder, alex], [ryder, jo], [alex, jo], [alex, eve]]) await pairUp(a, b);
   let dm, grp;
   await t("start a direct chat by username (case-insensitive, @ allowed); starting again reuses it", async () => {
     dm = (await M.startDirect(ryder, "@ALEX")).id;
@@ -58,9 +60,11 @@ const M = require(repo + "/lib/messages.js");
     assert.match(sys, /made the group/); assert.match(sys, /removed @eve/); assert.match(sys, /@Ryder left/);
   });
   await t("block: no new DMs either way; unblock", async () => {
-    await M.block(alex, "eve");
+    await assert.rejects(M.block(alex, "eve"), /reason/); await M.block(alex, "eve", true, "spam");
     await assert.rejects(M.startDirect(eve, "alex"), /can't message/); await assert.rejects(M.startDirect(alex, "eve"), /can't message/);
-    assert.deepEqual(await M.blockedList(alex), ["eve"]); await M.block(alex, "eve", false); await M.startDirect(eve, "alex");
+    assert.deepEqual(await M.blockedList(alex), [{ username: "eve", reason: "Spam or scams" }]); await M.block(alex, "eve", false);
+    await assert.rejects(M.startDirect(eve, "alex"), /aren't friends yet/); // blocking ended the friendship
+    await pairUp(alex, eve); await M.startDirect(eve, "alex");
   });
   await t("photos: only real images, size-limited", async () => {
     await assert.rejects(M.send(ryder, dm, { image: "data:text/html;base64,PHNjcmlwdD4=" }), /supported image/);
@@ -90,11 +94,12 @@ const M = require(repo + "/lib/messages.js");
     M.samTyping(dm, true); assert.deepEqual((await M.messages(alex, dm)).typing, ["Sam"]); M.samTyping(dm, false);
   });
   await t("people dropdown: empty search lists everyone (people you talk to first), hides you and blocked people", async () => {
-    const all = await M.people(jo, ""); assert.ok(!all.some(u => u.username === "jo"));
+    assert.deepEqual((await M.people(jo, "")).map(u => u.username).sort(), ["Ryder", "alex"].sort()); // messaging: friends only
+    const all = await M.people(jo, "", { friendsOnly: false }); assert.ok(!all.some(u => u.username === "jo"));
     assert.deepEqual(all.map(u => u.username).sort(), ["Ryder", "alex", "eve"].sort());
     assert.equal(all[0].recent, true); assert.ok(["Ryder", "alex"].includes(all[0].username));
-    await M.block(jo, "eve"); assert.ok(!(await M.people(jo, "")).some(u => u.username === "eve")); assert.ok(!(await M.people(eve, "j")).some(u => u.username === "jo"));
-    assert.deepEqual((await M.people(ryder, "LE")).map(u => u.username), ["alex"]);
+    await M.block(jo, "eve", true, "spam"); assert.ok(!(await M.people(jo, "", { friendsOnly: false })).some(u => u.username === "eve")); assert.ok(!(await M.people(eve, "j", { friendsOnly: false })).some(u => u.username === "jo"));
+    assert.deepEqual((await M.people(ryder, "LE", { friendsOnly: false })).map(u => u.username), ["alex"]);
   });
   done("messages");
   await db.close();
