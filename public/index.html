@@ -609,6 +609,7 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 <button class="nav-item" data-tab="stocks"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">📈</span>Stocks<span class="max-tag">MAX</span></button>
 <button class="nav-item" data-tab="market"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg>Marketplace</button>
 <button class="nav-item" data-tool="research"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Research</button>
+<button class="nav-item" data-tool="homework"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">📚</span>Homework coach</button>
 <button class="nav-item" data-tool="study"><svg class="ic" aria-hidden="true"><use href="#i-school"/></svg>Study &amp; learning</button>
 <button class="nav-item" data-tab="quiz"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">🧠</span>Quiz Maker</button>
 <button class="nav-item" data-tab="translate"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">🗣️</span>Translate</button>
@@ -1681,6 +1682,13 @@ document.querySelectorAll("[data-tool]").forEach(b => {
     }
     try {
       closeDrawer();
+      if (tool === "homework") {
+        await createConversation("chat", "homework");
+        addMsg("📚 **Homework coach** is here. Tell me the subject and paste the question (or tap 📎 to add a photo of it).\n\nI won't just give you the answer: I'll help you get there one step at a time, check your working, and show a worked example if you're really stuck. That way you'll actually be able to do it in the test. 💪", "sam");
+        const ph = $("prompt").placeholder; $("prompt").placeholder = "Paste your homework question, or what you're stuck on…"; $("prompt").focus();
+        $("newChat").addEventListener("click", () => { $("prompt").placeholder = ph; }, { once: true });
+        return;
+      }
       if (tool === "study" || tool === "creative") {
         await createConversation("chat", tool === "study" ? "tutor" : "creative");
         addMsg(tool === "study" ? "🎓 **Tutor** is ready. Tell me the subject and topic, ask me to explain something, or say *quiz me*." : "🎨 **Creative partner** is ready: stories, scripts, designs, video ideas. (Image and video generation are coming in a later update.)", "sam");
@@ -2568,6 +2576,7 @@ const TOUR=[
   ['#guestSignup','✨ Free account','Guests can chat with Sam a few times. A free account (it takes 20 seconds) unlocks saved chats, Messages with friends, Research, Study, Quiz Maker, Code Studio, Docs, Design, App Builder and more.',null,'guest'],
   ['.nav-item[data-tab="messages"]','💬 Messages','Text your friends on Ezer, make group chats, send photos, and type @Sam to bring Sam into the conversation.'],
   ['.nav-item[data-tool="research"]','🔬 Research','Deep research with a side panel that collects sources and an outline you can download.'],
+  ['.nav-item[data-tool="homework"]','📚 Homework coach','Stuck on homework? Sam helps you work it out step by step with hints, checks your working, and only shows a full worked example when you really need it.'],
   ['.nav-item[data-tool="study"]','🎓 Study & learning','A tutor that builds notes and key terms as you learn, then quizzes you.'],
   ['.nav-item[data-tab="quiz"]','🧠 Quiz Maker','Make quizzes and flashcards and watch them appear live.'],
   ['.nav-item[data-tab="translate"]','🗣️ Translate','Speak any language and hear it in another. Conversation mode lets two people chat, each in their own language.'],
