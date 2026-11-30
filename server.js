@@ -526,6 +526,11 @@ app.get("/api/creator/extensions/tab-viewer", requireAuth, requireOwner, wrap(as
   res.json(ext);
 }));
 
+app.get("/api/creator/telemetry/stream", requireAuth, requireOwner, wrap(async (req, res) => {
+  // Future WebSocket live telemetry endpoint for loop diagnostics
+  res.json({ status: "ready", info: "Telemetry stream placeholder" });
+}));
+
 
 app.post("/api/creator/invites/:id/revoke", requireAuth, requireOwner, api(async (req, res) => {
   const id = idOf(req.params.id);
