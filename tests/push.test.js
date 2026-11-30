@@ -83,6 +83,14 @@ function device() {
     await P.setPrefs(b, "https://web.push.apple.com/b1", { updates: false }); sent.length = 0;
     assert.equal((await P.announceVersion("9.9.10", { title: "More" })).skipped, 1);
   });
+  await t("re-registering keeps the device's choices; failures are logged with the reason", async () => {
+    const dv = device(), ep = "https://fcm.googleapis.com/fcm/send/keep1";
+    await P.subscribe(a, { endpoint: ep, keys: dv.keys }, { prefs: { updates: false } });
+    await P.subscribe(a, { endpoint: ep, keys: dv.keys }); assert.equal((await P.device(a, ep)).prefs.updates, false);
+    status = 403; const r = await P.toUser(a, null, { title: "x" }); assert.ok(r.failed >= 1);
+    assert.ok((await P.lastErrors(a)).some(e => /403/.test(e))); status = 201;
+    await P.toUser(a, null, { title: "y" }); assert.equal((await P.lastErrors(a)).length, 0);
+  });
   done("push");
   await db.close();
 })();
