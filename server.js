@@ -1661,7 +1661,7 @@ app.post("/api/arcade/redeem", smallJson, api(async (req, res) => {
   }
   const CODES = {
     GX20: { acc: "gx20", name: "the GX20 glow skin" },
-    "GALAXY-CKZ98V": { type: "galaxy", name: "the Galaxy character" }
+    "GALAXY-CKZ98V": { type: "galaxy", name: "the Galaxy character", adminOnly: true }
   };
   const hit = CODES[code];
   if (!hit) return res.status(400).json({ error: "That code didn't work." });
