@@ -452,6 +452,12 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 .snap-modal img{max-width:96vw;max-height:80vh;border-radius:12px;pointer-events:none}.snap-top{position:absolute;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;color:#fff}
 .snap-ring{position:relative;width:38px;height:38px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}.snap-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}.snap-ring circle{fill:none;stroke:rgba(255,255,255,.25);stroke-width:3}.snap-ring circle+circle{stroke:#f97316}
 .snap-note{color:#aaa;font-size:13px;margin:0}
+.tr-bar{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;max-width:640px}.tr-opts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0;font-size:14px}.tr-opts label{display:flex;gap:6px;align-items:center}.tr-opts input{width:auto}
+.tr-micwrap{display:flex;flex-direction:column;align-items:center;gap:8px;margin:18px 0}.tr-mic{width:96px;height:96px;border-radius:50%;border:0;font-size:40px;cursor:pointer;background:linear-gradient(135deg,#5ad1ee,#a78bfa);box-shadow:0 10px 30px rgba(90,209,238,.3);transition:transform .15s}
+.tr-mic.rec{background:linear-gradient(135deg,#ef4444,#f97316);animation:trPulse 1.2s infinite}.tr-mic.busy{opacity:.6;cursor:wait}@keyframes trPulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}70%{box-shadow:0 0 0 24px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+.tr-time{font-variant-numeric:tabular-nums;font-weight:700}.tr-type{display:flex;gap:8px;max-width:640px}.tr-type textarea{flex:1}
+.tr-list{display:grid;gap:10px;margin-top:16px;max-width:760px}.tr-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.tr-card .langs{font-size:12.5px;color:var(--muted)}.tr-card .heard{color:var(--muted);margin:4px 0}.tr-card .out{font-size:20px;font-weight:600;line-height:1.35}
+.tr-card .acts{display:flex;gap:6px;margin-top:6px}.tr-card .acts button{padding:5px 10px;font-size:13px}.tr-card.b{border-color:rgba(167,139,250,.5);margin-left:40px}
 /* ---- Command palette ---- */
 .cmdk{width:min(620px,94vw);background:var(--bg,#0b0f17);border:1px solid var(--line2);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.55);overflow:hidden;align-self:flex-start;margin-top:12vh}.cmdk input{width:100%;border:0;border-bottom:1px solid var(--line2);background:transparent;color:var(--text);font:inherit;font-size:17px;padding:16px 18px;outline:none}
 .cmdk-list{max-height:52vh;overflow:auto;padding:6px}.cmdk-list .grp{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 10px 4px}.cmdk-list button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:var(--text);text-align:left;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:14px}.cmdk-list button .k{margin-left:auto;color:var(--muted);font-size:12px}.cmdk-list button.on{background:var(--panel);box-shadow:inset 3px 0 0 var(--accent)}.cmdk-foot{font-size:11.5px;padding:8px 14px;border-top:1px solid var(--line2)}
@@ -593,6 +599,7 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 <button class="nav-item" data-tool="research"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Research</button>
 <button class="nav-item" data-tool="study"><svg class="ic" aria-hidden="true"><use href="#i-school"/></svg>Study &amp; learning</button>
 <button class="nav-item" data-tab="quiz"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">🧠</span>Quiz Maker</button>
+<button class="nav-item" data-tab="translate"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">🗣️</span>Translate</button>
 <button class="nav-item" data-tab="lessons"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">🎙</span>Lessons</button>
 <button class="nav-item" data-tab="code"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg>Coding</button>
 <button class="nav-item" data-tool="vision"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>File analysis</button>
@@ -758,6 +765,15 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 <div id="dmChatModal" class="code-modal hidden" role="dialog" aria-modal="true"><div class="dm-chatview"><div class="dm-cv-head"><div><b id="dmCvTitle"></b><div id="dmCvSub" class="muted" style="font-size:12.5px"></div></div><div class="grow"></div><button id="dmCvCopy" class="primary">📥 Copy to my chats</button><button id="dmCvClose" class="secondary">Close</button></div><div id="dmCvBody" class="dm-cv-body"></div></div></div>
 <div id="snapModal" class="snap-modal hidden" role="dialog" aria-modal="true" aria-label="Snap"><div class="snap-top"><b id="snapWho"></b><span class="snap-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><circle id="snapArc" cx="18" cy="18" r="16"/></svg><span id="snapSec">10</span></span></div><img id="snapImg" alt="Snap" draggable="false"><p class="snap-note">Tap to close · it can't be opened again</p></div>
 <div id="dmPhotoModal" class="code-modal hidden" role="dialog" aria-modal="true"><img id="dmPhotoBig" alt="Photo" style="max-width:94vw;max-height:90vh;border-radius:12px"></div>
+</section>
+<section id="translateSection" class="section page">
+<h2>🗣️ Translate <span class="muted" style="font-size:15px;font-weight:500">Speak any language, hear it in another</span></h2>
+<div class="tr-bar"><select id="trFrom" class="field" aria-label="From"></select><button id="trSwap" class="secondary" title="Swap languages" aria-label="Swap">⇄</button><select id="trTo" class="field" aria-label="To"></select></div>
+<div class="tr-opts"><label><input type="checkbox" id="trConvo"> 👥 Conversation mode <span class="muted">(two people take turns, each in their own language)</span></label><label><input type="checkbox" id="trSpeak" checked> 🔊 Read translations out loud</label></div>
+<div class="tr-micwrap"><button id="trMic" class="tr-mic" aria-label="Speak">🎙</button><div id="trHint" class="muted">Tap and speak. Tap again when you're done.</div><div id="trTime" class="tr-time hidden">0:00</div></div>
+<div class="tr-type"><textarea id="trText" class="field" rows="2" maxlength="4000" placeholder="Or type something to translate…"></textarea><button id="trGo" class="primary">Translate</button></div>
+<div id="trList" class="tr-list"></div>
+<p class="muted" style="font-size:12.5px;margin-top:14px">🔒 Recordings are only used to translate and are never stored. Translations aren't saved either: copy anything you want to keep.</p>
 </section>
 <section id="lessonsSection" class="section page">
 <h2>🎙 Lessons <span class="muted" style="font-size:15px;font-weight:500">Record a lesson, get the notes</span></h2>
@@ -2307,7 +2323,7 @@ async function loadEmail(){try{const d=await api('/api/account/email');$('emailS
 $('emailSave').onclick=async()=>{$('emailMsg').textContent='';$('emailSave').disabled=true;try{const d=await api('/api/account/email',{method:'POST',body:JSON.stringify({email:$('emailInput').value})});await loadEmail();$('emailMsg').textContent=`We sent a 6-digit code to ${d.email} (valid 15 minutes).`;openCodeModal(d.email)}catch(e){$('emailMsg').textContent=e.message}finally{$('emailSave').disabled=false}};
 $('emailRemove').onclick=async()=>{if(!confirm('Remove your email? You won\'t be able to reset your password by email.'))return;try{await api('/api/account/email',{method:'DELETE'});loadEmail()}catch(e){$('emailMsg').textContent=e.message}};
 // ---- v3.4 redesign: sections, welcome, composer toggles, drawer ----
-const SECTIONS=['lessons','stocks','docs','messages','chat','history','memory','pinned','library','models','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
+const SECTIONS=['translate','lessons','stocks','docs','messages','chat','history','memory','pinned','library','models','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
 let webOn=false,councilToggleOn=false,lastConvs=[],ownerModeOn=false;
 function showSection(name){
   if(!SECTIONS.includes(name))name='chat';
@@ -2317,7 +2333,7 @@ function showSection(name){
   if(name==='messages')dmOpenSection();else dmLeave();
   if(name==='memory')loadMemories();if(name==='pinned')loadPins();if(name==='library'||name==='models')loadLibrary();
   if(name==='settings'){loadSettings().then(sbRender);loadCredits();loadEmail();tgRefresh();pushLoad();dcCard()}if(name==='market')tgRefresh();
-  if(name==='creator'){loadCreator();dcCreator()}if(name==='market')loadMarket();if(name==='upgrades')loadUpgrades();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();if(name==='productivity')designStudio.load();if(name==='quiz')quizStudio.load();if(name==='stocks')skOpen();else skLeave();if(name==='docs')docsStudio.load();if(name==='code')csLoad();if(name==='lessons')lsLoad();
+  if(name==='creator'){loadCreator();dcCreator()}if(name==='market')loadMarket();if(name==='upgrades')loadUpgrades();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();if(name==='productivity')designStudio.load();if(name==='quiz')quizStudio.load();if(name==='stocks')skOpen();else skLeave();if(name==='docs')docsStudio.load();if(name==='code')csLoad();if(name==='lessons')lsLoad();if(name==='translate')trLoad();
 }
 function showWelcome(on){$('welcome').hidden=!on;document.querySelector('.quick').classList.toggle('hidden',!on);if(on){renderChips();renderRecent()}}
 function renderChips(){$('chipMemory').textContent='Memory '+(samSettings.useMemories===false?'off':'on');$('chipWeb').textContent='Web '+(webOn?'on':'off');$('chipAuto').textContent=samSettings.autoMode===false?'Auto routing off':'Auto routing'}
@@ -2517,6 +2533,7 @@ const TOUR=[
   ['.nav-item[data-tool="research"]','🔬 Research','Deep research with a side panel that collects sources and an outline you can download.'],
   ['.nav-item[data-tool="study"]','🎓 Study & learning','A tutor that builds notes and key terms as you learn, then quizzes you.'],
   ['.nav-item[data-tab="quiz"]','🧠 Quiz Maker','Make quizzes and flashcards and watch them appear live.'],
+  ['.nav-item[data-tab="translate"]','🗣️ Translate','Speak any language and hear it in another. Conversation mode lets two people chat, each in their own language.'],
   ['.nav-item[data-tab="lessons"]','🎙 Lessons','Press record in class: Ezer writes down what\'s said, then Sam makes your notes, practice questions and flashcards. The audio is never kept.'],
   ['.nav-item[data-tab="code"]','💻 Code Studio','Paste code: see it run on one side while Sam decodes, finds bugs and fixes it on the other.'],
   ['.nav-item[data-tool="vision"]','📄 File analysis','Your file on one side, Sam\'s findings on the other.'],
@@ -2896,6 +2913,42 @@ async function dcCreator(){const box=$('crDcBody');if(!box)return;try{const d=aw
     const a1=document.createElement('a');a1.href=d.invite.server;a1.target='_blank';a1.rel='noopener';a1.textContent='Invite to a server ↗';const a2=document.createElement('a');a2.href=d.invite.user;a2.target='_blank';a2.rel='noopener';a2.textContent='Add for yourself ↗';
     row.append(reg,a1,a2);box.append(mk('div',null,'Endpoint: '),mk('code',null,d.endpoint),row,mk('div','muted',`Limits: ${d.limits.user} questions a day per person, ${d.limits.server} per server (Ezer pays for these).`))}}
  catch(e){box.textContent=e.message}}
+// ---------------- Translate: speak or type, hear it in another language ----------------
+const TRL={langs:[],rec:null,busy:false};
+const TTS_LANG={zh:'zh-CN',yue:'zh-HK',en:'en-GB',pt:'pt-PT',es:'es-ES',fr:'fr-FR',de:'de-DE',ar:'ar-SA',no:'nb-NO',tl:'fil-PH'};
+async function trLoad(){if(TRL.langs.length)return;try{const d=await api('/api/translate/languages');TRL.langs=d.languages;
+  const opt=(sel,first)=>{sel.innerHTML='';if(first)sel.append(new Option(first,''));d.languages.forEach(([c,n])=>sel.append(new Option(n,c)))};opt($('trFrom'),'🔎 Detect the language');opt($('trTo'));
+  const saved=(()=>{try{return JSON.parse(localStorage.getItem('ezer.tr')||'{}')}catch{return{}}})();$('trFrom').value=saved.from||'';$('trTo').value=saved.to||'es';$('trConvo').checked=!!saved.convo;$('trSpeak').checked=saved.speak!==false;trUI();
+  if(!d.speech){$('trMic').disabled=true;$('trHint').textContent='Speaking isn\'t available right now (Ezer\'s Gemini connection is down). You can still type.'}}catch(e){$('trHint').textContent=e.message}}
+function trSave(){try{localStorage.setItem('ezer.tr',JSON.stringify({from:$('trFrom').value,to:$('trTo').value,convo:$('trConvo').checked,speak:$('trSpeak').checked}))}catch{}}
+function trUI(){const c=$('trConvo').checked;if(c&&!$('trFrom').value)$('trFrom').value='en';$('trFrom').options[0].disabled=c;$('trHint').textContent=c?`Each person taps and speaks in their own language: ${TRL.langs.find(x=>x[0]===$('trFrom').value)?.[1]} ⇄ ${TRL.langs.find(x=>x[0]===$('trTo').value)?.[1]}.`:'Tap and speak. Tap again when you\'re done.';trSave()}
+['trFrom','trTo','trConvo','trSpeak'].forEach(id=>$(id).addEventListener('change',trUI));
+$('trSwap').onclick=()=>{const f=$('trFrom').value,t=$('trTo').value;if(!f){$('trFrom').value=t;$('trTo').value=t==='en'?'es':'en'}else{$('trFrom').value=t;$('trTo').value=f}trUI()};
+function trSay(text,lang){if(!$('trSpeak').checked||!('speechSynthesis' in window)||!text)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text),tag=TTS_LANG[lang]||lang;u.lang=tag;const v=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith(tag.toLowerCase()))||speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith(String(lang).toLowerCase()));if(v)u.voice=v;speechSynthesis.speak(u)}catch{}}
+async function trSend(body){TRL.busy=true;$('trMic').classList.add('busy');$('trGo').disabled=true;const card=mk('div','tr-card');card.append(mk('div','muted dots','Translating'));$('trList').prepend(card);
+  const convo=$('trConvo').checked,a=$('trFrom').value,b=$('trTo').value;
+  try{const d=await api('/api/translate',{method:'POST',body:JSON.stringify({...body,to:b,from:convo?'':a,alt:convo?a:(b==='en'?'es':'en')})});card.innerHTML='';
+    if(d.empty){card.append(mk('div','muted','I didn\'t hear any speech. Try again a bit closer to the mic.'));return}
+    if(convo&&d.from&&d.from===b)card.classList.add('b');
+    card.append(mk('div','langs',(d.fromName||d.from||'?')+' → '+(d.toName||d.to)));if(d.heard)card.append(mk('div','heard','“'+d.heard+'”'));card.append(mk('div','out',d.translation));
+    const acts=mk('div','acts'),say=mk('button','secondary','🔊 Play'),cp=mk('button','secondary','📋 Copy');say.onclick=()=>{const s=$('trSpeak').checked;$('trSpeak').checked=true;trSay(d.translation,d.to);$('trSpeak').checked=s};cp.onclick=async()=>{try{await navigator.clipboard.writeText(d.translation);cp.textContent='✓ Copied'}catch{}};acts.append(say,cp);card.append(acts);
+    trSay(d.translation,d.to)}
+  catch(e){card.innerHTML='';card.append(mk('div','err','⚠️ '+e.message))}finally{TRL.busy=false;$('trMic').classList.remove('busy');$('trGo').disabled=false}}
+$('trGo').onclick=()=>{const t=$('trText').value.trim();if(!t||TRL.busy)return;$('trText').value='';trSend({text:t})};
+$('trText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('trGo').click()}});
+// Recording: same 16 kHz mono WAV as Lessons, up to 60 seconds.
+$('trMic').onclick=async()=>{if(TRL.busy)return;if(TRL.rec){trStop();return}
+  if(!navigator.mediaDevices?.getUserMedia){alert('This browser can\'t use the microphone. Type instead.');return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}})}catch{alert('Ezer needs your microphone to listen. Allow it in the address bar and try again.');return}
+  speechSynthesis?.cancel?.();const ctx=new (window.AudioContext||window.webkitAudioContext)(),src=ctx.createMediaStreamSource(stream),proc=ctx.createScriptProcessor(4096,1,1),mute=ctx.createGain();mute.gain.value=0;src.connect(proc);proc.connect(mute);mute.connect(ctx.destination);
+  const r={stream,ctx,proc,buf:[],len:0,t0:Date.now()};proc.onaudioprocess=e=>{const d=new Float32Array(e.inputBuffer.getChannelData(0));r.buf.push(d);r.len+=d.length};
+  r.tick=setInterval(()=>{const s=(Date.now()-r.t0)/1000;$('trTime').textContent=Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');if(s>=60)trStop()},250);
+  TRL.rec=r;$('trMic').classList.add('rec');$('trMic').textContent='⏹';$('trTime').classList.remove('hidden');$('trHint').textContent='Listening… tap ⏹ when you\'re done.'};
+async function trStop(){const r=TRL.rec;if(!r)return;TRL.rec=null;clearInterval(r.tick);try{r.proc.disconnect();r.stream.getTracks().forEach(t=>t.stop());await r.ctx.close()}catch{}
+  $('trMic').classList.remove('rec');$('trMic').textContent='🎙';$('trTime').classList.add('hidden');trUI();
+  const all=new Float32Array(r.len);let o=0;for(const b of r.buf){all.set(b,o);o+=b.length}const down=lsDown(all,r.ctx.sampleRate);
+  if(down.length<LS_RATE*0.5||lsRms(down)<0.004){const c=mk('div','tr-card');c.append(mk('div','muted','I didn\'t hear anything. Tap 🎙 and speak a bit louder.'));$('trList').prepend(c);return}
+  trSend({audio:'data:audio/wav;base64,'+lsB64(lsWav(down))})}
 // ---------------- Command palette (Ctrl+K / ⌘K) ----------------
 const CMDK={items:[],sel:0};
 function cmdkBase(){const go=(t)=>()=>showSection(t),tool=t=>()=>document.querySelector(`.nav-item[data-tool="${t}"]`)?.click();

@@ -16,6 +16,7 @@ const lessons = require("./lib/lessons");
 const push = require("./lib/push");
 const whatsNew = require("./lib/whats-new");
 const discord = require("./lib/discord");
+const translate = require("./lib/translate");
 const roles = require("./lib/roles");
 const mailer = require("./lib/mailer");
 const { DbSessionStore } = require("./lib/session-store");
@@ -84,7 +85,7 @@ app.use((req, res, next) => {
 // Discord signs the exact bytes it sends, so its endpoint gets the raw body (checked, then parsed).
 const discordRaw = express.raw({ type: "*/*", limit: "100kb" });
 const smallJson = express.json({ limit: "40kb" }), photoJson = express.json({ limit: "1.2mb" }), tabJson = express.json({ limit: "4mb" });
-app.use((req, res, next) => (req.method === "POST" && req.path === "/api/discord/interactions" ? discordRaw : req.method === "POST" && (req.path === "/api/extension/ask" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : (req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path)) || (req.method === "PUT" && /^\/api\/messages\/threads\/\d+\/picture$/.test(req.path)) ? photoJson : smallJson)(req, res, next));
+app.use((req, res, next) => (req.method === "POST" && req.path === "/api/discord/interactions" ? discordRaw : req.method === "POST" && (req.path === "/api/extension/ask" || req.path === "/api/translate" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : (req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path)) || (req.method === "PUT" && /^\/api\/messages\/threads\/\d+\/picture$/.test(req.path)) ? photoJson : smallJson)(req, res, next));
 
 // Every request gets a short ID. It's shown in error messages and stored in the error log,
 // so a user can say "it failed with ref abc123" and you can find exactly what happened.
@@ -1160,6 +1161,29 @@ app.post("/api/lessons/:id/notes", requireAuth, chatLimiter, api(async (req, res
   res.json({ ...saved, model: result.model, credits: bill });
   push.toUser(req.user.id, "sam", { title: "📒 Your lesson notes are ready", body: saved.title, url: "/?tab=lessons&lesson=" + saved.id, tag: "lesson-" + saved.id }).catch(() => {});
   notifications.send(req.user.id, { kind: "sam", title: "📒 Your lesson notes are ready", body: saved.title, data: { url: "/?tab=lessons&lesson=" + saved.id }, push: false }).catch(() => {});
+}));
+// ---------------- Live translation: speak or type in any language → another, read out loud ----------------
+app.get("/api/translate/languages", (req, res) => res.json({ languages: translate.LANGS, speech: audioModels().length > 0 }));
+app.post("/api/translate", requireAuth, chatLimiter, api(async (req, res) => {
+  const b = req.body || {}, to = translate.NAME[b.to] ? b.to : "en", from = translate.NAME[b.from] ? b.from : null, alt = translate.NAME[b.alt] ? b.alt : null;
+  let speech = null;
+  if (b.audio) {
+    const m = typeof b.audio === "string" && b.audio.match(/^data:audio\/(wav|x-wav|mpeg|mp3);base64,([A-Za-z0-9+/=]+)$/);
+    if (!m || m[2].length > 3900000) return res.status(400).json({ error: "That recording isn't valid (up to about a minute)." });
+    speech = { data: m[2], format: /wav/.test(m[1]) ? "wav" : "mp3" };
+  } else if (!String(b.text || "").trim()) return res.status(400).json({ error: "Say or type something to translate." });
+  const candidates = speech ? audioModels() : ai.routeCandidates({ model: "auto", speed: "fast", mode: "chat", message: String(b.text).slice(0, 200), task: "writing" });
+  if (!candidates.length) return res.status(503).json({ error: speech ? "Speech translation needs Ezer's Gemini connection, which isn't working right now. You can still type." : "No AI model is available right now." });
+  const route = await planRoute(req.user.id, { feature: "chat", candidates });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
+  let result;
+  try { result = await ai.complete({ candidates: route.candidates, extra: { maxTokens: 2000 }, messages: translate.messages({ to, from, alt, text: b.text, speech }) }); }
+  catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  record(req.user.id, "translate", result);
+  const out = translate.parse(result.text, to);
+  if (!out.translation && !out.heard) { await route.charge.cancel().catch(() => {}); return res.json({ ...out, empty: true }); } // heard nothing: free
+  const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  res.json({ ...out, credits: bill });
 }));
 // Daily limits: what's left today on this plan, and what each plan gets.
 app.get("/api/limits", requireAuth, api(async (req, res) => {
