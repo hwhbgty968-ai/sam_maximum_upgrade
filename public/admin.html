@@ -60,6 +60,7 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <button class="tab" data-s="credits">Plans &amp; credits</button>
       <button class="tab" data-s="plugins">Plugins</button>
       <button class="tab" data-s="ideas">💡 Ideas</button>
+      <button class="tab" data-s="testing">🧪 Testing <span id="tsCount" class="muted"></span></button>
       <button class="tab" data-s="reports">🚩 Reports <span id="repCount" class="muted"></span></button>
       <button class="tab" data-s="errors">Errors</button>
       <button class="tab" data-s="backups">Backups</button>
@@ -153,6 +154,12 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <div class="panel"><h3 style="margin-top:0">Suggest an idea yourself</h3><textarea id="idText" rows="3" maxlength="1000" style="width:100%;box-sizing:border-box" placeholder="What should Ezer do better?"></textarea><div class="bar"><button id="idSend">Send idea</button><span class="muted" id="idMsg"></span></div></div>
       <div class="bar" id="idOwnerBar" hidden><button id="idAll">Apply all</button><button id="idNone" class="danger">Deny all</button><span class="muted" id="idAllMsg"></span></div>
       <div id="idList"></div>
+    </section>
+
+    <section id="s-testing" class="section">
+      <p class="muted">When admin testing is on, nothing goes live by itself: Sam's upgrades land on the <b>test site</b> first. Admins and the Creator try them there, then press <b>Approve for live</b>. Only the Creator can switch this on or off.</p>
+      <div class="panel" id="tsSettings"></div>
+      <div id="tsBody"></div>
     </section>
 
     <section id="s-reports" class="section">
@@ -564,12 +571,36 @@ async function loadReports() {
 }
 $("repOpen").onclick = () => { repStatus = "open"; loadReports().catch(e => alert(e.message)); };
 $("repClosed").onclick = () => { repStatus = "closed"; loadReports().catch(e => alert(e.message)); };
-const loaders = { reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
+async function loadTesting() {
+  const d = await api("/api/testing"), set = $("tsSettings"), body = $("tsBody"); set.innerHTML = ""; body.innerHTML = "";
+  $("tsCount").textContent = d.enabled && d.ahead ? `(${d.ahead})` : "";
+  const sw = el("input", { type: "checkbox" }); sw.checked = !!d.enabled; sw.disabled = !d.isCreator;
+  const url = el("input", { placeholder: "https://ezer-staging.onrender.com", value: d.stagingUrl || "", style: "flex:1;min-width:240px" }); url.disabled = !d.isCreator;
+  const save = el("button", { onclick: async () => { try { await api("/api/testing", { method: "PUT", body: JSON.stringify({ enabled: sw.checked, stagingUrl: url.value }) }); loadTesting(); } catch (e) { alert(e.message); } } }, "Save");
+  set.append(el("h3", { style: "margin-top:0" }, "Admin testing"), el("label", { style: "display:flex;gap:8px;align-items:center" }, sw, el("b", {}, "Test everything before it goes live"), d.isCreator ? null : el("span", { class: "muted" }, "(only the Creator can change this)")),
+    el("div", { class: "bar", style: "margin-top:8px" }, el("span", {}, "Test site address:"), url, d.isCreator ? save : null),
+    !d.ready ? el("p", { class: "muted" }, "GitHub isn't connected (GITHUB_TOKEN), so testing can't work yet.") : null);
+  if (!d.enabled) { body.append(el("p", { class: "muted" }, "Testing is off: Sam's upgrades go live as soon as their automatic tests pass (if Autopilot is on), or when the Creator merges them.")); return; }
+  if (d.error) { body.append(el("p", { class: "muted" }, "Couldn't read the test branch: " + d.error)); return; }
+  const top = el("div", { class: "panel" }, el("h3", { style: "margin-top:0" }, d.ahead ? `🧪 ${d.ahead} change${d.ahead === 1 ? "" : "s"} waiting on the test site` : "✅ The test site matches the live site"),
+    d.stagingUrl ? el("p", {}, el("a", { href: d.stagingUrl, target: "_blank", rel: "noopener" }, "Open the test site →"), el("span", { class: "muted" }, "  (it uses its own test data, so nothing you do there affects real members)")) : el("p", { class: "muted" }, "Add the test site's address above so testers can open it."));
+  if (d.promotion) top.append(el("p", {}, `Approved: going live once its automatic tests pass (${d.promotion.checks?.pending ? "running…" : d.promotion.checks?.failed ? "❌ failed" : "✅ passed"}). `, el("a", { href: d.promotion.url, target: "_blank", rel: "noopener" }, "Pull request →")));
+  if (d.ahead) {
+    const msg = el("span", { class: "muted" });
+    top.append(el("div", { class: "bar" }, el("button", { onclick: async () => { if (!confirm("Approve everything on the test site for the live site?")) return; try { const r = await api("/api/testing/approve", { method: "POST", body: "{}" }); msg.textContent = r.message || r.status; loadTesting(); } catch (e) { alert(e.message); } } }, "✅ Approve for live"),
+      d.isCreator ? el("button", { class: "danger", onclick: async () => { if (!confirm("Throw away everything on the test site? It goes back to exactly what's live.")) return; try { await api("/api/testing/discard", { method: "POST", body: "{}" }); loadTesting(); } catch (e) { alert(e.message); } } }, "🗑 Throw away") : null, msg));
+    top.append(el("h4", {}, "Changes"), el("ul", {}, ...d.changes.map(c => el("li", {}, c.title, el("span", { class: "muted" }, "  " + c.sha)))));
+    top.append(el("details", {}, el("summary", {}, `Files (${d.files.length})`), el("ul", {}, ...d.files.map(f => el("li", {}, `${f.path} `, el("span", { class: "muted" }, `${f.status} +${f.plus} −${f.minus}`))))));
+  }
+  body.append(top);
+}
+const loaders = { testing: loadTesting, reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
 document.querySelectorAll("nav .tab").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav .tab").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === "s-" + b.dataset.s));
   loaders[b.dataset.s]().catch(e => alert(e.message));
 });
+if (location.hash === "#testing") setTimeout(() => document.querySelector('nav .tab[data-s="testing"]')?.click(), 300);
 $("userSearch").onclick = () => loadUsers().catch(e => alert(e.message));
 $("userQ").onkeydown = e => { if (e.key === "Enter") $("userSearch").click(); };
 $("usageDays").onchange = () => loadUsage().catch(e => alert(e.message));

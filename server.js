@@ -188,6 +188,7 @@ app.get("/api/status", wrap(async (req, res) => {
     isAdmin: admin.isAdmin(user),
     isOwner: roles.isOwner(user),
     plan: user ? (await credits.planOf(req.session.userId)).id : null,
+    testSite: process.env.EZER_TEST_SITE === "1",
     role: user ? user.role || "user" : (req.session.guestId ? "guest" : null),
     adminSetupOpen: !!user && admin.status().setupOpen,
     username: user ? req.session.username : null,
@@ -618,6 +619,20 @@ app.post("/api/telemetry", requireAuth, api(async (req, res) => {
   await db.run("INSERT INTO telemetry(user_id, event, detail) VALUES(?,?,?)", req.user.id, ev, String(req.body?.detail || "").replace(/[^\w .:-]/g, "").slice(0, 60)); res.json({ ok: true });
 }));
 app.get("/api/admin/telemetry", requireAuth, requireAdmin, wrap(async (req, res) => res.json({ events: await db.all("SELECT event, COUNT(*) AS count FROM telemetry GROUP BY event ORDER BY event") })));
+
+// ---------------- Admin testing: nothing goes live until admins/Creator approve (Creator's switch) ----------------
+app.get("/api/testing", requireAuth, requireAdmin, api(async (req, res) => { await upgrades.promoteIfReady(req.user.id).catch(() => null); res.json({ ...(await upgrades.testingStatus()), isCreator: roles.isOwner(req.user) }); }));
+app.put("/api/testing", requireAuth, requireOwner, api(async (req, res) => {
+  const r = await upgrades.setTesting(req.body || {});
+  await roles.audit(db, { actorId: req.user.id, action: "testing_settings", detail: `admin testing ${r.enabled ? "on" : "off"}` }).catch(() => {}); res.json(r);
+}));
+app.post("/api/testing/approve", requireAuth, requireAdmin, api(async (req, res) => {
+  const r = await upgrades.approveTesting(req.user.id, req.user.username);
+  await roles.audit(db, { actorId: req.user.id, action: "testing_approved", detail: r.status }).catch(() => {}); res.json(r);
+}));
+app.post("/api/testing/discard", requireAuth, requireOwner, api(async (req, res) => {
+  const r = await upgrades.discardTesting(); await roles.audit(db, { actorId: req.user.id, action: "testing_discarded", detail: "staging reset to live" }).catch(() => {}); res.json(r);
+}));
 
 // ---------------- Stocks (Max members, admins and the Creator) ----------------
 async function stocksAccess(user) { const plan = await credits.planOf(user.id); return plan.id === "max" || plan.id === "admin" || ["admin", "owner"].includes(user.role); }
