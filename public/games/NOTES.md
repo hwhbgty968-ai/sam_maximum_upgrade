@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · New game Pier Jumper (pier-jumper.v1, FREE). 2D cliff-diving Kit game: hold to charge jump, hold in air to tuck+spin, release to open; clean entry needs rot near 0/π (belly flop otherwise); drifting bullseye on the water for accuracy mult. Modes endless + daily(5). Input listeners placed AFTER Kit.setup (Kit.canvas undefined before it). Full Arcade wiring added (lock/heartbeat/cheat-gate/gift/boost). Card shot + arcade.json entry (7th). Source g5/games/pier-jumper.js.
+
 **2026-11-30 · the game maker's Claude** · Profile picture adder in Ezer Settings (public/index.html only). Backend already existed (friends.js setAvatar/clearAvatar, PUT/DELETE /api/profile/avatar, GET /api/avatars/:username) — I only added the Settings UI: a card at the top of #settingsSection with current pic + Upload + Remove; client downscales to a 256px square JPEG and PUTs it. No server change (didn't touch the friend's avatar backend). NOTE: this edits Ezer's own index.html at Ryder's explicit request.
 
 **2026-11-30 · the game maker's Claude** · Galaxy skin = real animated cosmic image (Fortnite-style), via galaxyPane() in home+shop; admin-only, not on blog.
