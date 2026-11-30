@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Wingsuit fix: arch pillar + rock fin collision only checked X, so you died at any height when lined up with a pillar (even flying over the top or cleanly under the beam). Added a Y range (ground-1 .. top-0.2) to both pillar and fin checks; beam check unchanged. Coins raised from ht+5 to ht+11. Tested over/into pillar, under/into beam all correct.
+
 **2026-11-30 · the game maker's Claude** · Barrel tricks. Air now has Pl.flip (up/down, 5.6/s, around right axis Rr via RX), Pl.spin (left/right, 7.6/s), and Pl.kick (tap grab → kickV TAU*2.2, decays; board RZ). Landing names/score combos (back/front flip, spin, kickflip, grab); a flip landed >0.42 turn off upright wipes ('Over the handlebars'). Carve spray when s<.35 and phi changes fast. Help text updated. spray(p,n,up) arity.
 
 **2026-11-30 · the game maker's Claude** · Send It ghost replays for race + daily (seeded, reproducible). Records 11 floats/frame (s,o,y,air,th,whip,pitch,flip,lean,tab,crash); saves best per gkey to Kit.save.ghosts; ghostAt(t) rebuilds the bike transform (via tP) and draws a translucent blue bike+wheels. Menu toggle Kit.save.ghost (shared across the three racers). Ghost replays now done for Apex GP, Sideways, Send It.

@@ -493,7 +493,7 @@ function buildChunk(k){const g=new GB(),trees=[],cables=[],coins=[],arches=[],s0
   if(hs(as,6)<.5){const top=gy+15+hs(as,7)*6;for(const sx of[-1,1]){const px=c0+sx*15,py=ht(px,-as);g.box(px,(py+top)/2,-as,6,top-py+2,7,rc)}g.box(c0,top+2.5,-as,36,5,8,rc,sn);arches.push({kind:'arch',s:as,x:c0,top,passed:false})}
   else{const half=3+hs(as,8)*1.2,top=gy+38;for(const sx of[-1,1]){const px=c0+sx*(half+2),py=ht(px,-as);g.box(px,(py+top)/2,-as,4,top-py+2,22,rc,sn)}arches.push({kind:'slot',s:as,x:c0,top,half,passed:false})}}
  // coin lines, low over the snow to reward flying close
- for(let s=s0+40;s<s0+CH;s+=120){const off=(hs(s,3)-.5)*60;for(let i=0;i<6;i++){const ss=s+i*9,x=cen(ss)+off+Math.sin(i*.8)*6;coins.push({x,y:ht(x,-ss)+5,z:-ss,got:false})}}
+ for(let s=s0+40;s<s0+CH;s+=120){const off=(hs(s,3)-.5)*60;for(let i=0;i<6;i++){const ss=s+i*9,x=cen(ss)+off+Math.sin(i*.8)*6;coins.push({x,y:ht(x,-ss)+11,z:-ss,got:false})}}
  return{k,mesh:R.mesh(g.f32()),trees,cables,coins,arches}}
 function ensureChunks(s){const k0=Math.floor(s/CH)-1,k1=k0+6;for(const[k,c]of chunks)if(k<k0||k>k1){R.free(c.mesh);chunks.delete(k)}for(let k=Math.max(0,k0);k<=k1;k++)if(!chunks.has(k))chunks.set(k,buildChunk(k))}
 function suit(){const sk=Kit.skinObj();if(suitFor===sk.id)return suitMesh;if(suitMesh)R.free(suitMesh);const g=new GB(),S=sk.suit,Wn=sk.wing;
@@ -540,9 +540,9 @@ function update(dt){const K=Kit.K,ch=Kit.cheat;run.t+=dt;
  const prox=Math.min(c,side);run.closest=Math.min(run.closest,prox);
  for(const cc of chunks.values()){if(Math.abs(cc.k*CH+CH/2-s)>CH)continue;
   for(const ar of cc.arches){const ds=s-ar.s;
-   if(ar.kind==='arch'){if(Math.abs(ds)<4.2&&!ch.inv){if(Math.abs(Pl.x-(ar.x-15))<3.3||Math.abs(Pl.x-(ar.x+15))<3.3)return crash('Hit the arch');if(Math.abs(Pl.x-ar.x)<18&&Pl.y>ar.top-.4&&Pl.y<ar.top+5.6)return crash('Hit the arch')}
+   if(ar.kind==='arch'){if(Math.abs(ds)<4.2&&!ch.inv){const _gy=ht(ar.x,-ar.s);if((Math.abs(Pl.x-(ar.x-15))<3.3||Math.abs(Pl.x-(ar.x+15))<3.3)&&Pl.y<ar.top-.2&&Pl.y>_gy-1)return crash('Hit the arch pillar');if(Math.abs(Pl.x-ar.x)<18&&Pl.y>ar.top-.4&&Pl.y<ar.top+5.6)return crash('Hit the arch')}
     if(!ar.passed&&ds>=0){ar.passed=true;if(Math.abs(Pl.x-ar.x)<12&&Pl.y<ar.top)bonus('Through the arch',900)}}
-   else{if(Math.abs(ds)<11.2&&!ch.inv)for(const sx of[-1,1])if(Math.abs(Pl.x-(ar.x+sx*(ar.half+2)))<2.4&&Pl.y<ar.top)return crash('Hit a rock fin');
+   else{if(Math.abs(ds)<11.2&&!ch.inv)for(const sx of[-1,1]){const _fx=ar.x+sx*(ar.half+2),_fy=ht(_fx,-ar.s);if(Math.abs(Pl.x-_fx)<2.4&&Pl.y<ar.top-.2&&Pl.y>_fy-1)return crash('Hit a rock fin')}
     if(!ar.passed&&ds>=0){ar.passed=true;if(Math.abs(Pl.x-ar.x)<ar.half&&Pl.y<ar.top)bonus('Threaded the slot',1300)}}}
   for(const t of cc.trees)if(Math.abs(t.z-Pl.z)<3&&Math.hypot(t.x-Pl.x,t.z-Pl.z)<2&&Pl.y<t.y+t.h&&!ch.inv)return crash('Clipped a tree');
   for(const cb of cc.cables){if(!cb.passed&&s>=cb.s){cb.passed=true;if(Pl.x>cb.x0&&Pl.x<cb.x1){const sag=-6*Math.sin(clamp((Pl.x-cb.x0)/(cb.x1-cb.x0),0,1)*Math.PI),cy=cb.y+sag;
