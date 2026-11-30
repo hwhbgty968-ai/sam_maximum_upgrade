@@ -1,5 +1,5 @@
 name: Desktop app
-# Builds Ezer for Mac (Apple Silicon + Intel), Windows and Linux, checks each one really opens and loads
+# Builds Ezer for Windows and Linux, checks each one really opens and loads
 # Ezer, and (on main) publishes them as a GitHub Release that ezer.uk/download links to.
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -45,7 +45,6 @@ jobs:
         with:
           name: ezer-${{ runner.os }}
           path: |
-            desktop/dist/Ezer-mac-*.dmg
             desktop/dist/Ezer-windows-setup.exe
             desktop/dist/Ezer-linux.AppImage
           if-no-files-found: error
@@ -67,7 +66,7 @@ jobs:
           VER=$(node -p "require('./desktop/package.json').version")
           TAG="desktop-v$VER"
           ls -la out
-          NOTES="Ezer for Mac, Windows and Linux ($VER). Download from https://ezer.uk/download. Ezer itself loads live, so it always has the newest features."
+          NOTES="Ezer for Windows and Linux ($VER). Download from https://ezer.uk/download. Ezer itself loads live, so it always has the newest features."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --clobber
           else

@@ -962,7 +962,7 @@ function extractApp(raw){
   const ok=html.length<=100000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
   return {html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
 }
-// Desktop app (Mac / Windows / Linux): the newest GitHub Release built by .github/workflows/desktop.yml.
+// Desktop app (Windows / Linux): the newest GitHub Release built by .github/workflows/desktop.yml.
 const DESKTOP_REPO = process.env.EZER_DESKTOP_REPO || "hwhbgty968-ai/sam_maximum_upgrade";
 let desktopCache = { at: 0, data: null };
 async function desktopLatest() {
@@ -975,7 +975,7 @@ async function desktopLatest() {
       if (rel) {
         const pick = re => { const a = rel.assets.find(x => re.test(x.name)); return a ? { url: a.browser_download_url, name: a.name, size: a.size } : null; };
         data = { available: true, version: rel.tag_name.replace(/^desktop-v/, ""), published: rel.published_at,
-          files: { macArm: pick(/^Ezer-mac-arm64\.dmg$/), macIntel: pick(/^Ezer-mac-x64\.dmg$/), windows: pick(/^Ezer-windows-setup\.exe$/), linux: pick(/^Ezer-linux\.AppImage$/) } };
+          files: { windows: pick(/^Ezer-windows-setup\.exe$/), linux: pick(/^Ezer-linux\.AppImage$/) } };
         data.available = Object.values(data.files).some(Boolean);
       }
     }
