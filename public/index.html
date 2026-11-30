@@ -1072,6 +1072,19 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 </section>
 <section id="settingsSection" class="section page">
 <h2>Settings</h2>
+<div class="c-card" style="margin-bottom:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+ <img id="pfpPreview" alt="Your profile picture" style="width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--panel2);border:2px solid var(--line)">
+ <div style="flex:1;min-width:180px">
+  <h3 style="margin:0 0 2px">Profile picture</h3>
+  <p class="muted" style="margin:0 0 8px;font-size:13px">A picture for your Ezer account. PNG, JPG or WebP.</p>
+  <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+   <button id="pfpPick" class="primary" type="button">Upload a picture</button>
+   <button id="pfpRemove" class="secondary" type="button">Remove</button>
+  </div>
+  <p id="pfpMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p>
+  <input id="pfpFile" type="file" accept="image/png,image/jpeg,image/webp" style="display:none">
+ </div>
+</div>
 <div class="sb-card"><h3 style="margin:0 0 4px">🧩 Customise your sidebar</h3><p class="muted" style="margin:0 0 10px">Choose what shows in the sidebar and in what order. Hidden things still work from ⌘K. Settings always stays.</p><div id="sbList" class="sb-list"></div><div class="st-row" style="margin-top:8px"><button id="sbReset" class="secondary">Reset to default</button><span id="sbMsg" class="muted" style="font-size:12.5px;align-self:center"></span></div></div>
 <div id="installCard" class="tg-card hidden"><div class="tg-l"><div class="tg-ic">📲</div><div><h3 style="margin:0">Ezer as an app</h3><p class="muted" style="margin:4px 0 0" id="installText">Install Ezer on your phone, tablet or computer: its own icon, full screen, opens like a real app.</p></div></div><div class="tg-r"><button id="installBtn2" class="primary" style="justify-self:start">📲 Install Ezer</button></div></div>
 <div id="pushCard" class="tg-card"><div class="tg-l"><div class="tg-ic">🔔</div><div><h3 style="margin:0">Notifications on this device <span id="pushState" class="muted" style="font-size:13px;font-weight:600;margin-left:6px"></span></h3><div id="pushBody"></div></div></div><div class="tg-r"><div class="row" style="gap:8px;flex-wrap:wrap"><button id="pushOn" class="primary hidden">🔔 Turn on notifications</button><button id="pushTest" class="secondary hidden">Send a test</button><button id="pushOff" class="secondary hidden">Turn off on this device</button></div><div id="pushMsg" class="muted" style="font-size:13px;margin-top:6px"></div></div></div>
@@ -1860,6 +1873,33 @@ $('voiceToggle').onclick=()=>{voiceOn=!voiceOn;$('voiceToggle').textContent='�
 $('mic').onclick=()=>{if(IN_DESKTOP){alert(IS_MAC?'To talk instead of typing: click in the message box, then press Fn twice (or the 🎙 key). Your Mac types what you say.':'To talk instead of typing: click in the message box, then press the Windows key + H. Windows types what you say.');$('prompt').focus();return}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert('Speech recognition is not supported in this browser. Try a recent Chrome browser.');return}recognition=new SR();recognition.lang='en-GB';recognition.onresult=e=>{$('prompt').value=e.results[0][0].transcript};recognition.onerror=()=>alert('Microphone unavailable. Check browser permission.');recognition.start()};
 async function loadMyUsage(){try{const u=await api('/api/usage');$('myUsage').textContent=`Your AI usage: ${u.today.requests} request${u.today.requests===1?'':'s'} today, ${u.last30Days.requests} in the last 30 days (~${(u.last30Days.input_tokens+u.last30Days.output_tokens).toLocaleString()} tokens).`}catch(e){}}
 document.querySelectorAll('[data-tab="settings"]').forEach(b=>b.addEventListener('click',loadMyUsage));
+
+// ---- profile picture (uses the existing /api/profile/avatar endpoint) ----
+(function(){
+ const pick=document.getElementById('pfpPick'),file=document.getElementById('pfpFile'),rm=document.getElementById('pfpRemove'),prev=document.getElementById('pfpPreview'),msg=document.getElementById('pfpMsg');
+ if(!pick||!file)return;
+ function showMsg(t,ok){msg.textContent=t;msg.style.color=ok?'var(--good,#2dd4a0)':'var(--muted)';}
+ async function loadCurrent(){try{const u=(window.__me&&window.__me.username)||(document.getElementById('profileName')&&document.getElementById('profileName').textContent);if(!u)return;const r=await fetch('/api/avatars/'+encodeURIComponent(u));if(r.ok){const b=await r.blob();prev.src=URL.createObjectURL(b);}else{prev.removeAttribute('src');}}catch(e){}}
+ loadCurrent();
+ pick.onclick=()=>file.click();
+ file.onchange=()=>{const f=file.files&&file.files[0];if(!f)return;
+  const img=new Image();const rd=new FileReader();
+  rd.onload=()=>{img.onload=()=>{
+    // downscale to a 256px square so it fits the size limit
+    const S=256,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
+    const side=Math.min(img.width,img.height),sx=(img.width-side)/2,sy=(img.height-side)/2;
+    g.drawImage(img,sx,sy,side,side,0,0,S,S);
+    const data=c.toDataURL('image/jpeg',0.85);
+    prev.src=data;showMsg('Saving…');
+    fetch('/api/profile/avatar',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:data})})
+     .then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{showMsg(ok?'Saved! Your picture is updated.':(j.error||'Could not save.'),ok);})
+     .catch(()=>showMsg('Could not save.'));
+   };img.src=rd.result;};
+  rd.readAsDataURL(f);file.value='';};
+ rm.onclick=()=>{showMsg('Removing…');fetch('/api/profile/avatar',{method:'DELETE'}).then(r=>{if(r.ok){prev.removeAttribute('src');showMsg('Removed.',true);}else showMsg('Could not remove.');}).catch(()=>showMsg('Could not remove.'));};
+ document.querySelectorAll('[data-tab="settings"]').forEach(b=>b.addEventListener('click',loadCurrent));
+})();
+
 $('claimBtn').onclick=async()=>{$('claimMsg').textContent='';$('claimBtn').disabled=true;try{await api('/api/admin/claim',{method:'POST',body:JSON.stringify({code:$('claimCode').value})});$('claimCode').value='';$('claimMsg').textContent='✅ You are now Ezer\'s Creator. The Creator area and Admin dashboard are in your profile menu.';$('adminLink').classList.remove('hidden');$('creatorNav').classList.remove('hidden');$('creatorLink').classList.remove('hidden');samIsOwner=true;samIsAdmin=true;$('profileSub').textContent='Creator';$('ownerModeToggle').classList.remove('hidden');renderOwnerModeButton();setTimeout(()=>$('claimBox').classList.add('hidden'),4000)}catch(e){$('claimMsg').textContent=e.message}finally{$('claimBtn').disabled=false}};
 $('pwChange').onclick=async()=>{$('pwMsg').textContent='';try{await api('/api/account/password',{method:'POST',body:JSON.stringify({current:$('pwCurrent').value,next:$('pwNew').value})});$('pwCurrent').value=$('pwNew').value='';$('pwMsg').textContent='✅ Password updated. Other devices have been signed out.'}catch(e){$('pwMsg').textContent=e.message}};
 $('exportData').onclick=()=>{window.location.href='/api/account/export'};

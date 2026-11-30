@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Profile picture adder in Ezer Settings (public/index.html only). Backend already existed (friends.js setAvatar/clearAvatar, PUT/DELETE /api/profile/avatar, GET /api/avatars/:username) — I only added the Settings UI: a card at the top of #settingsSection with current pic + Upload + Remove; client downscales to a 256px square JPEG and PUTs it. No server change (didn't touch the friend's avatar backend). NOTE: this edits Ezer's own index.html at Ryder's explicit request.
+
 **2026-11-30 · the game maker's Claude** · Galaxy skin = real animated cosmic image (Fortnite-style), via galaxyPane() in home+shop; admin-only, not on blog.
 
 **2026-11-30 · the game maker's Claude** · Animated avatars (Fortnite-lobby). Turntable: living idle via matrices (breathe/sway/5s hop+lean) + mesh rebuilt during a wave beat so the right arm raises/waves. buildAvatar(cfg,anim); armPose() helper; human uses it. Published on friend's 6e02742 (server.js only; I only touched shop+index).
