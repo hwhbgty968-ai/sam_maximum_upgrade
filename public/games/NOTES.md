@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Graphics upgrade in the shared 3D engine (kit/gl.js): every frame renders into a texture, then bloom (bright pass at quarter size + two-pass blur), colour grading and a vignette are composited; the Kit loop calls `window.__GLR.end()` after render. Setting in localStorage `arcade.gfx` (high / medium / low; low also caps the pixel ratio at 1), with a Graphics button on every 3D game's menu. Rebuilt and merged: wingsuit, barrel, top-bins, sideways, send-it, tidewater, gate-runner, apex-gp, ten-pin, buzzer-beater, k-point.
+
 **2026-11-30 · the game maker's Claude** · Cock Peak: the Cork trick is renamed Cock in everything players see (trick names, subtitle, help, the mission). Kept on purpose: save keys `corkpeak-*`, mission id `cork` and the cheat code `cork7`, so nobody loses progress.
 
 **2026-11-30 · the game maker's Claude** · Cock Peak 2.0: new modes `bigair` (MEGA kicker, 3 jumps, best two summed, BA state, contestStep) and `slope` (fixed seed 777777, slopeRow sections then a finish at SL.finishD); no distance points in either. Photo mode (pause → 📷; state 'photo', orbit camera, save JPEG). Online leaderboard on the results screen (game id cock-peak, skipped in 2-player and when any cheat is on); Cock Peak added to leaderboard.html. Keys typed into an input no longer reach the game. Still to do: backcountry (cliffs, deep powder), rival ghost, rail 270s.
