@@ -451,44 +451,38 @@ function diver(g,skin,out){
  g.box(0,1.8,.18,.34,.24,.08,[.4,.7,.9]); // mask glass
  return{headY:1.78,headR:.26};}
 function galaxy(g,skin,out){
- const neb=[.28,.14,.5],neb2=[.12,.1,.4],body=[.18,.1,.38];
- const star=[1.5,1.5,1.7],cyan=[.3,1.2,1.5],pink=[1.4,.5,1.2],gold=[1.4,1.1,.4];
- const sc=[star,cyan,pink,gold];
- // the galaxy body — slightly bigger, muscular stance
- g.seg([-.2,.08,0],[-.17,.95,0],.26,body,.3);g.seg([.2,.08,0],[.17,.95,0],.26,body,.3); // legs
- g.seg([0,.88,0],[0,1.55,0],.58,body,.46); // torso
- g.seg([-.3,1.48,0],[-.5,.95,.05],.2,body,.15);g.seg([.3,1.48,0],[.5,.95,.05],.2,body,.15); // arms
- g.sph([-.52,.9,.05],.1,neb);g.sph([.52,.9,.05],.1,neb); // hands
- g.sph([0,1.82,0],.28,body); // head
- // glowing eyes
- g.sph([-.1,1.84,.24],.05,cyan);g.sph([.1,1.84,.24],.05,cyan);
- // nebula swirl accents on the torso + limbs (deterministic scatter of glowing specks over the body)
+ const body=[.16,.09,.34];
+ const star=[2.0,2.0,2.3],cyan=[.4,1.8,2.2],pink=[2.0,.6,1.6],gold=[2.0,1.5,.5],violet=[1.2,.5,2.2],teal=[.3,1.9,1.5];
+ const sc=[star,cyan,pink,gold,violet,teal];
  let sd=20231;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
- // sample surface points on the torso, arms, legs and head so stars cover the whole body
+ g.seg([-.2,.08,0],[-.17,.95,0],.26,body,.3);g.seg([.2,.08,0],[.17,.95,0],.26,body,.3);
+ g.seg([0,.86,0],[0,1.56,0],.6,body,.47);
+ g.seg([-.3,1.5,0],[-.52,.92,.05],.2,body,.14);g.seg([.3,1.5,0],[.52,.92,.05],.2,body,.14);
+ g.sph([-.54,.88,.05],.1,body);g.sph([.54,.88,.05],.1,body);
+ g.sph([0,1.84,0],.29,body);
+ const clouds=[[-.16,1.32,.3,violet,.08],[.17,1.05,.3,pink,.075],[0,1.5,.3,cyan,.07],[-.26,1.18,.1,teal,.06],[.28,1.1,.1,gold,.06],[.08,.58,.1,pink,.055],[-.1,.62,.1,cyan,.055]];
+ for(const cl of clouds)g.sph([cl[0],cl[1],cl[2]],cl[4],cl[3],.55);
  const regions=[
-   {c:[0,1.2,0],rx:.26,ry:.34,rz:.24,n:22},   // torso
-   {c:[-.4,1.15,0],rx:.1,ry:.28,rz:.1,n:7},   // left arm
-   {c:[.4,1.15,0],rx:.1,ry:.28,rz:.1,n:7},    // right arm
-   {c:[-.18,.5,0],rx:.14,ry:.4,rz:.14,n:9},   // left leg
-   {c:[.18,.5,0],rx:.14,ry:.4,rz:.14,n:9},    // right leg
-   {c:[0,1.82,0],rx:.26,ry:.26,rz:.26,n:10}]; // head
- for(const reg of regions){for(let i=0;i<reg.n;i++){
-   const th=rnd()*Math.PI,ph=rnd()*TAU,rr=.72+rnd()*.28;
-   const x=reg.c[0]+Math.sin(th)*Math.cos(ph)*reg.rx*rr;
-   const y=reg.c[1]+Math.cos(th)*reg.ry*rr;
-   const z=reg.c[2]+Math.sin(th)*Math.sin(ph)*reg.rz*rr+.02;
-   g.sph([x,y,z],.015+rnd()*.022,sc[(Math.floor(rnd()*4))]);}}
- // bigger nebula blotches
- for(const[x,y,z,c]of[[-.15,1.25,.42,neb],[.2,.9,.4,pink],[0,1.55,.42,cyan],[-.3,1.1,.1,gold],[.3,1.05,.1,neb2]])g.sph([x,y,z],.11,c,.8);
- // GX20 emblem FRONT (chest) and BACK, spelled in bright bars
- for(const zz of[.46,-.46]){const dir=zz>0?1:-1;const bar=(x,y,w,h,c)=>g.box(x*dir,1.2+y,zz,w,h,.02,c);
-   bar(-.18,.04,.02,.1,star);bar(-.14,.08,.06,.02,star);bar(-.14,-.04,.06,.02,star);bar(-.115,-.01,.02,.05,star); // G
-   bar(-.04,0,.02,.11,cyan);bar(-.07,0,.02,.05,cyan);bar(-.01,0,.02,.05,cyan); // X
-   bar(.07,.04,.055,.02,star);bar(.095,.015,.02,.04,star);bar(.07,-.01,.055,.02,star);bar(.045,-.035,.02,.04,star);bar(.07,-.055,.055,.02,star); // 2
-   bar(.16,0,.02,.11,star);bar(.21,0,.02,.11,star);bar(.185,.05,.045,.02,star);bar(.185,-.05,.045,.02,star);} // 0
- // a galaxy platform aura of stars around the feet
- for(let i=0;i<22;i++){const a=i/22*TAU,r=.55+.1*Math.sin(i*2.3);g.sph([Math.cos(a)*r,.04,Math.sin(a)*r],.03,sc[i%4]);}
- return{headY:1.82,headR:.28};}
+   {c:[0,1.2,0],rx:.3,ry:.38,rz:.28,n:120},
+   {c:[-.42,1.18,0],rx:.12,ry:.32,rz:.12,n:34},{c:[.42,1.18,0],rx:.12,ry:.32,rz:.12,n:34},
+   {c:[-.18,.5,0],rx:.16,ry:.44,rz:.16,n:40},{c:[.18,.5,0],rx:.16,ry:.44,rz:.16,n:40},
+   {c:[0,1.84,0],rx:.3,ry:.3,rz:.3,n:54}];
+ for(const reg of regions)for(let i=0;i<reg.n;i++){
+   const th=rnd()*Math.PI,ph=rnd()*TAU,rr=.74+rnd()*.3;
+   const x=reg.c[0]+Math.sin(th)*Math.cos(ph)*reg.rx*rr, y=reg.c[1]+Math.cos(th)*reg.ry*rr, z=reg.c[2]+Math.sin(th)*Math.sin(ph)*reg.rz*rr+.015;
+   const big=rnd()<.06; g.sph([x,y,z],(big?.022:.01)+rnd()*.012,sc[Math.floor(rnd()*sc.length)]);}
+ g.sph([0,1.22,.17],.07,[.5,1.2,2.4],1.1);
+ g.sph([-.1,1.86,.25],.055,cyan);g.sph([.1,1.86,.25],.055,cyan);
+ for(let i=0;i<14;i++){const a=i/14*TAU,r=.4;g.sph([Math.cos(a)*r,1.9+Math.sin(a*2)*.05,Math.sin(a)*r*.5],.022,i%2?star:violet);}
+ for(const sx of[-1,1]){let px=sx*.52,py=.9,pz=.05;for(let i=0;i<9;i++){px+=sx*.05;py-=.02;pz-=.07;g.sph([px,py,pz],.03-i*.002,[cyan,violet,pink][i%3]);}}
+ for(const zz of[.46,-.46]){const dir=zz>0?1:-1;const bar=(x,y,w,h,c)=>g.box(x*dir,1.22+y,zz,w,h,.02,c||star);
+   bar(-.18,.05,.022,.11);bar(-.145,.09,.06,.022);bar(-.145,-.04,.06,.022);bar(-.118,-.012,.022,.055);
+   bar(-.04,0,.02,.12,cyan);bar(-.067,0,.02,.055,cyan);bar(-.013,0,.02,.055,cyan);
+   bar(.065,.05,.055,.022);bar(.09,.022,.02,.04);bar(.065,0,.055,.022);bar(.04,-.03,.02,.04);bar(.065,-.05,.055,.022);
+   bar(.155,0,.02,.12);bar(.205,0,.02,.12);bar(.18,.055,.045,.022);bar(.18,-.055,.045,.022);}
+ for(let arm=0;arm<3;arm++){const off=arm*TAU/3;for(let i=0;i<40;i++){const t=i/40,a=off+t*TAU*1.6,r=.1+t*.7,y=.12+Math.sin(t*5)*.02;g.sph([Math.cos(a)*r,y,Math.sin(a)*r],.045-t*.028,sc[(i+arm)%sc.length]);}}
+ g.sph([0,.14,0],.11,[.8,1.2,2.4],1.0);
+ return{headY:1.84,headR:.29};}
 function gx20char(g,skin,out){
  const chrome=[.78,.82,.9],dark=[.1,.13,.2],blue=[.3,1.1,1.9],glow=[.5,1.6,2.0],white=[1.6,1.7,1.9];
  // sleek metallic body
