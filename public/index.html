@@ -714,6 +714,16 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 
 <section id="creatorSection" class="section page">
 <h2>Creator</h2>
+<div class="card-box" style="margin-bottom:16px">
+  <h3>🔍 AI Vision Troubleshooting</h3>
+  <p class="muted">Upload a screenshot of Ezer's interface to let Sam inspect visual bugs or UI/UX layout issues directly.</p>
+  <form id="visionForm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">
+    <input type="file" id="visionFile" accept="image/*" class="field" style="max-width:280px">
+    <input type="text" id="visionPrompt" placeholder="Describe the visual bug or what Sam should look for…" class="field" style="flex:1;min-width:200px">
+    <button type="submit" class="primary">Analyze Screenshot</button>
+  </form>
+  <div id="visionResult" class="up-diff hidden" style="margin-top:12px;white-space:pre-wrap"></div>
+</div>
 <div class="creator-hero"><div class="crown">E</div><div style="flex:1;min-width:200px"><div class="handle" id="crHandle">—</div><div class="muted" id="crSub"></div></div><a class="secondary" href="/admin" style="padding:9px 14px;border-radius:12px;text-decoration:none">Admin dashboard →</a></div>
 <div class="creator-grid">
 <div class="c-card"><h3>Your Creator username</h3><p class="muted" style="margin-top:0">Your public, unique Creator name. Your login name doesn't change.</p>
@@ -2530,6 +2540,29 @@ document.addEventListener('click',()=>{$('autoMenu').classList.add('hidden');$('
 $('autoPill').onclick=async()=>{try{const d=await api('/api/settings',{method:'PUT',body:JSON.stringify({autoMode:samSettings.autoMode===false})});samSettings=d.settings;applyAppearance(samSettings);if($('setAuto'))$('setAuto').checked=samSettings.autoMode}catch(e){alert(e.message)}};
 function renderOwnerModeButton(){const b=$('ownerModeToggle');if(!b)return;b.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>'+(pvOpen?'Leave Preview AI':'Preview AI')+'</span>';b.classList.toggle('active',pvOpen);b.setAttribute('aria-pressed',String(pvOpen));b.title='Open Preview AI: a separate private chat space only you (the Creator) can open.'}
 $('ownerModeToggle').onclick=()=>{if(!samIsOwner)return;pvOpen?closePrivate():openPrivate()};
+const vf = document.getElementById('visionForm');
+if (vf) {
+  vf.onsubmit = async (e) => {
+    e.preventDefault();
+    const file = document.getElementById('visionFile').files[0];
+    const prompt = document.getElementById('visionPrompt').value;
+    const resBox = document.getElementById('visionResult');
+    if (!file) { alert('Choose a screenshot file first.'); return; }
+    resBox.classList.remove('hidden');
+    resBox.textContent = 'Sam is examining the screenshot...';
+    const fd = new FormData();
+    fd.append('screenshot', file);
+    fd.append('prompt', prompt);
+    try {
+      const r = await fetch('/api/creator/vision/analyze', { method: 'POST', body: fd, headers: { 'Accept': 'application/json' } });
+      const json = await r.json();
+      if (!r.ok) throw new Error(json.error || 'Failed to analyze screenshot.');
+      resBox.textContent = json.answer + '\n\n(Model: ' + json.model + ')';
+    } catch (err) {
+      resBox.textContent = 'Error: ' + err.message;
+    }
+  };
+}
 function closeDrawer(){document.body.classList.remove('drawer-open')}
 $('menuBtn').onclick=e=>{e.stopPropagation();document.body.classList.toggle('drawer-open')};
 $('scrim').onclick=closeDrawer;
