@@ -377,8 +377,8 @@ vec3 amb=mix(uAmbA,uAmbB,hemi);vec3 b=vC*uCol.rgb;
 // real snow: soft undulations, groomer lines close up, sparkle where the sun catches it, blue in the shade
 float lum=dot(b,vec3(.3333)),sat=max(b.r,max(b.g,b.b))-min(b.r,min(b.g,b.b)),snow=smoothstep(.8,.9,lum)*(1.-smoothstep(.07,.15,sat))*(1.-step(.01,uEm));
 float dist=length(uCam-vW);vec2 q=mod(vW.xz,512.);
-if(snow>0.){float m=vno(q*.11)*.55+vno(q*.5)*.3+vno(q*2.7)*.15;b*=mix(1.,.955+.045*m,snow);
- b*=mix(1.,.982+.018*(.5+.5*sin(q.x*26.)),snow*(1.-smoothstep(8.,26.,dist))*step(.88,n.y));}
+if(snow>0.){float m=vno(q*.11)*.55+vno(q*.5)*.3+vno(q*2.7)*.15;b*=mix(1.,.93+.07*m,snow);
+ b*=mix(1.,.965+.035*(.5+.5*sin(q.x*26.))*(.75+.25*sin(q.x*3.1+q.y*.07)),snow*(1.-smoothstep(10.,42.,dist))*step(.88,n.y));}
 float sp=pow(max(dot(reflect(-uSun,n),V),0.),24.)*.18;
 float rim=pow(1.-max(dot(n,V),0.),3.)*.1;
 vec3 c=b*(amb*.62+uSunC*dif*.7)+b*uEm+sp*uSunC+uSunC*rim;
@@ -554,6 +554,7 @@ function bermGeo(){const g=new Geo(),x0=XMAX-7,N=8;for(const sx of[-1,1])for(let
   g.quad([sx*(x0+7*t0),h0,0],[sx*(x0+7*t1),h1,0],[sx*(x0+7*t1),h1,-1],[sx*(x0+7*t0),h0,-1],[c*.92,c*.95,c])}
  for(const sx of[-1,1])g.quad([sx*XMAX,4,0],[sx*(XMAX+3),4.6,0],[sx*(XMAX+3),4.6,-1],[sx*XMAX,4,-1],[.88,.91,.96]);return g}
 const bermMeshLazy={};const bermMesh=()=>bermMeshLazy.m||(bermMeshLazy.m=mesh(bermGeo()));
+const pmarkLazy={};const pisteMarkMesh=()=>pmarkLazy.m||(pmarkLazy.m=(()=>{const g=new Geo();for(let i=0;i<6;i++)g.add(box(.07,.3,.07,i%2?[.1,.1,.12]:[1,.45,.08]),mat([0,.15+i*.3,0]));return mesh(g)})());
 const bpoleMeshLazy={};const bpoleMesh=()=>bpoleMeshLazy.m||(bpoleMeshLazy.m=mesh(box(.1,1.6,.1,[1,.42,.12])));
 const quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 
@@ -874,7 +875,7 @@ function edgeTrees(d0,d1){const nodes=[],lamps=[],pools=[];
  for(let d=Math.ceil(d0/110)*110;d<d1;d+=110){lamps.push(place(node(MESH.pylon,[1,1,1],{fog:.8}),XMAX+16,0,d,qx(TH)));
   for(const sx of[-1,1])lamps.push(place(node(MESH.cable,[1,1,1],{fog:.8}),XMAX+16+sx*1.3,10.7*CT,d+55,qx(TH),[1,1,110]));
   for(const sx of[-1,1])for(let k=0;k<3;k++){const n=place(node(MESH.chair,[1,1,1],{fog:.8}),XMAX+16+sx*1.3,10.7*CT,d,qx(TH));n.chair={d,o:k*110/3+(sx>0?18:0),dir:sx>0?-1:1};lamps.push(n)}}
- nodes.push(place(node(bermMesh()),0,0,d0,null,[1,1,d1-d0+.5]));for(let d=Math.ceil(d0/9)*9;d<d1;d+=9)for(const side of[-1,1])nodes.push(place(node(bpoleMesh()),side*(XMAX-.6),4+.8,d));
+ nodes.push(place(node(bermMesh()),0,0,d0,null,[1,1,d1-d0+.5]));for(let d=Math.ceil(d0/25)*25;d<d1;d+=25)for(const side of[-1,1])nodes.push(place(node(pisteMarkMesh()),side*(PISTE+.6),0,d));for(let d=Math.ceil(d0/9)*9;d<d1;d+=9)for(const side of[-1,1])nodes.push(place(node(bpoleMesh()),side*(XMAX-.6),4+.8,d));
  feats.push({type:'deco',d0:d0,d1:d1+4,nodes,lamps,pools})}
 function tryKicker(d,sz){const s=kickSpan(sz);for(let i=0;i<16;i++){const x=grnd(-27-s.x0,27-s.x1);if(zoneFree(x+s.x0,x+s.x1,d-12,d+s.len)){spawnKicker(x,d,sz);return true}}return false}
 const RKINDS=['rail','rail','box','box','down','kink','log'];
@@ -1060,6 +1061,7 @@ function groundStep(dt){
  if(sf&&sf.hip)P.psi=lerp(P.psi,sf.yaw,Math.min(1,9*dt));   // a hip's angled ramp turns you so the lip throws you sideways
  if(pf&&Math.abs(P.gvx)>5&&Math.abs(P.x-pf.x)>PIPE.w)spray(1);
  if(!pf&&(Math.abs(t)&&P.v>8||brake&&P.v>4))spray(brake?4:2+Math.round(clamp((P.v-8)/9,0,3)));
+  else if(!pf&&P.v>13&&Math.random()<.35)spray(1);   // a fine powder trail off the tails when running straight and fast
  if(P.v>26&&Math.random()<.5)emit(P.x+rnd(-4,4),P.y+rnd(.4,2.6),P.d+rnd(5,16),rnd(-.4,.4),rnd(-.3,.3),-P.v*1.5,.42,rnd(.07,.14),[1,1,1,.55]);}
 function airStep(dt){
  const py=P.y;P.gvx=0;P.inpipe=false;P.vy-=gN()*dt;P.vd+=gS()*.5*dt;

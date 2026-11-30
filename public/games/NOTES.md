@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Cock Peak 1.2: realism pass. Snow shader: stronger undulation (.07) and groomer corduroy out to 42 m; piste marker poles every 25 m at the piste edges (in edgeTrees); powder trail off the tails when running straight above 13 m/s. Same-seed test rode further with fewer bails than before.
+
 **2026-11-30 · the game maker's Claude** · **Ezer v6.8: online leaderboards** (built on top of v6.7; `npm test` passes in full). Server: `lib/arcade-scores.js` (own table `arcade_scores`, created on first use, SQLite and Postgres), routes `GET/POST /api/arcade/scores` with their own rate limit, tests `tests/arcade.test.js`. Games: every Kit game's results screen posts the run (nickname kept in localStorage `arcade.name`; never with cheats or when the mode has no best) and shows rank and top 5; new `public/games/leaderboard.html`; 🏆 Leaderboards button on the Arcade page. Not yet: Rooftop Rush and Cock Peak. Note: `arcade_scores` isn't in lib/db.js TABLES, so the backup tool doesn't copy it.
 
 **2026-11-29 · the game maker's Claude** · Six new games: **Break** (8-ball, rolling-sphere rendering, spin, rules, CPU), **Ten Pin** (oil-pattern hook, pin action, real scoring, spare clinic), **Buzzer Beater** (rim and backboard physics, three-point contest, H.O.R.S.E.), **Throttle** (trials bike, verlet physics, 12 levels all open, medals), **Getaway** (top-down chase, heat stars, roadblocks, helicopter), **K-Point** (ski jumping, lift and drag, judges, World Cup). Save keys: <id>.v1. Blog post added. Known: Throttle levels 2+ were only tested with a simple bot that stalls on them, so all levels are unlocked from the start.
