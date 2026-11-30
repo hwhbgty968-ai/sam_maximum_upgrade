@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · R-to-reset in every game. Added to the shared Kit keydown handler (restart Kit.start(Kit.mode) while state==='play', skipped if the game maps KeyR itself). Rooftop Rush got a dedicated handler; Cock Peak already had it. 20 game files changed this push.
+
 **2026-11-30 · the game maker's Claude** · Item shop + gift dropdown. Shop page public/games/shop.html (🛒 Shop button on arcade page): name colour + badge (server, lib/arcade-shop.js table arcade_cosmetics, POST /api/arcade/cosmetic, board route enriches rows → leaderboard renders colour/badge via nameHtml); arcade themes + boosts (local, localStorage arcade.shop.v1). Boost x2 coins + pending random-skin applied via injected <script> in every live game (wraps Kit.gameOver, unlocks a locked skin on load). Gift box in dashboard now a searchable dropdown via existing /api/usernames?q=. Tests arcade-shop (5). Full npm test passes.
 
 **2026-11-30 · the game maker's Claude** · Coin gifts (admin+creator). lib/arcade-gifts.js grant/claim/recent, table arcade_gifts, routes /api/arcade/gift|gifts|claim-gifts. Dashboard gift panel + recent list. Every live game claims on load (injected script → localStorage arcade.wallet.v1 + toast). Published on friend's dff508b (they only touched index.html). Tests arcade-gifts (8); full npm test passes.
