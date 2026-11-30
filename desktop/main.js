@@ -175,7 +175,9 @@ async function checkUpdates(manual) {
 app.on("second-instance", showMain);
 app.on("activate", showMain);
 app.on("before-quit", () => { quitting = true; });
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("will-quit", () => {
+  try { globalShortcut.unregisterAll(); } catch {}
+});
 app.on("window-all-closed", () => { if (!IS_MAC) app.quit(); });
 
 app.whenReady().then(() => {
@@ -209,6 +211,16 @@ app.whenReady().then(() => {
   buildMenu(); buildTray(); createMain();
   try { globalShortcut.register(QUICK_KEY, toggleQuick); } catch {}
   const sysKey = IS_MAC ? "CommandOrControl+Shift+J" : "Ctrl+Shift+J";
-  try { globalShortcut.register(sysKey, () => { if (win) { win.webContents.send("ezer:toggle-overlay"); } }); } catch {}
+  try {
+    globalShortcut.register(sysKey, () => {
+      if (win) {
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.focus();
+        try { win.setAlwaysOnTop(true, "screen-saver"); } catch {}
+        win.webContents.send("ezer:toggle-overlay");
+      }
+    });
+  } catch {}
   setTimeout(() => checkUpdates(false), 8000);
 });

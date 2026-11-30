@@ -2869,13 +2869,17 @@ const overlayToggle = async () => {
     let permAccepted = false;
     try { permAccepted = localStorage.getItem('ezer.systemOverlayPerm') === 'true'; } catch {}
     if (!permAccepted) {
-      const ok = confirm('System Overlay Plugin Permission Request:\n\nThis plugin requires system-level screen capture and global shortcut monitoring (' + sysShortcutLabel + ') to operate even when Ezer is unfocused or in the background.\n\nDo you grant permission?');
+      const ok = confirm('System Plug-In Background Worker & Accessibility Permission Request:\n\nThis system plug-in requires global OS background accessibility and shortcut privileges (' + sysShortcutLabel + ') to bring the compact Ezer overlay to the very front over external apps like Microsoft Teams.\n\nDo you grant permission?');
       if (!ok) return;
       try { localStorage.setItem('ezer.systemOverlayPerm', 'true'); } catch {}
     }
   }
   el.classList.toggle('hidden');
-  if (!el.classList.contains('hidden')) { $('ezerOverlayInput')?.focus(); }
+  if (!el.classList.contains('hidden')) {
+    el.style.zIndex = '999999';
+    el.style.position = 'fixed';
+    $('ezerOverlayInput')?.focus();
+  }
 };
 $('ezerOverlayToggle')?.addEventListener('click', overlayToggle);
 $('ezerOverlayClose')?.addEventListener('click', () => $('ezerOverlay').classList.add('hidden'));
