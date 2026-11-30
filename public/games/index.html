@@ -78,14 +78,15 @@ a.game{border-color:#2a2a30;-webkit-backdrop-filter:blur(7px);backdrop-filter:bl
 .about-team .made a,.about-team .made span{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;font:700 14px var(--body);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);color:var(--ink);text-decoration:none;text-shadow:0 2px 0 #000}
 .about-team .made a:hover,.about-team .made a:focus-visible{border-color:#c9cad0;background:rgba(255,255,255,.13);outline:none}
 .blog-btn{position:relative}.blog-btn i{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff3fd0;color:#fff;font:800 11px/18px var(--body);text-align:center;font-style:normal;box-shadow:0 0 10px #ff3fd0;text-shadow:none}
-</style>
+.art .lockbadge{position:absolute;top:8px;right:8px;z-index:2;font:800 11px var(--body);background:rgba(10,10,14,.85);border:1px solid rgba(255,210,63,.65);color:#ffd23f;padding:4px 9px;border-radius:999px;text-shadow:none}a.game.locked .art::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(6,6,12,0),rgba(6,6,12,.45))}.up-modal{position:fixed;inset:0;z-index:50;display:none;place-items:center;background:rgba(4,4,10,.72);padding:20px}.up-modal.on{display:grid}.up-card{max-width:420px;width:100%;background:var(--card);border:2px solid #2a2a30;border-radius:18px;padding:24px;text-align:center}.up-card h3{font:800 24px var(--disp);margin-bottom:8px}.up-card p{color:var(--muted);margin-bottom:16px}.up-card a,.up-card button{display:block;width:100%;margin:8px 0 0;padding:12px;border-radius:12px;font:800 15px var(--body);text-decoration:none;cursor:pointer;border:1px solid #34343c;background:#0e1524;color:var(--ink)}.up-card a.p{background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b;border:0}</style>
 </head>
 <body>
 <header>
- <div><a class="ezer-btn" href="/" title="Back to Ezer" aria-label="Back to Ezer"><span class="ezer-logo" aria-hidden="true">E</span><span>Back to Ezer</span></a><a class="ezer-btn blog-btn" href="blog.html" title="Blog: what’s new in the Arcade" style="margin-left:8px;padding:0 14px"><span>Blog</span><i id="blogDot" hidden></i></a><a class="ezer-btn" href="leaderboard.html" title="Leaderboards: the best scores from everyone" style="margin-left:8px;padding:0 14px"><span>🏆 Leaderboards</span></a><button class="ezer-btn" id="dashBtn" title="Admin dashboard" aria-label="Admin dashboard" style="margin-left:8px;padding:0 14px;cursor:pointer;font:inherit;color:inherit" onclick="(function(){var p=prompt('Password');if(p===null)return;if(p==='ezerzorple'){location.href='/arcade-admin'}else{alert('Wrong password.')}})()"><span>📊 Dashboard</span></button><h1 style="margin-top:12px">THE ARCADE</h1><p class="sub">Every game, one wallet. Coins you win in any game spend in every shop.</p></div>
+ <div><a class="ezer-btn" href="/" title="Back to Ezer" aria-label="Back to Ezer"><span class="ezer-logo" aria-hidden="true">E</span><span>Back to Ezer</span></a><a class="ezer-btn blog-btn" href="blog.html" title="Blog: what’s new in the Arcade" style="margin-left:8px;padding:0 14px"><span>Blog</span><i id="blogDot" hidden></i></a><a class="ezer-btn" href="leaderboard.html" title="Leaderboards: the best scores from everyone" style="margin-left:8px;padding:0 14px"><span>🏆 Leaderboards</span></a><a class="ezer-btn" id="dashBtn" href="/arcade-admin" title="Admin dashboard" style="margin-left:8px;padding:0 14px"><span>📊 Dashboard</span></a><h1 style="margin-top:12px">THE ARCADE</h1><p class="sub">Every game, one wallet. Coins you win in any game spend in every shop.</p></div>
  <div class="wallet"><span class="coin"></span><div><span id="coins">0</span><small>shared coins</small></div></div>
 </header>
 <main class="grid" id="grid"></main>
+<div class="up-modal" id="upModal"><div class="up-card"><div style="font-size:42px">🔒</div><h3>Premium game</h3><p id="upText">This game is part of Ezer Premium. Upgrade your plan to play it, and every other premium game.</p><a class="p" href="/#upgrade">Upgrade on Ezer</a><button type="button" onclick="document.getElementById('upModal').classList.remove('on')">Maybe later</button></div></div>
 <p class="note">Progress lives in this browser only. The shared wallet works when the games are opened from the same site or folder as this page.</p>
 <details class="about"><summary><span>About us</span><i aria-hidden="true"></i></summary>
  <div class="about-in"><img src="creator.jpg" alt="Ryder’s profile picture" width="108" height="108" loading="lazy">
@@ -116,7 +117,7 @@ function paint(){const w=read('arcade.wallet.v1');let coins=w?w.coins:0;
  for(const g of G){const s=read(g.k);if(!s)continue;const id=g.k==='rr_save'?'rooftop-rush':g.k==='corkpeak-save-v1'?'cock-peak':g.k;if(!seen[id])coins+=(own[g.k]?own[g.k](s):s.coins)||0}
  document.getElementById('coins').textContent=fmt(coins);
  document.getElementById('grid').innerHTML=G.map(g=>{const s=read(g.k),b=s?g.best(s):null;
-  return`<a class="game" href="${g.f}"><div class="art"><i style="background:${g.bg}"></i><img src="shots/${g.f.replace('.html','.jpg')}" alt="${g.n} in action" loading="lazy" onerror="this.remove()"><span>${g.n.toUpperCase()}</span></div>
+  const _id=g.f.replace(".html","");return`<a class="game" data-game="${_id}" href="${g.f}"><div class="art"><i style="background:${g.bg}"></i><img src="shots/${g.f.replace('.html','.jpg')}" alt="${g.n} in action" loading="lazy" onerror="this.remove()"><span class="lockbadge" hidden>🔒 Premium</span><span>${g.n.toUpperCase()}</span></div>
   <div class="info"><b>${g.n}</b><p>${g.t}</p><div class="stats"><span>${g.bestLabel||'Best score'}</span><span>${b==null||b===0?'Not played yet':fmt(b)}</span></div>
   <div class="stats"><span>Skins owned</span><span>${s?g.own(s):1}</span></div></div></a>`}).join('')}
 // on the live site, arcade.json is the list: a new game added there gets a card automatically
@@ -125,6 +126,12 @@ fetch('arcade.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(
  j.games.forEach((x,i)=>{const g=G.find(g=>g.f===x.file);if(g){g.v=x.version;return}
   G.push({f:x.file,n:x.title||x.id,t:x.tagline||'',k:x.saveKey||'',bg:ART[i%ART.length],best:kitBest,own:s=>(s.owned||[]).length,v:x.version})});paint()}).catch(()=>{});
 paint();addEventListener('pageshow',paint);
+let ACCESS=null;
+function applyAccess(){if(!ACCESS)return;const prem=new Set(ACCESS.premium);document.querySelectorAll('a.game').forEach(a=>{const lock=prem.has(a.dataset.game)&&!ACCESS.paid;a.classList.toggle('locked',lock);const b=a.querySelector('.lockbadge');if(b)b.hidden=!lock;a.dataset.locked=lock?'1':''})}
+const _paint=paint;paint=function(){_paint();applyAccess()};
+fetch('/api/arcade/access').then(r=>r.ok?r.json():null).then(j=>{if(j){ACCESS=j;applyAccess()}}).catch(()=>{});
+addEventListener('DOMContentLoaded',()=>{applyAccess();let n=0,iv=setInterval(()=>{applyAccess();if(++n>8)clearInterval(iv)},250)});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a.game');if(a&&a.dataset.locked==='1'){e.preventDefault();const t=document.getElementById('upText');if(t)t.textContent=(a.querySelector('b')?.textContent||'This game')+' is part of Ezer Premium. Upgrade your plan to play it, and every other premium game.';document.getElementById('upModal').classList.add('on')}},true);
 fetch('updates.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.posts)return;let seen='';try{seen=localStorage.getItem('arcade.blog.seen')||''}catch(e){}const n=j.posts.findIndex(p=>p.id===seen),fresh=n<0?j.posts.length:n,d=document.getElementById('blogDot');if(fresh>0&&d){d.textContent=!seen?'new':fresh>9?'9+':fresh;d.hidden=false}}).catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
 </script>
 </body>

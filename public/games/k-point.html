@@ -549,9 +549,15 @@ function render(dt){if(!R||!HL)return;const W=Kit.canvas.width,H=Kit.canvas.heig
  const jp=[0,j.y,-j.x],k=Math.min(1,dt*4);let tp,tg;
  if(Kit.state==='menu'){const a=tt*.12;tp=[Math.sin(a)*60,h.at(h.xK).y+30,-h.xK+Math.cos(a)*70];tg=[0,h.at(h.xK*.6).y,-h.xK*.6]}
  else if(S.ph==='gate'||S.ph==='inrun'){const f=sm(30,6,j.u);tp=[lerp(2.4,9,f),j.y+lerp(2.6,2.2,f),-j.x+lerp(7,4,f)];tg=[0,j.y+.6,-j.x-lerp(8,2,f)]}
- else if(S.ph==='flight'){tp=[15,j.y+1.5,-j.x-3];tg=[0,j.y+.4,-j.x-1]}else{tp=[11,j.y+2.2,-j.x-12];tg=[0,j.y+.8,-j.x]}
+ else if(S.ph==='flight'){const kc=Kit.save.kcam??0;
+   if(kc===1){// Behind: chase from up the hill, looking down at the jumper and the slope rushing up
+    tp=[j.x*.04,j.y+2.6,-j.x+9];tg=[j.x*.04,j.y+.2,-j.x-6];}
+   else if(kc===2){// Low chase: close behind and just above, fast and dramatic
+    tp=[2.5,j.y+.8,-j.x+4.2];tg=[0,j.y-.3,-j.x-4];}
+   else{tp=[15,j.y+1.5,-j.x-3];tg=[0,j.y+.4,-j.x-1];}}
+  else{tp=[11,j.y+2.2,-j.x-12];tg=[0,j.y+.8,-j.x]}
  for(let i=0;i<3;i++){cam.p[i]=lerp(cam.p[i],tp[i],S.ph==='flight'?Math.min(1,dt*9):k);cam.t[i]=lerp(cam.t[i],tg[i],Math.min(1,dt*10))}
- const V=M4.mul(M4.persp(Kit.W<Kit.H?1.1:.85,W/H,.2,900),M4.look(cam.p,cam.t)),sun=[.3,.8,.5];
+ const _kc=Kit.save.kcam??0,_fov=(Kit.W<Kit.H?1.1:.85)+(S.ph==='flight'&&_kc?(_kc===2?.28:.15):0);const V=M4.mul(M4.persp(_fov,W/H,.2,900),M4.look(cam.p,cam.t)),sun=[.3,.8,.5];
  R.frame({w:W,h:H,V,eye:cam.p,sun,fog:[.05,.08,.17],fogr:[120,620],amb:.6,lc:[.9,.95,1.08],sky:{top:[.01,.02,.07],bot:[.08,.13,.28],sunc:[.3,.35,.5],sunp:[9,9],stars:.8}});
  R.draw(M.hill,null,0,1,.25);R.draw(M.glow,null,1);
  const jg=new GB();jumperGeo(jg,Kit.skinObj(),j);R.update(M.jump,jg.f32());R.draw(M.jump,M4.chain(M4.T(0,j.y+.02,-j.x),M4.RX(j.pitch+(j.fall?j.fall:0)),M4.RZ(j.fall?j.fall*.6:0)));
@@ -572,7 +578,7 @@ Kit.setup({id:'k-point.v1',title:'K-Point',tagline:'Ski jumping under the floodl
  modes:[{id:'cup',label:'World Cup',sub:'two rounds against nine jumpers',fmt:v=>v.toFixed(1)+' pts'},{id:'fly',label:'Ski Flying',sub:'the giant hill: three jumps, longest counts',fmt:v=>v.toFixed(1)+' m'},{id:'daily',label:'Daily Jumps',sub:'today’s winds, two jumps',fmt:v=>v.toFixed(1)+' pts'}],
  keys:{Space:'jump',Enter:'jump',ArrowUp:'back',KeyW:'back',ArrowDown:'fwd',KeyS:'fwd'},
  pad:{l:[{k:'back',label:'▲<br><small>lean back</small>'},{k:'fwd',label:'▼<br><small>lean fwd</small>'}],r:[{k:'jump',label:'JUMP',wide:true}]},
- menuExtra:[{label:()=>'Rivals: '+['Juniors','World Cup','Legends'][Kit.save.ai??1],fn:()=>{Kit.save.ai=((Kit.save.ai??1)+1)%3;Kit.persist()}}],
+ menuExtra:[{label:()=>'Rivals: '+['Juniors','World Cup','Legends'][Kit.save.ai??1],fn:()=>{Kit.save.ai=((Kit.save.ai??1)+1)%3;Kit.persist()}},{label:()=>'Camera: '+['Side','Behind','Low chase'][Kit.save.kcam??0],fn:()=>{Kit.save.kcam=((Kit.save.kcam??0)+1)%3;Kit.persist()}}],
  cheats:[{id:'perfect',label:'Perfect take-off every time'},{id:'steady',label:'Still air (no gusts)'},{id:'sticky',label:'Never fall on landing'}],
  cheatSliders:[{id:'lift',label:'Lift',min:.5,max:2,step:.05,def:1,unit:'×'}],
  cheatActions:[['Big headwind',()=>{if(S)S.wind=3.5}],['Dead calm',()=>{if(S)S.wind=0}]],
@@ -592,5 +598,5 @@ try{R=glInit(Kit.canvas)}catch(e){console.error(e);R=null}
 if(!R){$('#nogl').style.display='grid'}else{newGame('cup');build();Kit.loop(update,render)}
 
 </script>
-</body>
+<div id="arcadeLock" style="position:fixed;inset:0;z-index:99999;display:none;place-items:center;background:rgba(4,4,10,.86);padding:20px;font-family:system-ui,sans-serif"><div style="max-width:420px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:26px;text-align:center;color:#e8edf5"><div style="font-size:46px">🔒</div><h2 style="font-size:24px;margin:8px 0">Premium game</h2><p style="color:#9aa6bd;margin:0 0 16px">This game is part of Ezer Premium. Upgrade your plan to play it, and every other premium game.</p><a href="/#upgrade" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b">Upgrade on Ezer</a><a href="/games/" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;border:1px solid #34343c;background:#0e1524;color:#e8edf5">← Back to the Arcade</a></div></div><script>(function(){if(location.protocol==="file:")return;var id=location.pathname.replace(/.*\//,"").replace(".html","");window.__ARCADE_LOCKED=["rooftop-rush", "getaway", "top-bins", "ten-pin", "buzzer-beater", "sideways", "gate-runner", "wingsuit", "kerb", "swing-shift"].indexOf(id)>=0;function show(){var e=document.getElementById("arcadeLock");if(e)e.style.display="grid"}function hb(){if(window.__ARCADE_LOCKED)return;fetch("/api/arcade/heartbeat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:id})}).catch(function(){})}if(window.__ARCADE_LOCKED)addEventListener("DOMContentLoaded",show);fetch("/api/arcade/can-play?game="+id).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.allowed===true){window.__ARCADE_LOCKED=false;var e=document.getElementById("arcadeLock");if(e)e.style.display="none"}else if(j&&j.allowed===false){window.__ARCADE_LOCKED=true;show()}}).catch(function(){});window.__arcadeHB=hb;function wrap(){if(!(window.Kit&&typeof Kit.start==="function"))return setTimeout(wrap,40);if(Kit.start.__g)return;var o=Kit.start;Kit.start=function(m){if(window.__ARCADE_LOCKED){show();return}return o.call(Kit,m)};Kit.start.__g=1;}wrap();})();</script></body>
 </html>

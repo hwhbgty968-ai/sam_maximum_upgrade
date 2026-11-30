@@ -372,7 +372,7 @@ function glInit(canvas){
 void main(){vec4 w=M*vec4(p,1.);vw=w.xyz;vn=mat3(M[0].xyz,M[1].xyz,M[2].xyz)*n;vc=c;gl_Position=V*w;}`,
 `precision mediump float;uniform vec3 eye,sun,fogc,lc,skyT,skyB;uniform vec2 fogr;uniform float amb,em,al,sp,wat,tm;varying vec3 vc,vn,vw;
 void main(){vec3 N=normalize(vn),E=normalize(eye-vw);if(dot(N,E)<0.)N=-N;
-if(wat>0.){vec2 q=vw.xz;float rd=1.-smoothstep(20.,140.,distance(vw,eye));N=normalize(N+wat*rd*vec3(.09*cos(q.x*1.9+tm*2.1)+.05*cos((q.x+q.y)*4.3+tm*3.3),0.,.09*cos(q.y*2.4-tm*1.7+q.x*.5)+.05*sin((q.x-q.y)*5.1-tm*2.6)));}
+if(wat>0.){vec2 q=vw.xz;float rd=1.-smoothstep(28.,200.,distance(vw,eye));N=normalize(N+wat*rd*vec3(.11*cos(q.x*1.9+tm*2.1)+.06*cos((q.x+q.y)*4.3+tm*3.3)+.03*cos(q.x*9.1-tm*5.),0.,.11*cos(q.y*2.4-tm*1.7+q.x*.5)+.06*sin((q.x-q.y)*5.1-tm*2.6)+.03*sin(q.y*8.7+tm*4.3)));}
 float d=max(dot(N,sun),0.),hemi=.7+.3*N.y;
 vec3 col=vc*(amb*hemi+d*(1.-amb))*lc;
 if(wat>0.){float F=.03+.97*pow(1.-max(dot(N,E),0.),5.);vec3 Rf=reflect(-E,N);vec3 sk=mix(skyB,skyT,clamp(Rf.y*1.4,0.,1.))*lc;
@@ -485,7 +485,7 @@ const TIMES=[{n:'Morning',top:[.45,.6,.85],bot:[1,.8,.6],sun:[.8,.25,-.5],sunc:[
 const BAITS=[{n:'Spinner',set:['perch','pike','trout','salmon','bass','mackerel','pollock','chub','tope']},{n:'Worm',set:['perch','roach','bream','tench','carp','chub','dace','grayling','barbel','trout','cod','pollock','goldtench']},
  {n:'Bread',set:['roach','bream','carp','chub','dace','tench','goldtench','grayling']},{n:'Fish strip',set:['pike','cod','conger','tope','bass','mackerel','pollock','salmon']}];
 const bait=()=>BAITS[Kit.save.bait??0];
-let R=null,ov,o2,scene=null,S,run,cam={p:[0,2.7,1.6],t:[0,1.2,-20]},parts=[],pmesh,lineMesh,lureMesh,rodMesh,rodFor='',fishMeshes={},shadowMesh,card=null,t0=0;
+let R=null,ov,o2,scene=null,S,run,cam={p:[0,2.7,1.6],t:[0,1.2,-20]},parts=[],pmesh,lineMesh,lureMesh,rodMesh,rodFor='',fishMeshes={},shadowMesh,card=null,t0=0;let scene_near_cells=[];
 const gs=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(TAU*v)};
 const locKey=()=>run&&run.loc||['lake','river','sea'][Kit.save.loc??0],timeObj=()=>TIMES[run&&run.time!=null?run.time:(Kit.save.tod??1)];
 // ---- the scene: jetty, water, banks, far shore
@@ -503,9 +503,13 @@ function buildScene(lk){if(scene)for(const m of Object.values(scene))if(m&&m.b)R
  if(sea){g.cyl([-90,8,-300],'y',3,16,[.95,.95,.95],10);g.cyl([-90,17,-300],'y',2.4,2,[.85,.1,.1],10)}
  for(let i=0;i<9;i++){const cx=(r()-.5)*700,cz=-200-r()*300,cy=120+r()*60;for(let k=0;k<4;k++)g.sph([cx+k*22-30,cy+(k%2)*6,cz+(r()-.5)*20],18+r()*12,[.97,.97,.99],.45)}
  if(!sea){g.box(-22,.25,-34,2.2,.5,5,[.75,.2,.15],[.85,.8,.7]);g.box(-22,.6,-34,1.8,.08,.5,[.6,.45,.25]);g.cyl([-22,-.4,-31],'y',.05,1.6,[.3,.3,.3],5)}
- const w=new GB();for(let x=-260;x<260;x+=40)for(let z=6;z>-420;z-=40)w.quad([x,0,z],[x+40,0,z],[x+40,0,z-40],[x,0,z-40],L.water);
+ const w=new GB();
+ // far water: big flat quads (the shader ripples them)
+ for(let x=-260;x<260;x+=40)for(let z=-50;z>-420;z-=40)w.quad([x,0,z],[x+40,0,z],[x+40,0,z-40],[x,0,z-40],L.water);
+ // near water: a fine grid so the surface gently rolls (height set each frame via scene.near)
+ scene_near_cells=[];for(let x=-40;x<40;x+=2.5)for(let z=6;z>-56;z-=2.5)scene_near_cells.push([x,z]);
  const sh=new GB();sh.sph([0,0,0],1,[.02,.04,.04],1);
- scene={land:R.mesh(g.f32()),water:R.mesh(w.f32()),shadow:R.mesh(sh.f32())};scene.lk=lk}
+ scene={land:R.mesh(g.f32()),water:R.mesh(w.f32()),near:R.mesh(new Float32Array(9),true),shadow:R.mesh(sh.f32())};scene.lk=lk}
 function fishMesh(sp){if(fishMeshes[sp.id])return fishMeshes[sp.id];const g=new GB(),[top,bot]=sp.c,len=sp.eel?2.2:sp.long?1.6:1,h=sp.eel?.12:sp.long?.22:.35;
  g.sph([0,.05,0],.5,top,1);g.sph([0,-.08,0],.48,bot,1);// body is scaled below
  g.tri([0,0,.48],[0,.3,.85],[0,-.3,.85],sp.fin);g.tri([0,.4,-.05],[0,.62,.12],[0,.4,.25],sp.fin);if(sp.shark)g.tri([0,.42,-.1],[0,.95,.12],[0,.42,.25],sp.fin);
@@ -586,8 +590,11 @@ function hud(){const st=S.st,hint=st==='aim'?'Hold to wind up, let go to cast':s
 
 function render(dt){if(!R||!scene)return;const W=Kit.canvas.width,H=Kit.canvas.height,T=timeObj(),L=LOC[scene.lk],tt=performance.now()/1000;shk=Math.max(0,shk-dt*2);
  const y=S?S.yaw:0;cam.t=[Math.sin(y*.6)*20,.6,-Math.cos(y*.6)*20];const e=[cam.p[0]+(Math.random()-.5)*shk*.05,cam.p[1]+(L.waves?Math.sin(tt*.8)*.05:0),cam.p[2]],V=M4.mul(M4.persp(Kit.W<Kit.H?1.2:.95,W/H,.1,900),M4.look(e,cam.t)),sun=nrm3(T.sun);
- R.frame({w:W,h:H,V,eye:e,sun,fog:T.fog,fogr:[120,520],amb:T.amb,lc:T.lc,sky:{top:T.top,bot:T.bot,sunc:T.sunc,sunp:R.sunScreen(V,e,sun),stars:T.stars||0}});
- R.draw(scene.land);R.draw(scene.water,L.waves?M4.T(0,Math.sin(tt*.6)*.08,0):null,0,1,.9,L.waves?1.6:1);
+ R.frame({w:W,h:H,V,eye:e,sun,fog:T.fog,fogr:[90,440],amb:T.amb,lc:T.lc,sky:{top:T.top,bot:T.bot,sunc:T.sunc,sunp:R.sunScreen(V,e,sun),stars:T.stars||0}});
+ R.draw(scene.land);R.draw(scene.water,null,0,1,.9,L.waves?1.6:1);
+ {const amp=L.waves?.22:L.current>.4?.1:.06,ng=new GB(),wy=(x,z)=>(Math.sin(x*.5+tt*1.3)*Math.cos(z*.4-tt*1.0)+Math.sin(x*.27-z*.33+tt*.6)*.55)*amp;
+  for(const[x,z]of scene_near_cells){const q=[[x,z],[x+2.5,z],[x+2.5,z-2.5],[x,z-2.5]].map(([px,pz])=>[px,wy(px,pz),pz]);ng.quad(q[0],q[1],q[2],q[3],L.water)}
+  R.update(scene.near,ng.f32());R.draw(scene.near,null,0,1,.9,L.waves?1.6:1);}
  if(!S)return;
  // fish shadows circling your lure
  if(S.lure&&!S.lure.fly)for(const f of S.fish){if(f.gone)continue;const d=Math.hypot(f.x-S.lure.p[0],f.z-S.lure.p[2]);if(d>9)continue;const s=.4+f.kg/f.sp.max*.7;R.draw(scene.shadow,M4.chain(M4.T(f.x,-.35-f.dep*.1,f.z),M4.RY(-Math.atan2(S.lure.p[0]-f.x,-(S.lure.p[2]-f.z))),M4.S(s*.35,.05,s)),0,clamp(.55-d*.05,.1,.5))}
@@ -672,5 +679,5 @@ try{R=glInit(Kit.canvas)}catch(e){console.error(e);R=null}
 if(!R){$('#nogl').style.display='grid'}else{pmesh=R.mesh(new Float32Array(9),true);newRun('free');Kit.loop(update,render)}
 
 </script>
-</body>
+<div id="arcadeLock" style="position:fixed;inset:0;z-index:99999;display:none;place-items:center;background:rgba(4,4,10,.86);padding:20px;font-family:system-ui,sans-serif"><div style="max-width:420px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:26px;text-align:center;color:#e8edf5"><div style="font-size:46px">🔒</div><h2 style="font-size:24px;margin:8px 0">Premium game</h2><p style="color:#9aa6bd;margin:0 0 16px">This game is part of Ezer Premium. Upgrade your plan to play it, and every other premium game.</p><a href="/#upgrade" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b">Upgrade on Ezer</a><a href="/games/" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;border:1px solid #34343c;background:#0e1524;color:#e8edf5">← Back to the Arcade</a></div></div><script>(function(){if(location.protocol==="file:")return;var id=location.pathname.replace(/.*\//,"").replace(".html","");window.__ARCADE_LOCKED=["rooftop-rush", "getaway", "top-bins", "ten-pin", "buzzer-beater", "sideways", "gate-runner", "wingsuit", "kerb", "swing-shift"].indexOf(id)>=0;function show(){var e=document.getElementById("arcadeLock");if(e)e.style.display="grid"}function hb(){if(window.__ARCADE_LOCKED)return;fetch("/api/arcade/heartbeat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:id})}).catch(function(){})}if(window.__ARCADE_LOCKED)addEventListener("DOMContentLoaded",show);fetch("/api/arcade/can-play?game="+id).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.allowed===true){window.__ARCADE_LOCKED=false;var e=document.getElementById("arcadeLock");if(e)e.style.display="none"}else if(j&&j.allowed===false){window.__ARCADE_LOCKED=true;show()}}).catch(function(){});window.__arcadeHB=hb;function wrap(){if(!(window.Kit&&typeof Kit.start==="function"))return setTimeout(wrap,40);if(Kit.start.__g)return;var o=Kit.start;Kit.start=function(m){if(window.__ARCADE_LOCKED){show();return}return o.call(Kit,m)};Kit.start.__g=1;}wrap();})();</script></body>
 </html>

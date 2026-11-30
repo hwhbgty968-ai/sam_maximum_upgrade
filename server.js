@@ -45,6 +45,7 @@ const notifications = require("./lib/notifications");
 const community = require("./lib/community");
 const arcadeScores = require("./lib/arcade-scores");
 const arcadeAdmin = require("./lib/arcade-admin");
+const arcadeAccess = require("./lib/arcade-access");
 const { log, logError } = require("./lib/log");
 
 const app = express();
@@ -1566,6 +1567,8 @@ app.post("/api/admin/claim", requireAuth, authLimiter, api(async (req, res) => {
 
 const adminOnly = [requireAuth, requireAdmin];
 app.get("/api/arcade/dashboard", adminOnly, wrap(async (req, res) => res.json({ arcade: await arcadeAdmin.dashboard(), site: await arcadeAdmin.site() })));
+app.get("/api/arcade/access", wrap(async (req, res) => res.json(await arcadeAccess.status(req))));
+app.get("/api/arcade/can-play", wrap(async (req, res) => res.json({ game: String(req.query.game || ""), allowed: await arcadeAccess.canPlay(req, req.query.game) })));
 app.get("/api/admin/overview", adminOnly, wrap(async (req, res) => res.json({ ...(await admin.overview()), providers: ai.providerStatus(), guests: await guests.stats(), credits: await credits.stats() })));
 app.get("/api/admin/credits/config", adminOnly, wrap(async (req, res) => res.json({ config: await credits.config(), defaults: credits.DEFAULTS, features: credits.FEATURES, limitTools: limits.TOOLS, stats: await credits.stats(), models: ai.listModels().filter(m => m.id !== "auto").map(m => ({ model: m.id.split(":")[1], tier: m.tier, provider: m.provider })) })));
 app.put("/api/admin/credits/config", adminOnly, api(async (req, res) => {

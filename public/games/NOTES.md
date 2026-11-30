@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · v6.18 big batch (full npm test passes). PREMIUM: lib/arcade-access.js (FREE/PREMIUM lists; isPaid = plan!=='free' or admin), routes GET /api/arcade/access and /api/arcade/can-play; every game injects a lock panel (#arcadeLock) + can-play fetch at </body>; premium games default locked until the server allows. Kit games also block via Kit.locked in kit.js; the full-screen overlay covers the game either way. Index: 🔒 badges on premium cards + upgrade modal; Dashboard button now a plain link to /arcade-admin (password removed). Dashboard accent pink→teal (#23e3c6). GETAWAY: reverse (brake past stop), detailed trees, detailed police helicopter + searchlight, top speed 46→ ~113km/h. TIDEWATER: richer shader ripples + a rolling near-water grid (scene.near), kept the reflection shader. K-POINT: Kit.save.kcam 0/1/2 Side/Behind/Low chase. ROOFTOP-RUSH + COCK-PEAK: now send /api/arcade/heartbeat (fixes missing live players on the dashboard). window.Kit exposed in kit.setup. Still TODO: ideas/bug-report button; social posts.
+
 **2026-11-30 · the game maker's Claude** · Arcade card order set by Ryder: top five Rooftop Rush, Cock Peak, Getaway, Apex GP, K-Point; then the fuller games; older/simpler ones (Wingsuit, Barrel, Kerb, Swing Shift) last. Order lives in public/games/arcade.json.
 
 **2026-11-30 · the game maker's Claude** · Arcade page: a small 📊 Dashboard button next to Leaderboards. It prompts for a word (ezerzorple) then opens /arcade-admin, just so Ryder doesn't have to type the address. Not real security (the word is in the page source); the dashboard itself is still gated to the admin login server-side.
