@@ -33,6 +33,7 @@ const dms = require("./lib/messages");
 const tabGuide = require("./lib/tab-guide");
 const friends = require("./lib/friends");
 const stocks = require("./lib/stocks");
+const shares = require("./lib/shares");
 const aiImport = require("./lib/ai-import");
 const emailAccounts = require("./lib/email-accounts");
 const notifications = require("./lib/notifications");
@@ -626,6 +627,20 @@ app.post("/api/telemetry", requireAuth, api(async (req, res) => {
   await db.run("INSERT INTO telemetry(user_id, event, detail) VALUES(?,?,?)", req.user.id, ev, String(req.body?.detail || "").replace(/[^\w .:-]/g, "").slice(0, 60)); res.json({ ok: true });
 }));
 app.get("/api/admin/telemetry", requireAuth, requireAdmin, wrap(async (req, res) => res.json({ events: await db.all("SELECT event, COUNT(*) AS count FROM telemetry GROUP BY event ORDER BY event") })));
+
+// ---------------- Public share links (read-only snapshots of a Sam chat) ----------------
+app.post("/api/conversations/:id/share", requireAuth, authLimiter, api(async (req, res) => { const r = await shares.create(req.user.id, req.params.id); res.json({ ...r, url: inviteBase(req) + r.path }); }));
+app.get("/api/conversations/:id/shares", requireAuth, wrap(async (req, res) => res.json({ shares: (await shares.list(req.user.id, req.params.id)).map(x => ({ ...x, url: inviteBase(req) + x.path })) })));
+app.delete("/api/shares/:token", requireAuth, api(async (req, res) => res.json(await shares.revoke(req.user.id, req.params.token))));
+const publicChatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+app.get("/api/public-chats/:token", publicChatLimiter, wrap(async (req, res) => { const v = await shares.view(req.params.token, { count: true }); if (!v) return res.status(404).json({ error: "This link doesn't work any more." }); res.set("Cache-Control", "no-store"); res.json(v); }));
+let shareTpl = null;
+app.get("/s/:token", publicChatLimiter, wrap(async (req, res) => {
+  shareTpl = shareTpl || require("fs").readFileSync(path.join(__dirname, "public", "share.html"), "utf8");
+  const v = await shares.view(req.params.token), e = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const title = v ? v.title : "Shared chat", desc = v ? `A chat with Sam (Ezer's AI assistant), shared by @${v.by}.` : "This shared chat isn't available.";
+  res.status(v ? 200 : 404).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }).send(shareTpl.replace(/\{\{TITLE\}\}/g, e(title)).replace(/\{\{DESC\}\}/g, e(desc)));
+}));
 
 // ---------------- Admin testing: nothing goes live until admins/Creator approve (Creator's switch) ----------------
 app.get("/api/testing", requireAuth, requireAdmin, api(async (req, res) => { await upgrades.promoteIfReady(req.user.id).catch(() => null); res.json({ ...(await upgrades.testingStatus()), isCreator: roles.isOwner(req.user) }); }));
@@ -1821,6 +1836,8 @@ const siteUrl = req => (process.env.PUBLIC_URL || `${req.protocol}://${req.get("
 app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
 app.get("/invite", (req, res) => res.sendFile(path.join(__dirname, "public", "invite.html")));
+// The app's service worker must always be fresh, and may control the whole site.
+app.get("/sw.js", (req, res) => { res.set({ "Cache-Control": "no-cache", "Service-Worker-Allowed": "/", "Content-Type": "text/javascript; charset=utf-8" }); res.sendFile(path.join(__dirname, "public", "sw.js")); });
 app.use(express.static(path.join(__dirname, "public")));
 app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 

@@ -48,4 +48,5 @@ const A = require(repo + "/lib/arcade-scores.js");
     assert.ok(b.rows.length <= 50); assert.ok(b.rows.every(r => Object.keys(r).join() === "name,score"));
   });
   done("arcade");
+  await db.close(); // without this the Postgres run never exits
 })();
