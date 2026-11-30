@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Shop layout: .hscroll changed from a horizontal-scroll flex row to a wrapping grid (repeat(auto-fill,minmax(104px,1fr))); tiles width:auto. No sideways scroll; everything visible by scrolling down. Applies to all sections (character/skin/outfit/accessory + colours/badges/themes/boosts).
+
 **2026-11-30 · the game maker's Claude** · Galaxy character + GX20 rework. New 'galaxy' character (purple body, star specks over body, nebula orbs, GX20 emblem front+back, star aura). GX20 accessory enhanced + now PUBLIC (code GX20, any user). Galaxy unlocked by a secret code stored only in the server CODES map (kept out of the blog). Redeem route returns acc or type; shop handles both; galaxy code-locked in pickAvatar. gx20.png in public/games. Published on friend's 12c636e (desktop/main.js only).
 
 **2026-11-30 · the game maker's Claude** · 12 new avatar characters (zombie, knight, wizard, pirate, mummy, devil, cyborg, ghost, cat, clown, king, diver) in avatar.js BUILDERS; added to shop TYPES (with prices) and the home-page name map. avatar.js re-inlined in shop.html + index.html. 18 characters total. Known minor: wizard hat sits a touch high — easy tweak if Ryder wants.
