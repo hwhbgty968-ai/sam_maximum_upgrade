@@ -1480,6 +1480,7 @@ function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.to
  if(id==='shop')renderShop();if(id==='cheats')renderCheats()}
 let touchSeen=false;addEventListener('touchstart',()=>{touchSeen=true;if(state==='play')$('#touch').classList.add('on')},{passive:true});
 const VS={seed:1,p1:0};
+const CPBEAT=()=>{if(state==='play'&&location.protocol!=='file:')fetch('/api/arcade/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:'cock-peak'})}).catch(()=>{})};if(location.protocol!=='file:')setInterval(CPBEAT,20000);
 function start(m,p2){audio();mode=m;gseeded=m==='daily'||m==='vs'||m==='slope';Object.assign(BA,{jump:0,scores:[],start:0,bailed:false,endD:0});SL.finishD=0;
  if(m==='vs'&&!p2){VS.seed=(Math.random()*4294967295)>>>0;VS.p1=0}
  GSEED=m==='vs'?VS.seed:m==='slope'?777777:seedFor(todayKey());musStep=0;musT=0;resetWorld();Object.assign(run,{score:0,time:120,coins:0,tricks:0,bails:0,best:null,ending:false,dist:0,caught:false,mdone:[],stomps:0,ppops:0,player:m==='vs'?(p2?2:1):0});Y.on=m==='yeti';AV.on=m==='ava';Y.d=m==='ava'?-70:-45;Y.x=0;Y.roar=false;Y.side=Math.random()<.5?-1:1;run.bt=2.5;for(let i=0;i<3;i++)spawnNPC();

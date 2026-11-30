@@ -18,6 +18,8 @@ The id must be unique (date plus a counter). Write for players, not for coders: 
 
 Exception (Ezer v6.8, at the owner's request): the Arcade's online leaderboards live in `lib/arcade-scores.js`, two routes in `server.js` (`GET/POST /api/arcade/scores`) and `tests/arcade.test.js`. Change those only for the leaderboards, and run `npm test` before publishing. Nothing else of Ezer's.
 
+Exception (Ezer v6.9, at the owner's request): the Arcade admin dashboard lives in `lib/arcade-admin.js`, `public/arcade-admin.html`, three routes in `server.js` and `tests/arcade-admin.test.js`. Admins only. Change those only for the dashboard, and run `npm test` before publishing.
+
 ## Game rules
 - One HTML file per game. No libraries, no build step, nothing downloaded at runtime (no web fonts, CDNs or images from elsewhere).
 - Keyboard on desktop, on-screen touch buttons on phones.

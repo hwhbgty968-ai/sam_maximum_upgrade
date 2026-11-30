@@ -39,6 +39,7 @@ const emailAccounts = require("./lib/email-accounts");
 const notifications = require("./lib/notifications");
 const community = require("./lib/community");
 const arcadeScores = require("./lib/arcade-scores");
+const arcadeAdmin = require("./lib/arcade-admin");
 const { log, logError } = require("./lib/log");
 
 const app = express();
@@ -538,6 +539,12 @@ app.post("/api/creator/mail/test", requireAuth, requireOwner, authLimiter, api(a
 const arcadePostLimiter = rateLimit({ windowMs: 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false, message: { error: "Too many scores at once: try again in a minute." } });
 app.get("/api/arcade/scores", api(async (req, res) => res.json(await arcadeScores.board(req.query))));
 app.post("/api/arcade/scores", arcadePostLimiter, smallJson, api(async (req, res) => res.status(201).json(await arcadeScores.submit(req.body || {}, req.ip))));
+const arcadeBeatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: "Slow down." } });
+// A signed-in member tells us which game they're in (every ~20s). Guests send nothing and are only ever a count.
+app.post("/api/arcade/heartbeat", requireAuth, arcadeBeatLimiter, smallJson, api(async (req, res) => { await arcadeAdmin.heartbeat(req.user, req.body && req.body.game); res.json({ ok: true }); }));
+// A run finished (counts toward popularity). Login optional: a guest's play is counted without a name.
+app.post("/api/arcade/played", arcadeBeatLimiter, smallJson, api(async (req, res) => { await arcadeAdmin.played(req.user, req.body && req.body.game); res.json({ ok: true }); }));
+// The dashboard itself (admins only).
 
 // ---------------- Community Chat ----------------
 app.get("/api/community/messages", requireAuth, wrap(async (req, res) => res.json({ messages: await community.listMessages(req.query.limit) })));
@@ -1369,6 +1376,7 @@ app.post("/api/admin/claim", requireAuth, authLimiter, api(async (req, res) => {
 }));
 
 const adminOnly = [requireAuth, requireAdmin];
+app.get("/api/arcade/dashboard", adminOnly, wrap(async (req, res) => res.json({ arcade: await arcadeAdmin.dashboard(), site: await arcadeAdmin.site() })));
 app.get("/api/admin/overview", adminOnly, wrap(async (req, res) => res.json({ ...(await admin.overview()), providers: ai.providerStatus(), guests: await guests.stats(), credits: await credits.stats() })));
 app.get("/api/admin/credits/config", adminOnly, wrap(async (req, res) => res.json({ config: await credits.config(), defaults: credits.DEFAULTS, features: credits.FEATURES, stats: await credits.stats(), models: ai.listModels().filter(m => m.id !== "auto").map(m => ({ model: m.id.split(":")[1], tier: m.tier, provider: m.provider })) })));
 app.put("/api/admin/credits/config", adminOnly, api(async (req, res) => {
@@ -1851,6 +1859,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
 
 app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
+app.get("/arcade-admin", (req, res) => res.sendFile(path.join(__dirname, "public", "arcade-admin.html")));
 app.get("/reset", (req, res) => res.sendFile(path.join(__dirname, "public", "reset.html")));
 app.get("/privacy", (req, res) => res.sendFile(path.join(__dirname, "public", "legal", "privacy.html")));
 app.get("/terms", (req, res) => res.sendFile(path.join(__dirname, "public", "legal", "terms.html")));
