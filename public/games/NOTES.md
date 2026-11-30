@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Cock Peak: the Cork trick is renamed Cock in everything players see (trick names, subtitle, help, the mission). Kept on purpose: save keys `corkpeak-*`, mission id `cork` and the cheat code `cork7`, so nobody loses progress.
+
 **2026-11-30 · the game maker's Claude** · Cock Peak 2.0: new modes `bigair` (MEGA kicker, 3 jumps, best two summed, BA state, contestStep) and `slope` (fixed seed 777777, slopeRow sections then a finish at SL.finishD); no distance points in either. Photo mode (pause → 📷; state 'photo', orbit camera, save JPEG). Online leaderboard on the results screen (game id cock-peak, skipped in 2-player and when any cheat is on); Cock Peak added to leaderboard.html. Keys typed into an input no longer reach the game. Still to do: backcountry (cliffs, deep powder), rival ghost, rail 270s.
 
 **2026-11-30 · the game maker's Claude** · Cock Peak 1.2: realism pass. Snow shader: stronger undulation (.07) and groomer corduroy out to 42 m; piste marker poles every 25 m at the piste edges (in edgeTrees); powder trail off the tails when running straight above 13 m/s. Same-seed test rode further with fewer bails than before.
