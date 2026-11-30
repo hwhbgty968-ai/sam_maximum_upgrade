@@ -34,9 +34,9 @@ const G = require(repo + "/lib/arcade-gifts.js");
     const c = await G.claim(alex); assert.equal(c.amount, 500);
   });
   await t("bad input is rejected", async () => {
-    await assert.rejects(G.grant(ryder, "alex", 0), /between 1/);
-    await assert.rejects(G.grant(ryder, "alex", -5), /between 1/);
-    await assert.rejects(G.grant(ryder, "alex", 2000000), /between 1/);
+    await assert.rejects(G.grant(ryder, "alex", 0), /positive amount/);
+    await assert.rejects(G.grant(ryder, "alex", -5), /positive amount/);
+    const big = await G.grant(ryder, "jo", 5000000000); assert.equal(big.amount, 5000000000); // no upper cap
     await assert.rejects(G.grant(ryder, "nobodyhere", 10), /No player/);
     await assert.rejects(G.grant(ryder, "", 10), /Who should/);
   });
