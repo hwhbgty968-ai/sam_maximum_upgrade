@@ -67,7 +67,8 @@ const idOf = v => { const n = Number(v); return Number.isSafeInteger(n) && n > 0
 // set (everyone gets "Please log in first") and every user shares one rate-limit bucket.
 if (IS_PROD || process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
 
-app.use(helmet({ contentSecurityPolicy: false }));
+// Pop-ups (Connect, logins) need to talk back to the Ezer window, so pop-ups keep their link to it.
+app.use(helmet({ contentSecurityPolicy: false, crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" } }));
 // Custom domain: send visitors from the old onrender.com address (and www) to the main domain, so search
 // engines index one address. Only page loads (GET, not /api) are redirected. Set CANONICAL_HOST=ezer.uk.
 app.use((req, res, next) => {
@@ -568,16 +569,34 @@ async function pageUser(req) {
   if (!user || user.disabled || (user.password_changed_at || null) !== (req.session.pwAt || null)) return null;
   return user;
 }
+// The end of a login: in a pop-up, a tiny page tells the Ezer window and closes; otherwise back to Ezer.
+function oauthDone(req, res, ok, msg) {
+  const popup = !!req.session?.oauthPopup; if (req.session) delete req.session.oauthPopup;
+  const back = "/?accounts=" + encodeURIComponent((ok ? "ok:" : "error:") + msg);
+  if (!popup) return req.session ? req.session.save(() => res.redirect(back)) : res.redirect(back);
+  const js = s => JSON.stringify(s).replace(/</g, "\\u003c");
+  const page = `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ezer</title></head>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0e16;color:#e8edf5;font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;text-align:center;padding:20px">
+<div><div style="font-size:56px">${ok ? "✅" : "⚠️"}</div><h1 style="font-size:20px" id="m"></h1><p style="color:#8d97aa;font-size:14px">This window closes by itself. <a style="color:#5ad1ee" href="${back.replace(/"/g, "&quot;")}">Back to Ezer</a></p></div>
+<script>document.getElementById("m").textContent=${js(msg)};
+var d={type:"ezer-connect",ok:${ok},msg:${js(msg)},kind:"account"};
+try{new BroadcastChannel("ezer-connect").postMessage(d)}catch(e){}
+try{if(window.opener&&!window.opener.closed)window.opener.postMessage(d,location.origin)}catch(e){}
+// Close the pop-up; if this window can't be closed (it isn't a pop-up), carry on into Ezer here.
+setTimeout(function(){window.close();setTimeout(function(){location.replace(${js(back)})},400)},window.opener?${ok ? 1100 : 3000}:${ok ? 700 : 1500});</script></body></html>`;
+  req.session.save(() => res.type("html").set("Cache-Control", "no-store").send(page));
+}
 app.get("/oauth/:p/start", async (req, res) => {
-  if (!(await pageUser(req).catch(() => null))) return res.redirect("/?accounts=" + encodeURIComponent("error:Please log in to Ezer first, then press Connect again."));
+  if (req.query.popup === "1") req.session.oauthPopup = true; else delete req.session.oauthPopup;
+  if (!(await pageUser(req).catch(() => null))) return oauthDone(req, res, false, "Please log in to Ezer first, then press Connect again.");
   try { const url = connected.startLogin(req.session, req.params.p, inviteBase(req)); req.session.save(() => res.redirect(url)); }
-  catch (e) { res.redirect("/?accounts=" + encodeURIComponent("error:" + e.message)); }
+  catch (e) { oauthDone(req, res, false, e.message); }
 });
 app.get("/oauth/:p/callback", async (req, res) => {
   req.user = await pageUser(req).catch(() => null);
-  if (!req.user) return res.redirect("/?accounts=" + encodeURIComponent("error:Please log in to Ezer first, then press Connect again."));
-  try { const r = await connected.finishLogin(req.user, req.session, req.params.p, req.query, inviteBase(req)); req.session.save(() => res.redirect("/?accounts=" + encodeURIComponent("ok:" + connected.PROVIDERS[r.provider].name + " connected as " + r.label))); }
-  catch (e) { if (!e.status) logError({ requestId: req.id, userId: req.user.id, route: "oauth callback " + req.params.p, error: e }); req.session.save(() => res.redirect("/?accounts=" + encodeURIComponent("error:" + e.message))); }
+  if (!req.user) return oauthDone(req, res, false, "Please log in to Ezer first, then press Connect again.");
+  try { const r = await connected.finishLogin(req.user, req.session, req.params.p, req.query, inviteBase(req)); oauthDone(req, res, true, connected.PROVIDERS[r.provider].name + " connected as " + r.label); }
+  catch (e) { if (!e.status) logError({ requestId: req.id, userId: req.user.id, route: "oauth callback " + req.params.p, error: e }); oauthDone(req, res, false, e.message); }
 });
 app.post("/api/accounts/:p/key", requireAuth, authLimiter, api(async (req, res) => res.json(await connected.saveApiKey(req.user, req.params.p, req.body?.key))));
 app.delete("/api/accounts/:p", requireAuth, wrap(async (req, res) => res.json(await connected.disconnect(req.user, req.params.p))));
@@ -2011,6 +2030,7 @@ app.get("/terms", (req, res) => res.sendFile(path.join(__dirname, "public", "leg
 const siteUrl = req => (process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
 app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
+app.get("/connect", (req, res) => res.set("Cache-Control", "no-store").sendFile(path.join(__dirname, "public", "connect.html")));
 app.get("/download", (req, res) => res.sendFile(path.join(__dirname, "public", "download.html")));
 app.get("/invite", (req, res) => res.sendFile(path.join(__dirname, "public", "invite.html")));
 // The app's service worker must always be fresh, and may control the whole site.
