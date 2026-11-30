@@ -159,7 +159,8 @@ c*=mix(vec3(.97,.99,1.05),vec3(1.05,1.01,.95),smoothstep(.25,.8,l));vec2 d=v-.5;
    gl.useProgram(PC);gl.uniform1i(PU.pct,0);gl.uniform1i(PU.pcb,1);gl.uniform1f(PU.pcbl,ppQ==='high'?.9:0);quad(PC,PQ[2],null,p.w,p.h);gl.enable(gl.DEPTH_TEST);gl.useProgram(P)}};
  window.__GLR=API;return API}
 </script>
-<script>// Ezer Arcade avatar system — low-poly characters on a spinning platform.
+<script>
+// Ezer Arcade avatar system — low-poly characters on a spinning platform.
 // Self-contained: needs GB, M4, glInit (from gl.js) already on the page.
 // buildAvatar(cfg) -> a GB mesh for {type, skin, outfit, accessory}. Turntable(canvas) renders one slowly spinning.
 (function(){
@@ -246,6 +247,21 @@ function accessory(g,acc,head){
  else if(acc==='crown'){const r=hr*1.05;for(let i=0;i<6;i++){const a=i/6*TAU;g.box(Math.cos(a)*r,hy+hr*.95,Math.sin(a)*r,.07,.18,.07,[1,.82,.2]);}g.cyl([0,hy+hr*.82,0],'y',r,.12,[1,.82,.2]);}
  else if(acc==='headphones'){g.cyl([0,hy+hr*.95,0],'x',hr*.12,hr*2.2,[.1,.1,.12]);g.sph([-hr*1.05,hy,0],hr*.4,[.15,.15,.18]);g.sph([hr*1.05,hy,0],hr*.4,[.15,.15,.18]);}
  else if(acc==='glasses'){g.box(-hr*.45,hy+hr*.1,hr*.95,hr*.5,hr*.4,.04,[.05,.05,.08]);g.box(hr*.45,hy+hr*.1,hr*.95,hr*.5,hr*.4,.04,[.05,.05,.08]);g.box(0,hy+hr*.1,hr*.95,hr*.4,.05,.04,[.05,.05,.08]);}
+ // ---- the GX20 glowing skin: a neon badge on the chest + a floating glowing GX20 plate above the head ----
+ else if(acc==='gx20'){const gl=[.2,1,.85];
+   // chest badge
+   g.box(0,1.25,.24,.4,.22,.05,[.05,.06,.1]);g.box(0,1.25,.27,.34,.14,.03,gl);
+   // a glowing plate floating above
+   g.box(0,hy+hr*1.5,0,.7,.26,.08,[.04,.05,.1]);g.box(0,hy+hr*1.5,.05,.6,.18,.04,gl);
+   // little glow orbs at the corners
+   for(const sx of[-1,1])for(const sy of[-1,1])g.sph([sx*.32,hy+hr*1.5+sy*.11,.07],.04,gl);
+   // an aura ring around the feet
+   const rr=.55;for(let i=0;i<14;i++){const a=i/14*TAU;g.sph([Math.cos(a)*rr,.05,Math.sin(a)*rr],.045,gl);}}
+ // ---- admin-only cosmetics ----
+ else if(acc==='halo'){const rr=hr*1.15;for(let i=0;i<16;i++){const a=i/16*TAU;g.sph([Math.cos(a)*rr,hy+hr*1.35,Math.sin(a)*rr],.05,[1,.92,.4]);}}
+ else if(acc==='glowcrown'){const r=hr*1.05,gc=[.3,1,.9];for(let i=0;i<8;i++){const a=i/8*TAU;g.box(Math.cos(a)*r,hy+hr*1.0,Math.sin(a)*r,.08,.24,.08,gc);g.sph([Math.cos(a)*r,hy+hr*1.18,Math.sin(a)*r],.05,[1,1,.6]);}g.cyl([0,hy+hr*.82,0],'y',r,.14,gc);}
+ else if(acc==='wings'){const wc=[.75,.85,1];for(const sx of[-1,1]){for(let i=0;i<4;i++){const len=.5-i*.08,yy=1.35-i*.18;g.tri([sx*.35,yy,-.1],[sx*(.35+len*2),yy+.15,-.1],[sx*(.35+len*1.6),yy-.25,-.1],wc);}}}
+ else if(acc==='cape'){const cc=[.7,.1,.15];g.box(0,1.1,-.26,.56,.9,.06,cc);g.tri([-.28,.65,-.26],[.28,.65,-.26],[0,.3,-.22],cc);g.box(0,1.5,-.2,.6,.12,.14,[.9,.78,.3]);}
 }
 
 function buildAvatar(cfg){
@@ -273,8 +289,9 @@ function Turntable(canvas,cfg){
  frame();
  return{set(c){cfgNow=Object.assign(cfgNow,c);const k=JSON.stringify(cfgNow);if(k!==cur){cur=k;rebuild()}},stop(){cancelAnimationFrame(raf)},cfg(){return cfgNow}};
 }
-window.Avatar={build:buildAvatar,Turntable,SKINS,OUTFITS,TYPES:Object.keys(BUILDERS),ACCESSORIES:['none','cap','headphones','glasses','crown']};
+window.Avatar={build:buildAvatar,Turntable,SKINS,OUTFITS,TYPES:Object.keys(BUILDERS),ACCESSORIES:['none','cap','headphones','glasses','crown','gx20','halo','glowcrown','wings','cape']};
 })();
+
 </script>
 <script>
 const WK='arcade.wallet.v1',SK='arcade.shop.v1',AK='arcade.avatar.v1';
@@ -286,6 +303,9 @@ function setShop(s){try{localStorage.setItem(SK,JSON.stringify(s))}catch(e){}}
 function avatar(){try{return JSON.parse(localStorage.getItem(AK))||{type:'human',skin:'light',outfit:'blue',accessory:'none'}}catch(e){return{type:'human',skin:'light',outfit:'blue',accessory:'none'}}}
 function setAvatar(a){try{localStorage.setItem(AK,JSON.stringify(a))}catch(e){}}
 let myName='';try{myName=localStorage.getItem('arcade.name')||''}catch(e){}
+let IS_ADMIN=false;
+try{fetch('/api/status').then(r=>r.ok?r.json():null).then(j=>{IS_ADMIN=!!(j&&(j.isAdmin||j.isOwner));renderCustom();}).catch(()=>{});}catch(e){}
+function gx20Owned(){return !!shop().owned['acc_gx20']}
 function msg(t){const m=document.getElementById('msg');m.textContent=t;m.classList.add('on');clearTimeout(window._mt);window._mt=setTimeout(()=>m.classList.remove('on'),2600)}
 const coins=()=>wallet().coins||0;
 function spend(n){const w=wallet();if((w.coins||0)<n)return false;w.coins-=n;setWallet(w);return true}
@@ -298,7 +318,7 @@ function startPreview(){try{TT=Avatar.Turntable(document.getElementById('av'),av
 const TYPES=[['human','Human','🧑',0],['robot','Robot','🤖',800],['alien','Alien','👽',1000],['skeleton','Skeleton','💀',1200],['ninja','Ninja','🥷',1500],['astronaut','Astronaut','🧑‍🚀',2000]];
 const SKINS=[['light','Light','#f2c79e'],['tan','Tan','#d19e75'],['brown','Brown','#8c6242'],['dark','Dark','#5c3e2e'],['pale','Pale','#fae1cc']];
 const OUTFITS=[['blue','Blue','#3372e6'],['red','Red','#d93340'],['green','Green','#33b366'],['purple','Purple','#9a4dd9'],['black','Black','#1f2029'],['white','White','#eaeeff'],['cyan','Cyan','#2ed9cc'],['orange','Orange','#f28026'],['pink','Pink','#ff66b3'],['gold','Gold','#f2c740']];
-const ACCS=[['none','None','—',0],['cap','Cap','🧢',300],['glasses','Glasses','🕶️',300],['headphones','Headphones','🎧',500],['crown','Crown','👑',1000]];
+const ACCS=[['none','None','—',0],['cap','Cap','🧢',300],['glasses','Glasses','🕶️',300],['headphones','Headphones','🎧',500],['crown','Crown','👑',1000],['gx20','GX20 (glow)','✨',0,'code'],['halo','Halo','😇',0,'admin'],['glowcrown','Glow Crown','👑',0,'admin'],['wings','Wings','🪽',0,'admin'],['cape','Cape','🦸',0,'admin']];
 const COLORS=[['none','None',null,0],['cyan','Cyan','#2fe6c8',300],['pink','Pink','#ff5fa8',300],['gold','Gold','#ffd23f',600],['lime','Lime','#b6ff3c',400],['violet','Violet','#b26bff',400],['orange','Orange','#ff7a3c',300],['ice','Ice','#7fd8ff',500],['red','Red','#ff3b6b',300],['rainbow','Rainbow','rainbow',1500]];
 const BADGES=[['none','None','',0],['star','Star','⭐',200],['fire','Fire','🔥',300],['bolt','Bolt','⚡',300],['heart','Heart','❤️',200],['skull','Skull','💀',400],['diamond','Diamond','💎',800],['rocket','Rocket','🚀',500],['crown','Crown','👑',1000],['goat','GOAT','🐐',1200]];
 const THEMES=[['default','Classic','🎮',0],['neon','Neon','🟣',500],['midnight','Midnight','🌙',500],['sunset','Sunset','🌇',700],['matrix','Matrix','🟩',900]];
@@ -320,14 +340,15 @@ function renderCustom(){
  <div class="row"><h3>Character</h3><div class="hscroll" id="rType">${TYPES.map(([id,nm,ic,price])=>tile({k:'type_'+id,ic,name:nm,price,owned:price===0||owned('type_'+id),selected:a.type===id})).join('')}</div></div>
  <div class="row"><h3>Skin tone</h3><div class="hscroll" id="rSkin">${SKINS.map(([id,nm,sw])=>tile({k:'skin_'+id,swatch:sw,name:nm,price:0,owned:true,selected:a.skin===id})).join('')}</div></div>
  <div class="row"><h3>Outfit colour</h3><div class="hscroll" id="rOut">${OUTFITS.map(([id,nm,sw])=>tile({k:'outfit_'+id,swatch:sw,name:nm,price:0,owned:true,selected:a.outfit===id})).join('')}</div></div>
- <div class="row"><h3>Accessory</h3><div class="hscroll" id="rAcc">${ACCS.map(([id,nm,ic,price])=>tile({k:'acc_'+id,ic,name:nm,price,owned:price===0||owned('acc_'+id),selected:a.accessory===id})).join('')}</div></div>`;
+ <div class="row"><h3>Accessory</h3><div class="hscroll" id="rAcc">${ACCS.filter(([id,nm,ic,price,tag])=>tag!=='admin'||IS_ADMIN).map(([id,nm,ic,price,tag])=>{const isOwned=price===0&&tag!=='code'?true:(tag==='code'?owned('acc_'+id):(price===0||owned('acc_'+id)));const locked=tag==='code'&&!owned('acc_'+id);return `<div class="tile ${a.accessory===id?'sel':''}" data-k="acc_${id}">${ic?`<div class="ic">${ic}</div>`:''}<b>${esc(nm)}</b>${a.accessory===id?'<button class="on">Equipped</button>':locked?'<button class="owned">🔒 Code</button>':'<button>Equip</button>'}${tag==='admin'?'<div class="own">admin</div>':''}</div>`}).join('')}</div></div><div class="row"><h3>Redeem a code</h3><div style="display:flex;gap:8px"><input id="codeIn" placeholder="enter a code" autocomplete="off" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0e1524;color:var(--ink);font:600 14px var(--body)"><button class="equipbtn" id="codeBtn" style="width:auto;padding:10px 16px">Redeem</button></div></div>`;
  el.querySelectorAll('.tile').forEach(t=>t.onclick=()=>pickAvatar(t.dataset.k));
+ const cb=document.getElementById('codeBtn');if(cb)cb.onclick=()=>redeem();const ci=document.getElementById('codeIn');if(ci)ci.addEventListener('keydown',e=>{if(e.key==='Enter')redeem()});
 }
 function pickAvatar(k){const a=avatar();const [cat,id]=[k.slice(0,k.indexOf('_')),k.slice(k.indexOf('_')+1)];
  if(cat==='type'){const price=(TYPES.find(t=>t[0]===id)||[])[3]||0;if(!buyOwn('type_'+id,price))return;a.type=id}
  else if(cat==='skin')a.skin=id;
  else if(cat==='outfit')a.outfit=id;
- else if(cat==='acc'){const price=(ACCS.find(t=>t[0]===id)||[])[3]||0;if(!buyOwn('acc_'+id,price))return;a.accessory=id}
+ else if(cat==='acc'){const row=ACCS.find(t=>t[0]===id)||[],price=row[3]||0,tag=row[4];if(tag==='code'&&!owned('acc_'+id)){msg('Redeem the code to unlock this.');return}if(tag==='admin'){if(!IS_ADMIN){msg('Admins only.');return}shop().owned['acc_'+id]=1;const sh=shop();sh.owned['acc_'+id]=1;setShop(sh)}else if(!buyOwn('acc_'+id,price))return;a.accessory=id}
  setAvatar(a);if(TT)TT.set(a);renderCustom();paintPurse();
 }
 
@@ -363,5 +384,6 @@ function boost(id,price){const s=shop();
  renderSections();paintPurse();
 }
 function paintPurse(){document.getElementById('purse').textContent=coins().toLocaleString('en-GB')}
+function redeem(){const v=(document.getElementById('codeIn').value||'').trim().toUpperCase();if(!v)return;const CODES={'GX20':{acc:'gx20',name:'GX20 glow skin'}};const hit=CODES[v];if(!hit){msg('That code didn\'t work.');return}const sh=shop();if(sh.owned['acc_'+hit.acc]){msg('You already have the '+hit.name+'.');return}sh.owned['acc_'+hit.acc]=1;setShop(sh);const a=avatar();a.accessory=hit.acc;setAvatar(a);if(TT)TT.set(a);document.getElementById('codeIn').value='';renderCustom();msg('🎉 Unlocked the '+hit.name+'!')}
 startPreview();renderCustom();renderSections();paintPurse();
 </script></body></html>

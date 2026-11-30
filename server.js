@@ -550,7 +550,7 @@ app.post("/api/creator/mail/test", requireAuth, requireOwner, authLimiter, api(a
 // ---------------- Arcade leaderboards (v6.8) ----------------
 // Read by anyone; posting a score needs no account, so it has its own tight limit (and the checks in lib/arcade-scores.js).
 const arcadePostLimiter = rateLimit({ windowMs: 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false, message: { error: "Too many scores at once: try again in a minute." } });
-app.get("/api/arcade/scores", api(async (req, res) => { const b = await arcadeScores.board(req.query); try { const cos = await arcadeShop.forNames(b.rows.map(r => r.name)); for (const r of b.rows) { const c = cos[arcadeShop.keyOf(r.name)]; if (c) { r.color = c.color; r.badge = c.badge; } } } catch (e) {} res.json(b); }));
+app.get("/api/arcade/scores", api(async (req, res) => { const b = await arcadeScores.board(req.query); try { const cos = await arcadeShop.forNames(b.rows.map(r => r.name)); for (const r of b.rows) { const c = cos[arcadeShop.keyOf(r.name)]; if (c) { r.color = c.color; r.badge = c.badge; if (c.admin) r.admin = true; } } } catch (e) {} res.json(b); }));
 app.post("/api/arcade/scores", arcadePostLimiter, smallJson, api(async (req, res) => res.status(201).json(await arcadeScores.submit(req.body || {}, req.ip))));
 const arcadeBeatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: "Slow down." } });
 // A signed-in member tells us which game they're in (every ~20s). Guests send nothing and are only ever a count.
@@ -1651,7 +1651,14 @@ app.post("/api/arcade/gift", requireAuth, smallJson, api(async (req, res) => res
 app.get("/api/arcade/gifts", requireAuth, wrap(async (req, res) => res.json(await arcadeGifts.recent(req.user, req.query.limit))));
 app.post("/api/arcade/claim-gifts", requireAuth, api(async (req, res) => res.json(await arcadeGifts.claim(req.user))));
 // Item shop cosmetics: a player equips a leaderboard name colour/badge (no login needed — tied to their leaderboard name, cosmetic only).
-app.post("/api/arcade/cosmetic", smallJson, api(async (req, res) => res.json(await arcadeShop.equip(req.body || {}))));
+app.post("/api/arcade/cosmetic", smallJson, api(async (req, res) => {
+  let staff = false;
+  if (req.session && req.session.userId) {
+    const u = await db.get("SELECT id, username, role FROM users WHERE id=?", req.session.userId);
+    if (u) staff = admin.isAdmin(u) || roles.isOwner(u);
+  }
+  res.json(await arcadeShop.equip(req.body || {}, staff));
+}));
 app.get("/api/admin/overview", adminOnly, wrap(async (req, res) => res.json({ ...(await admin.overview()), providers: ai.providerStatus(), guests: await guests.stats(), credits: await credits.stats() })));
 app.get("/api/admin/credits/config", adminOnly, wrap(async (req, res) => res.json({ config: await credits.config(), defaults: credits.DEFAULTS, features: credits.FEATURES, limitTools: limits.TOOLS, stats: await credits.stats(), models: ai.listModels().filter(m => m.id !== "auto").map(m => ({ model: m.id.split(":")[1], tier: m.tier, provider: m.provider })) })));
 app.put("/api/admin/credits/config", adminOnly, api(async (req, res) => {
