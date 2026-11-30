@@ -170,13 +170,14 @@ const OUTFITS={blue:[.2,.45,.9],red:[.85,.2,.25],green:[.2,.7,.4],purple:[.6,.3,
 const col=(m,d)=>Array.isArray(m)?m:(m||d);
 
 // ---- character builders. Each returns nothing; it adds to the GB g. Centered at origin, standing on y=0, ~2 tall. ----
-function human(g,skin,out){
+function human(g,skin,out,anim){
  const s=col(SKINS[skin]||SKINS.light),o=out;
  g.seg([-.18,.1,0],[-.16,.95,0],.22,o,.26);g.seg([.18,.1,0],[.16,.95,0],.22,o,.26); // legs
  g.box(-.17,.06,.03,.26,.12,.34,[.15,.15,.18]);g.box(.17,.06,.03,.26,.12,.34,[.15,.15,.18]); // shoes
  g.seg([0,.9,0],[0,1.5,0],.5,o,.44); // torso
- g.seg([-.26,1.42,0],[-.42,1.0,0],.17,o,.14);g.seg([.26,1.42,0],[.42,1.0,0],.17,o,.14); // arms
- g.sph([-.44,.96,0],.1,s);g.sph([.44,.96,0],.1,s); // hands
+ g.seg([-.26,1.42,0],[-.42,1.0,0],.17,o,.14); // left arm (relaxed)
+ const R=armPose([.26,1.42,0],[.42,1.0,0],anim);g.seg(R.sh,R.hand,.17,o,.14); // right arm (waves)
+ g.sph([-.44,.96,0],.1,s);g.sph(R.hand,.1,s); // hands
  g.sph([0,1.78,0],.26,s); // head
  return{headY:1.78,headR:.26};
 }
@@ -438,11 +439,17 @@ function accessory(g,acc,head){
  else if(acc==='cape'){const cc=[.7,.1,.15];g.box(0,1.1,-.26,.56,.9,.06,cc);g.tri([-.28,.65,-.26],[.28,.65,-.26],[0,.3,-.22],cc);g.box(0,1.5,-.2,.6,.12,.14,[.9,.78,.3]);}
 }
 
+// animate the right arm: during the wave beat it raises up and sways side to side
+function armPose(sh,hand,anim){if(!anim||!anim.wave)return{sh:sh,hand:hand};
+ const w=anim.wave; // 0..1 ramp in/out
+ const upy=hand[1]+(sh[1]-hand[1]+.55)*w, upx=hand[0]+.2*w, upz=hand[2]+.15*w;
+ const wav=Math.sin((anim.t||0)*11)*.22*w;
+ return{sh:sh,hand:[upx+wav,upy,upz]};}
 function buildAvatar(cfg){
  cfg=cfg||{};const g=new GB();
  const type=BUILDERS[cfg.type]?cfg.type:'human';
  const out=OUTFITS[cfg.outfit]||OUTFITS.blue;
- const head=BUILDERS[type](g,cfg.skin||'light',out);
+ const head=BUILDERS[type](g,cfg.skin||'light',out,cfg.anim||null);
  if(cfg.accessory&&cfg.accessory!=='none')accessory(g,cfg.accessory,head);
  return g;
 }
@@ -455,10 +462,26 @@ function Turntable(canvas,cfg){
   if(!plat){const pg=new GB();pg.cyl([0,-.08,0],'y',1.05,.16,[.15,.45,.95]);pg.cyl([0,-.02,0],'y',1.12,.06,[.3,.65,1]);
    for(let i=0;i<16;i++){const a=i/16*TAU;pg.box(Math.cos(a)*1.05,0,Math.sin(a)*1.05,.08,.1,.08,[.5,.8,1]);}plat=R.mesh(pg.f32());}}
  rebuild();
- function frame(){spin+=.012;const W=canvas.width,H=canvas.height;
-  const eye=[Math.sin(.0)*0,1.5,4.2],V=M4.mul(M4.persp(.8,W/H,.1,50),M4.look([0,1.4,4.2],[0,1.05,0]));
-  R.frame({w:W,h:H,V,eye:[0,1.4,4.2],sun:[.4,.9,.5],fog:[.04,.04,.09],fogr:[20,60],amb:.62,lc:[1,.98,.95],sky:{top:[.08,.09,.18],bot:[.16,.1,.26],sunc:[.4,.6,1],sunp:[9,9]}});
-  R.draw(plat,M4.RY(spin*.6));R.draw(avatarMesh,M4.chain(M4.RY(spin),M4.T(0,0,0)));
+ let tAnim=0,lastWave=0;
+  function frame(){spin+=.009;tAnim+=1/60;const W=canvas.width,H=canvas.height;
+  const V=M4.mul(M4.persp(.8,W/H,.1,50),M4.look([0,1.4,4.4],[0,1.0,0]));
+  R.frame({w:W,h:H,V,eye:[0,1.4,4.4],sun:[.4,.9,.5],fog:[.04,.04,.09],fogr:[20,60],amb:.62,lc:[1,.98,.95],sky:{top:[.08,.09,.18],bot:[.16,.1,.26],sunc:[.4,.6,1],sunp:[9,9]}});
+  // living idle: breathing bob, gentle sway, and every few seconds a little hop+lean (a Fortnite-ish emote beat)
+  const breathe=Math.sin(tAnim*2.2)*.02;             // chest rise/fall
+  const sway=Math.sin(tAnim*1.1)*.03;                // slow side lean (radians)
+  const cyc=tAnim%5;                                  // a 5s loop
+  const hop=cyc<.6?Math.sin(cyc/.6*Math.PI)*.12:0;    // a quick bounce near the start of each loop
+  const leanZ=cyc<.6?Math.sin(cyc/.6*Math.PI)*.12:0;  // a cheeky tilt during the bounce
+  const bob=breathe+hop;
+  // wave beat: for ~1.4s each loop the character raises and waves its arm
+  const waveActive=cyc>1.2&&cyc<2.8; let wave=0;
+  if(waveActive){const u=(cyc-1.2)/1.6;wave=Math.sin(u*Math.PI);} // ramp up then down
+  // rebuild the mesh with the live wave so the arm moves (cheap for low-poly)
+  if(wave>0.01||lastWave>0.01){if(avatarMesh)R.free&&R.free(avatarMesh);avatarMesh=R.mesh(buildAvatar(Object.assign({},cfgNow,{anim:{wave:wave,t:tAnim}})).f32());}
+  lastWave=wave;
+  R.draw(plat,M4.RY(spin*.5));
+  const M=M4.chain(M4.RY(spin),M4.T(0,bob,0),M4.RZ(sway+leanZ),M4.RX(Math.sin(tAnim*1.7)*.015));
+  R.draw(avatarMesh,M);
   if(R.end)R.end();raf=requestAnimationFrame(frame)}
  frame();
  return{set(c){cfgNow=Object.assign(cfgNow,c);const k=JSON.stringify(cfgNow);if(k!==cur){cur=k;rebuild()}},stop(){cancelAnimationFrame(raf)},cfg(){return cfgNow}};
