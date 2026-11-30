@@ -105,6 +105,16 @@ body.fx-retro #c{image-rendering:pixelated;filter:saturate(1.4) contrast(1.15)}
 #exitTop{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:12;display:none;padding:9px 14px;border-radius:999px;background:rgba(10,12,22,.78);color:#fff;font:800 13px var(--body);text-decoration:none;border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(6px)}
 body.inmenu #exitTop{display:block}
 
+/* ---- online leaderboard on the results screen ---- */
+.olb{margin-top:12px;text-align:left}.olb:empty{display:none}
+.olh{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin-bottom:6px}.olh a{color:var(--accent);font-weight:700;text-decoration:none}
+.olf{display:flex;gap:6px}.olf input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);font:600 15px var(--body);background:var(--soft);color:var(--ink)}
+.olf .btn{width:auto;padding:10px 16px;margin:0}
+.olm{font-size:12px;color:var(--muted);margin:6px 0}.olm.bad{color:#c62828}
+.olr{font:800 16px var(--body);margin:4px 0 6px}.olr small{display:block;font-weight:600;font-size:12px;color:var(--muted)}.olr a{color:var(--accent)}
+.olt{width:100%;border-collapse:collapse;font-size:13px}.olt td{padding:4px 6px;border-top:1px solid var(--line)}.olt td:first-child{width:24px;color:var(--muted);font-weight:800}.olt td:last-child{text-align:right;font-weight:800}
+.olt tr.me td{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+
 :root{--bg:#0e2a33;--panel:#f6faf8;--ink:#102830;--muted:#5a7077;--accent:#ff7a3d;--accent2:#102830;--onaccent:#fff;--soft:#e3eeec;--line:#cfe0dd;--veil:rgba(6,20,26,.45);--mode:#164552;--onmode:#f6faf8}
 #ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 #nogl{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px;z-index:40;background:var(--bg);color:#fff}
@@ -155,7 +165,7 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
 <div id="shop" class="panel"><div class="card"><div class="ttl"><h2 class="disp">Skins</h2><span class="purse"><span class="coin"></span><b id="sCoins">0</b></span></div><div id="skins" class="skins"></div><button class="btn s back">Back</button></div></div>
 <div id="records" class="panel"><div class="card"><h2 class="disp">Records</h2><div id="recB"></div><button class="btn s back">Back</button></div></div>
 <div id="help" class="panel"><div class="card"><h2 class="disp">How to play</h2><div class="helpb">${c.help}</div><button class="btn s back">Back</button></div></div>
-<div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button><a class="btn s exitA" style="margin-top:8px" href="./">← Exit to Arcade</a></div></div>
+<div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div id="olb" class="olb"></div><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button><a class="btn s exitA" style="margin-top:8px" href="./">← Exit to Arcade</a></div></div>
 <div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button><a class="btn s exitA" href="./">← Exit to Arcade</a></div></div></div>
 <div id="cheats" class="panel"><div class="card"><div class="cx-title">CHEAT//CONSOLE</div><div class="cx-sub">// ${esc(c.title)} · scores don't count as bests while anything here is on</div><div id="chL"></div><div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX">[ close ]</button></div></div></div><div id="cxBadge">CHEATS ON</div><canvas id="fxc"></canvas><div id="fps"></div>`);
   for(const b of $$('[data-mode]'))b.onclick=()=>{Kit.audio();Kit.start(b.dataset.mode)};
@@ -200,7 +210,7 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
   if(!Kit.cheated&&o.score!=null&&!o.noBest){const b=s.best[Kit.mode];if(b==null||(m.low?o.score<b:o.score>b)){s.best[Kit.mode]=o.score;nb=true}
    const t=s.top[Kit.mode]||(s.top[Kit.mode]=[]);t.push({s:o.score,d:Date.now()});t.sort((a,b)=>m.low?a.s-b.s:b.s-a.s);if(t.length>10)t.length=10}
   if(!Kit.cheated&&Kit.cfg.onRecord)Kit.cfg.onRecord(o);Kit.persist();
-  $('#oT').textContent=o.title||'Run over';$('#oS').textContent=o.scoreText||fmt(o.score||0);
+  $('#oT').textContent=o.title||'Run over';$('#oS').textContent=o.scoreText||fmt(o.score||0);Kit.online(o,m);
   $('#oB').textContent=Kit.cheated?'Cheats were on, so this one is off the books':nb&&!o.noBest?'New best!':'';
   $('#oL').innerHTML=(o.lines||[]).concat([['Coins earned',fmt(o.coins||0)]]).map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('');
   setTimeout(()=>{if(Kit.state==='over')Kit.panel('over')},o.delay??800);Kit.paintPad()},
@@ -282,6 +292,22 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
  ambTick(){const a=Kit.ac;if(!a)return;if(!Kit.ag){const n=a.sampleRate*2,bf=a.createBuffer(1,n,a.sampleRate),c=bf.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=l*.6+(Math.random()*2-1)*.4;c[i]=l*1.6}
   const s=a.createBufferSource();s.buffer=bf;s.loop=true;Kit.af=a.createBiquadFilter();Kit.af.type='bandpass';Kit.ag=a.createGain();Kit.ag.gain.value=0;s.connect(Kit.af);Kit.af.connect(Kit.ag);Kit.ag.connect(Kit.mg);s.start()}
   const on=Kit.state==='play'&&Kit.save.sound,t=a.currentTime;Kit.ag.gain.setTargetAtTime(on?Kit.amb.lvl:0,t,.08);Kit.af.frequency.setTargetAtTime(Math.max(40,Kit.amb.f),t,.08);Kit.af.Q.value=Kit.amb.q},
+ // ---- online leaderboards (served by Ezer at /api/arcade/scores): post a run, show your rank and the top five
+ online(o,m){const box=$('#olb');if(!box)return;box.innerHTML='';const game=String(Kit.cfg.id||'').replace(/\.v\d+$/,''),mode=Kit.mode,low=m&&m.low?1:0,score=Number(o.score);
+  if(location.protocol==='file:'||!game)return;const ok=Number.isFinite(score)&&score>0&&!o.noBest;
+  let name='';try{name=localStorage.getItem('arcade.name')||''}catch(e){}
+  const esc_=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),fm=v=>m&&m.fmt?m.fmt(v):fmt(v);
+  const top=hl=>fetch(`/api/arcade/scores?game=${game}&mode=${encodeURIComponent(mode)}&low=${low}&limit=5`).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;const t=j.rows.length?`<table class="olt">${j.rows.map((r,i)=>`<tr class="${hl&&r.name.toLowerCase()===hl.toLowerCase()?'me':''}"><td>${i+1}</td><td>${esc_(r.name)}</td><td>${esc_(fm(r.score))}</td></tr>`).join('')}</table>`:'<p class="olm">No scores yet: be the first.</p>';
+   const tb=box.querySelector('.oltop');if(tb)tb.innerHTML=t;}).catch(()=>{});
+  const shell=status=>{box.innerHTML=`<div class="olh"><b>Online leaderboard</b><a href="leaderboard.html?game=${game}&mode=${encodeURIComponent(mode)}">see all →</a></div>${status}<div class="oltop"></div>`};
+  const post=n=>{shell('<p class="olm">Posting your score…</p>');fetch('/api/arcade/scores',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game,mode,name:n,score,low})}).then(async r=>{const j=await r.json().catch(()=>({}));
+    if(!r.ok){if(r.status===400&&/name/i.test(j.error||'')){try{localStorage.removeItem('arcade.name')}catch(e){}ask(j.error)}else shell(`<p class="olm">${esc_(j.error||'Couldn’t post right now.')}</p>`);top(n);return}
+    shell(`<p class="olr">#${j.rank} all time · #${j.rankToday} today <small>as ${esc_(j.name)} · <a href="#" class="olc">change name</a></small></p>`);const c=box.querySelector('.olc');if(c)c.onclick=e=>{e.preventDefault();ask()};top(n)}).catch(()=>{box.innerHTML=''})};
+  const ask=err=>{shell(`<form class="olf"><input maxlength="16" placeholder="Your name" value="${esc_(name)}" aria-label="Name for the leaderboard"><button class="btn p">Post</button></form>${err?`<p class="olm bad">${esc_(err)}</p>`:'<p class="olm">Post this score to the online board. Use a nickname, not your real name.</p>'}`);
+   const f=box.querySelector('form'),inp=f.querySelector('input');f.onsubmit=e=>{e.preventDefault();const n=inp.value.trim();if(n.length<2)return;name=n;try{localStorage.setItem('arcade.name',n)}catch(e){}post(n)};top(name)};
+  if(Kit.cheated){shell('<p class="olm">Cheats were on, so this run stays off the online board.</p>');top(name);return}
+  if(!ok){shell('');top(name);return}
+  name?post(name):ask()},
  confetti(n){const cv=$('#fxc');if(!cv)return;const W=innerWidth,H=innerHeight;Kit._cf=Kit._cf||[];for(let i=0;i<n;i++)Kit._cf.push({x:W/2+(Math.random()-.5)*W*.3,y:H*.3,vx:(Math.random()-.5)*900,vy:-300-Math.random()*700,r:Math.random()*TAU,vr:(Math.random()-.5)*14,c:['#1cff8c','#ff2bd6','#00e5ff','#ffd23f','#ff5a36'][i%5],l:2+Math.random()})},
  fxTick(dt){const cv=$('#fxc');if(!cv)return;const a=Kit._cf;Kit._fpsN=(Kit._fpsN||0)+1;Kit._fpsT=(Kit._fpsT||0)+dt;if(Kit._fpsT>.5){$('#fps').textContent=Math.round(Kit._fpsN/Kit._fpsT)+' FPS';Kit._fpsN=0;Kit._fpsT=0}
   if(!a||!a.length){if(cv._d){cv.getContext('2d').clearRect(0,0,cv.width,cv.height);cv._d=0}return}

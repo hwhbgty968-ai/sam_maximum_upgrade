@@ -16,6 +16,8 @@ Every time you publish a change players would notice, add ONE post at the TOP of
 `{"id":"YYYY-MM-DD-n","date":"YYYY-MM-DD","tag":"New game" | "Update" | "Fix" | "Arcade","title":"short and plain","items":["what changed, in words a player understands", "..."]}`
 The id must be unique (date plus a counter). Write for players, not for coders: no file names, no commit ids, nobody's real name beyond what the Arcade page already shows. Keep secrets secret (don't explain the hidden menu).
 
+Exception (Ezer v6.8, at the owner's request): the Arcade's online leaderboards live in `lib/arcade-scores.js`, two routes in `server.js` (`GET/POST /api/arcade/scores`) and `tests/arcade.test.js`. Change those only for the leaderboards, and run `npm test` before publishing. Nothing else of Ezer's.
+
 ## Game rules
 - One HTML file per game. No libraries, no build step, nothing downloaded at runtime (no web fonts, CDNs or images from elsewhere).
 - Keyboard on desktop, on-screen touch buttons on phones.

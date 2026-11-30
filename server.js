@@ -37,6 +37,7 @@ const aiImport = require("./lib/ai-import");
 const emailAccounts = require("./lib/email-accounts");
 const notifications = require("./lib/notifications");
 const community = require("./lib/community");
+const arcadeScores = require("./lib/arcade-scores");
 const { log, logError } = require("./lib/log");
 
 const app = express();
@@ -529,6 +530,12 @@ app.post("/api/creator/mail/test", requireAuth, requireOwner, authLimiter, api(a
   await roles.audit(null, { actorId: req.user.id, action: "mail_test", detail: { to } });
   res.json({ ok: true });
 }));
+
+// ---------------- Arcade leaderboards (v6.8) ----------------
+// Read by anyone; posting a score needs no account, so it has its own tight limit (and the checks in lib/arcade-scores.js).
+const arcadePostLimiter = rateLimit({ windowMs: 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false, message: { error: "Too many scores at once: try again in a minute." } });
+app.get("/api/arcade/scores", api(async (req, res) => res.json(await arcadeScores.board(req.query))));
+app.post("/api/arcade/scores", arcadePostLimiter, smallJson, api(async (req, res) => res.status(201).json(await arcadeScores.submit(req.body || {}, req.ip))));
 
 // ---------------- Community Chat ----------------
 app.get("/api/community/messages", requireAuth, wrap(async (req, res) => res.json({ messages: await community.listMessages(req.query.limit) })));

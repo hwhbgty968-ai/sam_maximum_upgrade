@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Leaderboards · The Arcade</title><meta name="theme-color" content="#0a0620"><link rel="icon" href="arcade-logo.svg">
+<style>
+@font-face{font-family:"Russo One";src:url(fonts/russo-one.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Chakra Petch";src:url(fonts/chakra-petch-400.woff2) format("woff2");font-weight:100 500;font-display:swap}
+@font-face{font-family:"Chakra Petch";src:url(fonts/chakra-petch-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Chakra Petch";src:url(fonts/chakra-petch-700.woff2) format("woff2");font-weight:700 900;font-display:swap}
+
+:root{--ink:#d6d7dc;--muted:#a9aab3;--card:rgba(10,10,14,.8);--disp:"Russo One",Impact,"Arial Black",sans-serif;--body:"Chakra Petch","Trebuchet MS","Segoe UI",Roboto,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:#08080a;color:var(--ink);font:600 16px/1.45 var(--body);padding:max(20px,env(safe-area-inset-top)) 16px 50px;text-shadow:0 2px 0 #000,0 3px 10px rgba(0,0,0,.85)}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:url(bg2.jpg) center 40%/cover no-repeat}
+body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(6,5,12,.62),rgba(6,5,12,.5) 30%,rgba(6,5,12,.72))}
+.wrap{max-width:900px;margin:0 auto}
+.back{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:10px;border:1px solid #34343c;background:rgba(10,10,12,.5);color:var(--ink);text-decoration:none;font-weight:700;font-size:13px}.back:hover{border-color:#9a9ba3}.back:focus-visible{outline:2px solid #9a9ba3;outline-offset:2px}
+h1{font:800 clamp(38px,8vw,68px)/.95 var(--disp);color:#c9cad0;text-shadow:4px 4px 0 #000,0 10px 28px rgba(0,0,0,.95);margin:14px 0 6px}
+.sub{color:var(--muted);margin-bottom:18px}
+.games{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:thin}
+.games button{flex:none;width:112px;border:2px solid #2a2a30;border-radius:12px;background:var(--card);color:var(--ink);padding:0;overflow:hidden;cursor:pointer;font:700 12px var(--body);text-shadow:none;text-align:left}
+.games button img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.games button span{display:block;padding:6px 8px}
+.games button.on{border-color:#c9cad0;box-shadow:0 0 0 2px rgba(201,202,208,.35)}.games button:focus-visible{outline:2px solid #c9cad0;outline-offset:2px}
+.card{background:var(--card);border:2px solid #2a2a30;border-radius:18px;padding:16px;-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button{border:1px solid #34343c;background:rgba(255,255,255,.05);color:var(--ink);border-radius:999px;padding:7px 13px;font:700 13px var(--body);cursor:pointer;text-shadow:none}
+.tabs button.on{background:#c9cad0;color:#0b0b0d;border-color:#c9cad0}.tabs button:focus-visible{outline:2px solid #c9cad0;outline-offset:2px}
+h2{font:800 26px/1.1 var(--disp);margin-bottom:10px}
+table{width:100%;border-collapse:collapse}td{padding:9px 8px;border-top:1px solid #2c2c33}td.r{width:44px;font:800 18px var(--disp);color:var(--muted)}td.s{text-align:right;font-weight:800}
+tr:nth-child(1) td.r{color:#ffd23f}tr:nth-child(2) td.r{color:#d8dbe2}tr:nth-child(3) td.r{color:#e0a46a}tr.me td{background:rgba(255,63,208,.16)}
+.empty{color:var(--muted);padding:18px 4px}.note{color:var(--muted);font-size:12px;margin-top:14px}
+</style></head><body><div class="wrap">
+<a class="back" href="./">← Back to the Arcade</a>
+<h1>LEADERBOARDS</h1><p class="sub">The best scores from everyone who plays. Post yours from the results screen after a run.</p>
+<div class="games" id="games" role="tablist" aria-label="Games"></div>
+<section class="card"><div class="row"><h2 id="gt"></h2><div class="tabs" id="period"><button data-p="all" class="on">All time</button><button data-p="today">Today</button></div></div>
+<div class="tabs" id="modes" style="margin-bottom:10px"></div><div id="board"><p class="empty">Loading…</p></div></section>
+<p class="note">Scores from runs with cheats on are never posted. Names are checked, and silly scores are turned away.</p>
+</div>
+<script>
+const GAMES={"apex-gp":{title:"Apex GP",modes:[{id:"gp",label:"Grand Prix",low:false,fmt:null},{id:"tt",label:"Time Trial",low:true,fmt:v=>v.toFixed(3)+' s'},{id:"daily",label:"Daily Hot Lap",low:true,fmt:v=>v.toFixed(3)+' s'}]},"barrel":{title:"Barrel",modes:[{id:"session",label:"Paddle Out",low:false,fmt:null},{id:"daily",label:"Daily Wave",low:false,fmt:null}]},"break":{title:"Break",modes:[{id:"cpu",label:"8-Ball vs CPU",low:false,fmt:null},{id:"duel",label:"2 Player",low:false,fmt:null},{id:"runout",label:"Run Out",low:true,fmt:v=>v+' shots'},{id:"daily",label:"Daily Rack",low:true,fmt:v=>v+' shots'}]},"buzzer-beater":{title:"Buzzer Beater",modes:[{id:"three",label:"Three-Point Contest",low:false,fmt:null},{id:"sudden",label:"Sudden Death",low:false,fmt:null},{id:"daily",label:"Daily Ten",low:false,fmt:null},{id:"horse",label:"2 Player H.O.R.S.E.",low:false,fmt:null}]},"crazy-golf":{title:"Crazy Golf Daily",modes:[{id:"daily",label:"Daily 9",low:true,fmt:null},{id:"round",label:"Random 9",low:true,fmt:null},{id:"duel",label:"2 Player",low:false,fmt:null}]},"gate-runner":{title:"Gate Runner",modes:[{id:"race",label:"Race",low:true,fmt:v=>v.toFixed(2)+' s'},{id:"daily",label:"Daily Track",low:true,fmt:v=>v.toFixed(2)+' s'},{id:"free",label:"Free Flight",low:false,fmt:null}]},"getaway":{title:"Getaway",modes:[{id:"getaway",label:"Getaway",low:false,fmt:null},{id:"smash",label:"Smash",low:false,fmt:v=>v+' wrecked'},{id:"daily",label:"Daily Shift",low:false,fmt:null}]},"k-point":{title:"K-Point",modes:[{id:"cup",label:"World Cup",low:false,fmt:v=>v.toFixed(1)+' pts'},{id:"fly",label:"Ski Flying",low:false,fmt:v=>v.toFixed(1)+' m'},{id:"daily",label:"Daily Jumps",low:false,fmt:v=>v.toFixed(1)+' pts'}]},"kerb":{title:"Kerb",modes:[{id:"session",label:"Session",low:false,fmt:null},{id:"jam",label:"2-Minute Jam",low:false,fmt:null},{id:"daily",label:"Daily Challenge",low:false,fmt:null}]},"oche":{title:"Oche",modes:[{id:"cpu",label:"Match vs CPU",low:false,fmt:null},{id:"duel",label:"2 Player",low:false,fmt:null},{id:"checkout",label:"Checkout Challenge",low:false,fmt:null},{id:"clock",label:"Round the Clock",low:true,fmt:v=>v+' darts'},{id:"daily",label:"Daily Nine",low:false,fmt:null}]},"send-it":{title:"Send It",modes:[{id:"race",label:"Race Run",low:true,fmt:v=>v.toFixed(2)+' s'},{id:"freeride",label:"Freeride",low:false,fmt:null},{id:"daily",label:"Daily Run",low:true,fmt:v=>v.toFixed(2)+' s'}]},"sideways":{title:"Sideways",modes:[{id:"rally",label:"Stage Rally",low:true,fmt:v=>v.toFixed(2)+' s'},{id:"drift",label:"Drift Attack",low:false,fmt:null},{id:"daily",label:"Daily Stage",low:true,fmt:v=>v.toFixed(2)+' s'}]},"swing-shift":{title:"Swing Shift",modes:[{id:"endless",label:"Swing",low:false,fmt:null},{id:"daily",label:"Daily Challenge",low:false,fmt:null}]},"ten-pin":{title:"Ten Pin",modes:[{id:"solo",label:"Ten Frames",low:false,fmt:null},{id:"duel",label:"2 Player",low:false,fmt:null},{id:"clinic",label:"Spare Clinic",low:false,fmt:v=>v+' / 10'},{id:"daily",label:"Daily Lane",low:false,fmt:null}]},"throttle":{title:"Throttle",modes:[{id:"level",label:"Trials",low:false,fmt:null},{id:"daily",label:"Daily Track",low:true,fmt:v=>v.toFixed(2)+' s'},{id:"endless",label:"Endless",low:false,fmt:v=>v+' m'}]},"tidewater":{title:"Tidewater",modes:[{id:"free",label:"Go Fishing",low:false,fmt:null},{id:"tourney",label:"Tournament",low:false,fmt:v=>v.toFixed(2)+' kg'},{id:"daily",label:"Daily Catch",low:false,fmt:v=>v.toFixed(2)+' kg'}]},"top-bins":{title:"Top Bins",modes:[{id:"career",label:"Career",low:false,fmt:null},{id:"pens",label:"Penalties vs CPU",low:false,fmt:null},{id:"crossbar",label:"Crossbar Challenge",low:false,fmt:null},{id:"daily",label:"Daily Five",low:false,fmt:null},{id:"shootout",label:"2 Player Shootout",low:false,fmt:null}]},"wingsuit":{title:"Wingsuit",modes:[{id:"flight",label:"Fly",low:false,fmt:null},{id:"daily",label:"Daily Line",low:false,fmt:null}]}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=v=>Math.round(v).toLocaleString('en-GB'),q=new URLSearchParams(location.search);
+let me='';try{me=(localStorage.getItem('arcade.name')||'').toLowerCase()}catch(e){}
+let game=GAMES[q.get('game')]?q.get('game'):'top-bins',mode=null,period='all';
+function pickGame(g){game=g;const G=GAMES[g];mode=G.modes.find(m=>m.id===q.get('mode'))?q.get('mode'):G.modes[0].id;q.delete('mode');
+ document.querySelectorAll('#games button').forEach(b=>{b.classList.toggle('on',b.dataset.g===g);b.setAttribute('aria-selected',b.dataset.g===g)});
+ document.getElementById('gt').textContent=G.title;document.getElementById('modes').innerHTML=G.modes.map(m=>`<button data-m="${m.id}" class="${m.id===mode?'on':''}">${esc(m.label)}</button>`).join('');
+ document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('on',x===b));load()});load()}
+function load(){const G=GAMES[game],M=G.modes.find(m=>m.id===mode),el=document.getElementById('board');el.innerHTML='<p class="empty">Loading…</p>';
+ fetch(`/api/arcade/scores?game=${game}&mode=${encodeURIComponent(mode)}&low=${M.low?1:0}&period=${period}&limit=25`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
+  el.innerHTML=j.rows.length?`<table>${j.rows.map((r,i)=>`<tr class="${me&&r.name.toLowerCase()===me?'me':''}"><td class="r">${i+1}</td><td>${esc(r.name)}</td><td class="s">${esc(M.fmt?M.fmt(r.score):fmt(r.score))}</td></tr>`).join('')}</table>`:`<p class="empty">No scores ${period==='today'?'today':'yet'}. Be the first: <a href="${game}.html" style="color:#ff8fe6">play ${esc(G.title)}</a>.</p>`})
+ .catch(()=>{el.innerHTML='<p class="empty">The leaderboards couldn’t be loaded just now. Try again in a moment.</p>'})}
+document.getElementById('games').innerHTML=Object.entries(GAMES).map(([g,G])=>`<button data-g="${g}" role="tab"><img src="shots/${g}.jpg" alt="" loading="lazy" onerror="this.remove()"><span>${esc(G.title)}</span></button>`).join('');
+document.querySelectorAll('#games button').forEach(b=>b.onclick=()=>pickGame(b.dataset.g));
+document.querySelectorAll('#period button').forEach(b=>b.onclick=()=>{period=b.dataset.p;document.querySelectorAll('#period button').forEach(x=>x.classList.toggle('on',x===b));load()});
+pickGame(game);document.querySelector('#games button.on')?.scrollIntoView({inline:'center',block:'nearest'});
+</script></body></html>
