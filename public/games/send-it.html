@@ -457,7 +457,7 @@ function drawSkin(g,sk,w,h){const gr=g.createLinearGradient(0,0,0,h);gr.addColor
  g.strokeStyle='#2a2a30';g.lineWidth=6;g.beginPath();g.moveTo(-10,-14);g.lineTo(-2,-2);g.lineTo(-6,10);g.stroke();g.fillStyle=rgb(sk.helm);g.beginPath();g.arc(9,-40,7,0,TAU);g.fill();g.restore()}
 
 const SEG=2,CHK=50,OFF=[-34,-20,-12,-7,-4,-2.6,-1.3,0,1.3,2.6,4,7,12,20,34];
-let riderMesh,R=null,seed=1,rr=Math.random,trail=[],chunks=new Map(),B,run,cam={p:[0,4,10],t:[0,1,0]},bikeMesh,bikeFor='',wheelMesh,LEN=820,dust=[],pmesh,shake=0;
+let riderMesh,ghostBikeMesh,R=null,seed=1,rr=Math.random,trail=[],chunks=new Map(),B,run,cam={p:[0,4,10],t:[0,1,0]},bikeMesh,bikeFor='',wheelMesh,LEN=820,dust=[],pmesh,shake=0;
 const hs=(i,j)=>{const s=Math.sin(i*127.1+j*311.7+seed*74.7)*43758.5453;return s-Math.floor(s)};
 const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 // the trail: a downhill spline with features baked into its height
@@ -503,9 +503,10 @@ function ensure(s){const ci=Math.floor(s/CHK),c0=Math.max(0,ci-1),c1=ci+4;for(co
 function newRun(m){seed=m==='daily'?dayKey()%9973+.5:m==='race'?23.5:Math.floor(Math.random()*9000)+.5;rr=mulberry(Math.floor(seed*1000));buildTrail();
  for(const c of chunks.values())R.free(c.mesh);chunks.clear();
  B={s:4,o:0,v:4,th:0,y:tH(4,0),vy:0,air:false,whip:0,flip:0,tab:0,airT:0,crash:0,check:4,pitch:0,lean:0,trickName:'',pumpHeld:false,lastGround:tH(4,0)};
- run={mode:m,time:0,score:0,coins:0,tricks:0,crashes:0,best:'',maxV:0,airTime:0,done:false};ensure(4)}
+ const gkey=(m==='daily')?('d'+dayKey()):m;run={mode:m,time:0,score:0,coins:0,tricks:0,crashes:0,best:'',maxV:0,airTime:0,done:false,gkey:gkey,rec:[],ghostOn:(Kit.save.ghost??1)&&(m==='race'||m==='daily'),ghostData:((Kit.save.ghosts||{})[gkey]||{}).s||null};Kit.save.ghosts=Kit.save.ghosts||{};ensure(4)}
 function slopeAt(s){return(tH(s+.5,B.o)-tH(s-.5,B.o))/SEG}
-function update(dt){const K=Kit.K,P=Kit.P,b=B,g=9.81*(Kit.cheat.moon?.45:1);run.time+=dt;
+function ghostAt(t){const G=run.ghostData;if(!G||!G.length)return null;const fps=60,f=t*fps,i=Math.floor(f)*11,i2=Math.min(G.length-11,i+11),k=f-Math.floor(f);if(i<0||i>=G.length)return null;const L=(a,b)=>G[a]+(G[b]-G[a])*k;return{s:L(i,i2),o:L(i+1,i2+1),y:L(i+2,i2+2),air:G[i+3]>.5,th:G[i+4],whip:G[i+5],pitch:L(i+6,i2+6),flip:L(i+7,i2+7),lean:L(i+8,i2+8),tab:L(i+9,i2+9),crash:G[i+10]}}
+function update(dt){const K=Kit.K,P=Kit.P,b=B,g=9.81*(Kit.cheat.moon?.45:1);run.time+=dt;if((run.mode==='race'||run.mode==='daily')&&!run.done){run.rec.push(b.s,b.o,b.y,b.air?1:0,b.th,b.whip,b.pitch,b.flip,b.lean,b.tab,b.crash>0?1:0)}
  if(b.crash>0){b.crash-=dt;if(b.crash<=0){b.s=b.check;b.o=0;b.th=0;b.v=3;b.air=false;b.y=tH(b.s,0);b.whip=b.flip=b.tab=0}return hud()}
  const i=Math.floor(b.s),p=trail[clamp(i,0,LEN-1)],w=p.w;
  if(!b.air){const sl=slopeAt(b.s),ang=Math.atan(sl),onTrail=Math.abs(b.o)<=w/2;
@@ -560,7 +561,7 @@ function land(gh){const b=B,sl=slopeAt(b.s),ang=Math.atan(sl),vel=Math.atan2(b.v
  if(names.length){run.score+=pts;run.tricks++;run.coins+=Math.floor(pts/150);Kit.pop(`${names.join(' + ')}<small>+${fmt(pts)}${impact<4?' · stomped':''}</small>`);Kit.sfx(780,.12,'triangle',.07,1170)}
  run.airTime+=b.airT;b.maxWhip=0;b.maxTab=0;b.comp=clamp(impact/7+.25,0,1);shake=clamp(impact/14,0,.6);Kit.noise(.12,.12+impact*.01,700)}
 function crashOut(why){const b=B;b.crash=1.5;b.air=false;run.crashes++;Kit.pop(`${why}<small>back to the last checkpoint</small>`);Kit.noise(.6,.25,500);Kit.sfx(110,.3,'sawtooth',.07,40);shake=.8;b.v=0}
-function finish(){run.done=true;const m=run.mode;
+function finish(){run.done=true;const m=run.mode;if((m==='race'||m==='daily')){const prev=Kit.save.ghosts[run.gkey];if(!prev||run.time<prev.t){Kit.save.ghosts[run.gkey]={t:+run.time.toFixed(2),s:run.rec.slice()};Kit.persist()}}
  if(m==='freeride')Kit.gameOver({title:'Bottom of the hill',score:run.score,coins:run.coins+20,lines:[['Trick points',fmt(run.score)],['Tricks landed',String(run.tricks)],['Air time',run.airTime.toFixed(1)+' s'],['Crashes',String(run.crashes)]]});
  else Kit.gameOver({title:'Run complete',score:Math.round(run.time*100)/100,scoreText:run.time.toFixed(2)+' s',coins:30+run.coins,lines:[['Time',run.time.toFixed(2)+' s'],['Top speed',fmt(run.maxV*3.6)+' km/h'],['Air time',run.airTime.toFixed(1)+' s'],['Crashes',String(run.crashes)]]})}
 function hud(){const b=B;b.comp=(b.comp||0)*.9;b.maxWhip=Math.max(b.maxWhip||0,Math.abs(b.whip));b.maxTab=Math.max(b.maxTab||0,b.tab);
@@ -590,7 +591,7 @@ function render(dt){if(!R)return;const W=Kit.canvas.width,H=Kit.canvas.height;if
  for(const c of chunks.values())R.draw(c.mesh);
  const sk=Kit.skinObj();if(bikeFor!==sk.id){if(bikeMesh)R.free(bikeMesh);bikeMesh=R.mesh(bikeGeo(sk).f32());bikeFor=sk.id}
  const heading=rp[3]+b.th,M=M4.chain(M4.T(rp[0],ry,rp[2]),M4.RY(-heading),M4.RY(-b.whip*.9),M4.RX(b.pitch+b.flip),M4.RZ(b.lean+b.tab*1.1+(b.crash>0?1.4:0)));
- R.draw(bikeMesh,M);{const rg=new GB();riderGeo(rg,sk,b,Kit.K);R.update(riderMesh,rg.f32());R.draw(riderMesh,M)}b.wa=(b.wa||0)+b.v*dt/.36;for(const z of[-.72,.55])R.draw(wheelMesh,M4.chain(M,M4.T(0,.37,z),M4.RX(-b.wa)));
+ R.draw(bikeMesh,M);{const rg=new GB();riderGeo(rg,sk,b,Kit.K);R.update(riderMesh,rg.f32());R.draw(riderMesh,M)}if(run.ghostOn&&run.ghostData&&!run.done){const G=ghostAt(run.time);if(G){const grp=tP(G.s,G.o),gy=G.air?G.y:grp[1],gh=grp[3]+G.th,GM=M4.chain(M4.T(grp[0],gy,grp[2]),M4.RY(-gh),M4.RY(-G.whip*.9),M4.RX(G.pitch+G.flip),M4.RZ(G.lean+G.tab*1.1+(G.crash>0?1.4:0)));if(!ghostBikeMesh)ghostBikeMesh=R.mesh(bikeGeo({id:'ghost',jersey:[.4,.8,1],bike:[.3,.5,.7],helm:[.7,.9,1]}).f32());R.draw(ghostBikeMesh,GM,0,1,.3);for(const z of[-.72,.55])R.draw(wheelMesh,M4.chain(GM,M4.T(0,.37,z)),0,1,.3)}}b.wa=(b.wa||0)+b.v*dt/.36;for(const z of[-.72,.55])R.draw(wheelMesh,M4.chain(M,M4.T(0,.37,z),M4.RX(-b.wa)));
  const pb=new GB();for(const q of dust){q.l-=dt;for(let i=0;i<3;i++)q.p[i]+=q.v[i]*dt;q.s+=dt*.8;pb.box(q.p[0],q.p[1],q.p[2],q.s,q.s,q.s,[.5,.38,.25])}dust=dust.filter(q=>q.l>0).slice(-90);R.update(pmesh,pb.f32());R.draw(pmesh,null,.4,.5)}
 const nrm3=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)};
 
@@ -601,7 +602,7 @@ Kit.setup({id:'send-it.v1',title:'Send It',tagline:'Downhill singletrack. Pump i
  pad:{l:[{k:'left',label:'◀'},{k:'right',label:'▶'}],r:[{k:'down',label:'▼<br><small>brake</small>'},{k:'up',label:'▲<br><small>pedal</small>'},{k:'pump',label:'PUMP<br><small>pop</small>'},{k:'flip',label:'FLIP'}]},
  cheats:[{id:'spin',label:'Fast flips'},{id:'suspension',label:'Bottomless suspension (no casing)'},{id:'grip',label:'Sticky tyres'},{id:'ghost',label:'Ghost rider (through the trees)'},{id:'mega',label:'Mega pop'},{id:'rocket',label:'E-bike turbo (top speed 144 km/h)'},{id:'aero',label:'Aero tuck (less drag)'},{id:'moon',label:'Moon gravity'}],
  cheatSliders:[{id:'legs',label:'Pedal power',min:.5,max:4,step:.1,def:1,unit:'×'}],
- cheatActions:[['Skip to the next checkpoint',()=>{if(B){B.s=Math.min(LEN-12,B.s+40);B.check=B.s;B.y=tH(B.s,0);B.o=0;ensure(B.s)}}],['Finish the run',()=>{if(B&&run&&!run.done){Kit.cheated=true;finish()}}]],
+ menuExtra:[{label:()=>'Ghost of your best run: '+((Kit.save.ghost??1)?'On':'Off'),fn:()=>{Kit.save.ghost=(Kit.save.ghost??1)?0:1;Kit.persist()}}],cheatActions:[['Skip to the next checkpoint',()=>{if(B){B.s=Math.min(LEN-12,B.s+40);B.check=B.s;B.y=tH(B.s,0);B.o=0;ensure(B.s)}}],['Finish the run',()=>{if(B&&run&&!run.done){Kit.cheated=true;finish()}}]],
  help:`<p><kbd>↑</kbd> pedal, <kbd>↓</kbd> brake, <kbd>←</kbd> <kbd>→</kbd> steer. Gravity does most of the work.</p>
 <p><b>Pump</b>: hold <kbd>Space</kbd> on the backsides of rollers and landings to gain free speed. <b>Pop</b>: let go of <kbd>Space</kbd> right at a jump's lip to boost.</p>
 <p>The trail curves under you, so steer to stay on it. Banked berms let you carry more speed through the turns. Corner too fast on the flat and the tyres slide wide. Leave the trail and you're in the trees.</p>

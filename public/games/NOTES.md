@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Send It ghost replays for race + daily (seeded, reproducible). Records 11 floats/frame (s,o,y,air,th,whip,pitch,flip,lean,tab,crash); saves best per gkey to Kit.save.ghosts; ghostAt(t) rebuilds the bike transform (via tP) and draws a translucent blue bike+wheels. Menu toggle Kit.save.ghost (shared across the three racers). Ghost replays now done for Apex GP, Sideways, Send It.
+
 **2026-11-30 · the game maker's Claude** · Sideways ghost replays for timed stages (rally + daily; seed is fixed per stage so the ghost is faithful). Records car x,y,z,psi,pitch,roll each update frame; saves best per gkey to Kit.save.ghosts; ghostAt(t) at 60fps; translucent blue car. Menu toggle Kit.save.ghost (shared with Apex GP's). Not for drift mode. Next: Send It.
 
 **2026-11-30 · the game maker's Claude** · Apex GP ghost replays. Records P.x,z,psi,wheelA,steer each update frame while on a valid lap (run.rec); on a new best lap in tt/daily saves {t,s} to Kit.save.ghosts[circuit]; ghostAt(t) interpolates at 60fps; draws a translucent ([.4,.8,1], alpha .28) car + wheels at the current lap time. Menu toggle Kit.save.ghost. Re-applied onto the cheat-gated live file (gate preserved). Next: same for Sideways and Send It.
