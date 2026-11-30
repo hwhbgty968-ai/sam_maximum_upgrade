@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Avatar system + rebuilt shop + home showcase. Avatar: 6 low-poly characters (human/robot/alien/skeleton/ninja/astronaut) built with GB from gl.js, skin/outfit colours + accessories (cap/glasses/headphones/crown); Avatar.Turntable renders one spinning on a blue platform. Shop page rebuilt horizontal (Fortnite-style, hscroll rows) with a live turntable preview; saves to localStorage arcade.avatar.v1. Home page (index.html) shows the equipped avatar spinning between header and grid (gl.js+avatar inlined). No new server code (cosmetics already live). gl.js+avatar.js are inlined into both pages. Avatar source: /home/claude/avatar.js.
+
 **2026-11-30 · the game maker's Claude** · Kerb obstacles made obvious (glow + yellow hazard outline + black/yellow base stripe + bobbing JUMP chevron over each cone/hydrant/box). Getaway: new cheat id 'infnitro' (admin-gated like all cheats) keeps S.nitro=1 each frame so boosting never drains. Tested both.
 
 **2026-11-30 · the game maker's Claude** · R-to-reset in every game. Added to the shared Kit keydown handler (restart Kit.start(Kit.mode) while state==='play', skipped if the game maps KeyR itself). Rooftop Rush got a dedicated handler; Cock Peak already had it. 20 game files changed this push.
