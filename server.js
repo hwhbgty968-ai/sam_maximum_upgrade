@@ -83,7 +83,7 @@ app.use((req, res, next) => {
 // Discord signs the exact bytes it sends, so its endpoint gets the raw body (checked, then parsed).
 const discordRaw = express.raw({ type: "*/*", limit: "100kb" });
 const smallJson = express.json({ limit: "40kb" }), photoJson = express.json({ limit: "1.2mb" }), tabJson = express.json({ limit: "4mb" });
-app.use((req, res, next) => (req.method === "POST" && req.path === "/api/discord/interactions" ? discordRaw : req.method === "POST" && (req.path === "/api/extension/ask" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path) ? photoJson : smallJson)(req, res, next));
+app.use((req, res, next) => (req.method === "POST" && req.path === "/api/discord/interactions" ? discordRaw : req.method === "POST" && (req.path === "/api/extension/ask" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : (req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path)) || (req.method === "PUT" && /^\/api\/messages\/threads\/\d+\/picture$/.test(req.path)) ? photoJson : smallJson)(req, res, next));
 
 // Every request gets a short ID. It's shown in error messages and stored in the error log,
 // so a user can say "it failed with ref abc123" and you can find exactly what happened.
@@ -860,6 +860,10 @@ app.post("/api/messages/threads/:id/send", requireAuth, dmLimiter, api(async (re
   // @Sam: he answers in the conversation. The person who asked pays the normal chat price.
   if (/(^|\s)@sam\b/i.test(String(req.body?.text || ""))) samInThread(req, out.threadId).catch(e => logError({ requestId: req.id, userId: req.user.id, route: "@sam in messages", error: e }));
 }));
+// Snaps: the picture comes once, then it's gone. Group pictures.
+app.post("/api/dm/messages/:mid/snap", requireAuth, dmLimiter, api(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await dms.openSnap(req.user, req.params.mid)); }));
+app.put("/api/messages/threads/:id/picture", requireAuth, dmLimiter, api(async (req, res) => res.json(await dms.setGroupPicture(req.user, req.params.id, req.body?.image || null))));
+app.get("/api/messages/threads/:id/picture", requireAuth, api(async (req, res) => { const p = await dms.groupPicture(req.user, req.params.id); res.set({ "Content-Type": p.type, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" }).send(p.data); }));
 app.patch("/api/dm/messages/:mid", requireAuth, api(async (req, res) => res.json(await dms.edit(req.user, req.params.mid, req.body?.text))));
 app.delete("/api/dm/messages/:mid", requireAuth, api(async (req, res) => res.json(await dms.remove(req.user, req.params.mid))));
 app.post("/api/dm/messages/:mid/react", requireAuth, api(async (req, res) => res.json(await dms.react(req.user, req.params.mid, req.body?.emoji))));
@@ -1027,7 +1031,7 @@ notifications.onSend = (userId, n) => push.toUser(userId, "alerts", { title: n.t
 async function pushDm(sender, threadId) {
   const t = await db.get("SELECT id, kind, title FROM dm_threads WHERE id=?", threadId); if (!t) return;
   const last = await db.get("SELECT kind, body, meta FROM dm_messages WHERE thread_id=? AND user_id=? ORDER BY id DESC LIMIT 1", t.id, sender.id);
-  const preview = !last ? "New message" : last.kind === "image" ? "📷 Photo" + (last.body ? ": " + last.body : "") : last.kind === "chat" ? "💬 Shared a Sam chat" : String(last.body || "").replace(/\s+/g, " ");
+  const preview = !last ? "New message" : last.kind === "snap" ? "📸 Sent you a snap" : last.kind === "image" ? "📷 Photo" + (last.body ? ": " + last.body : "") : last.kind === "chat" ? "💬 Shared a Sam chat" : String(last.body || "").replace(/\s+/g, " ");
   const to = await db.all("SELECT user_id, locked FROM dm_members WHERE thread_id=? AND user_id<>? AND left_at IS NULL AND muted=0", t.id, sender.id);
   const title = t.kind === "direct" ? sender.username : `${sender.username} in ${t.title || "your group"}`;
   for (const m of to) await push.toUserMessage(m.user_id, { title, preview: m.locked ? "🔒 New message" : preview.slice(0, 140), url: `/?dm=${t.id}`, tag: "dm-" + t.id });
