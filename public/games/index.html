@@ -254,7 +254,8 @@ c*=mix(vec3(.97,.99,1.05),vec3(1.05,1.01,.95),smoothstep(.25,.8,l));vec2 d=v-.5;
    gl.useProgram(PC);gl.uniform1i(PU.pct,0);gl.uniform1i(PU.pcb,1);gl.uniform1f(PU.pcbl,ppQ==='high'?.9:0);quad(PC,PQ[2],null,p.w,p.h);gl.enable(gl.DEPTH_TEST);gl.useProgram(P)}};
  window.__GLR=API;return API}
 </script>
-<script>// Ezer Arcade avatar system — low-poly characters on a spinning platform.
+<script>
+// Ezer Arcade avatar system — low-poly characters on a spinning platform.
 // Self-contained: needs GB, M4, glInit (from gl.js) already on the page.
 // buildAvatar(cfg) -> a GB mesh for {type, skin, outfit, accessory}. Turntable(canvas) renders one slowly spinning.
 (function(){
@@ -332,7 +333,124 @@ function astronaut(g,skin,out){
  g.sph([0,1.82,.2],.12,[.5,.7,.95]); // visor glint
  return{headY:1.8,headR:.32};
 }
-const BUILDERS={human,robot,alien,skeleton,ninja,astronaut};
+function zombie(g,skin,out){
+ const z=[.45,.62,.4],o=col(out);
+ g.seg([-.18,.1,0],[-.2,.95,0],.22,o,.26);g.seg([.18,.1,0],[.14,.95,0],.22,o,.26);
+ g.box(-.17,.06,.03,.26,.12,.34,[.1,.1,.1]);g.box(.17,.06,.03,.26,.12,.34,[.1,.1,.1]);
+ g.seg([0,.9,0],[0,1.5,0],.5,o,.44);
+ g.seg([-.26,1.42,0],[-.5,1.3,.3],.16,z,.12);g.seg([.26,1.42,0],[.5,1.3,.3],.16,z,.12); // arms out front
+ g.sph([-.52,1.26,.32],.09,z);g.sph([.52,1.26,.32],.09,z);
+ g.sph([0,1.78,0],.26,z);
+ g.sph([-.1,1.78,.2],.055,[.9,.2,.1]);g.sph([.1,1.78,.2],.055,[.1,.1,.1]);
+ return{headY:1.78,headR:.26};}
+function knight(g,skin,out){
+ const m=[.72,.75,.82],o=col(out);
+ g.seg([-.19,.1,0],[-.17,.95,0],.24,m,.28);g.seg([.19,.1,0],[.17,.95,0],.24,m,.28);
+ g.box(-.17,.05,.03,.28,.12,.36,[.3,.3,.34]);g.box(.17,.05,.03,.28,.12,.36,[.3,.3,.34]);
+ g.seg([0,.9,0],[0,1.5,0],.56,m,.48);g.box(0,1.3,.24,.3,.5,.05,o); // tabard
+ g.seg([-.28,1.44,0],[-.44,1.0,0],.18,m,.15);g.seg([.28,1.44,0],[.44,1.0,0],.18,m,.15);
+ g.sph([0,1.78,0],.26,m);g.box(0,1.76,.2,.3,.22,.08,[.1,.1,.12]); // visor
+ g.box(0,2.08,0,.06,.22,.06,[.85,.15,.2]); // plume
+ return{headY:1.78,headR:.27};}
+function wizard(g,skin,out){
+ const o=col(out),s=col(SKINS[skin]||SKINS.light);
+ g.seg([0,.08,0],[0,1.1,0],.6,o,.5); // robe (wide bottom)
+ g.seg([0,1.0,0],[0,1.5,0],.46,o,.4);
+ g.seg([-.24,1.42,0],[-.44,1.05,0],.16,o,.13);g.seg([.24,1.42,0],[.44,1.05,0],.16,o,.13);
+ g.sph([0,1.76,0],.24,s);
+ g.seg([0,1.55,.16],[0,1.35,.2],.14,[.9,.9,.95]); // beard
+ g.cone(0,2.4,0,.28,.55,o,8); // hat cone
+ g.cyl([0,1.98,0],'y',.34,.06,o); // brim
+ g.sph([.16,2.2,.1],.04,[1,.9,.3]); // star
+ return{headY:1.76,headR:.24};}
+function pirate(g,skin,out){
+ const o=col(out),s=col(SKINS[skin]||SKINS.tan);
+ g.seg([-.18,.1,0],[-.16,.95,0],.22,[.3,.2,.15],.26);g.seg([.18,.1,0],[.16,.95,0],.22,[.3,.2,.15],.26);
+ g.box(-.17,.06,.03,.26,.12,.34,[.12,.1,.08]);g.box(.17,.06,.03,.26,.12,.34,[.12,.1,.08]);
+ g.seg([0,.9,0],[0,1.5,0],.5,o,.44);g.box(0,1.14,0,.54,.1,.46,[.5,.3,.1]); // belt
+ g.seg([-.26,1.42,0],[-.42,1.0,0],.17,o,.14);g.seg([.26,1.42,0],[.42,1.0,0],.17,s,.14);
+ g.sph([0,1.78,0],.26,s);
+ g.box(0,1.98,0,.5,.12,.44,[.1,.1,.1]); // hat base
+ g.tri([-.25,1.98,0],[.25,1.98,0],[0,2.2,0],[.1,.1,.1]); // hat peak
+ g.box(-.1,1.78,.2,.18,.14,.05,[.05,.05,.05]); // eyepatch
+ return{headY:1.78,headR:.26};}
+function mummy(g,skin,out){
+ const w=[.85,.82,.72];
+ g.seg([-.18,.1,0],[-.16,.95,0],.22,w,.26);g.seg([.18,.1,0],[.16,.95,0],.22,w,.26);
+ g.seg([0,.9,0],[0,1.5,0],.5,w,.44);
+ for(let i=0;i<5;i++)g.box(0,1.0+i*.11,.02,.5-i*.02+(i%2)*.04,.05,.42,[.78,.75,.66]); // wrap bands
+ g.seg([-.26,1.42,0],[-.48,1.2,.2],.16,w,.13);g.seg([.26,1.42,0],[.48,1.2,.2],.16,w,.13);
+ g.sph([0,1.78,0],.26,w);
+ g.box(0,1.78,.21,.34,.08,.03,[.05,.05,.05]); // eye gap
+ return{headY:1.78,headR:.26};}
+function devil(g,skin,out){
+ const d=[.8,.18,.15];
+ g.seg([-.18,.1,0],[-.16,.95,0],.22,d,.26);g.seg([.18,.1,0],[.16,.95,0],.22,d,.26);
+ g.seg([0,.9,0],[0,1.5,0],.5,d,.44);
+ g.seg([-.26,1.42,0],[-.42,1.0,0],.17,d,.14);g.seg([.26,1.42,0],[.42,1.0,0],.17,d,.14);
+ g.sph([0,1.78,0],.26,d);
+ g.cone(-.16,1.95,0,.07,.22,[.5,.08,.06],5);g.cone(.16,1.95,0,.07,.22,[.5,.08,.06],5); // horns
+ g.sph([-.1,1.78,.2],.05,[1,.9,.1]);g.sph([.1,1.78,.2],.05,[1,.9,.1]); // glowing eyes
+ g.cyl([0,.5,-.3],'y',.04,.7,d); // tail stub up the back
+ return{headY:1.78,headR:.26};}
+function cyborg(g,skin,out){
+ const s=col(SKINS[skin]||SKINS.tan),m=[.55,.57,.63],o=col(out);
+ g.seg([-.18,.1,0],[-.16,.95,0],.22,o,.26);g.box(.18,.5,0,.2,.8,.22,m); // one metal leg
+ g.box(-.17,.06,.03,.26,.12,.34,[.12,.12,.14]);g.box(.17,.04,.02,.26,.1,.34,m);
+ g.seg([0,.9,0],[0,1.5,0],.52,o,.46);g.box(.14,1.25,.22,.2,.3,.05,[.1,.4,.5]); // chest panel one side
+ g.seg([-.26,1.42,0],[-.42,1.0,0],.17,s,.14);g.box(.42,1.2,0,.14,.5,.16,m); // metal arm
+ g.sph([0,1.78,0],.26,s);
+ g.box(.13,1.78,.1,.2,.3,.22,m); // metal half-head
+ g.sph([.13,1.8,.22],.05,[1,.3,.2]); // red eye
+ return{headY:1.78,headR:.26};}
+function ghost(g,skin,out){
+ const gc=[.85,.9,1];
+ g.sph([0,1.4,0],.42,gc,1.1); // body blob
+ g.seg([0,1.4,0],[0,.7,0],.7,gc,.8); // flowing down
+ for(let i=0;i<4;i++){const x=-.3+i*.2;g.cone(x,.55,0,.12,.25,gc,5);} // wavy bottom
+ g.sph([-.13,1.5,.3],.06,[.1,.1,.2]);g.sph([.13,1.5,.3],.06,[.1,.1,.2]); // eyes
+ return{headY:1.55,headR:.3};}
+function cat(g,skin,out){
+ const f=col(out),bk=[.15,.13,.12];
+ g.seg([-.15,.1,0],[-.14,.7,0],.18,f,.2);g.seg([.15,.1,0],[.14,.7,0],.18,f,.2);
+ g.seg([0,.65,0],[0,1.25,0],.42,f,.36);
+ g.seg([-.2,1.2,0],[-.34,.8,0],.13,f,.1);g.seg([.2,1.2,0],[.34,.8,0],.13,f,.1);
+ g.sph([0,1.55,0],.28,f);
+ g.tri([-.22,1.7,0],[-.08,1.7,0],[-.15,1.95,0],f);g.tri([.08,1.7,0],[.22,1.7,0],[.15,1.95,0],f); // ears
+ g.sph([-.1,1.52,.24],.045,[.2,.8,.4]);g.sph([.1,1.52,.24],.045,[.2,.8,.4]); // eyes
+ g.sph([0,1.45,.27],.04,[1,.5,.6]); // nose
+ g.cyl([0,.7,-.35],'z',.04,.6,f); // tail
+ return{headY:1.55,headR:.28};}
+function clown(g,skin,out){
+ const o=col(out),s=[.98,.92,.85];
+ g.seg([-.18,.1,0],[-.16,.95,0],.24,o,.3);g.seg([.18,.1,0],[.16,.95,0],.24,[.9,.2,.3],.3); // mismatched legs
+ g.box(-.2,.05,.1,.34,.12,.5,[.9,.1,.1]);g.box(.2,.05,.1,.34,.12,.5,[.9,.1,.1]); // big shoes
+ g.seg([0,.9,0],[0,1.5,0],.52,o,.46);
+ for(const yy of[1.1,1.3])g.sph([0,yy,.26],.07,[.9,.2,.5]); // pom-poms
+ g.seg([-.26,1.42,0],[-.42,1.0,0],.17,[.9,.2,.3],.14);g.seg([.26,1.42,0],[.42,1.0,0],.17,o,.14);
+ g.sph([0,1.78,0],.26,s);
+ g.sph([0,1.72,.26],.07,[1,.15,.15]); // red nose
+ g.sph([-.26,1.82,0],.1,[.95,.3,.2]);g.sph([.26,1.82,0],.1,[.3,.5,.95]); // hair tufts
+ return{headY:1.78,headR:.26};}
+function king(g,skin,out){
+ const robe=[.6,.1,.5],s=col(SKINS[skin]||SKINS.light);
+ g.seg([0,.08,0],[0,1.0,0],.58,robe,.5);
+ g.seg([0,.9,0],[0,1.5,0],.5,robe,.44);g.box(0,.7,.26,.18,1.2,.04,[.95,.9,.3]); // gold trim stripe
+ g.seg([-.26,1.42,0],[-.42,1.0,0],.17,robe,.14);g.seg([.26,1.42,0],[.42,1.0,0],.17,robe,.14);
+ g.sph([0,1.78,0],.26,s);
+ const r=.28;for(let i=0;i<6;i++){const a=i/6*TAU;g.box(Math.cos(a)*r,2.08,Math.sin(a)*r,.08,.2,.08,[1,.85,.2]);}g.cyl([0,1.95,0],'y',r,.14,[1,.85,.2]); // crown
+ return{headY:1.78,headR:.26};}
+function diver(g,skin,out){
+ const suit=[.1,.12,.18],o=col(out);
+ g.seg([-.18,.1,0],[-.16,.95,0],.24,suit,.28);g.seg([.18,.1,0],[.16,.95,0],.24,suit,.28);
+ g.box(-.2,.05,.15,.3,.1,.6,[.1,.3,.5]);g.box(.2,.05,.15,.3,.1,.6,[.1,.3,.5]); // flippers
+ g.seg([0,.9,0],[0,1.5,0],.52,suit,.46);
+ g.box(0,1.15,-.3,.26,.5,.18,[.9,.9,.2]); // tank
+ g.seg([-.26,1.42,0],[-.42,1.0,0],.17,suit,.14);g.seg([.26,1.42,0],[.42,1.0,0],.17,suit,.14);
+ g.sph([0,1.78,0],.26,suit);
+ g.box(0,1.8,.18,.34,.24,.08,[.4,.7,.9]); // mask glass
+ return{headY:1.78,headR:.26};}
+const BUILDERS={human,robot,alien,skeleton,ninja,astronaut,zombie,knight,wizard,pirate,mummy,devil,cyborg,ghost,cat,clown,king,diver};
 
 // ---- accessories, placed using the head info the builder returns ----
 function accessory(g,acc,head){
@@ -341,6 +459,21 @@ function accessory(g,acc,head){
  else if(acc==='crown'){const r=hr*1.05;for(let i=0;i<6;i++){const a=i/6*TAU;g.box(Math.cos(a)*r,hy+hr*.95,Math.sin(a)*r,.07,.18,.07,[1,.82,.2]);}g.cyl([0,hy+hr*.82,0],'y',r,.12,[1,.82,.2]);}
  else if(acc==='headphones'){g.cyl([0,hy+hr*.95,0],'x',hr*.12,hr*2.2,[.1,.1,.12]);g.sph([-hr*1.05,hy,0],hr*.4,[.15,.15,.18]);g.sph([hr*1.05,hy,0],hr*.4,[.15,.15,.18]);}
  else if(acc==='glasses'){g.box(-hr*.45,hy+hr*.1,hr*.95,hr*.5,hr*.4,.04,[.05,.05,.08]);g.box(hr*.45,hy+hr*.1,hr*.95,hr*.5,hr*.4,.04,[.05,.05,.08]);g.box(0,hy+hr*.1,hr*.95,hr*.4,.05,.04,[.05,.05,.08]);}
+ // ---- the GX20 glowing skin: a neon badge on the chest + a floating glowing GX20 plate above the head ----
+ else if(acc==='gx20'){const gl=[.2,1,.85];
+   // chest badge
+   g.box(0,1.25,.24,.4,.22,.05,[.05,.06,.1]);g.box(0,1.25,.27,.34,.14,.03,gl);
+   // a glowing plate floating above
+   g.box(0,hy+hr*1.5,0,.7,.26,.08,[.04,.05,.1]);g.box(0,hy+hr*1.5,.05,.6,.18,.04,gl);
+   // little glow orbs at the corners
+   for(const sx of[-1,1])for(const sy of[-1,1])g.sph([sx*.32,hy+hr*1.5+sy*.11,.07],.04,gl);
+   // an aura ring around the feet
+   const rr=.55;for(let i=0;i<14;i++){const a=i/14*TAU;g.sph([Math.cos(a)*rr,.05,Math.sin(a)*rr],.045,gl);}}
+ // ---- admin-only cosmetics ----
+ else if(acc==='halo'){const rr=hr*1.15;for(let i=0;i<16;i++){const a=i/16*TAU;g.sph([Math.cos(a)*rr,hy+hr*1.35,Math.sin(a)*rr],.05,[1,.92,.4]);}}
+ else if(acc==='glowcrown'){const r=hr*1.05,gc=[.3,1,.9];for(let i=0;i<8;i++){const a=i/8*TAU;g.box(Math.cos(a)*r,hy+hr*1.0,Math.sin(a)*r,.08,.24,.08,gc);g.sph([Math.cos(a)*r,hy+hr*1.18,Math.sin(a)*r],.05,[1,1,.6]);}g.cyl([0,hy+hr*.82,0],'y',r,.14,gc);}
+ else if(acc==='wings'){const wc=[.75,.85,1];for(const sx of[-1,1]){for(let i=0;i<4;i++){const len=.5-i*.08,yy=1.35-i*.18;g.tri([sx*.35,yy,-.1],[sx*(.35+len*2),yy+.15,-.1],[sx*(.35+len*1.6),yy-.25,-.1],wc);}}}
+ else if(acc==='cape'){const cc=[.7,.1,.15];g.box(0,1.1,-.26,.56,.9,.06,cc);g.tri([-.28,.65,-.26],[.28,.65,-.26],[0,.3,-.22],cc);g.box(0,1.5,-.2,.6,.12,.14,[.9,.78,.3]);}
 }
 
 function buildAvatar(cfg){
@@ -368,10 +501,11 @@ function Turntable(canvas,cfg){
  frame();
  return{set(c){cfgNow=Object.assign(cfgNow,c);const k=JSON.stringify(cfgNow);if(k!==cur){cur=k;rebuild()}},stop(){cancelAnimationFrame(raf)},cfg(){return cfgNow}};
 }
-window.Avatar={build:buildAvatar,Turntable,SKINS,OUTFITS,TYPES:Object.keys(BUILDERS),ACCESSORIES:['none','cap','headphones','glasses','crown']};
+window.Avatar={build:buildAvatar,Turntable,SKINS,OUTFITS,TYPES:Object.keys(BUILDERS),ACCESSORIES:['none','cap','headphones','glasses','crown','gx20','halo','glowcrown','wings','cape']};
 })();
+
 </script>
 <script>(function(){try{var a=JSON.parse(localStorage.getItem('arcade.avatar.v1'))||{type:'human',skin:'light',outfit:'blue',accessory:'none'};
- var cv=document.getElementById('avCanvas');if(cv&&window.Avatar){Avatar.Turntable(cv,a);var nm={human:'Human',robot:'Robot',alien:'Alien',skeleton:'Skeleton',ninja:'Ninja',astronaut:'Astronaut'}[a.type]||'Avatar';var el=document.getElementById('avName');if(el)el.textContent=nm;try{fetch('/api/status').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&(j.isAdmin||j.isOwner)&&el){var pill=document.createElement('span');pill.textContent='ADMIN';pill.style.cssText='margin-left:8px;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b;font:800 11px sans-serif;padding:3px 8px;border-radius:6px;vertical-align:middle';el.appendChild(pill);}}).catch(function(){});}catch(e){}}
+ var cv=document.getElementById('avCanvas');if(cv&&window.Avatar){Avatar.Turntable(cv,a);var nm={human:'Human',robot:'Robot',alien:'Alien',skeleton:'Skeleton',ninja:'Ninja',astronaut:'Astronaut',zombie:'Zombie',knight:'Knight',wizard:'Wizard',pirate:'Pirate',mummy:'Mummy',devil:'Devil',cyborg:'Cyborg',ghost:'Ghost',cat:'Cat',clown:'Clown',king:'King',diver:'Diver'}[a.type]||'Avatar';var el=document.getElementById('avName');if(el)el.textContent=nm;try{fetch('/api/status').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&(j.isAdmin||j.isOwner)&&el){var pill=document.createElement('span');pill.textContent='ADMIN';pill.style.cssText='margin-left:8px;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b;font:800 11px sans-serif;padding:3px 8px;border-radius:6px;vertical-align:middle';el.appendChild(pill);}}).catch(function(){});}catch(e){}}
 }catch(e){var sc=document.getElementById('avShowcase');if(sc)sc.style.display='none';}})();</script></body>
 </html>
