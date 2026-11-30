@@ -10,13 +10,13 @@ self.addEventListener("fetch", e => {
   if (r.mode === "navigate") { e.respondWith(fetch(r).catch(() => caches.match(OFFLINE))); return; }
   if (u.pathname.startsWith("/icons/")) e.respondWith(caches.match(r).then(m => m || fetch(r)));
 });
-// Push notifications (Settings → Notifications on this device). If you're already looking at Ezer, no pop-up:
-// the open page is told instead (and refreshes its unread counts).
+// Push notifications (Settings → Notifications on this device). Open Ezer pages are told too (they refresh unread counts).
 self.addEventListener("push", e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: "Ezer", body: e.data && e.data.text() }; }
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => {
-    const looking = ws.find(w => w.visibilityState === "visible" && w.focused);
-    if (looking && d.tag !== "ezer-test") { looking.postMessage({ type: "push", tag: d.tag || "" }); return; }
+    // Always show it: Safari (and Chrome when Ezer isn't on screen) cancel a device's sign-up after pushes that
+    // show nothing. Ezer's server already skips message pushes for the chat you're looking at.
+    ws.forEach(w => { try { w.postMessage({ type: "push", tag: d.tag || "" }); } catch {} });
     return self.registration.showNotification(d.title || "Ezer", { body: d.body || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
       tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || "/" } });
   }));

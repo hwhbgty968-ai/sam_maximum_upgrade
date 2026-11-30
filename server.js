@@ -848,8 +848,12 @@ app.post("/api/messages/shared-chat/:id/copy", requireAuth, api(async (req, res)
   const id = r?.id || r?.conversationId || r; if (id && d.chat.title) await chats.updateConversation(req.user.id, id, { title: ("Copy of " + d.chat.title).slice(0, 120) }).catch(() => {});
   res.json({ conversationId: id });
 }));
-app.get("/api/messages/threads/:id", requireAuth, api(async (req, res) => res.json(await dms.messages(req.user, req.params.id, req.query, { unlocked: chatUnlocked(req) }))));
-app.get("/api/messages/threads/:id/changes", requireAuth, api(async (req, res) => res.json({ changes: await dms.changes(req.user, req.params.id, req.query.since, { unlocked: chatUnlocked(req) }), now: new Date().toISOString() })));
+// Who's looking at which chat right now (from the chat's own polling), so we don't push messages you're already reading.
+const dmViewing = new Map();
+const markViewing = (req, res, next) => { dmViewing.set(req.user.id, { thread: Number(req.params.id) || 0, at: Date.now() }); next(); };
+const isViewing = (userId, threadId) => { const v = dmViewing.get(userId); return !!v && v.thread === Number(threadId) && Date.now() - v.at < 12000; };
+app.get("/api/messages/threads/:id", requireAuth, markViewing, api(async (req, res) => res.json(await dms.messages(req.user, req.params.id, req.query, { unlocked: chatUnlocked(req) }))));
+app.get("/api/messages/threads/:id/changes", requireAuth, markViewing, api(async (req, res) => res.json({ changes: await dms.changes(req.user, req.params.id, req.query.since, { unlocked: chatUnlocked(req) }), now: new Date().toISOString() })));
 app.patch("/api/messages/threads/:id", requireAuth, api(async (req, res) => res.json(await dms.settings(req.user, req.params.id, req.body || {}))));
 app.post("/api/messages/threads/:id/people", requireAuth, api(async (req, res) => res.json(await dms.addPeople(req.user, req.params.id, Array.isArray(req.body?.usernames) ? req.body.usernames : []))));
 app.delete("/api/messages/threads/:id/people/:username", requireAuth, api(async (req, res) => res.json(await dms.removePerson(req.user, req.params.id, req.params.username))));
@@ -1032,7 +1036,7 @@ app.patch("/api/push/subscribe", requireAuth, api(async (req, res) => res.json(a
 app.delete("/api/push/subscribe", requireAuth, api(async (req, res) => res.json(await push.unsubscribe(req.user.id, { endpoint: req.body?.endpoint, id: req.body?.id }))));
 app.post("/api/push/test", requireAuth, authLimiter, api(async (req, res) => {
   const r = await push.toUser(req.user.id, null, { title: "🔔 Ezer notifications work", body: "This is what notifications from Ezer look like on this device.", url: "/?tab=settings", tag: "ezer-test" });
-  res.json(r);
+  res.json({ ...r, errors: r.ok ? [] : await push.lastErrors(req.user.id) });
 }));
 // The Creator: a notification to everyone's devices (or just Max members / staff).
 app.post("/api/creator/push", requireAuth, requireOwner, authLimiter, api(async (req, res) => {
@@ -1054,7 +1058,7 @@ async function pushDm(sender, threadId) {
   const preview = !last ? "New message" : last.kind === "snap" ? "📸 Sent you a snap" : last.kind === "image" ? "📷 Photo" + (last.body ? ": " + last.body : "") : last.kind === "chat" ? "💬 Shared a Sam chat" : String(last.body || "").replace(/\s+/g, " ");
   const to = await db.all("SELECT user_id, locked FROM dm_members WHERE thread_id=? AND user_id<>? AND left_at IS NULL AND muted=0", t.id, sender.id);
   const title = t.kind === "direct" ? sender.username : `${sender.username} in ${t.title || "your group"}`;
-  for (const m of to) await push.toUserMessage(m.user_id, { title, preview: m.locked ? "🔒 New message" : preview.slice(0, 140), url: `/?dm=${t.id}`, tag: "dm-" + t.id });
+  for (const m of to) if (!isViewing(m.user_id, t.id)) await push.toUserMessage(m.user_id, { title, preview: m.locked ? "🔒 New message" : preview.slice(0, 140), url: `/?dm=${t.id}`, tag: "dm-" + t.id });
 }
 // ---------------- Sam in Discord (slash commands: /ask, /arcade, /leaderboard, /ezer) ----------------
 async function discordAsk(q) {
