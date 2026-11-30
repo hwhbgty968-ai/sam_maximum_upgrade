@@ -10,12 +10,28 @@ self.addEventListener("fetch", e => {
   if (r.mode === "navigate") { e.respondWith(fetch(r).catch(() => caches.match(OFFLINE))); return; }
   if (u.pathname.startsWith("/icons/")) e.respondWith(caches.match(r).then(m => m || fetch(r)));
 });
-// Notifications sent by Ezer (see Settings → Notifications): show them and open the right page when tapped.
+// Push notifications (Settings → Notifications on this device). If you're already looking at Ezer, no pop-up:
+// the open page is told instead (and refreshes its unread counts).
 self.addEventListener("push", e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: "Ezer", body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Ezer", { body: d.body || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: d.tag || undefined, data: { url: d.url || "/" } }));
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => {
+    const looking = ws.find(w => w.visibilityState === "visible" && w.focused);
+    if (looking && d.tag !== "ezer-test") { looking.postMessage({ type: "push", tag: d.tag || "" }); return; }
+    return self.registration.showNotification(d.title || "Ezer", { body: d.body || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
+      tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || "/" } });
+  }));
 });
 self.addEventListener("notificationclick", e => {
-  e.notification.close(); const url = (e.notification.data && e.notification.data.url) || "/";
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => { for (const w of ws) if ("focus" in w) { w.navigate(url).catch(() => {}); return w.focus(); } return self.clients.openWindow(url); }));
+  e.notification.close(); const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => {
+    for (const w of ws) if (new URL(w.url).origin === self.location.origin && "focus" in w) return w.navigate(url).then(x => (x || w).focus()).catch(() => w.focus());
+    return self.clients.openWindow(url);
+  }));
+});
+// The browser changed this device's push address: sign it up again (uses your Ezer login cookie).
+self.addEventListener("pushsubscriptionchange", e => {
+  e.waitUntil(fetch("/api/push/key").then(r => r.json()).then(k => {
+    const raw = atob(k.publicKey.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - k.publicKey.length % 4) % 4));
+    return self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from([...raw].map(c => c.charCodeAt(0))) });
+  }).then(sub => fetch("/api/push/subscribe", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subscription: sub.toJSON() }) })).catch(() => {}));
 });
