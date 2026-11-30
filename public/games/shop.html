@@ -355,7 +355,46 @@ function diver(g,skin,out){
  g.sph([0,1.78,0],.26,suit);
  g.box(0,1.8,.18,.34,.24,.08,[.4,.7,.9]); // mask glass
  return{headY:1.78,headR:.26};}
-const BUILDERS={human,robot,alien,skeleton,ninja,astronaut,zombie,knight,wizard,pirate,mummy,devil,cyborg,ghost,cat,clown,king,diver};
+function galaxy(g,skin,out){
+ const neb=[.28,.14,.5],neb2=[.12,.1,.4],body=[.18,.1,.38];
+ const star=[1.5,1.5,1.7],cyan=[.3,1.2,1.5],pink=[1.4,.5,1.2],gold=[1.4,1.1,.4];
+ const sc=[star,cyan,pink,gold];
+ // the galaxy body — slightly bigger, muscular stance
+ g.seg([-.2,.08,0],[-.17,.95,0],.26,body,.3);g.seg([.2,.08,0],[.17,.95,0],.26,body,.3); // legs
+ g.seg([0,.88,0],[0,1.55,0],.58,body,.46); // torso
+ g.seg([-.3,1.48,0],[-.5,.95,.05],.2,body,.15);g.seg([.3,1.48,0],[.5,.95,.05],.2,body,.15); // arms
+ g.sph([-.52,.9,.05],.1,neb);g.sph([.52,.9,.05],.1,neb); // hands
+ g.sph([0,1.82,0],.28,body); // head
+ // glowing eyes
+ g.sph([-.1,1.84,.24],.05,cyan);g.sph([.1,1.84,.24],.05,cyan);
+ // nebula swirl accents on the torso + limbs (deterministic scatter of glowing specks over the body)
+ let sd=20231;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+ // sample surface points on the torso, arms, legs and head so stars cover the whole body
+ const regions=[
+   {c:[0,1.2,0],rx:.26,ry:.34,rz:.24,n:22},   // torso
+   {c:[-.4,1.15,0],rx:.1,ry:.28,rz:.1,n:7},   // left arm
+   {c:[.4,1.15,0],rx:.1,ry:.28,rz:.1,n:7},    // right arm
+   {c:[-.18,.5,0],rx:.14,ry:.4,rz:.14,n:9},   // left leg
+   {c:[.18,.5,0],rx:.14,ry:.4,rz:.14,n:9},    // right leg
+   {c:[0,1.82,0],rx:.26,ry:.26,rz:.26,n:10}]; // head
+ for(const reg of regions){for(let i=0;i<reg.n;i++){
+   const th=rnd()*Math.PI,ph=rnd()*TAU,rr=.72+rnd()*.28;
+   const x=reg.c[0]+Math.sin(th)*Math.cos(ph)*reg.rx*rr;
+   const y=reg.c[1]+Math.cos(th)*reg.ry*rr;
+   const z=reg.c[2]+Math.sin(th)*Math.sin(ph)*reg.rz*rr+.02;
+   g.sph([x,y,z],.015+rnd()*.022,sc[(Math.floor(rnd()*4))]);}}
+ // bigger nebula blotches
+ for(const[x,y,z,c]of[[-.15,1.25,.42,neb],[.2,.9,.4,pink],[0,1.55,.42,cyan],[-.3,1.1,.1,gold],[.3,1.05,.1,neb2]])g.sph([x,y,z],.11,c,.8);
+ // GX20 emblem FRONT (chest) and BACK, spelled in bright bars
+ for(const zz of[.46,-.46]){const dir=zz>0?1:-1;const bar=(x,y,w,h,c)=>g.box(x*dir,1.2+y,zz,w,h,.02,c);
+   bar(-.18,.04,.02,.1,star);bar(-.14,.08,.06,.02,star);bar(-.14,-.04,.06,.02,star);bar(-.115,-.01,.02,.05,star); // G
+   bar(-.04,0,.02,.11,cyan);bar(-.07,0,.02,.05,cyan);bar(-.01,0,.02,.05,cyan); // X
+   bar(.07,.04,.055,.02,star);bar(.095,.015,.02,.04,star);bar(.07,-.01,.055,.02,star);bar(.045,-.035,.02,.04,star);bar(.07,-.055,.055,.02,star); // 2
+   bar(.16,0,.02,.11,star);bar(.21,0,.02,.11,star);bar(.185,.05,.045,.02,star);bar(.185,-.05,.045,.02,star);} // 0
+ // a galaxy platform aura of stars around the feet
+ for(let i=0;i<22;i++){const a=i/22*TAU,r=.55+.1*Math.sin(i*2.3);g.sph([Math.cos(a)*r,.04,Math.sin(a)*r],.03,sc[i%4]);}
+ return{headY:1.82,headR:.28};}
+const BUILDERS={galaxy,human,robot,alien,skeleton,ninja,astronaut,zombie,knight,wizard,pirate,mummy,devil,cyborg,ghost,cat,clown,king,diver};
 
 // ---- accessories, placed using the head info the builder returns ----
 function accessory(g,acc,head){
@@ -365,15 +404,29 @@ function accessory(g,acc,head){
  else if(acc==='headphones'){g.cyl([0,hy+hr*.95,0],'x',hr*.12,hr*2.2,[.1,.1,.12]);g.sph([-hr*1.05,hy,0],hr*.4,[.15,.15,.18]);g.sph([hr*1.05,hy,0],hr*.4,[.15,.15,.18]);}
  else if(acc==='glasses'){g.box(-hr*.45,hy+hr*.1,hr*.95,hr*.5,hr*.4,.04,[.05,.05,.08]);g.box(hr*.45,hy+hr*.1,hr*.95,hr*.5,hr*.4,.04,[.05,.05,.08]);g.box(0,hy+hr*.1,hr*.95,hr*.4,.05,.04,[.05,.05,.08]);}
  // ---- the GX20 glowing skin: a neon badge on the chest + a floating glowing GX20 plate above the head ----
- else if(acc==='gx20'){const gl=[.2,1,.85];
-   // chest badge
-   g.box(0,1.25,.24,.4,.22,.05,[.05,.06,.1]);g.box(0,1.25,.27,.34,.14,.03,gl);
-   // a glowing plate floating above
-   g.box(0,hy+hr*1.5,0,.7,.26,.08,[.04,.05,.1]);g.box(0,hy+hr*1.5,.05,.6,.18,.04,gl);
-   // little glow orbs at the corners
-   for(const sx of[-1,1])for(const sy of[-1,1])g.sph([sx*.32,hy+hr*1.5+sy*.11,.07],.04,gl);
+ else if(acc==='gx20'){const gl=[.35,1.4,1.2],gl2=[1.4,1.4,1.5],blu=[.3,.7,1.6];
+   // bright chest emblem plate (emissive)
+   g.box(0,1.25,.23,.56,.26,.05,[.02,.03,.08]);g.box(0,1.25,.26,.5,.2,.02,[.06,.1,.18]);
+   // spell GX20 in little glowing bars across the chest plate (G X 2 0)
+   const gxY=1.25,gxZ=.28,bar=(x,y,w,h,c)=>g.box(x,gxY+y,gxZ,w,h,.015,c);
+   // G
+   bar(-.2,.04,.02,.1,gl2);bar(-.16,.08,.07,.02,gl2);bar(-.16,-.04,.07,.02,gl2);bar(-.13,-.01,.02,.05,gl2);
+   // X
+   bar(-.05,.0,.02,.12,blu);bar(-.08,.0,.02,.05,blu);bar(-.02,.0,.02,.05,blu);
+   // 2
+   bar(.07,.04,.06,.02,gl2);bar(.1,.015,.02,.04,gl2);bar(.07,-.01,.06,.02,gl2);bar(.04,-.03,.02,.04,gl2);bar(.07,-.05,.06,.02,gl2);
+   // 0
+   bar(.18,.0,.02,.12,gl2);bar(.24,.0,.02,.12,gl2);bar(.21,.055,.05,.02,gl2);bar(.21,-.055,.05,.02,gl2);
+   // a floating glowing GX20 halo-plate above the head
+   g.box(0,hy+hr*1.55,0,.8,.3,.06,[.02,.03,.1]);g.box(0,hy+hr*1.55,.05,.68,.2,.03,gl);
+   // corner glow orbs
+   for(const sx of[-1,1])for(const sy of[-1,1])g.sph([sx*.37,hy+hr*1.55+sy*.13,.08],.05,gl2);
+   // a bright halo ring above the head
+   {const rr=hr*1.2;for(let i=0;i<18;i++){const a=i/18*TAU;g.sph([Math.cos(a)*rr,hy+hr*1.25,Math.sin(a)*rr],.045,gl);}}
+   // twinkling star aura swirling around the whole body
+   for(let i=0;i<26;i++){const a=i/26*TAU*3,yy=.2+(i/26)*1.6,rad=.5+.15*Math.sin(i*1.7);g.sph([Math.cos(a)*rad,yy,Math.sin(a)*rad],.03+(i%3===0?.02:0),(i%2)?gl2:blu);}
    // an aura ring around the feet
-   const rr=.55;for(let i=0;i<14;i++){const a=i/14*TAU;g.sph([Math.cos(a)*rr,.05,Math.sin(a)*rr],.045,gl);}}
+   {const rr=.6;for(let i=0;i<16;i++){const a=i/16*TAU;g.sph([Math.cos(a)*rr,.05,Math.sin(a)*rr],.05,gl);}}}
  // ---- admin-only cosmetics ----
  else if(acc==='halo'){const rr=hr*1.15;for(let i=0;i<16;i++){const a=i/16*TAU;g.sph([Math.cos(a)*rr,hy+hr*1.35,Math.sin(a)*rr],.05,[1,.92,.4]);}}
  else if(acc==='glowcrown'){const r=hr*1.05,gc=[.3,1,.9];for(let i=0;i<8;i++){const a=i/8*TAU;g.box(Math.cos(a)*r,hy+hr*1.0,Math.sin(a)*r,.08,.24,.08,gc);g.sph([Math.cos(a)*r,hy+hr*1.18,Math.sin(a)*r],.05,[1,1,.6]);}g.cyl([0,hy+hr*.82,0],'y',r,.14,gc);}
@@ -408,7 +461,6 @@ function Turntable(canvas,cfg){
 }
 window.Avatar={build:buildAvatar,Turntable,SKINS,OUTFITS,TYPES:Object.keys(BUILDERS),ACCESSORIES:['none','cap','headphones','glasses','crown','gx20','halo','glowcrown','wings','cape']};
 })();
-
 </script>
 <script>
 const WK='arcade.wallet.v1',SK='arcade.shop.v1',AK='arcade.avatar.v1';
@@ -432,10 +484,10 @@ let TT=null;
 function startPreview(){try{TT=Avatar.Turntable(document.getElementById('av'),avatar());}catch(e){}}
 
 // ---- catalogue ----
-const TYPES=[['human','Human','🧑',0],['robot','Robot','🤖',800],['alien','Alien','👽',1000],['skeleton','Skeleton','💀',1200],['ninja','Ninja','🥷',1500],['astronaut','Astronaut','🧑‍🚀',2000],['zombie','Zombie','🧟',1200],['knight','Knight','🛡️',1800],['wizard','Wizard','🧙',2200],['pirate','Pirate','🏴‍☠️',2000],['mummy','Mummy','🧻',1600],['devil','Devil','😈',2500],['cyborg','Cyborg','🦾',2800],['ghost','Ghost','👻',1400],['cat','Cat','🐱',1500],['clown','Clown','🤡',1800],['king','King','👑',3000],['diver','Diver','🤿',1700]];
+const TYPES=[['human','Human','🧑',0],['robot','Robot','🤖',800],['alien','Alien','👽',1000],['skeleton','Skeleton','💀',1200],['ninja','Ninja','🥷',1500],['astronaut','Astronaut','🧑‍🚀',2000],['zombie','Zombie','🧟',1200],['knight','Knight','🛡️',1800],['wizard','Wizard','🧙',2200],['pirate','Pirate','🏴‍☠️',2000],['mummy','Mummy','🧻',1600],['devil','Devil','😈',2500],['cyborg','Cyborg','🦾',2800],['ghost','Ghost','👻',1400],['cat','Cat','🐱',1500],['clown','Clown','🤡',1800],['king','King','👑',3000],['diver','Diver','🤿',1700],['galaxy','Galaxy','🌌',0]];
 const SKINS=[['light','Light','#f2c79e'],['tan','Tan','#d19e75'],['brown','Brown','#8c6242'],['dark','Dark','#5c3e2e'],['pale','Pale','#fae1cc']];
 const OUTFITS=[['blue','Blue','#3372e6'],['red','Red','#d93340'],['green','Green','#33b366'],['purple','Purple','#9a4dd9'],['black','Black','#1f2029'],['white','White','#eaeeff'],['cyan','Cyan','#2ed9cc'],['orange','Orange','#f28026'],['pink','Pink','#ff66b3'],['gold','Gold','#f2c740']];
-const ACCS=[['none','None','—',0],['cap','Cap','🧢',300],['glasses','Glasses','🕶️',300],['headphones','Headphones','🎧',500],['crown','Crown','👑',1000],['gx20','GX20 (glow)','✨',0,'admincode'],['halo','Halo','😇',0,'admin'],['glowcrown','Glow Crown','👑',0,'admin'],['wings','Wings','🪽',0,'admin'],['cape','Cape','🦸',0,'admin']];
+const ACCS=[['none','None','—',0],['cap','Cap','🧢',300],['glasses','Glasses','🕶️',300],['headphones','Headphones','🎧',500],['crown','Crown','👑',1000],['gx20','GX20 (glow)','✨',0,'code'],['halo','Halo','😇',0,'admin'],['glowcrown','Glow Crown','👑',0,'admin'],['wings','Wings','🪽',0,'admin'],['cape','Cape','🦸',0,'admin']];
 const COLORS=[['none','None',null,0],['cyan','Cyan','#2fe6c8',300],['pink','Pink','#ff5fa8',300],['gold','Gold','#ffd23f',600],['lime','Lime','#b6ff3c',400],['violet','Violet','#b26bff',400],['orange','Orange','#ff7a3c',300],['ice','Ice','#7fd8ff',500],['red','Red','#ff3b6b',300],['rainbow','Rainbow','rainbow',1500]];
 const BADGES=[['none','None','',0],['star','Star','⭐',200],['fire','Fire','🔥',300],['bolt','Bolt','⚡',300],['heart','Heart','❤️',200],['skull','Skull','💀',400],['diamond','Diamond','💎',800],['rocket','Rocket','🚀',500],['crown','Crown','👑',1000],['goat','GOAT','🐐',1200]];
 const THEMES=[['default','Classic','🎮',0],['neon','Neon','🟣',500],['midnight','Midnight','🌙',500],['sunset','Sunset','🌇',700],['matrix','Matrix','🟩',900]];
@@ -462,7 +514,7 @@ function renderCustom(){
  const cb=document.getElementById('codeBtn');if(cb)cb.onclick=()=>redeem();const ci=document.getElementById('codeIn');if(ci)ci.addEventListener('keydown',e=>{if(e.key==='Enter')redeem()});
 }
 function pickAvatar(k){const a=avatar();const [cat,id]=[k.slice(0,k.indexOf('_')),k.slice(k.indexOf('_')+1)];
- if(cat==='type'){const price=(TYPES.find(t=>t[0]===id)||[])[3]||0;if(!buyOwn('type_'+id,price))return;a.type=id}
+ if(cat==='type'){if(id==='galaxy'&&!owned('type_galaxy')){msg('Redeem a code to unlock the Galaxy character.');return}const price=(TYPES.find(t=>t[0]===id)||[])[3]||0;if(!buyOwn('type_'+id,price))return;a.type=id}
  else if(cat==='skin')a.skin=id;
  else if(cat==='outfit')a.outfit=id;
  else if(cat==='acc'){const row=ACCS.find(t=>t[0]===id)||[],price=row[3]||0,tag=row[4];if((tag==='code'||tag==='admincode')&&!owned('acc_'+id)){msg('Redeem the code to unlock this.');return}if(tag==='admin'){if(!IS_ADMIN){msg('Admins only.');return}shop().owned['acc_'+id]=1;const sh=shop();sh.owned['acc_'+id]=1;setShop(sh)}else if(!buyOwn('acc_'+id,price))return;a.accessory=id}
@@ -503,10 +555,11 @@ function boost(id,price){const s=shop();
 function paintPurse(){document.getElementById('purse').textContent=coins().toLocaleString('en-GB')}
 async function redeem(){const v=(document.getElementById('codeIn').value||'').trim().toUpperCase();if(!v)return;
  try{const r=await fetch('/api/arcade/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:v})});const j=await r.json();
-  if(!r.ok||!j.acc){msg(j.error||'That code didn\'t work.');return}
-  const sh=shop();if(sh.owned['acc_'+j.acc]){msg('You already have the '+j.name+'.');return}
-  sh.owned['acc_'+j.acc]=1;setShop(sh);const a=avatar();a.accessory=j.acc;setAvatar(a);if(TT)TT.set(a);
-  document.getElementById('codeIn').value='';renderCustom();msg('🎉 Unlocked the '+j.name+'!')}
+  if(!r.ok){msg(j.error||'That code didn\'t work.');return}
+  const sh=shop();
+  if(j.acc){if(sh.owned['acc_'+j.acc]){msg('You already have the '+j.name+'.');return}sh.owned['acc_'+j.acc]=1;setShop(sh);const a=avatar();a.accessory=j.acc;setAvatar(a);if(TT)TT.set(a);}
+  if(j.type){if(sh.owned['type_'+j.type]){msg('You already have the '+j.name+'.');return}sh.owned['type_'+j.type]=1;setShop(sh);const a=avatar();a.type=j.type;setAvatar(a);if(TT)TT.set(a);}
+  document.getElementById('codeIn').value='';renderCustom();msg('🎉 Unlocked '+j.name+'!')}
  catch(e){msg('That code didn\'t work.')}}
 startPreview();renderCustom();renderSections();paintPurse();
 </script></body></html>

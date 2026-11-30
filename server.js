@@ -1659,11 +1659,14 @@ app.post("/api/arcade/redeem", smallJson, api(async (req, res) => {
     const u = await db.get("SELECT id, role FROM users WHERE id=?", req.session.userId);
     if (u) staff = admin.isAdmin(u) || roles.isOwner(u);
   }
-  const CODES = { GX20: { acc: "gx20", name: "GX20 glow skin", adminOnly: true } };
+  const CODES = {
+    GX20: { acc: "gx20", name: "the GX20 glow skin" },
+    "GALAXY-CKZ98V": { type: "galaxy", name: "the Galaxy character" }
+  };
   const hit = CODES[code];
   if (!hit) return res.status(400).json({ error: "That code didn't work." });
   if (hit.adminOnly && !staff) return res.status(403).json({ error: "That code isn't for this account." });
-  res.json({ acc: hit.acc, name: hit.name });
+  res.json({ acc: hit.acc, type: hit.type, name: hit.name });
 }));
 app.post("/api/arcade/cosmetic", smallJson, api(async (req, res) => {
   let staff = false;
