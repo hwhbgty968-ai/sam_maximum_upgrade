@@ -17,6 +17,7 @@ const push = require("./lib/push");
 const whatsNew = require("./lib/whats-new");
 const discord = require("./lib/discord");
 const translate = require("./lib/translate");
+const shop = require("./lib/shop");
 const roles = require("./lib/roles");
 const mailer = require("./lib/mailer");
 const { DbSessionStore } = require("./lib/session-store");
@@ -1184,6 +1185,13 @@ app.post("/api/translate", requireAuth, chatLimiter, api(async (req, res) => {
   if (!out.translation && !out.heard) { await route.charge.cancel().catch(() => {}); return res.json({ ...out, empty: true }); } // heard nothing: free
   const bill = await settle(route.charge, route, { feature: "chat", result, req });
   res.json({ ...out, credits: bill });
+}));
+// ---------------- 🎨 Shop: themes and Sam's look, paid with Ezer Credits ----------------
+app.get("/api/shop", requireAuth, api(async (req, res) => res.json(await shop.catalog(req.user.id))));
+app.post("/api/shop/buy", requireAuth, authLimiter, api(async (req, res) => {
+  const r = await shop.buy(req.user.id, req.body?.key);
+  if (!r.already) await roles.audit(db, { actorId: req.user.id, action: "shop_purchase", detail: String(r.key).slice(0, 60) }).catch(() => {});
+  res.json(r);
 }));
 // Daily limits: what's left today on this plan, and what each plan gets.
 app.get("/api/limits", requireAuth, api(async (req, res) => {
