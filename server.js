@@ -12,6 +12,9 @@ const { db, engine, init: initDatabase, getSessionSecret, findUserByUsername, us
 const guests = require("./lib/guests");
 const credits = require("./lib/credits");
 const limits = require("./lib/limits");
+const lessons = require("./lib/lessons");
+const push = require("./lib/push");
+const whatsNew = require("./lib/whats-new");
 const roles = require("./lib/roles");
 const mailer = require("./lib/mailer");
 const { DbSessionStore } = require("./lib/session-store");
@@ -64,7 +67,8 @@ const idOf = v => { const n = Number(v); return Number.isSafeInteger(n) && n > 0
 // set (everyone gets "Please log in first") and every user shares one rate-limit bucket.
 if (IS_PROD || process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
 
-app.use(helmet({ contentSecurityPolicy: false }));
+// Pop-ups (Connect, logins) need to talk back to the Ezer window, so pop-ups keep their link to it.
+app.use(helmet({ contentSecurityPolicy: false, crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" } }));
 // Custom domain: send visitors from the old onrender.com address (and www) to the main domain, so search
 // engines index one address. Only page loads (GET, not /api) are redirected. Set CANONICAL_HOST=ezer.uk.
 app.use((req, res, next) => {
@@ -76,7 +80,7 @@ app.use((req, res, next) => {
 });
 // Small JSON bodies everywhere; message sending allows a photo (about 650 KB as text).
 const smallJson = express.json({ limit: "40kb" }), photoJson = express.json({ limit: "1.2mb" }), tabJson = express.json({ limit: "4mb" });
-app.use((req, res, next) => (req.method === "POST" && req.path === "/api/extension/ask" ? tabJson : req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path) ? photoJson : smallJson)(req, res, next));
+app.use((req, res, next) => (req.method === "POST" && (req.path === "/api/extension/ask" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path) ? photoJson : smallJson)(req, res, next));
 
 // Every request gets a short ID. It's shown in error messages and stored in the error log,
 // so a user can say "it failed with ref abc123" and you can find exactly what happened.
@@ -565,16 +569,34 @@ async function pageUser(req) {
   if (!user || user.disabled || (user.password_changed_at || null) !== (req.session.pwAt || null)) return null;
   return user;
 }
+// The end of a login: in a pop-up, a tiny page tells the Ezer window and closes; otherwise back to Ezer.
+function oauthDone(req, res, ok, msg) {
+  const popup = !!req.session?.oauthPopup; if (req.session) delete req.session.oauthPopup;
+  const back = "/?accounts=" + encodeURIComponent((ok ? "ok:" : "error:") + msg);
+  if (!popup) return req.session ? req.session.save(() => res.redirect(back)) : res.redirect(back);
+  const js = s => JSON.stringify(s).replace(/</g, "\\u003c");
+  const page = `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ezer</title></head>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0e16;color:#e8edf5;font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;text-align:center;padding:20px">
+<div><div style="font-size:56px">${ok ? "✅" : "⚠️"}</div><h1 style="font-size:20px" id="m"></h1><p style="color:#8d97aa;font-size:14px">This window closes by itself. <a style="color:#5ad1ee" href="${back.replace(/"/g, "&quot;")}">Back to Ezer</a></p></div>
+<script>document.getElementById("m").textContent=${js(msg)};
+var d={type:"ezer-connect",ok:${ok},msg:${js(msg)},kind:"account"};
+try{new BroadcastChannel("ezer-connect").postMessage(d)}catch(e){}
+try{if(window.opener&&!window.opener.closed)window.opener.postMessage(d,location.origin)}catch(e){}
+// Close the pop-up; if this window can't be closed (it isn't a pop-up), carry on into Ezer here.
+setTimeout(function(){window.close();setTimeout(function(){location.replace(${js(back)})},400)},window.opener?${ok ? 1100 : 3000}:${ok ? 700 : 1500});</script></body></html>`;
+  req.session.save(() => res.type("html").set("Cache-Control", "no-store").send(page));
+}
 app.get("/oauth/:p/start", async (req, res) => {
-  if (!(await pageUser(req).catch(() => null))) return res.redirect("/?accounts=" + encodeURIComponent("error:Please log in to Ezer first, then press Connect again."));
+  if (req.query.popup === "1") req.session.oauthPopup = true; else delete req.session.oauthPopup;
+  if (!(await pageUser(req).catch(() => null))) return oauthDone(req, res, false, "Please log in to Ezer first, then press Connect again.");
   try { const url = connected.startLogin(req.session, req.params.p, inviteBase(req)); req.session.save(() => res.redirect(url)); }
-  catch (e) { res.redirect("/?accounts=" + encodeURIComponent("error:" + e.message)); }
+  catch (e) { oauthDone(req, res, false, e.message); }
 });
 app.get("/oauth/:p/callback", async (req, res) => {
   req.user = await pageUser(req).catch(() => null);
-  if (!req.user) return res.redirect("/?accounts=" + encodeURIComponent("error:Please log in to Ezer first, then press Connect again."));
-  try { const r = await connected.finishLogin(req.user, req.session, req.params.p, req.query, inviteBase(req)); req.session.save(() => res.redirect("/?accounts=" + encodeURIComponent("ok:" + connected.PROVIDERS[r.provider].name + " connected as " + r.label))); }
-  catch (e) { if (!e.status) logError({ requestId: req.id, userId: req.user.id, route: "oauth callback " + req.params.p, error: e }); req.session.save(() => res.redirect("/?accounts=" + encodeURIComponent("error:" + e.message))); }
+  if (!req.user) return oauthDone(req, res, false, "Please log in to Ezer first, then press Connect again.");
+  try { const r = await connected.finishLogin(req.user, req.session, req.params.p, req.query, inviteBase(req)); oauthDone(req, res, true, connected.PROVIDERS[r.provider].name + " connected as " + r.label); }
+  catch (e) { if (!e.status) logError({ requestId: req.id, userId: req.user.id, route: "oauth callback " + req.params.p, error: e }); oauthDone(req, res, false, e.message); }
 });
 app.post("/api/accounts/:p/key", requireAuth, authLimiter, api(async (req, res) => res.json(await connected.saveApiKey(req.user, req.params.p, req.body?.key))));
 app.delete("/api/accounts/:p", requireAuth, wrap(async (req, res) => res.json(await connected.disconnect(req.user, req.params.p))));
@@ -587,6 +609,11 @@ app.get("/api/admin/accounts-setup", requireAuth, requireAdmin, wrap(async (req,
 
 // ---------------- Ezer Tab Guide (Chrome extension) ----------------
 app.get("/downloads/ezer-tab-guide.zip", (req, res) => { res.set({ "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="ezer-tab-guide.zip"', "Cache-Control": "no-store" }); res.send(tabGuide.extensionZip(inviteBase(req))); });
+app.get("/downloads/ezer-tab-guide-store.zip", (req, res) => { res.set({ "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="ezer-tab-guide-store.zip"', "Cache-Control": "no-store" }); res.send(tabGuide.extensionZip(inviteBase(req), { store: true })); });
+// Current version + the Chrome Web Store link once it's published (EZER_TAB_GUIDE_STORE_URL).
+const TAB_GUIDE_STORE = /^https:\/\/chromewebstore\.google\.com\/|^https:\/\/chrome\.google\.com\/webstore\//.test(process.env.EZER_TAB_GUIDE_STORE_URL || "") ? process.env.EZER_TAB_GUIDE_STORE_URL : null;
+app.get("/api/tab-guide/info", (req, res) => res.json({ version: tabGuide.VERSION, storeUrl: TAB_GUIDE_STORE }));
+app.get("/tab-guide", (req, res) => res.sendFile(path.join(__dirname, "public", "tab-guide.html")));
 app.get("/api/extension/key", requireAuth, wrap(async (req, res) => res.json(await tabGuide.status(req.user.id))));
 app.post("/api/extension/key", requireAuth, authLimiter, wrap(async (req, res) => res.json(await tabGuide.newKey(req.user.id))));
 app.delete("/api/extension/key", requireAuth, wrap(async (req, res) => res.json(await tabGuide.revoke(req.user.id))));
@@ -622,7 +649,7 @@ app.post("/api/extension/ask", extAuth, extLimiter, api(async (req, res) => {
   } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
   record(userId, "tab-guide", result);
   const answer = String(result.text || "").trim() || "I couldn't work that out from this tab.";
-  const label = { guide: "🧭", explain: "💡", summarise: "📝", check: "✅" }[action];
+  const label = { answer: "💬", solve: "🎯", guide: "🧭", explain: "💡", summarise: "📝", check: "✅" }[action];
   await chats.saveExchange(userId, conversationId, shot ? "vision" : "chat", `${label} [Tab: ${String(b.title || b.url || "").slice(0, 120)}] ${question || action}`, answer, result.model);
   const bill = await settle(route.charge, route, { feature: shot ? "images" : "chat", result, req });
   res.json({ answer, conversationId, model: result.model, credits: bill });
@@ -820,6 +847,7 @@ app.post("/api/messages/threads/:id/typing", requireAuth, api(async (req, res) =
 app.post("/api/messages/threads/:id/send", requireAuth, dmLimiter, api(async (req, res) => {
   const out = await dms.send(req.user, req.params.id, req.body || {}, { unlocked: chatUnlocked(req) });
   res.json(out);
+  pushDm(req.user, out.threadId).catch(e => logError({ requestId: req.id, userId: req.user.id, route: "push dm", error: e }));
   // @Sam: he answers in the conversation. The person who asked pays the normal chat price.
   if (/(^|\s)@sam\b/i.test(String(req.body?.text || ""))) samInThread(req, out.threadId).catch(e => logError({ requestId: req.id, userId: req.user.id, route: "@sam in messages", error: e }));
 }));
@@ -962,6 +990,38 @@ function extractApp(raw){
   const ok=html.length<=100000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
   return {html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
 }
+// ---------------- Push notifications (phones and computers, even when Ezer is closed) ----------------
+app.get("/api/push/key", (req, res, next) => push.vapidKeys().then(k => res.json({ publicKey: k.publicKey, kinds: push.KINDS })).catch(next));
+app.get("/api/push/devices", requireAuth, api(async (req, res) => res.json({ devices: await push.devices(req.user.id), current: req.query.endpoint ? await push.device(req.user.id, req.query.endpoint) : null })));
+app.post("/api/push/subscribe", requireAuth, authLimiter, api(async (req, res) => res.status(201).json(await push.subscribe(req.user.id, req.body?.subscription, { prefs: req.body?.prefs, ua: req.get("user-agent") }))));
+app.patch("/api/push/subscribe", requireAuth, api(async (req, res) => res.json(await push.setPrefs(req.user.id, req.body?.endpoint, req.body?.prefs || {}))));
+app.delete("/api/push/subscribe", requireAuth, api(async (req, res) => res.json(await push.unsubscribe(req.user.id, { endpoint: req.body?.endpoint, id: req.body?.id }))));
+app.post("/api/push/test", requireAuth, authLimiter, api(async (req, res) => {
+  const r = await push.toUser(req.user.id, null, { title: "🔔 Ezer notifications work", body: "This is what notifications from Ezer look like on this device.", url: "/?tab=settings", tag: "ezer-test" });
+  res.json(r);
+}));
+// The Creator: a notification to everyone's devices (or just Max members / staff).
+app.post("/api/creator/push", requireAuth, requireOwner, authLimiter, api(async (req, res) => {
+  const title = String(req.body?.title || "").trim().slice(0, 80), body = String(req.body?.body || "").trim().slice(0, 300);
+  if (!title) return res.status(400).json({ error: "Give the notification a title." });
+  const url = /^\/[^\s]*$/.test(String(req.body?.url || "")) ? req.body.url : "/";
+  const audience = ["all", "max", "staff"].includes(req.body?.audience) ? req.body.audience : "all";
+  const r = await push.broadcast("updates", { title, body, url, tag: "ezer-news" }, { audience });
+  await roles.audit(db, { actorId: req.user.id, action: "push_broadcast", detail: `${audience}: ${title}`.slice(0, 80) });
+  res.json(r);
+}));
+app.get("/api/admin/push", requireAuth, requireAdmin, wrap(async (req, res) => res.json(await push.stats())));
+// Bell notifications (friend requests, invites, the Creator's messages) also go to devices that want "alerts".
+notifications.onSend = (userId, n) => push.toUser(userId, "alerts", { title: n.title, body: n.body, url: "/?tab=notifications", tag: "ezer-alert" });
+// New message → the other people in the chat (not muted; no text for locked chats or devices that hide previews).
+async function pushDm(sender, threadId) {
+  const t = await db.get("SELECT id, kind, title FROM dm_threads WHERE id=?", threadId); if (!t) return;
+  const last = await db.get("SELECT kind, body, meta FROM dm_messages WHERE thread_id=? AND user_id=? ORDER BY id DESC LIMIT 1", t.id, sender.id);
+  const preview = !last ? "New message" : last.kind === "image" ? "📷 Photo" + (last.body ? ": " + last.body : "") : last.kind === "chat" ? "💬 Shared a Sam chat" : String(last.body || "").replace(/\s+/g, " ");
+  const to = await db.all("SELECT user_id, locked FROM dm_members WHERE thread_id=? AND user_id<>? AND left_at IS NULL AND muted=0", t.id, sender.id);
+  const title = t.kind === "direct" ? sender.username : `${sender.username} in ${t.title || "your group"}`;
+  for (const m of to) await push.toUserMessage(m.user_id, { title, preview: m.locked ? "🔒 New message" : preview.slice(0, 140), url: `/?dm=${t.id}`, tag: "dm-" + t.id });
+}
 // Desktop app (Windows / Linux): the newest GitHub Release built by .github/workflows/desktop.yml.
 const DESKTOP_REPO = process.env.EZER_DESKTOP_REPO || "hwhbgty968-ai/sam_maximum_upgrade";
 let desktopCache = { at: 0, data: null };
@@ -984,6 +1044,65 @@ async function desktopLatest() {
   return data;
 }
 app.get("/api/desktop/latest", publicLimiter, api(async (req, res) => res.json(await desktopLatest())));
+// ---------------- Lesson recorder: record → live transcript (Gemini hears audio) → Sam's study notes ----------------
+// Audio arrives as ~45 s WAV pieces, is transcribed and thrown away. Only text is saved.
+const lessonLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, keyGenerator: req => "lesson:" + (req.user?.id || req.ip), standardHeaders: true, legacyHeaders: false, message: { error: "Too many pieces at once: wait a moment." } });
+const audioModels = () => ai.routeCandidates({ model: "auto", speed: "fast", mode: "chat", message: "transcribe audio" }).filter(c => c.provider === "gemini");
+app.get("/api/lessons", requireAuth, api(async (req, res) => {
+  const cfg = await credits.config(), plan = await credits.planOf(req.user.id, cfg);
+  res.json({ lessons: await lessons.list(req.user.id), maxMinutes: lessons.MAX_MINUTES[plan.id] || lessons.MAX_MINUTES.free, available: audioModels().length > 0 });
+}));
+app.post("/api/lessons", requireAuth, api(async (req, res) => {
+  if (!audioModels().length) return res.status(503).json({ error: "Lesson transcription needs Ezer's Gemini connection, which isn't working right now." });
+  const cfg = await credits.config(), use = await limits.take(req.user.id, "lessons", { cfg, plan: await credits.planOf(req.user.id, cfg) });
+  if (!use.ok) return res.status(use.status).json({ error: use.message, code: use.code, limit: use });
+  res.status(201).json(await lessons.create(req.user.id, req.body || {}));
+}));
+app.get("/api/lessons/:id", requireAuth, api(async (req, res) => res.json(await lessons.get(req.user.id, req.params.id))));
+app.patch("/api/lessons/:id", requireAuth, api(async (req, res) => res.json(await lessons.update(req.user.id, req.params.id, req.body || {}))));
+app.delete("/api/lessons/:id", requireAuth, api(async (req, res) => res.json(await lessons.remove(req.user.id, req.params.id))));
+app.post("/api/lessons/:id/audio", requireAuth, lessonLimiter, api(async (req, res) => {
+  const b = req.body || {}, m = typeof b.audio === "string" && b.audio.match(/^data:audio\/(wav|x-wav|mpeg|mp3);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m || m[2].length > 3900000) return res.status(400).json({ error: "That audio piece isn't valid (WAV or MP3, under about 70 seconds)." });
+  const seconds = Math.max(0, Math.min(lessons.CHUNK_MAX_SECONDS, Number(b.seconds) || 0));
+  const cfg = await credits.config(), plan = await credits.planOf(req.user.id, cfg);
+  await lessons.canAdd(req.user.id, req.params.id, seconds, plan.id);
+  const candidates = audioModels();
+  if (!candidates.length) return res.status(503).json({ error: "Lesson transcription needs Ezer's Gemini connection, which isn't working right now. Your recording so far is saved." });
+  const route = await planRoute(req.user.id, { feature: "chat", candidates });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
+  let result;
+  try {
+    result = await ai.complete({ candidates: route.candidates, extra: { maxTokens: 3000 }, messages: [
+      { role: "system", content: lessons.TRANSCRIBE },
+      { role: "user", content: [{ type: "text", text: "Transcribe this piece of the lesson." }, { type: "input_audio", input_audio: { data: m[2], format: /wav/.test(m[1]) ? "wav" : "mp3" } }] }] });
+  } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  record(req.user.id, "lesson-transcribe", result);
+  let piece;
+  try { piece = await lessons.addPiece(req.user.id, req.params.id, { seq: b.seq, seconds, text: String(result.text || "").trim() }); }
+  catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  res.json({ ...piece, credits: bill });
+}));
+app.post("/api/lessons/:id/notes", requireAuth, chatLimiter, api(async (req, res) => {
+  const lesson = await lessons.get(req.user.id, req.params.id);
+  if (lesson.transcript.replace(/\[unclear\]/g, "").trim().length < 40) return res.status(400).json({ error: "There isn't enough speech in this recording to make notes yet." });
+  const settings = await library.getSettings(req.user.id).catch(() => ({}));
+  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: "balanced", mode: "chat", message: "study notes", task: "writing" });
+  if (!candidates.length) return res.status(503).json({ error: "No AI model is available right now." });
+  const route = await planRoute(req.user.id, { feature: "chat", candidates });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
+  let result;
+  try { result = await ai.complete({ candidates: route.candidates, extra: { maxTokens: 6000 }, messages: lessons.notesMessages(lesson, lesson.transcript, { level: settings.profile?.level }) }); }
+  catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  record(req.user.id, "lesson-notes", result);
+  let saved;
+  try { saved = await lessons.update(req.user.id, lesson.id, { notes: String(result.text || "").trim(), status: "done" }); }
+  catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  res.json({ ...saved, model: result.model, credits: bill });
+  push.toUser(req.user.id, "sam", { title: "📒 Your lesson notes are ready", body: saved.title, url: "/?tab=lessons&lesson=" + saved.id, tag: "lesson-" + saved.id }).catch(() => {});
+}));
 // Daily limits: what's left today on this plan, and what each plan gets.
 app.get("/api/limits", requireAuth, api(async (req, res) => {
   const cfg = await credits.config();
@@ -1048,6 +1167,7 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
     recordAttempts(req.user.id,"app-builder",result.attempts);record(req.user.id,"app-builder",result);
     const bill=await settle(route.charge,route,{feature:"coding",result,req});
     const done={app:appDoc,model:result.model,plan:out.plan,credits:bill};
+    push.toUser(req.user.id,"sam",{title:"🧩 Sam finished your app",body:appDoc.title||"Your app is ready",url:"/?tab=appbuilder&app="+appDoc.id,tag:"app-"+appDoc.id}).catch(()=>{});
     if(live){send({done});res.end()}else res.json(done);
   }catch(e){
     await route.charge.cancel().catch(()=>{});
@@ -1910,6 +2030,7 @@ app.get("/terms", (req, res) => res.sendFile(path.join(__dirname, "public", "leg
 const siteUrl = req => (process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
 app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
+app.get("/connect", (req, res) => res.set("Cache-Control", "no-store").sendFile(path.join(__dirname, "public", "connect.html")));
 app.get("/download", (req, res) => res.sendFile(path.join(__dirname, "public", "download.html")));
 app.get("/invite", (req, res) => res.sendFile(path.join(__dirname, "public", "invite.html")));
 // The app's service worker must always be fresh, and may control the whole site.
@@ -1968,6 +2089,9 @@ async function main() {
     console.log(`[sam] database: ${engine === "postgres" ? "Postgres (" + db.location + ") — permanent" : "SQLite file " + db.location}`);
     console.log(`[sam] AI providers: ${Object.keys(ai.providerStatus()).join(", ") || "NONE — add an API key to .env"}`);
   });
+  // "Ezer updated" notification, once per new version (not on the test site).
+  if (process.env.EZER_TEST_SITE !== "1" && process.env.PUSH_ANNOUNCE !== "0") setTimeout(() => push.announceVersion(APP_VERSION, whatsNew[APP_VERSION])
+    .then(r => r && console.log(`[ezer] update notification sent: ${JSON.stringify(r)}`)).catch(e => console.warn("[ezer] update notification failed:", e.message)), 30000);
   // Live-test every model at most every 6 hours (Render's free plan restarts often), in the background.
   // Results show in the admin dashboard and the log; definite failures (no quota, missing model) are routed around.
   if (process.env.PROVIDER_STARTUP_TEST !== "0" && ai.isConfigured()) (async () => {
