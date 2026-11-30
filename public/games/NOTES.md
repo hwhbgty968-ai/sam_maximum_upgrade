@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Barrel kickflip fix. Split the board out of rider() into its own board() mesh (boardMesh/boardFor). Render draws the body with RX(flip) as before, but the board gets an extra RZ(kick) about its own long axis at foot height, so a kickflip rolls the deck under an upright rider (was wrongly applying RZ to the whole rider). Tested: rider flip stays 0 during a tap-grab kickflip, scores, board visibly rolls.
+
 **2026-11-30 · the game maker's Claude** · Wingsuit fix: arch pillar + rock fin collision only checked X, so you died at any height when lined up with a pillar (even flying over the top or cleanly under the beam). Added a Y range (ground-1 .. top-0.2) to both pillar and fin checks; beam check unchanged. Coins raised from ht+5 to ht+11. Tested over/into pillar, under/into beam all correct.
 
 **2026-11-30 · the game maker's Claude** · Barrel tricks. Air now has Pl.flip (up/down, 5.6/s, around right axis Rr via RX), Pl.spin (left/right, 7.6/s), and Pl.kick (tap grab → kickV TAU*2.2, decays; board RZ). Landing names/score combos (back/front flip, spin, kickflip, grab); a flip landed >0.42 turn off upright wipes ('Over the handlebars'). Carve spray when s<.35 and phi changes fast. Help text updated. spray(p,n,up) arity.

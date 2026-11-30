@@ -458,7 +458,7 @@ function drawSkin(g,sk,w,h){const gr=g.createLinearGradient(0,0,0,h);gr.addColor
  g.strokeStyle=rgb(sk.suit);g.lineCap='round';g.lineWidth=8;g.beginPath();g.moveTo(-14,-4);g.lineTo(-6,-24);g.lineTo(0,-46);g.moveTo(14,-4);g.lineTo(6,-24);g.lineTo(0,-46);g.stroke();
  g.lineWidth=6;g.beginPath();g.moveTo(-28,-48);g.lineTo(0,-52);g.lineTo(26,-44);g.stroke();g.fillStyle='#e0a77c';g.beginPath();g.arc(0,-62,8,0,TAU);g.fill();g.fillStyle=rgb(sk.hair);g.beginPath();g.arc(0,-65,8,Math.PI,0);g.fill();g.restore()}
 
-const H0=4.3;let pmesh,lean=0,lastPhiR=0,ocean,land,R=null,t=0,peelX=0,peelV=9,sd=0,Pl,run,cam={p:[0,4,26],t:[0,1.5,0]},buf=new Float32Array(40000*9),lbuf=new Float32Array(6000*9),wMesh,lMesh,riderMesh,riderFor='',cube,coinMesh,parts=[],rng=Math.random;
+const H0=4.3;let boardMesh,boardFor='',pmesh,lean=0,lastPhiR=0,ocean,land,R=null,t=0,peelX=0,peelV=9,sd=0,Pl,run,cam={p:[0,4,26],t:[0,1.5,0]},buf=new Float32Array(40000*9),lbuf=new Float32Array(6000*9),wMesh,lMesh,riderMesh,riderFor='',cube,coinMesh,parts=[],rng=Math.random;
 const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function Hx(x){const r=x-peelX,hb=1.1+.25*Math.sin(x*.7+t*3),hu=H0*(1+.12*Math.sin(x*.05+sd))*clamp(1-r/150,.35,1);return lerp(hb,hu,sm(-3,0,r))}
 const curl=x=>{const r=x-peelX;return r>=6?clamp(1-(r-6)/10,0,1):r>=0?1:clamp(1+r/3,0,1)};
@@ -482,10 +482,12 @@ function buildWave(cx){let o=0,lo=0;const x0=cx-45,x1=cx+85,step=1.25,cols=[];fo
  const lip=x=>{const c=curl(x),H=Hx(x),zl=1.2*H,out=[];for(let j=0;j<=10;j++){const u=c*j/10,tip=j/10;out.push([[x,H*(1-u*u)+H*.3*u*(1-u),zl*u],[lerp(.42,.95,tip*tip),lerp(.86,.98,tip*tip),lerp(.84,1,tip*tip)]])}return out};
  let lp=null;for(let x=peelX-3.5;x<=peelX+16.5;x+=.5){const cur=lip(x);if(lp)for(let j=0;j<10;j++){lo=put(lbuf,lo,lp[j],cur[j],cur[j+1]);lo=put(lbuf,lo,lp[j],cur[j+1],lp[j+1])}lp=cur}
  R.update(wMesh,buf.subarray(0,o),o);R.update(lMesh,lbuf.subarray(0,lo),lo)}
+function board(){const sk=Kit.skinObj();if(boardFor===sk.id)return boardMesh;if(boardMesh)R.free(boardMesh);const g=new GB();
+ // the board on its own, centred on the deck so it rotates about its own long axis for a kickflip
+ g.box(0,0,.15,.54,.07,1.5,sk.board);g.tri([-.27,.035,-.6],[.27,.035,-.6],[0,.06,-1.08],sk.board);g.tri([-.27,-.035,-.6],[.27,-.035,-.6],[0,.02,-1.08],sk.board);
+ g.box(0,.04,.1,.07,.012,1.98,sk.stripe);for(const fx of[-.15,0,.15])g.tri([fx,-.04,.82],[fx,-.04,.6],[fx,-.23,.8],[.15,.15,.18]);
+ boardMesh=R.mesh(g.f32());boardFor=sk.id;return boardMesh}
 function rider(){const sk=Kit.skinObj();if(riderFor===sk.id)return riderMesh;if(riderMesh)R.free(riderMesh);const g=new GB(),S=sk.suit,skin=[.86,.64,.48],sole=[.12,.12,.14];
- // board: rails, a pointed nose, a stringer and three fins
- g.box(0,.06,.15,.54,.07,1.5,sk.board);g.tri([-.27,.095,-.6],[.27,.095,-.6],[0,.12,-1.08],sk.board);g.tri([-.27,.025,-.6],[.27,.025,-.6],[0,.08,-1.08],sk.board);
- g.box(0,.1,.1,.07,.012,1.98,sk.stripe);for(const fx of[-.15,0,.15])g.tri([fx,.02,.82],[fx,.02,.6],[fx,-.17,.8],[.15,.15,.18]);
  // legs, knees bent, front foot forward
  g.seg([0,.12,-.38],[.17,.55,-.3],.17,S,.2);g.seg([.17,.55,-.3],[0,.98,-.1],.2,S,.23);g.seg([0,.12,.42],[.15,.52,.32],.17,S,.2);g.seg([.15,.52,.32],[0,.98,.1],.2,S,.23);
  g.box(.02,.1,-.38,.13,.06,.27,sole);g.box(.02,.1,.42,.13,.06,.27,sole);
@@ -549,7 +551,7 @@ function render(dt){if(!R)return;const W=Kit.canvas.width,H=Kit.canvas.height,go
  buildWave(Pl.x);R.draw(land,M4.T(cam.p[0]*.85,0,0));R.draw(ocean,M4.T(cam.p[0],0,0),0,1,.8,1);R.draw(wMesh,null,0,1,.8,1);
  for(const c of run.coinsOut){const S=surf(c.x,c.s);R.draw(coinMesh,M4.chain(M4.T(S.p[0]+S.N[0]*1.2,S.p[1]+S.N[1]*1.2,S.p[2]+S.N[2]*1.2),M4.RY(t*3+c.x)),.6)}
  lean=lerp(lean,Pl.air?0:clamp((Pl.phi-lastPhiR)/Math.max(dt,1e-3)*-.16,-.5,.5),Math.min(1,dt*5));lastPhiR=Pl.phi;   // lean into carves
- if(!Pl.dead){let _M=M4.mul(M4.basis(Rr,Uu,F.map(v=>-v),p),M4.RZ(lean));if(Pl.air){_M=M4.mul(_M,M4.RX(Pl.flip));if(Pl.kick)_M=M4.mul(_M,M4.RZ(Pl.kick))}R.draw(rider(),_M)}
+ if(!Pl.dead){const base=M4.mul(M4.basis(Rr,Uu,F.map(v=>-v),p),M4.RZ(lean));let body=base;if(Pl.air)body=M4.mul(body,M4.RX(Pl.flip));R.draw(rider(),body);let bm=body;if(Pl.air&&Pl.kick){bm=M4.chain(body,M4.T(0,.12,0),M4.RZ(Pl.kick),M4.T(0,-.12,0));}else{bm=M4.chain(body,M4.T(0,.12,0),M4.T(0,-.12,0));}R.draw(board(),bm);}
  // lip spray where the wave is crashing
  spray([peelX-1-Math.random()*3,.3+Math.random()*1.6,.4+Math.random()*2.6],4,2.6,4.5);
  R.draw(lMesh,null,.08,.8,1,.7);   // the lip is a see-through curtain so you can watch yourself in the tube
