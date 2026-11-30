@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Arcade card order set by Ryder: top five Rooftop Rush, Cock Peak, Getaway, Apex GP, K-Point; then the fuller games; older/simpler ones (Wingsuit, Barrel, Kerb, Swing Shift) last. Order lives in public/games/arcade.json.
+
 **2026-11-30 · the game maker's Claude** · Arcade page: a small 📊 Dashboard button next to Leaderboards. It prompts for a word (ezerzorple) then opens /arcade-admin, just so Ryder doesn't have to type the address. Not real security (the word is in the page source); the dashboard itself is still gated to the admin login server-side.
 
 **2026-11-30 · the game maker's Claude** · Ezer v6.9: Arcade admin dashboard (full npm test passes). Server lib/arcade-admin.js (tables arcade_live, arcade_plays; reads arcade_scores and Ezer users/messages/error_log); routes POST /api/arcade/heartbeat (login), POST /api/arcade/played (login optional, guests counted no-name), GET /api/arcade/dashboard (adminOnly); page public/arcade-admin.html at /arcade-admin, gated via /api/status. Every Kit game posts a heartbeat every 20s while playing and a played event per run (kit.js setup/gameOver); Cock Peak the same, keyed cock-peak. Dashboard route sits after adminOnly is defined. Admin is owner rydergx20.
