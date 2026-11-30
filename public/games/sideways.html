@@ -460,7 +460,7 @@ function drawSkin(g,sk,w,h){const gr=g.createLinearGradient(0,0,0,h);gr.addColor
 
 // ---- the stage: a road spline through hills and forest
 const SEG=3,CHK=40,OFF=[-46,-30,-20,-13,-9,-6.4,-5.4,-4.6,0,4.6,5.4,6.4,9,13,20,30,46];
-let R=null,seed=1,rr=Math.random,road=[],chunks=new Map(),car,run,cam={p:[0,4,10],t:[0,1,0]},parts=[],pmesh,carMesh,carFor='',wheelMesh,gen={k:0,kt:0,left:0},STAGE=0;
+let R=null,seed=1,rr=Math.random,road=[],chunks=new Map(),car,run,cam={p:[0,4,10],t:[0,1,0]},parts=[],pmesh,carMesh,ghostMesh,carFor='',wheelMesh,gen={k:0,kt:0,left:0},STAGE=0;
 const hs=(i,j)=>{const s=Math.sin(i*127.1+j*311.7+seed*74.7)*43758.5453;return s-Math.floor(s)};
 const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);return lerp(lerp(hs(i,j),hs(i+1,j),u),lerp(hs(i,j+1),hs(i+1,j+1),u),v)};
 const terrain=(x,z)=>9*(vn(x/120,z/120)-.5)+3.2*(vn(x/33+40,z/33)-.5)+.8*(vn(x/9,z/9)-.5);
@@ -531,10 +531,11 @@ let shake=0;
 function newRun(m){seed=m==='daily'?dayKey()%9973+.5:m==='rally'?17.5:Math.floor(Math.random()*9000)+.5;rr=mulberry(Math.floor(seed*1000));
  for(const c of chunks.values())R.free(c.mesh);chunks.clear();road=[{x:0,z:0,a:0,k:0,h:terrain(0,0)}];gen={k:0,kt:0,left:20};
  STAGE=m==='drift'?0:900;extend(STAGE||300);for(let i=0;i<8;i++){road[i].k=0}
- car=newCar();run={mode:m,time:0,left:m==='drift'?90:0,score:0,coins:0,crashes:0,best:0,maxV:0,dist:0,done:false,split:0,drift:{on:false,pts:0,mult:1,t:0,calm:0},totalDrift:0,longest:0};ensure(3);
+ car=newCar();const gkey=(m==='daily')?('d'+(dayKey())):m;run={mode:m,time:0,left:m==='drift'?90:0,score:0,coins:0,crashes:0,best:0,maxV:0,dist:0,done:false,split:0,drift:{on:false,pts:0,mult:1,t:0,calm:0},totalDrift:0,longest:0,gkey:gkey,rec:[],ghostOn:(Kit.save.ghost??1)&&m!=='drift',ghostData:((Kit.save.ghosts||{})[gkey]||{}).s||null};ensure(3);
  cam.p=[car.x,car.y+3,car.z+8];cam.t=[car.x,car.y+1,car.z]}
+function ghostAt(t){const G=run.ghostData;if(!G||!G.length)return null;const fps=60,f=t*fps,i=Math.floor(f)*6,i2=Math.min(G.length-6,i+6),k=f-Math.floor(f);if(i<0||i>=G.length)return null;const L=(a,b)=>G[a]+(G[b]-G[a])*k;return[L(i,i2),L(i+1,i2+1),L(i+2,i2+2),G[i+3],G[i+4],G[i+5]]}
 function update(dt){const n=4;let loc;for(let i=0;i<n;i++)loc=carStep(dt/n);const c=car,v=Math.hypot(c.vx,c.vy);run.maxV=Math.max(run.maxV,v);shake=Math.max(0,shake-dt*2);
- ensure(c.idx);run.time+=dt;if(run.mode==='drift'){run.left-=dt;if(run.left<=0)return finish()}
+ ensure(c.idx);run.time+=dt;if(run.mode!=='drift'&&!run.done){run.rec.push(c.x,c.y,c.z,c.psi,c.pitch,c.roll)}if(run.mode==='drift'){run.left-=dt;if(run.left<=0)return finish()}
  // drift: sliding sideways at speed, on the road
  const beta=Math.abs(Math.atan2(c.vy,Math.max(1,Math.abs(c.vx)))),D=run.drift;
  if(beta>.17&&v>9&&loc.onRoad&&c.vx>0){if(!D.on){D.on=true;D.pts=0;D.mult=1;D.t=0}D.calm=0;D.t+=dt;D.mult=Math.min(5,1+Math.floor(D.t/2));D.pts+=v*beta*dt*9*D.mult}
@@ -547,7 +548,7 @@ function update(dt){const n=4;let loc;for(let i=0;i<n;i++)loc=carStep(dt/n);cons
  const de=$('#drift');de.innerHTML=D.on?`${fmt(D.pts)}<small>drift x${D.mult} · ${(beta*57.3).toFixed(0)}°</small>`:'';
  Kit.hud(run.mode==='drift'?fmt(run.score):run.time.toFixed(1)+' s',`${fmt(v*3.6)} km/h · gear ${gear}${c.assisting>0?' · braking for the corner':''}`,run.mode==='drift'?`${Math.ceil(run.left)} s`:'',fmt(run.coins))}
 function bankDrift(){const D=run.drift;if(D.pts>40){run.score+=Math.round(D.pts);run.totalDrift+=Math.round(D.pts);run.longest=Math.max(run.longest,D.t);run.coins+=Math.floor(D.pts/400);Kit.pop(`Drift ${fmt(D.pts)}<small>x${D.mult} · ${D.t.toFixed(1)} s</small>`)}run.drift={on:false,pts:0,mult:1,t:0,calm:0}}
-function finish(){if(run.done)return;run.done=true;bankDrift();$('#drift').innerHTML='';
+function finish(){if(run.done)return;run.done=true;bankDrift();$('#drift').innerHTML='';if(run.mode!=='drift'){Kit.save.ghosts=Kit.save.ghosts||{};const prev=Kit.save.ghosts[run.gkey];if(!prev||run.time<prev.t){Kit.save.ghosts[run.gkey]={t:+run.time.toFixed(2),s:run.rec.slice()};Kit.persist()}}
  if(run.mode==='drift')Kit.gameOver({title:'Time up',score:run.score,coins:run.coins+Math.floor(run.dist/250),lines:[['Drift points',fmt(run.totalDrift)],['Longest drift',run.longest.toFixed(1)+' s'],['Distance',fmt(run.dist)+' m'],['Top speed',fmt(run.maxV*3.6)+' km/h'],['Crashes',String(run.crashes)]]});
  else Kit.gameOver({title:'Stage complete',score:Math.round(run.time*100)/100,scoreText:run.time.toFixed(2)+' s',coins:30+run.coins+Math.floor(run.totalDrift/300),lines:[['Stage time',run.time.toFixed(2)+' s'],['Drift points',fmt(run.totalDrift)],['Top speed',fmt(run.maxV*3.6)+' km/h'],['Crashes',String(run.crashes)]]})}
 
@@ -570,7 +571,7 @@ function render(dt){if(!R)return;const W=Kit.canvas.width,H=Kit.canvas.height;
  if(car){const c=car;const sk=Kit.skinObj();if(carFor!==sk.id){if(carMesh)R.free(carMesh);carMesh=R.mesh(carGeo(sk).f32());carFor=sk.id}
   const loc=c.loc||locate(c.x,c.z,c.idx),fwd=locate(c.x+Math.sin(c.psi)*1.6,c.z-Math.cos(c.psi)*1.6,c.idx).h-locate(c.x-Math.sin(c.psi)*1.6,c.z+Math.cos(c.psi)*1.6,c.idx).h;
   c.pitch=lerp(c.pitch,Math.atan2(fwd,3.2)+clamp(-c.ax*.008,-.05,.05),Math.min(1,dt*8));c.roll=lerp(c.roll,clamp(c.ay*.012,-.08,.08),Math.min(1,dt*6));
-  const M=M4.chain(M4.T(c.x,c.y,c.z),M4.RY(-c.psi),M4.RX(c.pitch),M4.RZ(c.roll));R.draw(carMesh,M,0,1,.6);
+  const M=M4.chain(M4.T(c.x,c.y,c.z),M4.RY(-c.psi),M4.RX(c.pitch),M4.RZ(c.roll));R.draw(carMesh,M,0,1,.6);if(run&&run.ghostOn&&run.ghostData&&!run.done){const gp=ghostAt(run.time);if(gp){if(!ghostMesh)ghostMesh=R.mesh(carGeo({id:'ghost',body:[.4,.8,1],stripe:[.6,.9,1],acc:[.3,.6,.8]}).f32());R.draw(ghostMesh,M4.chain(M4.T(gp[0],gp[1],gp[2]),M4.RY(-gp[3]),M4.RX(gp[4]),M4.RZ(gp[5])),0,1,.28)}}
   const delta=c.steer*.5;for(const[sx,sz,st]of[[-.82,-1.3,1],[.82,-1.3,1],[-.82,1.35,0],[.82,1.35,0]])R.draw(wheelMesh,M4.chain(M,M4.T(sx,.33,sz),M4.RY(st?-delta:0),M4.RX(-c.wheelA)));
   // dust and gravel thrown up by the tyres
   const v=Math.hypot(c.vx,c.vy),slip=Math.abs(Math.atan2(c.vy,Math.max(1,Math.abs(c.vx))));if(Kit.state==='play'&&slip>.2&&v>7&&parts.length<26&&Math.random()<.45)for(let k=0;k<1;k++){const sx=(Math.random()<.5?-.8:.8),wx=c.x+Math.cos(c.psi)*sx-Math.sin(c.psi)*1.4,wz=c.z+Math.sin(c.psi)*sx+Math.cos(c.psi)*1.4;parts.push({p:[wx,c.y+.15,wz],v:[(Math.random()-.5)*1.2,.5+Math.random()*.6,(Math.random()-.5)*1.2],l:.4+Math.random()*.25,s:.16})}
@@ -581,7 +582,7 @@ document.body.insertAdjacentHTML('beforeend','<div id="drift"></div><div id="nog
 Kit.setup({id:'sideways.v1',title:'Sideways',tagline:'Gravel stages, handbrake turns and long, smoky drifts.',code:'scandi',skins:SKINS,drawSkin,maxDpr:1.5,
  modes:[{id:'rally',label:'Stage Rally',sub:'2.7 km gravel stage, against the clock',low:true,fmt:v=>v.toFixed(2)+' s'},{id:'drift',label:'Drift Attack',sub:'90 seconds, biggest drift score'},{id:'daily',label:'Daily Stage',sub:'same stage for everyone today',low:true,fmt:v=>v.toFixed(2)+' s'}],
  keys:{ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'hb'},
- menuExtra:[{label:()=>'Brake assist: '+((Kit.save.bassist??1)?'On':'Off'),fn:()=>{Kit.save.bassist=(Kit.save.bassist??1)?0:1;Kit.persist()}}],
+ menuExtra:[{label:()=>'Ghost of your best stage: '+((Kit.save.ghost??1)?'On':'Off'),fn:()=>{Kit.save.ghost=(Kit.save.ghost??1)?0:1;Kit.persist()}},{label:()=>'Brake assist: '+((Kit.save.bassist??1)?'On':'Off'),fn:()=>{Kit.save.bassist=(Kit.save.bassist??1)?0:1;Kit.persist()}}],
  pad:{l:[{k:'left',label:'◀'},{k:'right',label:'▶'}],r:[{k:'down',label:'BRAKE'},{k:'up',label:'GAS'},{k:'hb',label:'HANDBRAKE',wide:true}]},
  cheats:[{id:'nitro',label:'Nitro (+50% power)'},{id:'grip',label:'Racing slicks (more grip)'},{id:'ghost',label:'Ghost car (drive through trees)'},{id:'moon',label:'Moon gravity'},{id:'sim',label:'Sim steering (no drift assist)'}],
  cheatSliders:[{id:'power',label:'Engine power',min:.5,max:3,step:.05,def:1,unit:'×'},{id:'grip',label:'Tyre grip',min:.3,max:2,step:.05,def:1,unit:'×'}],

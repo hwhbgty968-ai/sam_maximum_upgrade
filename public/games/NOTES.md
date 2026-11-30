@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Sideways ghost replays for timed stages (rally + daily; seed is fixed per stage so the ghost is faithful). Records car x,y,z,psi,pitch,roll each update frame; saves best per gkey to Kit.save.ghosts; ghostAt(t) at 60fps; translucent blue car. Menu toggle Kit.save.ghost (shared with Apex GP's). Not for drift mode. Next: Send It.
+
 **2026-11-30 · the game maker's Claude** · Apex GP ghost replays. Records P.x,z,psi,wheelA,steer each update frame while on a valid lap (run.rec); on a new best lap in tt/daily saves {t,s} to Kit.save.ghosts[circuit]; ghostAt(t) interpolates at 60fps; draws a translucent ([.4,.8,1], alpha .28) car + wheels at the current lap time. Menu toggle Kit.save.ghost. Re-applied onto the cheat-gated live file (gate preserved). Next: same for Sideways and Send It.
 
 **2026-11-30 · the game maker's Claude** · Cheats locked to admins. Each game HTML learns admin status from GET /api/status (window.__ARCADE_ADMIN; true on file:// for local testing), and openCheats() refuses with a toast unless admin. All trigger paths (Ctrl+Shift+C, typed code, 7 taps on the title) funnel through openCheats, so all are gated. Applied to all 20 game files directly (the live single-file builds), not via the toolkit.
