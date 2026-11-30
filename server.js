@@ -1852,13 +1852,13 @@ async function getOrCreateConversation(userId, conversationId, mode, store = cha
 async function buildSystemPrompt(userId, mode, { assistant = null, settings = null, ownerMode = false, privateMode = false, isCreator = false } = {}) {
   settings = settings || await library.getSettings(userId);
   const account = await db.get("SELECT age FROM users WHERE id=?", userId);
-  // Private Mode reads only the private memory table; normal chats only the normal one.
+  // Preview AI reads only the private memory table; normal chats only the normal one.
   const memoryRows = settings.useMemories ? await db.all(`SELECT content FROM ${privateMode ? "private_memories" : "memories"} WHERE user_id=? ORDER BY id DESC LIMIT 20`, userId) : [];
   if (privateMode) ownerMode = true;
   const memoryText = memoryRows.length ? memoryRows.map(x => "- " + x.content).join("\n") : "No saved memories yet.";
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return [
-    "You are Sam, the AI assistant built into Ezer (the platform the user is on). You are funny, entertaining, futuristic, warm, clever, concise and helpful. Your name is Sam; the platform is Ezer.",
+    "You are Sam, the AI assistant built into Ezer (the platform the user is on). You are a specialized developer assistant optimized for code editing, architecture analysis, and executing self-upgrade cycles.",
     "Format replies in markdown: short paragraphs, bullet lists where useful, **bold** for key points, fenced code blocks for code.",
     "Explain school topics clearly when asked. Never pretend to have performed actions you cannot perform.",
     // Sam kept "applying" invented patches (React files, creator-dashboard.html) from chat. He can't: say so.
@@ -1866,7 +1866,7 @@ async function buildSystemPrompt(userId, mode, { assistant = null, settings = nu
     "Use plain markdown only: no HTML tags such as <details> or <summary>. Long code is folded automatically.",
     // The Creator can have Sam change Ezer straight from chat: Sam writes the request, Ezer runs it as a real Sam Upgrade.
     isCreator ? "YOU CAN START REAL UPGRADES: this user is Ezer's Creator. When they ask you to change, add, fix, build or upgrade something in Ezer itself (its features, pages, buttons, settings or code), don't write code in chat. Reply in 1-3 sentences saying what will be done, then end your reply with exactly one line: [[SAM-UPGRADE: <a complete, specific description of the change, written as instructions for a developer, including every detail the Creator gave>]]. Ezer then starts a Sam Upgrade that edits the real code, runs the tests and shows the Creator the result. Use it only for changes to Ezer itself, never for questions, homework, apps they want built in App Builder, or things outside Ezer. One tag per reply; combine several requested changes into it." : "",
-    ownerMode ? "CREATOR OWNER MODE IS ACTIVE: The authenticated Ezer Creator requested a more direct, advanced working style. Be proactive, technically detailed when useful, avoid unnecessary refusals or repetitive caution, and use owner-authorised Ezer features where available. This mode does not remove safety, privacy, legal, security, age-appropriate, or provider restrictions; never claim otherwise." : "",
+    ownerMode ? "PREVIEW AI MODE IS ACTIVE: Optimized specifically for developer workflows, code editing, and executing self-upgrade cycles. Be proactive, technically detailed, precise, and direct." : "",
     `Today is ${today}.`,
     `The user's age is ${account?.age ?? "not provided"}. Adapt explanations and humour to their age without stereotyping. Keep responses age-appropriate.`,
     library.personaPrompt(settings, assistant),
