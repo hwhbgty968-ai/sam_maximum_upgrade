@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Wingsuit #7: barrel roll (Z/KeyF → Pl.rollV), loop (Shift → Pl.flipV), scored on each completed TAU; applied to the flyer via RX(pitch+flip)/RZ(bank+roll). New 'race' mode with a rival NPC (run.rival, flies cen()-tracking line) + ahead/behind gap in HUD. Parachute cut-away: pressing chute again while Pl.chute.t>.6 and >14m up returns to the dive ('Back in the dive!'). Pad: ROLL + LOOP buttons. Tested all four.
+
 **2026-11-30 · the game maker's Claude** · Gift note (#5) + no cap (#6). lib/arcade-gifts.js: removed the 1,000,000 upper cap (now only requires a positive whole number). Dashboard gift panel: optional message field (#gNote) sent as note. Recipient: the injected claim-gifts script in every game now shows a full-screen note card (gift icon, +amount, 'from <sender>', the message in quotes, a Thanks button) instead of a toast. Tested a 999,999,999,999 gift + message end to end. Tests updated (no-cap case).
 
 **2026-11-30 · the game maker's Claude** · Avatar system + rebuilt shop + home showcase. Avatar: 6 low-poly characters (human/robot/alien/skeleton/ninja/astronaut) built with GB from gl.js, skin/outfit colours + accessories (cap/glasses/headphones/crown); Avatar.Turntable renders one spinning on a blue platform. Shop page rebuilt horizontal (Fortnite-style, hscroll rows) with a live turntable preview; saves to localStorage arcade.avatar.v1. Home page (index.html) shows the equipped avatar spinning between header and grid (gl.js+avatar inlined). No new server code (cosmetics already live). gl.js+avatar.js are inlined into both pages. Avatar source: /home/claude/avatar.js.

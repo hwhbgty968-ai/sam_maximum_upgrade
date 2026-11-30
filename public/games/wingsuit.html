@@ -506,8 +506,8 @@ function suit(){const sk=Kit.skinObj();if(suitFor===sk.id)return suitMesh;if(sui
  suitMesh=R.mesh(g.f32());suitFor=sk.id;return suitMesh}
 
 function reset(sd){seed=sd%1000+.5;for(const c of chunks.values())R.free(c.mesh);chunks.clear();
- const DH=[60,150,300][Kit.save.drop??1];Pl={x:cen(0),y:ht(cen(0),0)+DH,z:0,yaw:0,pitch:-.25,v:30,dead:false,chute:null,landed:false};heli={x:Pl.x,y:Pl.y+4.5,z:Pl.z+6};bank=0;ensureChunks(0);
- run={t:0,score:0,coins:0,mult:1,bestMult:1,arches:0,rate:[1.4,1,.75][Kit.save.drop??1],chain:0,lost:0,prox:0,closest:99,threads:0,skims:0,skimCD:0,maxV:0,dist:0};cam.p=[Pl.x,Pl.y+4,Pl.z+12];cam.t=[Pl.x,Pl.y,Pl.z-10]}
+ const DH=[60,150,300][Kit.save.drop??1];Pl={x:cen(0),y:ht(cen(0),0)+DH,z:0,yaw:0,pitch:-.25,v:30,dead:false,chute:null,landed:false,roll:0,rollV:0,flip:0,flipV:0,tricks:0};heli={x:Pl.x,y:Pl.y+4.5,z:Pl.z+6};bank=0;ensureChunks(0);
+ run={t:0,score:0,coins:0,mult:1,bestMult:1,arches:0,rate:[1.4,1,.75][Kit.save.drop??1],chain:0,lost:0,prox:0,closest:99,threads:0,rival:(Kit.mode==='race'?{x:cen(0),y:ht(cen(0),0)+DH,z:0,yaw:0,v:34}:null),skims:0,skimCD:0,maxV:0,dist:0};cam.p=[Pl.x,Pl.y+4,Pl.z+12];cam.t=[Pl.x,Pl.y,Pl.z-10]}
 function bonus(n,b){const p=Math.round(b*run.mult*run.rate);run.score+=p;run.arches++;Kit.pop(`${n}<small>+${fmt(p)}</small>`);Kit.sfx(880,.2,'triangle',.08,1600);shake=.4}
 // the canopy: a short, steerable float down to a target. Landing accuracy multiplies the whole run.
 function openChute(){const cl=Pl.y-ht(Pl.x,Pl.z);if(cl<22){Kit.toast('Too low to open the canopy');return}
@@ -525,8 +525,19 @@ function crash(why){if(Pl.dead)return;Pl.dead=true;shake=1;Kit.noise(.7,.25,500)
  Kit.gameOver({title:why,score:Math.round(run.score),coins:run.coins+Math.floor(run.dist/100),delay:1100,
   lines:[['Arches and slots',fmt(run.arches)],['Distance',fmt(run.dist)+' m'],['Top speed',fmt(run.maxV*3.6)+' km/h'],['Closest pass',run.closest.toFixed(1)+' m'],['Cables threaded',fmt(run.threads)],['Best multiplier','x'+run.bestMult],['Distance coins',fmt(Math.floor(run.dist/100))]]})}
 function update(dt){const K=Kit.K,ch=Kit.cheat;run.t+=dt;
+ if(Kit.P.chute&&Pl.chute&&Pl.chute.t>.6&&(Pl.y-ht(Pl.x,Pl.z))>14){Pl.chute=null;Pl.pitch=-.4;Pl.v=Math.max(Pl.v,22);Kit.pop('Back in the dive!');Kit.sfx(520,.12,'sawtooth',.05,760);Kit.P.chute=false}
  if(Kit.P.chute&&!Pl.chute)openChute();if(Pl.chute)return chuteStep(dt);
  let bx=(K.right?1:0)-(K.left?1:0),py=(K.up?1:0)-(K.down?1:0);if(tiltOn&&tilt){bx=clamp(bx+tilt.g/22,-1,1);py=clamp(py+tilt.b/22,-1,1)}
+ // tricks: Z (or trick button) starts a barrel roll; holding Shift/flip loops. You keep flying; completing a full turn scores.
+ if(Kit.P.roll&&Math.abs(Pl.rollV)<1){Pl.rollV=TAU*1.6;Kit.sfx(600,.08,'square',.04,900)}
+ if(K.flip){Pl.flipV=Math.min(Pl.flipV+8*dt,TAU*1.3)}else{Pl.flipV*=Math.max(0,1-dt*3.5)}
+ const beforeR=Math.floor(Math.abs(Pl.roll)/TAU),beforeF=Math.floor(Math.abs(Pl.flip)/TAU);
+ Pl.roll+=Pl.rollV*dt;Pl.rollV*=Math.max(0,1-dt*1.6);if(Math.abs(Pl.rollV)<.05)Pl.rollV=0;
+ Pl.flip+=Pl.flipV*dt;
+ if(Math.floor(Math.abs(Pl.roll)/TAU)>beforeR){run.tricks=(run.tricks||0)+1;bonus('Barrel roll',350)}
+ if(Math.floor(Math.abs(Pl.flip)/TAU)>beforeF){run.tricks=(run.tricks||0)+1;bonus('Loop the loop',600)}
+ // tidy roll back toward level when not actively rolling
+ if(Pl.rollV===0)Pl.roll=lerp(Pl.roll,0,Math.min(1,dt*2));
  bank=lerp(bank,bx,Math.min(1,dt*4));Pl.yaw=clamp(Pl.yaw+bank*1.1*dt*clamp(Pl.v/45,.6,1.6),-1.25,1.25);
  const pT=py>0?-.3+py*.52:-.3+py*.42;Pl.pitch=lerp(Pl.pitch,Pl.v<18?Math.min(pT,-.55):pT,Math.min(1,dt*2.2));
  Pl.v+=(9.8*Math.sin(-Pl.pitch)-.00134*Pl.v*Pl.v)*dt;if(ch.rocket&&K.down)Pl.v+=22*dt;Pl.v=clamp(Pl.v,8,ch.rocket?130:95);
@@ -534,6 +545,7 @@ function update(dt){const K=Kit.K,ch=Kit.cheat;run.t+=dt;
  Pl.x+=dir[0]*Pl.v*dt;Pl.y+=dir[1]*Pl.v*dt;Pl.z+=dir[2]*Pl.v*dt;const s=-Pl.z;
  // crosswinds: a gust shoves you sideways for a second or two, so leave yourself room
  if(s>700&&!ch.inv){run.gustIn=(run.gustIn??5)-dt;if(run.gustIn<=0){run.gustIn=5+Math.random()*6;run.gust={dir:Math.random()<.5?-1:1,t:0,len:1.2+Math.random()};Kit.pop(run.gust.dir>0?'Crosswind →':'← Crosswind');Kit.noise(1.2,.12,500)}}
+ if(run.rival){const rv=run.rival,tc=cen(-rv.z+40),dx=tc-rv.x;rv.yaw=lerp(rv.yaw,clamp(dx*.03,-.5,.5),Math.min(1,dt*2));rv.v=lerp(rv.v,38,Math.min(1,dt*.5));const cp=Math.cos(-.32);rv.x+=Math.sin(rv.yaw)*cp*rv.v*dt;rv.z-=Math.cos(rv.yaw)*cp*rv.v*dt;rv.y=ht(rv.x,rv.z)+18+Math.sin(run.t*.7)*3;}
  if(run.gust){const G_=run.gust;G_.t+=dt;Pl.x+=G_.dir*Math.sin(Math.min(1,G_.t/G_.len)*Math.PI)*(6+Math.min(5,s/1500))*dt;if(G_.t>=G_.len)run.gust=null}run.dist=Math.max(run.dist,s);run.maxV=Math.max(run.maxV,Pl.v);ensureChunks(s);
  const gh=ht(Pl.x,Pl.z),c=Pl.y-gh;
  if(c<.6){if(ch.inv){Pl.y=gh+.6;Pl.pitch=.35;Pl.v*=.85}else return crash('Hit the mountain')}
@@ -558,7 +570,7 @@ function update(dt){const K=Kit.K,ch=Kit.cheat;run.t+=dt;
  run.score+=Pl.v*dt*.15;shake=Math.max(shake-dt*2,p*p*.25*(Pl.v/60));
  const e=$('#prox');e.style.display='block';e.firstChild.textContent=prox<22?`Proximity ${prox.toFixed(1)} m · x${run.mult}`:`Get closer · x${run.mult}`;e.querySelector('i').style.width=(p*100).toFixed(0)+'%';
  Kit.amb.lvl=clamp((Pl.v-15)/70,0,1)*.34+p*.08;Kit.amb.f=240+Pl.v*14;Kit.amb.q=.6;   // wind roar
- Kit.hud(fmt(run.score),`${fmt(Pl.v*3.6)} km/h · ${fmt(run.dist)} m`,run.t<5?'↓ dive  ↑ pull up  ← → turn':'',fmt(run.coins))}
+ Kit.hud(fmt(run.score),`${fmt(Pl.v*3.6)} km/h · ${fmt(run.dist)} m${run.rival?' · '+((-Pl.z)>(-run.rival.z)?'ahead by '+fmt((-Pl.z)-(-run.rival.z))+'m':'behind by '+fmt((-run.rival.z)-(-Pl.z))+'m'):''}`,run.t<5?'↓ dive  ↑ pull up  ← → turn':'',fmt(run.coins))}
 
 function render(dt){if(!R)return;const W=Kit.canvas.width,H=Kit.canvas.height,td=TOD[Kit.save.tod||0];
  if(Kit.state==='menu'){Pl.z-=40*dt;Pl.x=cen(-Pl.z);Pl.y=ht(Pl.x,Pl.z)+28;Pl.yaw=Math.atan2(cen(-Pl.z+20)-Pl.x,20)*.8;Pl.pitch=-.3;ensureChunks(-Pl.z)}
@@ -573,7 +585,8 @@ function render(dt){if(!R)return;const W=Kit.canvas.width,H=Kit.canvas.height,td
  const tt=performance.now()/1000;for(const c of order)for(const co of c.coins)if(!co.got&&Math.abs(co.z-Pl.z)<500)R.draw(coinMesh,M4.chain(M4.T(co.x,co.y+Math.sin(tt*3+co.z)*.3,co.z),M4.RY(tt*3+co.x)),.55);
  if(Pl.chute){const C=Pl.chute;R.draw(target,M4.T(C.tx,C.ty+.08,C.tz),.35);if(!Pl.dead&&!Pl.landed)R.draw(canopy,M4.chain(M4.T(Pl.x,Pl.y,Pl.z),M4.RY(-Pl.yaw),M4.RZ(-bank*.3)))}
  if(heli&&Math.abs(heli.z-Pl.z)<600){R.draw(heliMesh,M4.chain(M4.T(heli.x,heli.y,heli.z),M4.RY(.5)));R.draw(rotor,M4.chain(M4.T(heli.x,heli.y+1.25,heli.z),M4.RY(performance.now()/35)))}
- if(!Pl.dead)R.draw(suit(),Pl.chute?M4.chain(M4.T(Pl.x,Pl.y+1.1,Pl.z),M4.RY(-Pl.yaw),M4.RX(1.35)):M4.chain(M4.T(Pl.x,Pl.y,Pl.z),M4.RY(-Pl.yaw),M4.RX(Pl.pitch),M4.RZ(-bank*.8)));
+ if(!Pl.dead)R.draw(suit(),Pl.chute?M4.chain(M4.T(Pl.x,Pl.y+1.1,Pl.z),M4.RY(-Pl.yaw),M4.RX(1.35)):M4.chain(M4.T(Pl.x,Pl.y,Pl.z),M4.RY(-Pl.yaw),M4.RX(Pl.pitch+(Pl.flip||0)),M4.RZ(-bank*.8+(Pl.roll||0))));
+ if(run.rival&&!Pl.dead){R.draw(suit(),M4.chain(M4.T(run.rival.x,run.rival.y,run.rival.z),M4.RY(-run.rival.yaw),M4.RX(-.32)));}
  // snow streaking past: world-fixed flakes, respawned ahead, stretched along your line of flight
  if(!flakes.length)for(let i=0;i<70;i++)flakes.push([0,0,0,0]);const fb=new GB(),fl=.25+Pl.v*.013;
  for(const f of flakes){const along=(f[0]-Pl.x)*dir[0]+(f[1]-Pl.y)*dir[1]+(f[2]-Pl.z)*dir[2];
@@ -583,8 +596,8 @@ function render(dt){if(!R)return;const W=Kit.canvas.width,H=Kit.canvas.height,td
 
 document.body.insertAdjacentHTML('beforeend','<div id="prox"><span></span><b><i></i></b></div><div id="nogl"><p>This game needs WebGL, which this browser has switched off.</p></div>');
 Kit.setup({id:'wingsuit.v1',title:'Wingsuit',tagline:'Jump off the summit. Fly as close to the mountain as you dare.',code:'birdman',skins:SKINS,drawSkin,maxDpr:1.5,
- modes:[{id:'flight',label:'Fly',sub:'endless valley'},{id:'daily',label:'Daily Line',sub:'same mountain for everyone today'}],
- keys:{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'chute'},
+ modes:[{id:'flight',label:'Fly',sub:'endless valley'},{id:'race',label:'Race the Rival',sub:'beat the other flyer down the canyon'},{id:'daily',label:'Daily Line',sub:'same mountain for everyone today'}],
+ keys:{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'chute',KeyZ:'roll',KeyF:'roll',ShiftLeft:'flip',ShiftRight:'flip'},
  pad:{l:[{k:'left',label:'◀'},{k:'right',label:'▶'}],r:[{k:'up',label:'▲<br><small>pull up</small>'},{k:'down',label:'▼<br><small>dive</small>'},{k:'chute',label:'PULL CHUTE',wide:true}]},
  cheats:[{id:'inv',label:'No crashes (bounce off the snow)'},{id:'rocket',label:'Rocket suit (dive for extra thrust)'}],
  menuExtra:[{label:()=>'Drop height: '+[60,150,300][Kit.save.drop??1]+' m',fn:()=>{Kit.save.drop=((Kit.save.drop??1)+1)%3;Kit.persist()}},{label:()=>'Time: '+TOD[Kit.save.tod||0].n,fn:()=>{Kit.save.tod=((Kit.save.tod||0)+1)%3;Kit.persist()}},
