@@ -37,7 +37,7 @@ const connected = require("./lib/connected");
 const creations = require("./lib/creations");
 const appdata = require("./lib/appdata");
 const dms = require("./lib/messages");
-const tabGuide = require("./lib/tab-guide");
+
 const friends = require("./lib/friends");
 const stocks = require("./lib/stocks");
 const shares = require("./lib/shares");
@@ -615,53 +615,7 @@ app.get("/api/admin/accounts-setup", requireAuth, requireAdmin, wrap(async (req,
   id, name: P.name, icon: P.icon, apiKey: !!P.apiKey, configured: connected.configured(id), env: P.apiKey ? null : [P.env + "_CLIENT_ID", P.env + "_CLIENT_SECRET"],
   redirect: P.apiKey ? null : connected.redirectUri(id, inviteBase(req)), register: P.register || null, how: P.registerHow || P.keyHelp, scopes: P.scopes || null })) })));
 
-// ---------------- Ezer Tab Guide (Chrome extension) ----------------
-app.get("/downloads/ezer-tab-guide.zip", (req, res) => { res.set({ "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="ezer-tab-guide.zip"', "Cache-Control": "no-store" }); res.send(tabGuide.extensionZip(inviteBase(req))); });
-app.get("/downloads/ezer-tab-guide-store.zip", (req, res) => { res.set({ "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="ezer-tab-guide-store.zip"', "Cache-Control": "no-store" }); res.send(tabGuide.extensionZip(inviteBase(req), { store: true })); });
-// Current version + the Chrome Web Store link once it's published (EZER_TAB_GUIDE_STORE_URL).
-const TAB_GUIDE_STORE = /^https:\/\/chromewebstore\.google\.com\/|^https:\/\/chrome\.google\.com\/webstore\//.test(process.env.EZER_TAB_GUIDE_STORE_URL || "") ? process.env.EZER_TAB_GUIDE_STORE_URL : null;
-app.get("/api/tab-guide/info", (req, res) => res.json({ version: tabGuide.VERSION, storeUrl: TAB_GUIDE_STORE }));
-app.get("/tab-guide", (req, res) => res.sendFile(path.join(__dirname, "public", "tab-guide.html")));
-app.get("/api/extension/key", requireAuth, wrap(async (req, res) => res.json(await tabGuide.status(req.user.id))));
-app.post("/api/extension/key", requireAuth, authLimiter, wrap(async (req, res) => res.json(await tabGuide.newKey(req.user.id))));
-app.delete("/api/extension/key", requireAuth, wrap(async (req, res) => res.json(await tabGuide.revoke(req.user.id))));
-// Logged in to Ezer in this browser (cookie), or a connect key from Settings.
-// A key never creates a login session: it only identifies the member for this one request.
-const extAuth = wrap(async (req, res, next) => {
-  const bearer = String(req.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  if (req.session.userId || !bearer) return requireAuth(req, res, next);
-  const uid = await tabGuide.userForKey(bearer);
-  const user = uid && await db.get("SELECT id, username, age, role, disabled, email, plan FROM users WHERE id=?", uid);
-  if (!user || user.disabled) return res.status(401).json({ error: "That connect key doesn't work any more. Make a new one in Ezer → Settings.", code: "AUTH_REQUIRED" });
-  req.user = user; next();
-});
-const extLimiter = rateLimit({ windowMs: 60 * 1000, limit: 12, keyGenerator: req => "ext:" + req.user.id, standardHeaders: true, legacyHeaders: false, message: { error: "Slow down a little: try again in a minute." } });
-app.post("/api/extension/ask", extAuth, extLimiter, api(async (req, res) => {
-  const b = req.body || {}, userId = req.user.id;
-  const shot = typeof b.screenshot === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.screenshot) && b.screenshot.length < 3800000 ? b.screenshot : null;
-  const settingsNow = await library.getSettings(userId).catch(() => ({}));
-  const m = tabGuide.messages({ ...b, device: settingsNow.profile?.device });
-  const question = String(b.question || "").trim().slice(0, 2000), action = tabGuide.ACTIONS[b.action] ? b.action : "guide";
-  const candidates = ai.routeCandidates({ model: settingsNow.defaultModel || "auto", speed: "balanced", mode: shot ? "vision" : "chat", message: question || action, needVision: !!shot });
-  if (!candidates.length) return res.status(503).json({ error: shot ? "None of Ezer's AI models can read screenshots right now. Untick 'Send a screenshot' and try again." : "No AI model is available right now." });
-  const route = await planRoute(userId, { feature: shot ? "images" : "chat", candidates });
-  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
-  let conversationId = Number(b.conversationId) || 0;
-  if (!conversationId || !(await chats.ownsConversation(userId, conversationId))) conversationId = await chats.createConversation(userId, shot ? "vision" : "chat");
-  const history = (await chats.history(userId, conversationId, { limit: 8 }).catch(() => [])).map(x => ({ role: x.role === "assistant" ? "assistant" : "user", content: String(x.content || "").slice(0, 6000) }));
-  let result;
-  try {
-    result = await ai.complete({ candidates: route.candidates, extra: { maxTokens: 2500 }, messages: [
-      { role: "system", content: m.system + "\n\n" + library.personaPrompt(settingsNow) }, ...history,
-      { role: "user", content: shot ? [{ type: "text", text: m.user }, { type: "image_url", image_url: { url: shot } }] : m.user }] });
-  } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
-  record(userId, "tab-guide", result);
-  const answer = String(result.text || "").trim() || "I couldn't work that out from this tab.";
-  const label = { answer: "💬", solve: "🎯", guide: "🧭", explain: "💡", summarise: "📝", check: "✅" }[action];
-  await chats.saveExchange(userId, conversationId, shot ? "vision" : "chat", `${label} [Tab: ${String(b.title || b.url || "").slice(0, 120)}] ${question || action}`, answer, result.model);
-  const bill = await settle(route.charge, route, { feature: shot ? "images" : "chat", result, req });
-  res.json({ answer, conversationId, model: result.model, credits: bill });
-}));
+
 
 // ---------------- Welcome + guide tour telemetry (counts only; no content) ----------------
 const TELEMETRY_EVENTS = new Set(["welcome_done", "welcome_skip", "tour_start", "tour_restart", "tour_done", "tour_skip"]);
