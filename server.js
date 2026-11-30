@@ -954,6 +954,28 @@ function extractApp(raw){
   const ok=html.length<=100000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
   return {html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
 }
+// Plan first / Discuss: Sam talks about the app in the builder chat without writing code.
+app.post("/api/app-builder/talk", requireAuth, chatLimiter, api(async (req, res) => {
+  const mode = req.body?.mode === "discuss" ? "discuss" : "plan", text = String(req.body?.prompt || "").trim().slice(0, 4000);
+  if (text.length < 3) return res.status(400).json({ error: "Tell Sam about your app idea first." });
+  const app0 = req.body?.appId ? await workspaces.getApp(req.user.id, idOf(req.body.appId)) : null;
+  const history = (Array.isArray(req.body?.history) ? req.body.history : []).slice(-8).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 4000) }));
+  const candidates = ai.routeCandidates({ model: "auto", speed: "balanced", mode: "coding", message: text, task: "coding" });
+  if (!candidates.length) return res.status(503).json({ error: "No AI model is available right now." });
+  const route = await planRoute(req.user.id, { feature: "chat", candidates });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
+  let result;
+  try {
+    result = await ai.complete({ candidates: route.candidates, extra: { maxTokens: 1800 }, messages: [
+      { role: "system", content: mode === "plan"
+        ? "You are Sam in Ezer 44, an app builder that makes single-page web apps and games (HTML/CSS/JS in one file, with an optional built-in database via ezer.db and a public link). The user wants a PLAN before anything is built. Reply in markdown: **What we'll build** (2 lines), **Screens** (bullets), **Features** (numbered, specific), **Data it saves** (if any), **Look & feel** (colours/style), then one line asking what to change. Don't write code. Be concrete and ambitious but buildable in one file."
+        : "You are Sam in Ezer 44, an app builder for single-page web apps and games. The user wants to talk the idea through before building: answer helpfully and briefly, suggest improvements and options, ask at most one question. Don't write code." },
+      ...history, { role: "user", content: (app0 ? `(Current app: "${app0.title}")\n` : "") + text }] });
+  } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  record(req.user.id, "app-builder-talk", result);
+  const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  res.json({ answer: String(result.text || "").trim(), model: result.model, credits: bill });
+}));
 app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,res)=>{
   const brief=String((req.body&&req.body.prompt)||"").trim().slice(0,4000);
   if(brief.length<8)return res.status(400).json({error:"Describe what your app should do (at least 8 characters)."});
@@ -962,7 +984,8 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
   if(appId&&!existing)return res.status(404).json({error:"App not found."});
   const settings=await library.getSettings(req.user.id);
   // Apps need the strongest coding model available ("Best available"), falling back down the tiers.
-  const candidates=ai.routeCandidates({model:settings.defaultModel||"auto",speed:"best",mode:"coding",message:brief,task:"coding"});
+  const bspeed=["best","balanced","fast"].includes(req.body?.speed)?req.body.speed:"best";
+  const candidates=ai.routeCandidates({model:settings.defaultModel||"auto",speed:bspeed,mode:"coding",message:brief,task:"coding"});
   if(!candidates.length)return res.status(503).json({error:"No working coding model is available. Check the AI provider settings."});
   const route=await planRoute(req.user.id,{feature:"coding",candidates});
   if(!route.charge.ok)return res.status(route.charge.status).json({error:route.charge.message,code:route.charge.code,balance:route.charge.balance,quote:route.charge.quote});
