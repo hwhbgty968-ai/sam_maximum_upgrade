@@ -1660,7 +1660,7 @@ app.post("/api/arcade/redeem", smallJson, api(async (req, res) => {
     if (u) staff = admin.isAdmin(u) || roles.isOwner(u);
   }
   const CODES = {
-    GX20: { acc: "gx20", name: "the GX20 glow skin" },
+    GX20: { type: "gx20", name: "the GX20 skin" },
     "GALAXY-CKZ98V": { type: "galaxy", name: "the Galaxy character", adminOnly: true }
   };
   const hit = CODES[code];

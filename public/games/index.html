@@ -489,7 +489,31 @@ function galaxy(g,skin,out){
  // a galaxy platform aura of stars around the feet
  for(let i=0;i<22;i++){const a=i/22*TAU,r=.55+.1*Math.sin(i*2.3);g.sph([Math.cos(a)*r,.04,Math.sin(a)*r],.03,sc[i%4]);}
  return{headY:1.82,headR:.28};}
-const BUILDERS={galaxy,human,robot,alien,skeleton,ninja,astronaut,zombie,knight,wizard,pirate,mummy,devil,cyborg,ghost,cat,clown,king,diver};
+function gx20char(g,skin,out){
+ const chrome=[.78,.82,.9],dark=[.1,.13,.2],blue=[.3,1.1,1.9],glow=[.5,1.6,2.0],white=[1.6,1.7,1.9];
+ // sleek metallic body
+ g.seg([-.19,.08,0],[-.16,.95,0],.24,chrome,.28);g.seg([.19,.08,0],[.16,.95,0],.24,chrome,.28); // legs
+ g.box(-.17,.05,.03,.26,.1,.34,dark);g.box(.17,.05,.03,.26,.1,.34,dark);
+ g.seg([0,.88,0],[0,1.55,0],.56,chrome,.46); // torso
+ // electric-blue energy seams down the body
+ g.box(0,1.2,.285,.03,.6,.02,blue);g.box(-.2,1.15,0,.02,.5,.25,blue);g.box(.2,1.15,0,.02,.5,.25,blue);
+ g.seg([-.3,1.46,0],[-.5,.98,0],.19,chrome,.15);g.seg([.3,1.46,0],[.5,.98,0],.19,chrome,.15); // arms
+ g.sph([-.52,.93,0],.1,dark);g.sph([.52,.93,0],.1,dark);
+ g.sph([0,1.82,0],.27,chrome); // head
+ g.box(0,1.82,.24,.42,.1,.04,blue); // glowing visor band
+ g.sph([-.1,1.82,.25],.045,glow);g.sph([.1,1.82,.25],.045,glow); // eyes
+ // the BIG clean GX20 across the chest (dark inset + chrome frame + glowing letters)
+ g.box(0,1.22,.285,.56,.3,.03,dark);
+ g.box(0,1.38,.3,.58,.02,.02,blue);g.box(0,1.06,.3,.58,.02,.02,blue); // frame top/bottom
+ const Y=1.2,Z=.305,bar=(x,y,w,h,c)=>g.box(x,Y+y,Z,w,h,.02,c||white);
+ bar(-.2,.06,.028,.14);bar(-.15,.12,.07,.028);bar(-.15,-.06,.07,.028);bar(-.115,-.02,.028,.07);bar(-.15,-.02,.04,.028,blue); // G
+ bar(-.04,0,.026,.15,glow);bar(-.075,0,.026,.06,glow);bar(-.005,0,.026,.06,glow);                                           // X
+ bar(.07,.07,.07,.028);bar(.105,.035,.028,.05);bar(.07,0,.07,.028);bar(.035,-.035,.028,.05);bar(.07,-.07,.07,.028);         // 2
+ bar(.17,0,.028,.15);bar(.235,0,.028,.15);bar(.2025,.075,.06,.028);bar(.2025,-.075,.06,.028);                               // 0
+ // a slim glow ring at the feet
+ const rr=.6;for(let i=0;i<24;i++){const a=i/24*TAU;g.sph([Math.cos(a)*rr,.05,Math.sin(a)*rr],.035,i%2?blue:white);}
+ return{headY:1.82,headR:.27};}
+const BUILDERS={gx20:gx20char,galaxy,human,robot,alien,skeleton,ninja,astronaut,zombie,knight,wizard,pirate,mummy,devil,cyborg,ghost,cat,clown,king,diver};
 
 // ---- accessories, placed using the head info the builder returns ----
 function accessory(g,acc,head){
@@ -499,25 +523,17 @@ function accessory(g,acc,head){
  else if(acc==='headphones'){g.cyl([0,hy+hr*.95,0],'x',hr*.12,hr*2.2,[.1,.1,.12]);g.sph([-hr*1.05,hy,0],hr*.4,[.15,.15,.18]);g.sph([hr*1.05,hy,0],hr*.4,[.15,.15,.18]);}
  else if(acc==='glasses'){g.box(-hr*.45,hy+hr*.1,hr*.95,hr*.5,hr*.4,.04,[.05,.05,.08]);g.box(hr*.45,hy+hr*.1,hr*.95,hr*.5,hr*.4,.04,[.05,.05,.08]);g.box(0,hy+hr*.1,hr*.95,hr*.4,.05,.04,[.05,.05,.08]);}
  // ---- the GX20 glowing skin: a neon badge on the chest + a floating glowing GX20 plate above the head ----
- else if(acc==='gx20'){const C=[.2,1.6,1.5],W=[1.7,1.7,1.9],B=[.35,.8,2.0],hot=[.6,2.0,1.9];
-   g.box(0,1.26,.215,.62,.3,.06,[.02,.03,.08]);
-   g.box(0,1.26,.25,.56,.24,.03,[.05,.09,.16]);
-   g.box(0,1.39,.265,.6,.02,.02,C);g.box(0,1.13,.265,.6,.02,.02,C);
-   g.box(-.29,1.26,.265,.02,.26,.02,C);g.box(.29,1.26,.265,.02,.26,.02,C);
-   const Y=1.26,Z=.28,bar=(x,y,w,h,c)=>g.box(x,Y+y,Z,w,h,.02,c||W);
-   bar(-.2,.05,.025,.12);bar(-.155,.095,.07,.025);bar(-.155,-.045,.07,.025);bar(-.12,-.015,.025,.055);bar(-.145,-.015,.03,.025,C);
-   bar(-.045,.04,.022,.05,B);bar(-.02,-.01,.022,.05,B);bar(-.045,-.04,.022,.05,B);bar(-.02,.01,.022,.05,B);bar(-.032,0,.03,.022,hot);
-   bar(.075,.055,.065,.025);bar(.105,.025,.025,.04);bar(.075,0,.065,.025);bar(.045,-.03,.025,.04);bar(.075,-.055,.065,.025);
-   bar(.175,0,.025,.13);bar(.235,0,.025,.13);bar(.205,.06,.055,.025);bar(.205,-.06,.055,.025);
-   for(const[ry,tilt,rad,c]of[[1.25,.5,.72,C],[1.25,-.4,.84,B]]){for(let i=0;i<30;i++){const a=i/30*TAU;const x=Math.cos(a)*rad,z=Math.sin(a)*rad*.35,y=ry+Math.sin(a)*rad*tilt*.5;g.sph([x,y,z],.028,c);}}
-   g.sph([-.42,1.45,0],.08,hot);g.sph([.42,1.45,0],.08,hot);
-   let sd=777;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
-   for(let i=0;i<40;i++){const a=rnd()*TAU,yy=.15+rnd()*1.9,rad=.55+.25*Math.sin(i*1.3)+rnd()*.15;g.sph([Math.cos(a)*rad,yy,Math.sin(a)*rad],.018+rnd()*.03,[C,W,B,hot][i%4]);}
-   g.box(0,hy+hr*1.7,0,.9,.34,.07,[.02,.03,.1]);g.box(0,hy+hr*1.7,.05,.78,.24,.03,C);
-   for(const sx of[-1,1])for(const sy of[-1,1])g.sph([sx*.42,hy+hr*1.7+sy*.15,.08],.055,W);
-   for(const[rr2,c]of[[hr*1.25,C],[hr*1.5,B]]){for(let i=0;i<20;i++){const a=i/20*TAU;g.sph([Math.cos(a)*rr2,hy+hr*1.2,Math.sin(a)*rr2],.045,c);}}
-   {const rr=.7;for(let i=0;i<24;i++){const a=i/24*TAU;g.sph([Math.cos(a)*rr,.05,Math.sin(a)*rr],.05,[C,W][i%2]);}
-    for(let i=0;i<24;i++){const a=i/24*TAU;g.sph([Math.cos(a)*rr*.6,.04,Math.sin(a)*rr*.6],.03,B);}}}
+ else if(acc==='gx20'){const C=[.25,1.4,1.7],W=[1.6,1.7,1.9];
+   // a clean chrome plate with a crisp glowing GX20 — no scattered clutter
+   g.box(0,1.26,.22,.52,.24,.05,[.7,.74,.82]);         // chrome plate
+   g.box(0,1.26,.252,.46,.18,.02,[.03,.05,.12]);        // dark inset
+   const Y=1.26,Z=.272,bar=(x,y,w,h,c)=>g.box(x,Y+y,Z,w,h,.015,c||W);
+   bar(-.17,.04,.022,.1);bar(-.135,.08,.055,.022);bar(-.135,-.04,.055,.022);bar(-.11,-.013,.022,.05); // G
+   bar(-.04,0,.02,.1,C);bar(-.065,0,.02,.045,C);bar(-.015,0,.02,.045,C);                               // X
+   bar(.055,.045,.05,.02);bar(.08,.02,.02,.035);bar(.055,0,.05,.02);bar(.03,-.025,.02,.035);bar(.055,-.045,.05,.02); // 2
+   bar(.14,0,.02,.1);bar(.185,0,.02,.1);bar(.1625,.045,.04,.02);bar(.1625,-.045,.04,.02);              // 0
+   // one slim glowing ring at the feet, nothing else
+   const rr=.6;for(let i=0;i<22;i++){const a=i/22*TAU;g.sph([Math.cos(a)*rr,.05,Math.sin(a)*rr],.035,i%2?C:W);}}
  else if(acc==='halo'){const rr=hr*1.15;for(let i=0;i<16;i++){const a=i/16*TAU;g.sph([Math.cos(a)*rr,hy+hr*1.35,Math.sin(a)*rr],.05,[1,.92,.4]);}}
  else if(acc==='glowcrown'){const r=hr*1.05,gc=[.3,1,.9];for(let i=0;i<8;i++){const a=i/8*TAU;g.box(Math.cos(a)*r,hy+hr*1.0,Math.sin(a)*r,.08,.24,.08,gc);g.sph([Math.cos(a)*r,hy+hr*1.18,Math.sin(a)*r],.05,[1,1,.6]);}g.cyl([0,hy+hr*.82,0],'y',r,.14,gc);}
  else if(acc==='wings'){const wc=[.75,.85,1];for(const sx of[-1,1]){for(let i=0;i<4;i++){const len=.5-i*.08,yy=1.35-i*.18;g.tri([sx*.35,yy,-.1],[sx*(.35+len*2),yy+.15,-.1],[sx*(.35+len*1.6),yy-.25,-.1],wc);}}}
@@ -553,6 +569,6 @@ window.Avatar={build:buildAvatar,Turntable,SKINS,OUTFITS,TYPES:Object.keys(BUILD
 })();
 </script>
 <script>(function(){try{var a=JSON.parse(localStorage.getItem('arcade.avatar.v1'))||{type:'human',skin:'light',outfit:'blue',accessory:'none'};
- var cv=document.getElementById('avCanvas');if(cv&&window.Avatar){Avatar.Turntable(cv,a);var nm={human:'Human',robot:'Robot',alien:'Alien',skeleton:'Skeleton',ninja:'Ninja',astronaut:'Astronaut',zombie:'Zombie',knight:'Knight',wizard:'Wizard',pirate:'Pirate',mummy:'Mummy',devil:'Devil',cyborg:'Cyborg',ghost:'Ghost',cat:'Cat',clown:'Clown',king:'King',diver:'Diver',galaxy:'Galaxy'}[a.type]||'Avatar';var el=document.getElementById('avName');if(el)el.textContent=nm;try{fetch('/api/status').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&(j.isAdmin||j.isOwner)&&el){var pill=document.createElement('span');pill.textContent='ADMIN';pill.style.cssText='margin-left:8px;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b;font:800 11px sans-serif;padding:3px 8px;border-radius:6px;vertical-align:middle';el.appendChild(pill);}}).catch(function(){});}catch(e){}}
+ var cv=document.getElementById('avCanvas');if(cv&&window.Avatar){Avatar.Turntable(cv,a);var nm={human:'Human',robot:'Robot',alien:'Alien',skeleton:'Skeleton',ninja:'Ninja',astronaut:'Astronaut',zombie:'Zombie',knight:'Knight',wizard:'Wizard',pirate:'Pirate',mummy:'Mummy',devil:'Devil',cyborg:'Cyborg',ghost:'Ghost',cat:'Cat',clown:'Clown',king:'King',diver:'Diver',galaxy:'Galaxy',gx20:'GX20'}[a.type]||'Avatar';var el=document.getElementById('avName');if(el)el.textContent=nm;try{fetch('/api/status').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&(j.isAdmin||j.isOwner)&&el){var pill=document.createElement('span');pill.textContent='ADMIN';pill.style.cssText='margin-left:8px;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b;font:800 11px sans-serif;padding:3px 8px;border-radius:6px;vertical-align:middle';el.appendChild(pill);}}).catch(function(){});}catch(e){}}
 }catch(e){var sc=document.getElementById('avShowcase');if(sc)sc.style.display='none';}})();</script></body>
 </html>

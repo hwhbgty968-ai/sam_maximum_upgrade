@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · GX20 skin v3: now a full CHARACTER (gx20char in BUILDERS) — chrome body, electric-blue energy seams, glowing visor + eyes, a clean framed GX20 on the chest, one glow ring at the feet. Replaces the cluttered accessory look. GX20 code now unlocks the gx20 character TYPE (public, code-locked in shop like galaxy but visible to all). Galaxy stays admin-only. Old gx20 accessory tidied too. avatar.js re-inlined in shop+index.
+
 **2026-11-30 · the game maker's Claude** · GX20 skin v2 (much better): framed bevelled chest emblem w/ glowing edges + GX20 lettering, two tilted orbiting energy rings, shoulder orbs, 40-point swirling star aura, floating GX20 nameplate, double halo, double ground ring. High-value emissive colours so the engine bloom makes it blaze. Re-inlined avatar.js in shop+index.
 
 **2026-11-30 · the game maker's Claude** · Galaxy locked to admin. GALAXY-CKZ98V adminOnly in server CODES (403 non-admin/guest). Shop: galaxy TYPES tagged 'admin', filtered from non-admin character row. GX20 stays public. Removed the public 'New Galaxy character' blog post. Published on friend's e3d6786 (index.html only).
