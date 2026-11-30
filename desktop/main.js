@@ -190,6 +190,11 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => OK.has(perm) && (!origin || origin === ORIGIN));
   ipcMain.on("ezer:badge", (e, n) => { const v = Math.max(0, Math.min(999, Number(n) | 0)); app.setBadgeCount(v); tray?.setToolTip(v ? `Ezer: ${v} unread` : "Ezer"); });
   ipcMain.on("ezer:focus", () => showMain());
+ipcMain.handle("ezer:capture-screen", async () => {
+  if (!win) return null;
+  const img = await win.webContents.capturePage();
+  return img.toDataURL();
+});
   ipcMain.on("ezer:system-overlay-toggle", () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.send("ezer:toggle-overlay"); } });
   app.setAboutPanelOptions({ applicationName: "Ezer", applicationVersion: app.getVersion(), copyright: "Ezer: one platform, endless possibilities", website: START });
 
