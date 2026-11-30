@@ -124,6 +124,9 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
         <label for="cfMaxNote">What Max members are told about "unlimited" (keep it honest and plain)</label>
         <textarea id="cfMaxNote" class="wide" maxlength="2000"></textarea>
       </div>
+      <div class="fieldset"><h3>Daily limits per plan</h3>
+        <p class="muted" style="margin-top:0">How many times a day each plan can use these tools. Blank = unlimited, 0 = not included. Resets at midnight UTC. Admins and the Creator are always unlimited. Failed answers don't use up a go.</p>
+        <table class="table" id="cfLimits"></table></div>
       <div class="fieldset"><h3>Prices (credits per answer)</h3><div class="form-grid">
         <div><label for="cfFast">Fast</label><input id="cfFast" type="number" min="0"></div>
         <div><label for="cfBalanced">Balanced</label><input id="cfBalanced" type="number" min="0"></div>
@@ -419,6 +422,13 @@ function fillCreditForm(c) {
   for (const [id, label] of Object.entries(creditData.features)) box.append(el("label", {}, el("input", { type: "checkbox", value: id, ...(c.plans.max.eligible.includes(id) ? { checked: "" } : {}) }), label));
   $("cfMaxNote").value = c.maxNote;
   for (const k of ["fast", "balanced", "deep", "web", "images"]) $("cf" + k[0].toUpperCase() + k.slice(1)).value = c.costs[k];
+  const LT = creditData.limitTools || {}, lt = $("cfLimits"); lt.innerHTML = "";
+  const head = el("tr", {}, el("th", {}, "Tool")); for (const p of ["free", "premium", "max"]) head.append(el("th", {}, c.plans[p]?.label || p)); lt.append(head);
+  for (const [tool, t] of Object.entries(LT)) {
+    const tr = el("tr", {}, el("td", {}, `${t.icon} ${t.label} (${t.units} a day)`));
+    for (const p of ["free", "premium", "max"]) { const v = c.dailyLimits?.[p]?.[tool]; tr.append(el("td", {}, el("input", { type: "number", min: "0", step: "1", placeholder: "unlimited", style: "width:90px", "data-plan": p, "data-tool": tool, value: v == null ? "" : String(v) }))); }
+    lt.append(tr);
+  }
   $("cfModels").value = Object.entries(c.costs.models).map(([m, v]) => `${m} = ${v}`).join("\n");
 }
 async function loadCredits() {
@@ -449,7 +459,8 @@ function readCreditForm() {
         topModelDailyMessages: num("cfMaxTop"), monthlyCredits: num("cfMaxCredits") }
     },
     costs: { fast: num("cfFast"), balanced: num("cfBalanced"), deep: num("cfDeep"), web: num("cfWeb"), images: num("cfImages"), models },
-    maxNote: $("cfMaxNote").value
+    maxNote: $("cfMaxNote").value,
+    dailyLimits: (() => { const o = { free: {}, premium: {}, max: {} }; for (const i of $("cfLimits").querySelectorAll("input")) o[i.dataset.plan][i.dataset.tool] = i.value.trim() === "" ? null : Number(i.value); return o; })()
   };
 }
 $("cfMaxUnlimited").onchange = () => { $("cfMaxCreditsWrap").hidden = $("cfMaxUnlimited").checked; };
