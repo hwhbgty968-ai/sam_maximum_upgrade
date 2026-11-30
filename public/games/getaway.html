@@ -386,7 +386,7 @@ function bump(a,b){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=2.7||d=
  if(rv>4){const dmg=(rv-4)*1.3;damage(a,a===P?dmg*.55:dmg*1.5,rv);damage(b,b===P?dmg*.55:dmg*1.5,rv);if((a===P&&b.kind==='cop')||(b===P&&a.kind==='cop'))heat(18);if((a===P||b===P)&&(a.kind==='civ'||b.kind==='civ')){heat(S.wanted?6:30);const c=a.kind==='civ'?a:b;c.wreck=true}}}
 function update(dt){tNow+=dt;const K=Kit.K,m=S.mode;if(S.over)return;
  if(m!=='getaway'){S.time-=dt;if(S.time<=0)return end(m==='smash'?'Time up':'Shift over')}
- const boost=K.nitro&&S.nitro>0&&K.gas?1:0;if(boost)S.nitro=Math.max(0,S.nitro-dt/4);else S.nitro=Math.min(1,S.nitro+dt/26);
+ if(Kit.cheat.infnitro)S.nitro=1;const boost=K.nitro&&S.nitro>0&&K.gas?1:0;if(boost)S.nitro=Math.max(0,S.nitro-dt/4);else S.nitro=Math.min(1,S.nitro+dt/26);
  const top=(46+boost*12)*Kit.slv('speed')*(P.hp<30?.8:1);carStep(P,{gas:K.gas?1:0,brake:K.brake?1:0,steer:(K.right?1:0)-(K.left?1:0),hb:K.hb?1:0},{acc:14+boost*9,top,grip:6.2},dt);
  if(P.slide>.3&&Math.hypot(P.vx,P.vy)>8&&skids.length<400)skids.push({x:P.x-Math.cos(P.a)*1.5,y:P.y-Math.sin(P.a)*1.5,l:6});
  if(boost&&Math.random()<.7)parts.push({x:P.x-Math.cos(P.a)*2.3,y:P.y-Math.sin(P.a)*2.3,vx:-P.vx*.2+(Math.random()-.5)*3,vy:-P.vy*.2+(Math.random()-.5)*3,l:.35,c:'#35e0ff'});
@@ -494,7 +494,7 @@ Kit.setup({id:'getaway.v1',title:'Getaway',tagline:'Pull the job. Lose the heat.
  modes:[{id:'getaway',label:'Getaway',sub:'jobs, chases and escapes until they get you'},{id:'smash',label:'Smash',sub:'five stars, 90 seconds: wreck every cop you can',fmt:v=>v+' wrecked'},{id:'daily',label:'Daily Shift',sub:'today’s city, three minutes of cash'}],
  keys:{ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'hb',ShiftLeft:'nitro',ShiftRight:'nitro',KeyN:'nitro'},
  pad:{l:[{k:'left',label:'◀'},{k:'right',label:'▶'}],r:[{k:'brake',label:'BRAKE'},{k:'gas',label:'GAS'},{k:'hb',label:'HANDBRAKE'},{k:'nitro',label:'NITRO'}]},
- cheats:[{id:'tank',label:'Tank armour (no damage)'},{id:'slippery',label:'Can’t be busted'}],
+ cheats:[{id:'tank',label:'Tank armour (no damage)'},{id:'slippery',label:'Can’t be busted'},{id:'infnitro',label:'Infinite nitro'}],
  cheatSliders:[{id:'speed',label:'Top speed',min:.6,max:2,step:.05,def:1,unit:'×'}],
  cheatActions:[['Full nitro and repair',()=>{if(P){P.hp=100;S.nitro=1}}],['Five stars now',()=>{if(S){S.wanted=true;S.heat=450;S.peak=5}}],['Lose the heat',()=>{if(S&&S.wanted){S.heat=0;S.wanted=false;cops=[];heli=null;newJob()}}]],
  help:`<p><kbd>↑</kbd> gas, <kbd>↓</kbd> brake, then reverse, <kbd>←</kbd> <kbd>→</kbd> steer, <kbd>Space</kbd> handbrake, <kbd>Shift</kbd> nitro.</p>

@@ -478,9 +478,22 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,d=Kit
   if(r.kind==='rail'||r.kind==='hand'){g.strokeStyle='#d64933';g.lineWidth=5;g.beginPath();g.moveTo(r.x0,r.y0);g.lineTo(r.x1,r.y1);g.stroke();g.lineWidth=3;for(let x=r.x0+10;x<r.x1;x+=70){const y=gy(r,x),gyy=ground(x).y;g.beginPath();g.moveTo(x,y);g.lineTo(x,gyy);g.stroke()}}
   else if(r.kind==='bench'){g.fillStyle='#8b5e34';g.fillRect(r.x0,r.y0,r.x1-r.x0,8);g.fillRect(r.x0,r.y0-22,r.x1-r.x0,6);g.fillStyle='#333';g.fillRect(r.x0+8,r.y0,6,GY-r.y0);g.fillRect(r.x1-14,r.y0,6,GY-r.y0)}
   else{g.fillStyle='#bdb3a0';g.fillRect(r.x0,r.y0,r.x1-r.x0,GY-r.y0);g.fillStyle='#e9e2d3';g.fillRect(r.x0,r.y0,r.x1-r.x0,6)}}
- for(const o of obs){if(o.x<x0||o.x>x1)continue;if(o.t==='cone'){g.fillStyle='#ff7a1a';g.beginPath();g.moveTo(o.x,GY);g.lineTo(o.x+o.w/2,GY-o.h);g.lineTo(o.x+o.w,GY);g.fill();g.fillStyle='#fff';g.fillRect(o.x+5,GY-16,o.w-10,4)}
+ for(const o of obs){if(o.x<x0||o.x>x1)continue;
+  // make obstacles obvious: a glow halo, a warning base stripe, and a bouncing "JUMP" chevron above
+  g.save();g.shadowColor='rgba(255,200,40,.9)';g.shadowBlur=14;
+  if(o.t==='cone'){g.fillStyle='#ff7a1a';g.beginPath();g.moveTo(o.x,GY);g.lineTo(o.x+o.w/2,GY-o.h);g.lineTo(o.x+o.w,GY);g.fill();g.fillStyle='#fff';g.fillRect(o.x+5,GY-16,o.w-10,4)}
   else if(o.t==='hydrant'){g.fillStyle='#d62828';g.fillRect(o.x+3,GY-o.h,o.w-6,o.h);g.fillRect(o.x,GY-o.h+10,o.w,6);g.beginPath();g.arc(o.x+o.w/2,GY-o.h,o.w/2-3,Math.PI,0);g.fill()}
-  else{g.fillStyle='#2d6a4f';g.fillRect(o.x,GY-o.h,o.w,o.h);g.fillStyle='#1b4332';g.fillRect(o.x-2,GY-o.h,o.w+4,5)}}
+  else{g.fillStyle='#2d6a4f';g.fillRect(o.x,GY-o.h,o.w,o.h);g.fillStyle='#1b4332';g.fillRect(o.x-2,GY-o.h,o.w+4,5)}
+  g.restore();
+  // hazard outline so it reads against the street
+  g.strokeStyle='rgba(255,210,40,.95)';g.lineWidth=2.5;g.strokeRect(o.x-2,GY-o.h-2,o.w+4,o.h+2);
+  // black-and-yellow base stripe
+  for(let sx=o.x-2;sx<o.x+o.w+2;sx+=8){g.fillStyle=((sx/8|0)%2)?'#ffd21f':'#1a1a1a';g.fillRect(sx,GY-2,8,4)}
+  // a bobbing chevron + JUMP tag above the obstacle
+  const bob=Math.sin(performance.now()/180+o.x*.05)*4,cy=GY-o.h-24+bob;
+  g.fillStyle='#ffd21f';g.beginPath();g.moveTo(o.x+o.w/2-9,cy+8);g.lineTo(o.x+o.w/2,cy);g.lineTo(o.x+o.w/2+9,cy+8);g.closePath();g.fill();
+  g.fillStyle='rgba(0,0,0,.55)';g.fillRect(o.x+o.w/2-18,cy-16,36,13);g.fillStyle='#ffd21f';g.font='800 10px '+getComputedStyle(document.documentElement).getPropertyValue('--disp');g.textAlign='center';g.fillText('JUMP',o.x+o.w/2,cy-6);g.textAlign='left';
+ }
  const t=performance.now()/1000;for(const c of coins){if(c.got||c.x<x0||c.x>x1)continue;const w=Math.abs(Math.cos(t*4+c.x*.01))*8+2;g.fillStyle='#ffc31f';g.beginPath();g.ellipse(c.x,c.y,w,10,0,0,TAU);g.fill();g.strokeStyle='#a36b00';g.lineWidth=2;g.stroke()}
  if(!S)return;const sk=Kit.skinObj();{const gs=ground(S.x).y,ht=Math.max(0,gs-S.y);g.fillStyle=`rgba(0,0,0,${(.3*Math.max(.25,1-ht/170)).toFixed(3)})`;g.beginPath();g.ellipse(S.x+2,gs+1,26*(1-Math.min(ht,300)/500),4,0,0,TAU);g.fill()}   // contact shadow
  g.save();g.translate(S.x,S.y);
