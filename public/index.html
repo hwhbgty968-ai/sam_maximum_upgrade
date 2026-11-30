@@ -990,7 +990,7 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 <label class="up-switch"><input type="checkbox" id="swApply"> <b>Full auto: apply them himself</b> <span class="muted">No approval step. Each upgrade goes live once the automatic tests pass, after a database backup. Changes to logins, roles or security still wait for you.</span></label>
 <label class="up-switch"><input type="checkbox" id="swMerge"> <b>Auto merge &amp; deploy</b> <span class="muted">With Full auto on: merge each upgrade and put it live as soon as its tests pass. Off: Sam only opens the pull request and you press Merge &amp; deploy.</span></label>
 <label class="up-switch"><input type="checkbox" id="swDelete"> <b>Delete failed attempts instantly</b> <span class="muted">Sam learns from the error, redoes it, and the failed attempt is removed.</span></label>
-<div class="muted" style="margin-top:4px">Up to <input id="swLimit" type="number" min="1" max="50" class="field" style="width:70px;display:inline-block"> upgrades a day · <span id="swState"></span></div>
+<div class="muted" style="margin-top:4px"><span id="swState"></span></div>
 </div>
 <div id="upLiveNow" class="up-approve hidden" style="border-color:#75c8ee55;background:linear-gradient(180deg,rgba(117,200,238,.08),transparent)"></div>
 <div id="upApprove" class="up-approve hidden"></div>
@@ -1004,7 +1004,7 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 <p class="muted" style="margin:0">While upgrades wait for you, Sam keeps going: he works through his own suggestions, then finds new ideas, one at a time, until you press Stop. These are drafts for you to approve (unless Autopilot is on). The daily limit protects your AI quota.</p>
 <div id="kwState" class="notice"></div>
 <textarea id="kwFocus" class="field" maxlength="1000" placeholder="What should Sam focus on? (optional) e.g. speed, mobile design, fixing errors" style="min-height:50px"></textarea>
-<label>Most drafts a day <input id="kwLimit" type="number" min="1" max="50" class="field" style="width:90px;display:inline-block"></label>
+
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="kwStart" class="primary" style="padding:8px 14px">▶ Start keep working</button><button id="kwStop" class="secondary" style="padding:8px 14px">■ Stop</button></div>
 </div>
 <div class="up-card"><h3>AI accounts</h3>
@@ -1018,7 +1018,7 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 <label>I count as offline after <input id="apOff" type="number" min="1" max="1440" class="field" style="width:80px;display:inline-block"> minutes without using Ezer</label>
 <label>Wait for each AI reviewer up to <input id="apSec" type="number" min="15" max="600" class="field" style="width:80px;display:inline-block"> seconds</label>
 <div id="apRevState" class="muted"></div>
-<label>Most merges a day <input id="apLimit" type="number" min="1" max="20" class="field" style="width:90px;display:inline-block"></label>
+
 <div><button id="apSave" class="secondary" style="padding:8px 14px">Save Autopilot</button> <span id="apMsg" class="muted"></span></div>
 <details><summary class="muted">See Sam's source files</summary><select id="upFiles" class="pick" style="width:100%;margin-top:6px"></select><pre id="upFileView" class="up-diff" style="margin-top:8px;max-height:300px"></pre></details>
 </div></div>
@@ -1997,7 +1997,7 @@ async function loadUpgrades(){
       'Neon console → Account settings → API keys → Create new API key. Then in Render → your service → Environment add NEON_API_KEY = that key, and NEON_PROJECT_ID = misty-shape-70248873 (Neon → your project → Settings shows the ID). Save.');
     if(st.neon.connected)api('/api/upgrades/neon').then(d=>{const t=mk('div','muted');const b=(d.branches||[]).filter(x=>/^backup/.test(x.name));t.textContent=`Database backups: ${b.length}${b[0]?' · newest '+b[0].name:''}`;box.append(t)}).catch(e=>box.append(mk('div','muted','Neon: '+e.message)));
     if(st.render.connected)api('/api/upgrades/render').then(d=>{const t=mk('div','muted');t.textContent='Latest deploys: '+(d.deploys||[]).slice(0,3).map(x=>`${x.status} · ${x.message||x.commit}`).join('  |  ');box.append(t);upDeploys=d.deploys||[];document.querySelectorAll('[data-deploy-for]').forEach(fillDeploy)}).catch(e=>box.append(mk('div','muted','Render: '+e.message)));
-    $('kwFocus').value=$('kwFocus').value||st.keepWorking.focus||'';$('kwLimit').value=st.keepWorking.dailyLimit;$('kwState').textContent=st.keepWorking.enabled?'▶ Sam is working continuously. Press Stop to pause him.':'Stopped.';
+    $('kwFocus').value=$('kwFocus').value||st.keepWorking.focus||'';$('kwState').textContent=st.keepWorking.enabled?'▶ Sam is working continuously. Press Stop to pause him.':'Stopped.';
     const SIGN={gemini:'https://aistudio.google.com/apikey',anthropic:'https://console.anthropic.com/settings/keys',openai:'https://platform.openai.com/api-keys',deepseek:'https://platform.deepseek.com/api_keys',xai:'https://console.x.ai',mistral:'https://console.mistral.ai/api-keys'};
     const NICK={anthropic:'Claude',openai:'ChatGPT (OpenAI)'};const acc=$('aiAccounts');acc.innerHTML='';
     st.accounts.forEach(a=>{const ok=a.state==='ok'||a.state==='unknown',bad=a.state==='invalid';const d=mk('div');d.style.margin='6px 0';
@@ -2006,9 +2006,9 @@ async function loadUpgrades(){
       acc.append(d)});
     $('apRev').checked=st.autopilot.reviewer!==false;$('apOff').value=st.autopilot.offlineMinutes||15;$('apSec').value=st.autopilot.reviewSeconds||90;
     $('apRevState').textContent='Reviewers: '+st.reviewers.map(r=>`${r.name} ${r.connected?'✓ connected':'✕ not connected'}`).join(', ')+(st.reviewers.some(r=>r.connected)?'':' — with neither connected, offline upgrades wait for you.');
-    $('swProduce').checked=!!st.keepWorking.enabled;$('swApply').checked=!!(st.autopilot.enabled&&!st.autopilot.reviewer);$('swMerge').checked=st.autopilot.autoMerge!==false;$('swDelete').checked=!!st.autopilot.deleteFailed;$('swLimit').value=Math.max(st.keepWorking.dailyLimit||12,st.autopilot.dailyLimit||3);
+    $('swProduce').checked=!!st.keepWorking.enabled;$('swApply').checked=!!(st.autopilot.enabled&&!st.autopilot.reviewer);$('swMerge').checked=st.autopilot.autoMerge!==false;$('swDelete').checked=!!st.autopilot.deleteFailed;
     $('swState').textContent=(st.keepWorking.enabled?'▶ producing':'⏸ not producing')+' · '+($('swApply').checked?(st.github.connected?($('swMerge').checked?'applying and deploying automatically':'opening pull requests automatically, you merge'):'full auto is on, but GitHub isn\'t connected, so nothing can be applied yet'):'waiting for your approval');
-    $('apOn').checked=st.autopilot.enabled;$('apMerge').checked=st.autopilot.autoMerge;$('apLimit').value=st.autopilot.dailyLimit;
+    $('apOn').checked=st.autopilot.enabled;$('apMerge').checked=st.autopilot.autoMerge;
     if(!upFilesLoaded){upFilesLoaded=true;const f=await api('/api/upgrades/files');const sel=$('upFiles');sel.innerHTML='<option value="">Choose a file…</option>';f.files.forEach(x=>{const o=document.createElement('option');o.value=x.path;o.textContent=x.path+' ('+Math.round(x.size/1024)+' KB)';sel.append(o)})}
     renderUpgrades((await api('/api/upgrades')).upgrades)}catch(e){$('upMsg').textContent=e.message}}
 // "Awaiting your approval": every finished upgrade, its summary, and Approve / Deny.
