@@ -1651,6 +1651,20 @@ app.post("/api/arcade/gift", requireAuth, smallJson, api(async (req, res) => res
 app.get("/api/arcade/gifts", requireAuth, wrap(async (req, res) => res.json(await arcadeGifts.recent(req.user, req.query.limit))));
 app.post("/api/arcade/claim-gifts", requireAuth, api(async (req, res) => res.json(await arcadeGifts.claim(req.user))));
 // Item shop cosmetics: a player equips a leaderboard name colour/badge (no login needed — tied to their leaderboard name, cosmetic only).
+// Redeem a code for an avatar unlock. GX20 is admin/creator only (so the glow skin stays exclusive).
+app.post("/api/arcade/redeem", smallJson, api(async (req, res) => {
+  const code = String((req.body || {}).code || "").trim().toUpperCase();
+  let staff = false;
+  if (req.session && req.session.userId) {
+    const u = await db.get("SELECT id, role FROM users WHERE id=?", req.session.userId);
+    if (u) staff = admin.isAdmin(u) || roles.isOwner(u);
+  }
+  const CODES = { GX20: { acc: "gx20", name: "GX20 glow skin", adminOnly: true } };
+  const hit = CODES[code];
+  if (!hit) return res.status(400).json({ error: "That code didn't work." });
+  if (hit.adminOnly && !staff) return res.status(403).json({ error: "That code isn't for this account." });
+  res.json({ acc: hit.acc, name: hit.name });
+}));
 app.post("/api/arcade/cosmetic", smallJson, api(async (req, res) => {
   let staff = false;
   if (req.session && req.session.userId) {

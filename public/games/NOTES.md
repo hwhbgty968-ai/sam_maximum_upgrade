@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · GX20 skin locked to admin. POST /api/arcade/redeem resolves the session user; code GX20 is adminOnly (403 for non-admin/guest, 200 for admin/owner). Shop: gx20 acc tagged 'admincode' (hidden from non-admins, still needs the code for admin). Published on friend's 6168492 (they only touched extension/tab-guide).
+
 **2026-11-30 · the game maker's Claude** · Cosmetics round (#8). Avatar accessories added: gx20 (glow: chest badge + floating plate + foot aura), and admin-only halo/glowcrown/wings/cape. Shop: redeem box (code GX20 → unlocks gx20 acc), admin items hidden from non-admins and free for admins, gx20 locked until redeemed. Server: arcade_cosmetics gets an 'admin' column; the cosmetic route resolves the session user (NOT via requireAuth — that doesn't run, so it looks up users by req.session.userId) and only sets admin=1 for admin/owner; board route returns r.admin. Leaderboard renders a glowing ADMIN pill; home showcase appends ADMIN via /api/status. avatar.js is inlined in shop.html and index.html (both updated). Ryder can tweak.
 
 **2026-11-30 · the game maker's Claude** · Wingsuit #7: barrel roll (Z/KeyF → Pl.rollV), loop (Shift → Pl.flipV), scored on each completed TAU; applied to the flyer via RX(pitch+flip)/RZ(bank+roll). New 'race' mode with a rival NPC (run.rival, flies cen()-tracking line) + ahead/behind gap in HUD. Parachute cut-away: pressing chute again while Pl.chute.t>.6 and >14m up returns to the dive ('Back in the dive!'). Pad: ROLL + LOOP buttons. Tested all four.
