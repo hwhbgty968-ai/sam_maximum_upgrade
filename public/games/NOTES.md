@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Galaxy skin = real animated cosmic image (Fortnite-style), via galaxyPane() in home+shop; admin-only, not on blog.
+
 **2026-11-30 · the game maker's Claude** · Animated avatars (Fortnite-lobby). Turntable: living idle via matrices (breathe/sway/5s hop+lean) + mesh rebuilt during a wave beat so the right arm raises/waves. buildAvatar(cfg,anim); armPose() helper; human uses it. Published on friend's 6e02742 (server.js only; I only touched shop+index).
 
 **2026-11-30 · the game maker's Claude** · Galaxy character v2 (much richer): dense multi-colour starfield sampled over the whole body, subtle flat nebula tints (not blobs), bright chest core, glowing eyes, a crown of orbiting stars, a shoulder energy wisp, GX20 emblem front+back, and a 3-arm spiral galaxy swirling at the feet with a glowing core. Still admin-only (code GALAXY-CKZ98V), still hidden from non-admin shops, no blog post. avatar.js re-inlined in shop+index.
