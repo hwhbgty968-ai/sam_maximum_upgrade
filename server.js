@@ -587,6 +587,11 @@ app.get("/api/admin/accounts-setup", requireAuth, requireAdmin, wrap(async (req,
 
 // ---------------- Ezer Tab Guide (Chrome extension) ----------------
 app.get("/downloads/ezer-tab-guide.zip", (req, res) => { res.set({ "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="ezer-tab-guide.zip"', "Cache-Control": "no-store" }); res.send(tabGuide.extensionZip(inviteBase(req))); });
+app.get("/downloads/ezer-tab-guide-store.zip", (req, res) => { res.set({ "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="ezer-tab-guide-store.zip"', "Cache-Control": "no-store" }); res.send(tabGuide.extensionZip(inviteBase(req), { store: true })); });
+// Current version + the Chrome Web Store link once it's published (EZER_TAB_GUIDE_STORE_URL).
+const TAB_GUIDE_STORE = /^https:\/\/chromewebstore\.google\.com\/|^https:\/\/chrome\.google\.com\/webstore\//.test(process.env.EZER_TAB_GUIDE_STORE_URL || "") ? process.env.EZER_TAB_GUIDE_STORE_URL : null;
+app.get("/api/tab-guide/info", (req, res) => res.json({ version: tabGuide.VERSION, storeUrl: TAB_GUIDE_STORE }));
+app.get("/tab-guide", (req, res) => res.sendFile(path.join(__dirname, "public", "tab-guide.html")));
 app.get("/api/extension/key", requireAuth, wrap(async (req, res) => res.json(await tabGuide.status(req.user.id))));
 app.post("/api/extension/key", requireAuth, authLimiter, wrap(async (req, res) => res.json(await tabGuide.newKey(req.user.id))));
 app.delete("/api/extension/key", requireAuth, wrap(async (req, res) => res.json(await tabGuide.revoke(req.user.id))));
@@ -622,7 +627,7 @@ app.post("/api/extension/ask", extAuth, extLimiter, api(async (req, res) => {
   } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
   record(userId, "tab-guide", result);
   const answer = String(result.text || "").trim() || "I couldn't work that out from this tab.";
-  const label = { guide: "🧭", explain: "💡", summarise: "📝", check: "✅" }[action];
+  const label = { answer: "💬", solve: "🎯", guide: "🧭", explain: "💡", summarise: "📝", check: "✅" }[action];
   await chats.saveExchange(userId, conversationId, shot ? "vision" : "chat", `${label} [Tab: ${String(b.title || b.url || "").slice(0, 120)}] ${question || action}`, answer, result.model);
   const bill = await settle(route.charge, route, { feature: shot ? "images" : "chat", result, req });
   res.json({ answer, conversationId, model: result.model, credits: bill });

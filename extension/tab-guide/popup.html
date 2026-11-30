@@ -1,22 +1,29 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>Ezer Tab Guide</title>
 <style>
 :root{--bg:#0a0e16;--panel:#111826;--line:#2a3548;--text:#e8edf5;--muted:#8d97aa;--acc:#5ad1ee}
-*{box-sizing:border-box}body{margin:0;width:400px;max-height:590px;background:var(--bg);color:var(--text);font:14px/1.45 Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#5ad1ee,#a78bfa);display:grid;place-items:center;color:#0b1220;font-weight:800}
-header b{display:block}header small{color:var(--muted);display:block;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-main{padding:12px 14px;display:grid;gap:10px}textarea,input{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:9px 11px;font:inherit;resize:vertical}textarea:focus,input:focus{outline:none;border-color:var(--acc)}
-.row{display:flex;flex-wrap:wrap;gap:6px}button{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:7px 11px;font:inherit;font-size:13px;cursor:pointer}button.main{background:linear-gradient(135deg,#2f9fe0,#5b6cff);border-color:transparent;color:#fff;font-weight:600}button:disabled{opacity:.5;cursor:wait}
-label{color:var(--muted);font-size:12px;display:flex;gap:6px;align-items:center}.ans{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;max-height:300px;overflow:auto}.ans ol,.ans ul{padding-left:20px;margin:6px 0}.ans p{margin:6px 0}.ans code{background:#0d1117;padding:1px 4px;border-radius:4px}
-.muted{color:var(--muted);font-size:12px}a{color:var(--acc)}.hidden{display:none}.err{color:#f39a9a}.dots::after{content:"…";animation:d 1s steps(3) infinite}@keyframes d{0%{content:""}33%{content:"."}66%{content:".."}}
+*{box-sizing:border-box}body{margin:0;width:420px;max-height:600px;background:var(--bg);color:var(--text);font:14px/1.45 Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line)}.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#5ad1ee,#a78bfa);display:grid;place-items:center;color:#0b1220;font-weight:800;flex:none}
+header b{display:block}header small{color:var(--muted);display:block;max-width:250px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.grow{flex:1}.ic{background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:4px 6px;border-radius:8px}.ic:hover{background:var(--panel);color:var(--text)}
+main{padding:10px 14px 12px;display:grid;gap:9px;overflow:auto}
+#thread{display:grid;gap:8px;max-height:320px;overflow:auto}.msg{border-radius:12px;padding:8px 11px;overflow-wrap:anywhere}.me{background:linear-gradient(135deg,#1e4c63,#2a3466);justify-self:end;max-width:88%}.sam{background:var(--panel);border:1px solid var(--line)}
+.sam ol,.sam ul{padding-left:20px;margin:6px 0}.sam p{margin:5px 0}.sam code{background:#0d1117;padding:1px 4px;border-radius:4px}.tools{display:flex;gap:4px;justify-content:flex-end;margin-top:2px}.tools button{font-size:12px;padding:3px 8px}
+textarea,input{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:9px 11px;font:inherit;resize:none}textarea:focus,input:focus{outline:none;border-color:var(--acc)}
+.box{position:relative}.box textarea{padding-right:76px}#send{position:absolute;right:6px;bottom:7px}
+.row{display:flex;flex-wrap:wrap;gap:6px}button{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}button.main{background:linear-gradient(135deg,#2f9fe0,#5b6cff);border-color:transparent;color:#fff;font-weight:600}button:disabled{opacity:.5;cursor:wait}
+label{color:var(--muted);font-size:12px;display:flex;gap:6px;align-items:center}.muted{color:var(--muted);font-size:12px}a{color:var(--acc)}.hidden{display:none!important}.err{color:#f39a9a}
+.dots::after{content:"…";animation:d 1s steps(3) infinite}@keyframes d{0%{content:""}33%{content:"."}66%{content:".."}}
+.quote{border-left:3px solid var(--acc);padding:4px 8px;color:#cbd5e1;font-size:12.5px;background:var(--panel);border-radius:0 8px 8px 0;max-height:70px;overflow:hidden}
+kbd{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:0 4px;font-size:11px;font-family:inherit}
 </style></head><body>
-<header><div class="logo">E</div><div><b>Ask Sam about this tab</b><small id="tab">…</small></div></header>
+<header><div class="logo">E</div><div><b>Ask Sam</b><small id="tab">…</small></div><span class="grow"></span><button class="ic" id="clear" title="Start a new conversation">↺ New</button><a class="ic" id="openEzer" href="#" target="_blank" title="Open Ezer">↗</a></header>
 <main>
-  <div id="pair" class="hidden"><p>Ezer couldn't see your login from here. In Ezer go to <b>Settings → Ezer Tab Guide → Get a connect key</b>, then paste it here:</p><input id="key" placeholder="ezk_…" autocomplete="off"><div class="row" style="margin-top:6px"><button id="saveKey" class="main">Connect</button><a id="openEzer" href="#" target="_blank">Open Ezer</a></div></div>
+  <div id="pair" class="hidden"><p style="margin:0 0 8px">Ezer couldn't see your login from here. Log in at <a id="loginLink" href="#" target="_blank">ezer.uk</a> in this browser and try again, or in Ezer go to <b>Settings → Ezer Tab Guide → Get a connect key</b> and paste it here:</p><input id="key" placeholder="ezk_…" autocomplete="off"><div class="row" style="margin-top:6px"><button id="saveKey" class="main">Connect</button></div></div>
   <div id="ask">
-    <textarea id="q" rows="3" placeholder="What do you need help with on this page? e.g. How do I turn on dark mode here?"></textarea>
-    <div class="row" style="margin-top:8px"><button id="guide" class="main">🧭 Guide me</button><button data-a="explain">💡 Explain</button><button data-a="summarise">📝 Summarise</button><button data-a="check">✅ Check my work</button></div>
-    <div class="row" style="margin-top:6px"><label><input type="checkbox" id="shot" checked style="width:auto"> Send a screenshot</label><label><input type="checkbox" id="text" checked style="width:auto"> Send the page text</label></div>
+    <div id="thread"></div>
+    <div id="quote" class="quote hidden"></div>
+    <div class="box"><textarea id="q" rows="2" placeholder="Ask Sam anything about this page… (Enter to send)"></textarea><button id="send" class="main">💬 Ask</button></div>
+    <div class="row"><button data-a="solve" title="Sam finds the question(s) on screen and answers them, with how">🎯 Answer the question on screen</button><button data-a="guide">🧭 Guide me</button><button data-a="explain">💡 Explain</button><button data-a="summarise">📝 Summarise</button><button data-a="check">✅ Check my work</button></div>
+    <div class="row"><label><input type="checkbox" id="shot" checked style="width:auto"> Send a screenshot</label><label><input type="checkbox" id="text" checked style="width:auto"> Send the page text</label></div>
   </div>
-  <div id="out" class="hidden"><div id="ans" class="ans"></div><div class="row" style="margin-top:6px"><a id="cont" href="#" target="_blank">Continue in Ezer →</a></div></div>
-  <p class="muted">Sam only sees this tab when you press a button. Nothing runs in the background. <a id="forget" href="#">Disconnect</a></p>
+  <p class="muted" style="margin:0">Sam only sees this tab when you ask. <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> opens this, or right-click any text → Ask Sam. <a id="cont" class="hidden" href="#" target="_blank">Open the chat in Ezer →</a> <a id="forget" href="#" class="hidden">Disconnect key</a></p>
 </main><script src="popup.js"></script></body></html>
