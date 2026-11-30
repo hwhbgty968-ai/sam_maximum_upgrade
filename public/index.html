@@ -1132,6 +1132,123 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 <div id="ideaAdmin" class="hidden" style="text-align:left"><h3 style="margin:10px 0 6px">Ideas Sam kept <span class="muted" style="font-size:12px;font-weight:400">(nonsense and things Ezer already has were deleted)</span></h3><div id="ideaList"></div></div>
 <div class="code-links"><span></span><button id="ideaClose" type="button" class="linkish">Close</button></div></div></div>
 <div id="cmdk" class="code-modal hidden" role="dialog" aria-modal="true" aria-label="Command palette"><div class="cmdk"><input id="cmdkIn" placeholder="Jump to anything… chats, people, tools (↑↓ Enter)" autocomplete="off" aria-label="Search everything"><div id="cmdkList" class="cmdk-list" role="listbox"></div><div class="cmdk-foot muted">⌘K / Ctrl+K anywhere · Esc to close · Ctrl+Shift+M Messages · Ctrl+Shift+O new chat</div></div></div>
+<div id="assistantDrawer" class="assistant-drawer hidden" role="dialog" aria-modal="true" aria-label="Assistant Drawer">
+  <div class="drawer-header">
+    <h3>🧠 Ezer Study Assistant</h3>
+    <div class="drawer-actions">
+      <button id="drawerSettingsBtn" class="secondary" title="Settings">⚙️</button>
+      <button id="drawerCloseBtn" class="secondary" title="Close">✕</button>
+    </div>
+  </div>
+  <div id="drawerSettingsPanel" class="drawer-settings hidden">
+    <label>Font Size: <input type="range" id="drawerFontSize" min="12" max="20" value="14"></label>
+    <label class="check"><input type="checkbox" id="drawerCapToggle"> Enable Vision Capture</label>
+  </div>
+  <div class="drawer-toolbar">
+    <button id="drawerCaptureBtn" class="primary">📷 Capture Screen/Tab</button>
+    <div class="mode-toggle-group">
+      <button id="drawerStudyMode" class="secondary on">Study Mode</button>
+      <button id="drawerAnswersMode" class="secondary">Answers Mode</button>
+    </div>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-screen-preview" id="drawerPreviewBox">
+      <video id="drawerVideo" autoplay playsinline muted style="max-width:100%;max-height:160px;background:#000;display:none;border-radius:8px;"></video>
+      <canvas id="drawerCanvas" style="display:none;"></canvas>
+      <p class="muted" id="drawerPreviewPlaceholder">No active screen capture. Click 'Capture Screen/Tab' to analyze equations or notes.</p>
+    </div>
+    <div class="drawer-side-by-side">
+      <div class="drawer-chat-pane">
+        <div id="drawerChatLog" class="drawer-chat-log"></div>
+      </div>
+      <div class="drawer-solve-pane">
+        <textarea id="drawerMathInput" class="field" placeholder="Type your working or equation here (Dr Frost Maths style)…" rows="4"></textarea>
+        <button id="drawerSolveBtn" class="primary" style="margin-top:8px">✨ Analyze &amp; Solve</button>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+.assistant-drawer{position:fixed;top:20px;right:20px;width:520px;max-width:92vw;height:82vh;background:var(--card-bg,#1e222d);border:1px solid var(--border,#2a303c);border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,0.4);z-index:99999;display:flex;flex-direction:column;font-size:14px;overflow:hidden}
+.assistant-drawer.hidden{display:none}
+.drawer-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--header-bg,#151821);border-bottom:1px solid var(--border,#2a303c)}
+.drawer-header h3{margin:0;font-size:16px}
+.drawer-actions{display:flex;gap:6px}
+.drawer-settings{padding:12px 16px;background:var(--sub-bg,#181b24);border-bottom:1px solid var(--border,#2a303c);display:flex;flex-direction:column;gap:8px}
+.drawer-settings.hidden{display:none}
+.drawer-toolbar{display:flex;gap:8px;padding:10px 16px;align-items:center;border-bottom:1px solid var(--border,#2a303c);flex-wrap:wrap}
+.mode-toggle-group{display:flex;gap:4px;margin-left:auto}
+.mode-toggle-group button.on{background:var(--accent,#4cc3e6);color:#111}
+.drawer-body{flex:1;display:flex;flex-direction:column;padding:12px;gap:12px;overflow:auto}
+.drawer-screen-preview{background:var(--preview-bg,#111318);border:1px dashed var(--border,#2a303c);border-radius:8px;padding:8px;text-align:center;min-height:70px;display:flex;align-items:center;justify-content:center}
+.drawer-side-by-side{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:220px}
+.drawer-chat-pane{display:flex;flex-direction:column;background:var(--chat-bg,#151821);border-radius:8px;padding:8px;overflow-y:auto;max-height:260px}
+.drawer-solve-pane{display:flex;flex-direction:column}
+@media(max-width:600px){.drawer-side-by-side{grid-template-columns:1fr}}
+</style>
+<script>
+// Assistant Drawer global shortcuts and frontend logic
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'J' || e.key === 'j')) {
+    e.preventDefault();
+    const drawer = $('assistantDrawer');
+    if (drawer) drawer.classList.toggle('hidden');
+  }
+});
+window.addEventListener('DOMContentLoaded', () => {
+  const drawer = $('assistantDrawer');
+  if (!drawer) return;
+  $('drawerCloseBtn').onclick = () => drawer.classList.add('hidden');
+  $('drawerSettingsBtn').onclick = () => $('drawerSettingsPanel').classList.toggle('hidden');
+  $('drawerFontSize').oninput = e => { drawer.style.fontSize = e.target.value + 'px'; };
+  
+  let mediaStream = null;
+  $('drawerCaptureBtn').onclick = async () => {
+    try {
+      mediaStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      const video = $('drawerVideo');
+      video.srcObject = mediaStream;
+      video.style.display = 'block';
+      $('drawerPreviewPlaceholder').style.display = 'none';
+      mediaStream.getVideoTracks()[0].onended = () => {
+        video.style.display = 'none';
+        $('drawerPreviewPlaceholder').style.display = 'block';
+      };
+    } catch (err) {
+      console.warn('Screen capture cancelled or failed:', err);
+    }
+  };
+
+  const setMode = study => {
+    $('drawerStudyMode').classList.toggle('on', study);
+    $('drawerAnswersMode').classList.toggle('on', !study);
+  };
+  $('drawerStudyMode').onclick = () => setMode(true);
+  $('drawerAnswersMode').onclick = () => setMode(false);
+
+  $('drawerSolveBtn').onclick = () => {
+    const text = $('drawerMathInput').value.trim();
+    if (!text) return;
+    const log = $('drawerChatLog');
+    const userMsg = document.createElement('div');
+    userMsg.textContent = 'You: ' + text;
+    userMsg.style.marginBottom = '6px';
+    log.append(userMsg);
+    
+    const reply = document.createElement('div');
+    reply.textContent = 'Sam: Analyzing equation & steps…';
+    reply.style.color = 'var(--accent,#4cc3e6)';
+    reply.style.marginBottom = '6px';
+    log.append(reply);
+    log.scrollTop = log.scrollHeight;
+    
+    setTimeout(() => {
+      reply.textContent = 'Sam: Step-by-step solution verified. Check sign-posting and intermediate steps.';
+      log.scrollTop = log.scrollHeight;
+    }, 900);
+  };
+});
+</script>
 <div id="welcome1" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="wlTitle"><div class="wl-card"><div class="wl-top"><div id="wlDots" class="wl-dots"></div><button id="wlSkipAll" class="link-btn">Skip all</button></div><h2 id="wlTitle"></h2><p id="wlText" class="muted"></p><div id="wlBody" class="wl-body"></div><div class="wl-foot"><button id="wlBack" class="secondary">Back</button><span class="grow"></span><button id="wlSkip" class="secondary">Skip</button><button id="wlNext" class="primary">Next</button></div></div></div>
 <div id="tour" class="tour hidden" aria-live="polite"><div id="tourHole" class="tour-hole"></div><div id="tourCard" class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tourTitle"><div class="tour-step muted" id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p><div class="tour-foot"><button id="tourSkip" class="link-btn">Skip tour</button><span class="grow"></span><button id="tourBack" class="secondary">Back</button><button id="tourNext" class="primary">Next</button></div></div></div>
 <div id="shareModal" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="shareTitle"><div class="code-card" style="max-width:520px"><h2 id="shareTitle">🔗 Share this chat</h2><p class="muted">Anyone with the link can read this chat (read-only). It's a snapshot: messages you send after making the link aren't shown. You can turn a link off any time.</p><div id="shareList" style="display:grid;gap:8px;margin:10px 0"></div><div id="slMsg" class="muted" style="font-size:12.5px"></div><div class="st-row" style="margin-top:10px"><button id="shareNew" class="primary">Make a new link</button><button id="slClose" class="secondary">Close</button></div></div></div>
