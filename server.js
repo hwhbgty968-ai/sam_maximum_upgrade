@@ -822,7 +822,13 @@ app.get("/api/messages/threads", requireAuth, wrap(async (req, res) => res.json(
 app.get("/api/messages/people", requireAuth, wrap(async (req, res) => res.json({ users: await dms.people(req.user, req.query.q) })));
 app.get("/api/messages/unread", requireAuth, wrap(async (req, res) => res.json({ unread: await dms.unreadTotal(req.user.id) })));
 app.post("/api/messages/direct", requireAuth, api(async (req, res) => res.json(await dms.startDirect(req.user, req.body?.username))));
-app.post("/api/messages/groups", requireAuth, api(async (req, res) => res.json(await dms.startGroup(req.user, req.body || {}))));
+app.post("/api/messages/groups", requireAuth, api(async (req, res) => {
+  const g = await dms.startGroup(req.user, req.body || {});
+  res.json(g);
+  const others = await db.all("SELECT user_id FROM dm_members WHERE thread_id=? AND user_id<>?", g.id, req.user.id).catch(() => []);
+  const t = await db.get("SELECT title FROM dm_threads WHERE id=?", g.id).catch(() => null);
+  for (const m of others) note(m.user_id, { kind: "group", title: `👥 @${req.user.username} added you to "${t?.title || "a group"}"`, body: "Open Messages to say hi.", data: { url: `/?dm=${g.id}` }, fromId: req.user.id });
+}));
 app.get("/api/messages/search", requireAuth, wrap(async (req, res) => res.json({ results: await dms.search(req.user, req.query.q, { unlocked: chatUnlocked(req) }) })));
 app.get("/api/messages/blocked", requireAuth, wrap(async (req, res) => res.json({ blocked: await dms.blockedList(req.user) })));
 app.post("/api/messages/block", requireAuth, api(async (req, res) => res.json(await dms.block(req.user, req.body?.username, req.body?.on !== false, req.body?.reason))));
@@ -877,6 +883,7 @@ async function samInThread(req, threadId) {
 app.get("/api/notifications", requireAuth, wrap(async (req, res) => res.json({ notifications: await notifications.list(req.user.id), unread: await notifications.unread(req.user.id) })));
 app.get("/api/notifications/unread", requireAuth, wrap(async (req, res) => res.json({ unread: await notifications.unread(req.user.id) })));
 app.post("/api/notifications/read", requireAuth, wrap(async (req, res) => { await notifications.markRead(req.user.id, req.body?.id ? idOf(req.body.id) : null); res.json({ ok: true }); }));
+app.delete("/api/notifications/read", requireAuth, wrap(async (req, res) => { await notifications.clearRead(req.user.id); res.json({ ok: true }); }));
 app.delete("/api/notifications/:id", requireAuth, wrap(async (req, res) => { await notifications.remove(req.user.id, idOf(req.params.id)); res.json({ ok: true }); }));
 app.post("/api/notifications/:id/respond", requireAuth, authLimiter, api(async (req, res) => {
   const n = await notifications.get(req.user.id, idOf(req.params.id));
@@ -1102,6 +1109,7 @@ app.post("/api/lessons/:id/notes", requireAuth, chatLimiter, api(async (req, res
   const bill = await settle(route.charge, route, { feature: "chat", result, req });
   res.json({ ...saved, model: result.model, credits: bill });
   push.toUser(req.user.id, "sam", { title: "📒 Your lesson notes are ready", body: saved.title, url: "/?tab=lessons&lesson=" + saved.id, tag: "lesson-" + saved.id }).catch(() => {});
+  notifications.send(req.user.id, { kind: "sam", title: "📒 Your lesson notes are ready", body: saved.title, data: { url: "/?tab=lessons&lesson=" + saved.id }, push: false }).catch(() => {});
 }));
 // Daily limits: what's left today on this plan, and what each plan gets.
 app.get("/api/limits", requireAuth, api(async (req, res) => {
@@ -1168,6 +1176,7 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
     const bill=await settle(route.charge,route,{feature:"coding",result,req});
     const done={app:appDoc,model:result.model,plan:out.plan,credits:bill};
     push.toUser(req.user.id,"sam",{title:"🧩 Sam finished your app",body:appDoc.title||"Your app is ready",url:"/?tab=appbuilder&app="+appDoc.id,tag:"app-"+appDoc.id}).catch(()=>{});
+    notifications.send(req.user.id,{kind:"sam",title:"🧩 Sam finished your app",body:appDoc.title||"Your app is ready",data:{url:"/?tab=appbuilder&app="+appDoc.id},push:false}).catch(()=>{});
     if(live){send({done});res.end()}else res.json(done);
   }catch(e){
     await route.charge.cancel().catch(()=>{});
@@ -1798,6 +1807,13 @@ async function settle(charge, route, { feature, result, req, stopped = false }) 
     const charged = result ? credits.actual(cfg, { feature, result }) : route.quoteCredits;
     const label = credits.FEATURES[feature] + (result?.members ? ` · ${result.members.length} models + chair` : result?.model ? ` · ${result.model}` : "") + (stopped ? " (stopped)" : "");
     const out = await charge.finish({ charged, model: result?.model, tier: usedDeep ? "deep" : result?.tier, description: label });
+    // Notifications centre: running low / run out (once each per month).
+    const allowance = route.plan?.monthlyCredits, uid = req?.user?.id;
+    if (out && !out.unlimited && allowance && uid && typeof out.balance === "number") {
+      const m = credits.month(), name = cfg.creditName, reset = new Date(credits.nextReset()).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+      if (out.balance <= cfg.costs.fast) notifications.sendOnce(uid, "credits-out:" + m, { kind: "credits", title: `⚡ You've used this month's ${name}`, body: `They come back on ${reset}. Bigger plans get more each month.`, data: { url: "/?tab=settings" } }).catch(() => {});
+      else if (out.balance < allowance * 0.2) notifications.sendOnce(uid, "credits-low:" + m, { kind: "credits", title: `⚡ ${out.balance.toLocaleString("en-GB")} ${name} left this month`, body: `That's under 20% of your ${allowance.toLocaleString("en-GB")}. They reset on ${reset}.`, data: { url: "/?tab=settings" } }).catch(() => {});
+    }
     return out ? { ...out, creditName: cfg.creditName } : null;
   } catch (e) { logError({ requestId: req?.id, userId: req?.user?.id, route: "credits settle", error: e }); return null; }
 }
@@ -2090,6 +2106,7 @@ async function main() {
     console.log(`[sam] AI providers: ${Object.keys(ai.providerStatus()).join(", ") || "NONE — add an API key to .env"}`);
   });
   // "Ezer updated" notification, once per new version (not on the test site).
+  if (process.env.EZER_TEST_SITE !== "1") notifications.announceToAll(APP_VERSION, whatsNew[APP_VERSION]).then(n => n && console.log(`[ezer] what's new added to ${n} bells`)).catch(e => console.warn("[ezer] what's new failed:", e.message));
   if (process.env.EZER_TEST_SITE !== "1" && process.env.PUSH_ANNOUNCE !== "0") setTimeout(() => push.announceVersion(APP_VERSION, whatsNew[APP_VERSION])
     .then(r => r && console.log(`[ezer] update notification sent: ${JSON.stringify(r)}`)).catch(e => console.warn("[ezer] update notification failed:", e.message)), 30000);
   // Live-test every model at most every 6 hours (Render's free plan restarts often), in the background.
