@@ -962,6 +962,28 @@ function extractApp(raw){
   const ok=html.length<=100000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
   return {html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
 }
+// Desktop app (Mac / Windows / Linux): the newest GitHub Release built by .github/workflows/desktop.yml.
+const DESKTOP_REPO = process.env.EZER_DESKTOP_REPO || "hwhbgty968-ai/sam_maximum_upgrade";
+let desktopCache = { at: 0, data: null };
+async function desktopLatest() {
+  if (desktopCache.data && Date.now() - desktopCache.at < 10 * 60 * 1000) return desktopCache.data;
+  let data = { available: false };
+  try {
+    const r = await fetch(`https://api.github.com/repos/${DESKTOP_REPO}/releases?per_page=10`, { headers: { Accept: "application/vnd.github+json", "User-Agent": "ezer.uk" }, signal: AbortSignal.timeout(8000) });
+    if (r.ok) {
+      const rel = (await r.json()).find(x => /^desktop-v/.test(x.tag_name) && !x.draft && !x.prerelease);
+      if (rel) {
+        const pick = re => { const a = rel.assets.find(x => re.test(x.name)); return a ? { url: a.browser_download_url, name: a.name, size: a.size } : null; };
+        data = { available: true, version: rel.tag_name.replace(/^desktop-v/, ""), published: rel.published_at,
+          files: { macArm: pick(/^Ezer-mac-arm64\.dmg$/), macIntel: pick(/^Ezer-mac-x64\.dmg$/), windows: pick(/^Ezer-windows-setup\.exe$/), linux: pick(/^Ezer-linux\.AppImage$/) } };
+        data.available = Object.values(data.files).some(Boolean);
+      }
+    }
+    desktopCache = { at: Date.now(), data };
+  } catch { if (desktopCache.data) return desktopCache.data; }
+  return data;
+}
+app.get("/api/desktop/latest", publicLimiter, api(async (req, res) => res.json(await desktopLatest())));
 // Daily limits: what's left today on this plan, and what each plan gets.
 app.get("/api/limits", requireAuth, api(async (req, res) => {
   const cfg = await credits.config();
@@ -1888,6 +1910,7 @@ app.get("/terms", (req, res) => res.sendFile(path.join(__dirname, "public", "leg
 const siteUrl = req => (process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
 app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
+app.get("/download", (req, res) => res.sendFile(path.join(__dirname, "public", "download.html")));
 app.get("/invite", (req, res) => res.sendFile(path.join(__dirname, "public", "invite.html")));
 // The app's service worker must always be fresh, and may control the whole site.
 app.get("/sw.js", (req, res) => { res.set({ "Cache-Control": "no-cache", "Service-Worker-Allowed": "/", "Content-Type": "text/javascript; charset=utf-8" }); res.sendFile(path.join(__dirname, "public", "sw.js")); });
