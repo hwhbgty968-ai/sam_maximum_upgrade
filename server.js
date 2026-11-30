@@ -53,6 +53,7 @@ const arcadeShop = require("./lib/arcade-shop");
 const { log, logError } = require("./lib/log");
 
 const app = express();
+const vision = require("./lib/vision");
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === "production" || !!process.env.RENDER;
 const MODES = ["chat", "web", "research", "vision", "image", "coding", "council"];
@@ -486,6 +487,21 @@ app.get("/api/username/check", authLimiter, wrap(async (req, res) => res.json(aw
 
 // ---------------- Creator area (owner only) ----------------
 app.get("/api/creator", requireAuth, requireOwner, wrap(async (req, res) => res.json(await roles.creatorOverview(req.user))));
+app.post("/api/creator/vision/analyze", requireAuth, requireOwner, importUpload.single("screenshot"), wrap(async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "Please upload a screenshot for troubleshooting." });
+  const dataUrl = await vision.processScreenshot(req.file.buffer, req.file.mimetype);
+  const prompt = String(req.body.prompt || "Troubleshoot this UI/UX issue or visual bug in Ezer.");
+  const candidates = ai.routeCandidates({ speed: "balanced", mode: "vision", message: prompt, needVision: true });
+  if (!candidates.length) return res.status(503).json({ error: "No vision-capable AI provider is configured or available." });
+  const result = await ai.complete({
+    candidates,
+    messages: [
+      { role: "system", content: "You are Sam, expert UI/UX and code troubleshooter for Ezer. Analyze the screenshot provided and give exact, actionable solutions." },
+      { role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: dataUrl } }] }
+    ]
+  });
+  res.json({ answer: result.text, model: result.model, provider: result.provider });
+}));
 app.get("/api/creator/handle/check", requireAuth, requireOwner, wrap(async (req, res) => res.json(await roles.checkName(req.query.name, { kind: "handle", exceptUserId: req.user.id }))));
 app.put("/api/creator/handle", requireAuth, requireOwner, api(async (req, res) => {
   try { res.json({ ok: true, handle: await roles.claimHandle(req.user, req.body?.handle) }); }
