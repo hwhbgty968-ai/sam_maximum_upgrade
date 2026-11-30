@@ -71,6 +71,33 @@ const F = require(repo + "/lib/friends.js"), M = require(repo + "/lib/messages.j
     await F.closeReport(a.id, r.id, "disabled"); assert.ok((await F.reports({ status: "closed" })).some(x => x.id === r.id && x.adminNote === "disabled"));
     await assert.rejects(F.closeReport(a.id, r.id), /not found/);
   });
+  await t("staff: admins and the Creator can message each other without friend requests, plus an automatic staff group", async () => {
+    const owner = await mk("creator1"), ad1 = await mk("admin1"), ad2 = await mk("admin2");
+    await db.run("UPDATE users SET role='owner' WHERE id=?", owner.id); await db.run("UPDATE users SET role='admin' WHERE id IN (?,?)", ad1.id, ad2.id);
+    owner.role = "owner"; ad1.role = "admin"; ad2.role = "admin";
+    assert.ok(await F.areFriends(owner.id, ad1.id)); assert.ok(!(await F.areFriends(owner.id, a.id)));
+    const d = await M.startDirect(ad1, "admin2"); await M.send(ad2, d.id, { text: "hi colleague" });
+    assert.deepEqual((await M.people(ad1, "")).map(u => u.username).sort(), ["admin2", "creator1"]);
+    const th = (await M.threads(owner)).find(x => x.staff); assert.ok(th, "staff group made"); assert.deepEqual(th.members.sort(), ["admin1", "admin2", "creator1"]);
+    await assert.rejects(M.leave(ad1, th.id), /staff chat/); await assert.rejects(M.addPeople(owner, th.id, ["amy"]), /staff chat/); await assert.rejects(M.settings(owner, th.id, { title: "x" }), /staff chat/);
+    await db.run("UPDATE users SET role='user' WHERE id=?", ad2.id); await M.threads(owner);
+    assert.deepEqual((await M.threads(owner)).find(x => x.staff).members.sort(), ["admin1", "creator1"], "ex-admins leave the staff group");
+    await assert.rejects(M.messages(ad2, th.id), /not found/);
+    await db.run("UPDATE users SET role='admin' WHERE id=?", ad1.id);
+  });
+  await t("locked chats: hidden preview, nothing readable or sendable without unlocking; only Max can lock", async () => {
+    const dm = (await M.threads(a)).find(x => x.kind === "direct");
+    await assert.rejects(M.setLock(a, dm.id, true, { canLock: false, hasPin: true }), /Max members/);
+    await assert.rejects(M.setLock(a, dm.id, true, { canLock: true, hasPin: false }), /PIN first/);
+    await M.setLock(a, dm.id, true, { canLock: true, hasPin: true });
+    const th = (await M.threads(a)).find(x => x.id === dm.id); assert.equal(th.locked, true); assert.equal(th.last.text, "🔒 Locked chat");
+    await assert.rejects(M.messages(a, dm.id), /locked/); await assert.rejects(M.send(a, dm.id, { text: "x" }), /locked/); await assert.rejects(M.changes(a, dm.id, "1970"), /locked/);
+    assert.ok((await M.messages(a, dm.id, {}, { unlocked: true })).messages.length > 0);
+    assert.ok(!(await M.search(a, "hi amy")).length); assert.ok((await M.search(a, "hi amy", { unlocked: true })).length);
+    assert.equal((await M.threads(b)).find(x => x.id === dm.id).locked, false, "only locks for the person who locked it");
+    await assert.rejects(M.setLock(a, dm.id, false, {}), /locked/); await M.setLock(a, dm.id, false, { unlocked: true });
+    await M.setLock(a, dm.id, true, { canLock: true, hasPin: true }); await M.unlockAll(a.id); assert.equal((await M.threads(a)).find(x => x.id === dm.id).locked, false);
+  });
   done("friends");
   await db.close();
 })();

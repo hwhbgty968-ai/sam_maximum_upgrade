@@ -187,6 +187,7 @@ app.get("/api/status", wrap(async (req, res) => {
     guest: guestId ? { active: true, hasChat: guests.messages(guestId).length > 0, ...(await guests.remaining(guestId, req.ip)) } : null,
     isAdmin: admin.isAdmin(user),
     isOwner: roles.isOwner(user),
+    plan: user ? (await credits.planOf(req.session.userId)).id : null,
     role: user ? user.role || "user" : (req.session.guestId ? "guest" : null),
     adminSetupOpen: !!user && admin.status().setupOpen,
     username: user ? req.session.username : null,
@@ -715,12 +716,42 @@ app.post("/api/admin/reports/:id/close", requireAuth, requireAdmin, api(async (r
 }));
 
 // ---------------- Messages (texting between members) ----------------
-app.get("/api/messages/threads", requireAuth, wrap(async (req, res) => res.json({ threads: await dms.threads(req.user), emoji: dms.EMOJI })));
+// ---- Locked chats (Max and above). Unlocking with your PIN opens them for 10 minutes in this browser. ----
+const chatUnlocked = req => Number(req.session.dmUnlockUntil || 0) > Date.now();
+const lockFails = new Map();
+app.get("/api/messages/lock", requireAuth, wrap(async (req, res) => { const u = await db.get("SELECT chat_pin_hash FROM users WHERE id=?", req.user.id); res.json({ available: await stocksAccess(req.user), hasPin: !!u?.chat_pin_hash, unlocked: chatUnlocked(req), until: req.session.dmUnlockUntil || null }); }));
+app.post("/api/messages/lock/pin", requireAuth, authLimiter, api(async (req, res) => {
+  if (!(await stocksAccess(req.user))) return res.status(403).json({ error: "Locked chats are for Max members." });
+  const pin = String(req.body?.pin || ""); if (!/^\d{4,8}$/.test(pin)) return res.status(400).json({ error: "Your PIN must be 4 to 8 numbers." });
+  const u = await db.get("SELECT chat_pin_hash FROM users WHERE id=?", req.user.id);
+  if (u?.chat_pin_hash && !(await bcrypt.compare(String(req.body?.current || ""), u.chat_pin_hash))) return res.status(403).json({ error: "Your current PIN isn't right." });
+  await db.run("UPDATE users SET chat_pin_hash=? WHERE id=?", await bcrypt.hash(pin, 10), req.user.id);
+  req.session.dmUnlockUntil = Date.now() + 10 * 60 * 1000; res.json({ ok: true, unlocked: true });
+}));
+app.post("/api/messages/lock/unlock", requireAuth, api(async (req, res) => {
+  const f = lockFails.get(req.user.id) || { n: 0, at: 0 }; if (f.n >= 5 && Date.now() - f.at < 10 * 60 * 1000) return res.status(429).json({ error: "Too many wrong PINs. Try again in 10 minutes, or reset it with your password." });
+  const u = await db.get("SELECT chat_pin_hash FROM users WHERE id=?", req.user.id);
+  if (!u?.chat_pin_hash) return res.status(400).json({ error: "You haven't set a chat PIN." });
+  if (!(await bcrypt.compare(String(req.body?.pin || ""), u.chat_pin_hash))) { lockFails.set(req.user.id, { n: (Date.now() - f.at < 10 * 60 * 1000 ? f.n : 0) + 1, at: Date.now() }); return res.status(403).json({ error: "Wrong PIN." }); }
+  lockFails.delete(req.user.id); req.session.dmUnlockUntil = Date.now() + 10 * 60 * 1000; res.json({ ok: true, until: req.session.dmUnlockUntil });
+}));
+app.post("/api/messages/lock/relock", requireAuth, (req, res) => { req.session.dmUnlockUntil = 0; res.json({ ok: true }); });
+// Forgot the PIN: your account password removes it and unlocks your chats.
+app.post("/api/messages/lock/reset", requireAuth, authLimiter, api(async (req, res) => {
+  const u = await db.get("SELECT password_hash FROM users WHERE id=?", req.user.id);
+  if (!u || !(await bcrypt.compare(String(req.body?.password || ""), u.password_hash))) return res.status(403).json({ error: "That password isn't right." });
+  await db.run("UPDATE users SET chat_pin_hash=NULL WHERE id=?", req.user.id); await dms.unlockAll(req.user.id); req.session.dmUnlockUntil = 0; res.json({ ok: true });
+}));
+app.post("/api/messages/threads/:id/lock", requireAuth, api(async (req, res) => {
+  const u = await db.get("SELECT chat_pin_hash FROM users WHERE id=?", req.user.id);
+  res.json(await dms.setLock(req.user, req.params.id, req.body?.on !== false, { canLock: await stocksAccess(req.user), hasPin: !!u?.chat_pin_hash, unlocked: chatUnlocked(req) }));
+}));
+app.get("/api/messages/threads", requireAuth, wrap(async (req, res) => res.json({ threads: await dms.threads(req.user, { unlocked: chatUnlocked(req) }), emoji: dms.EMOJI, unlocked: chatUnlocked(req) })));
 app.get("/api/messages/people", requireAuth, wrap(async (req, res) => res.json({ users: await dms.people(req.user, req.query.q) })));
 app.get("/api/messages/unread", requireAuth, wrap(async (req, res) => res.json({ unread: await dms.unreadTotal(req.user.id) })));
 app.post("/api/messages/direct", requireAuth, api(async (req, res) => res.json(await dms.startDirect(req.user, req.body?.username))));
 app.post("/api/messages/groups", requireAuth, api(async (req, res) => res.json(await dms.startGroup(req.user, req.body || {}))));
-app.get("/api/messages/search", requireAuth, wrap(async (req, res) => res.json({ results: await dms.search(req.user, req.query.q) })));
+app.get("/api/messages/search", requireAuth, wrap(async (req, res) => res.json({ results: await dms.search(req.user, req.query.q, { unlocked: chatUnlocked(req) }) })));
 app.get("/api/messages/blocked", requireAuth, wrap(async (req, res) => res.json({ blocked: await dms.blockedList(req.user) })));
 app.post("/api/messages/block", requireAuth, api(async (req, res) => res.json(await dms.block(req.user, req.body?.username, req.body?.on !== false, req.body?.reason))));
 app.get("/api/messages/shared-chat/:id", requireAuth, api(async (req, res) => res.json(await dms.sharedChat(req.user, req.params.id))));
@@ -733,8 +764,8 @@ app.post("/api/messages/shared-chat/:id/copy", requireAuth, api(async (req, res)
   const id = r?.id || r?.conversationId || r; if (id && d.chat.title) await chats.updateConversation(req.user.id, id, { title: ("Copy of " + d.chat.title).slice(0, 120) }).catch(() => {});
   res.json({ conversationId: id });
 }));
-app.get("/api/messages/threads/:id", requireAuth, api(async (req, res) => res.json(await dms.messages(req.user, req.params.id, req.query))));
-app.get("/api/messages/threads/:id/changes", requireAuth, api(async (req, res) => res.json({ changes: await dms.changes(req.user, req.params.id, req.query.since), now: new Date().toISOString() })));
+app.get("/api/messages/threads/:id", requireAuth, api(async (req, res) => res.json(await dms.messages(req.user, req.params.id, req.query, { unlocked: chatUnlocked(req) }))));
+app.get("/api/messages/threads/:id/changes", requireAuth, api(async (req, res) => res.json({ changes: await dms.changes(req.user, req.params.id, req.query.since, { unlocked: chatUnlocked(req) }), now: new Date().toISOString() })));
 app.patch("/api/messages/threads/:id", requireAuth, api(async (req, res) => res.json(await dms.settings(req.user, req.params.id, req.body || {}))));
 app.post("/api/messages/threads/:id/people", requireAuth, api(async (req, res) => res.json(await dms.addPeople(req.user, req.params.id, Array.isArray(req.body?.usernames) ? req.body.usernames : []))));
 app.delete("/api/messages/threads/:id/people/:username", requireAuth, api(async (req, res) => res.json(await dms.removePerson(req.user, req.params.id, req.params.username))));
@@ -742,7 +773,7 @@ app.post("/api/messages/threads/:id/leave", requireAuth, api(async (req, res) =>
 app.post("/api/messages/threads/:id/read", requireAuth, api(async (req, res) => res.json(await dms.markRead(req.user, req.params.id, req.body?.upTo))));
 app.post("/api/messages/threads/:id/typing", requireAuth, api(async (req, res) => res.json(await dms.typingPing(req.user, req.params.id))));
 app.post("/api/messages/threads/:id/send", requireAuth, dmLimiter, api(async (req, res) => {
-  const out = await dms.send(req.user, req.params.id, req.body || {});
+  const out = await dms.send(req.user, req.params.id, req.body || {}, { unlocked: chatUnlocked(req) });
   res.json(out);
   // @Sam: he answers in the conversation. The person who asked pays the normal chat price.
   if (/(^|\s)@sam\b/i.test(String(req.body?.text || ""))) samInThread(req, out.threadId).catch(e => logError({ requestId: req.id, userId: req.user.id, route: "@sam in messages", error: e }));
