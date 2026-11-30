@@ -64,4 +64,5 @@ const back = (table, col, id, days) => db.run(`UPDATE ${table} SET created_at=da
     assert.ok(Array.isArray(d.byDay) && Array.isArray(d.topPlayers));
   });
   done("arcade-admin");
+  await db.close();
 })();

@@ -401,6 +401,8 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .e44-icon{border:0;background:none;font-size:18px;cursor:pointer;padding:6px;border-radius:9px}.e44-icon.on{background:#fde3d0}.e44-send{width:40px;height:40px;border-radius:11px;border:0;background:#fde3d0;color:#c2560e;font-size:18px;font-weight:700;cursor:pointer}.e44-send.ready{background:var(--accent);color:#fff}
 .e44-pop{position:absolute;bottom:calc(100% + 8px);left:0;z-index:50;background:#fff;border:1px solid var(--line2);border-radius:14px;box-shadow:0 18px 40px rgba(40,30,10,.14);padding:6px;display:grid;min-width:250px;max-height:340px;overflow:auto}.e44-mwrap:last-child .e44-pop,.e44-worktop .e44-pop{left:auto;right:0}.e44-worktop .e44-pop{bottom:auto;top:calc(100% + 6px)}
 .e44-pop button{display:grid;text-align:left;border:0;background:none;padding:8px 10px;border-radius:9px;cursor:pointer;color:var(--text);font:inherit}.e44-pop button:hover,.e44-pop button.on{background:#f4f1ec}.e44-pop button small{color:var(--muted);font-size:12px}
+.e44-quota{width:100%;max-width:760px;margin-top:-16px;font-size:13.5px;color:var(--muted);text-align:center}.e44-quota.out{color:#c2410c;font-weight:600}
+.lim-table{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0}.lim-table th,.lim-table td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}.lim-table th{color:var(--muted);font-weight:600}.lim-table .on{background:rgba(56,189,248,.08);font-weight:600}.lim-left.out{color:#f97316}
 .e44-phone{width:100%;max-width:760px;display:flex;align-items:center;gap:16px;background:#f8f6f2;border:1px solid var(--line);border-radius:16px;padding:16px 18px}.e44-phone-ic{font-size:30px}.e44-phone-t{flex:1;display:grid;gap:2px}.e44-phone-t span{color:var(--muted);font-size:14px}
 .e44-outline{border:1px solid var(--line2);background:#fff;color:var(--text);border-radius:10px;padding:8px 14px;font:inherit;font-size:14.5px;cursor:pointer;white-space:nowrap}.e44-outline:hover{background:#f7f5f1}
 .e44-appswrap{width:100%;max-width:760px}.e44-appswrap h3{margin:0 0 10px;font-size:15px;color:var(--muted)}.e44-apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
@@ -835,6 +837,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
     <div class="e44-bar"><div class="e44-mwrap"><button id="e44Plus" class="e44-mbtn e44-sq" title="Start from a template" aria-label="Start from a template">+</button></div><div class="e44-mwrap"><button id="e44Auto" class="e44-mbtn" title="Which AI builds it"><span aria-hidden="true">⬡</span> <span id="e44AutoLbl">Auto</span></button></div>
       <span class="grow"></span><div class="e44-mwrap"><button id="e44Mode" class="e44-mbtn" title="Build now, plan first, or just discuss"><span id="e44ModeLbl">Build</span> ▾</button></div><button id="e44Mic" class="e44-icon" title="Speak your idea" aria-label="Speak">🎙</button><button id="e44Send" class="e44-send" title="Send" aria-label="Send">↑</button></div>
   </div>
+  <div id="e44Quota" class="e44-quota hidden"></div>
   <div class="e44-phone"><div class="e44-phone-ic" aria-hidden="true">📱</div><div class="e44-phone-t"><b id="e44PhoneT">Build in the moment, wherever you are</b><span id="e44PhoneS">Install Ezer on your phone and keep building your apps from anywhere.</span></div><button id="e44PhoneBtn" class="e44-outline">Install the app</button></div>
   <div id="e44AppsWrap" class="e44-appswrap hidden"><h3>Your apps</h3><div id="e44Apps" class="e44-apps"></div></div>
 </div>
@@ -965,6 +968,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 
 <h3>Plan &amp; credits</h3>
 <div id="planBox" class="plan-box"><p class="muted">Loading your plan…</p></div>
+<div id="limitsBox" class="plan-box lim-box hidden"></div>
 
 <h3>Email</h3>
 <div class="c-card" style="margin-bottom:14px"><div id="emailState" class="muted">Loading…</div>
@@ -1033,7 +1037,19 @@ $('login').onclick=async()=>{if(registering){setAuthMode(false);return}try{const
 let samCredits=null;
 const fmtN=n=>Number(n||0).toLocaleString('en-GB');
 function planLine(p){if(!p)return 'Personal account';if(p.fullAccess)return 'Full access';return p.unlimited?`${p.label} · Unlimited ${p.creditName}`:`${p.label} · ${fmtN(p.balance)} ${p.creditName}`}
-async function loadCredits(){try{samCredits=await api('/api/credits');renderPlan();updateCreditHint()}catch(e){}}
+async function loadCredits(){try{samCredits=await api('/api/credits');renderPlan();updateCreditHint()}catch(e){}loadLimits()}
+// ---- Daily limits (better plan = more a day) ----
+let samLimits=null;
+async function loadLimits(){if(guestMode||!myUsername)return;try{samLimits=await api('/api/limits');renderLimits();if(typeof e44Quota==='function')e44Quota()}catch(e){}}
+const limTxt=n=>n==null?'Unlimited':n===0?'—':n+' a day';
+function renderLimits(){const box=$('limitsBox'),L=samLimits;if(!box||!L)return;box.innerHTML='';box.classList.remove('hidden');
+  box.append(mk('h4',null,'Daily limits'));box.append(mk('p','muted',L.unlimited?'Admins and the Creator have no daily limits. This is what members get:':'Some tools have a daily limit. The better the plan, the more you get.'));
+  const t=mk('table','lim-table'),hr=mk('tr');hr.append(mk('th',null,'Tool'));if(!L.unlimited)hr.append(mk('th',null,'Left today'));
+  ['free','premium','max'].forEach(p=>hr.append(mk('th',p===L.plan?'on':null,L.plans[p].label+(p===L.plan?' (you)':''))));t.append(hr);
+  L.tools.forEach(x=>{const tr=mk('tr');tr.append(mk('td',null,x.icon+' '+x.label));
+    if(!L.unlimited){const td=mk('td','lim-left',x.limit==null?'Unlimited':x.limit===0?'Not included':`${x.left} of ${x.limit}`);if(x.limit!=null&&x.left===0)td.classList.add('out');tr.append(td)}
+    ['free','premium','max'].forEach(p=>tr.append(mk('td',p===L.plan?'on':null,limTxt(L.plans[p].limits[x.id]))));t.append(tr)});
+  box.append(t);box.append(mk('p','muted','Resets at midnight (UTC). If an answer fails, it doesn\'t use up a go. Premium and Max aren\'t on sale yet.'))}
 function mk(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function renderPlan(){
   const c=samCredits,box=$('planBox');if(!c||!box)return;box.innerHTML='';
@@ -3013,7 +3029,7 @@ $('builderDelete').onclick=async()=>{
   try{await api('/api/app-builder/apps/'+currentBuilderApp.id,{method:'DELETE'});currentBuilderApp=null;builderClearErrors();$('builderCode').textContent='';$('builderPreview').srcdoc='';$('builderPreviewTitle').textContent='Live preview';$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true;$('builderVersionList').innerHTML='';$('builderMsg').textContent='App deleted.';builderMode();await loadBuilderList()}
   catch(e){$('builderMsg').textContent=e.message}
 };
-async function loadAppBuilder(){e44View(!!currentBuilderApp||builderBuilding);e44Phone();await loadBuilderList();builderMode();if(!currentBuilderApp){$('builderPreview').srcdoc='';$('builderPreviewTitle').textContent='Live preview';$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true}}
+async function loadAppBuilder(){e44View(!!currentBuilderApp||builderBuilding);e44Phone();loadLimits();await loadBuilderList();builderMode();if(!currentBuilderApp){$('builderPreview').srcdoc='';$('builderPreviewTitle').textContent='Live preview';$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true}}
 // ---------------- Ezer 44: home screen (like Base44) + workspace ----------------
 const E44={mode:'build',speed:(()=>{try{return localStorage.getItem('e44.speed')||'best'}catch{return'best'}})(),talk:[]};
 const E44_MODES={build:['Build','Sam builds it right away'],plan:['Plan first','Sam writes a plan, you approve it, then he builds'],discuss:['Discuss','Talk the idea through, no code yet']};
@@ -3045,6 +3061,11 @@ async function e44Grid(){const g=$('e44Apps');try{const d=await api('/api/app-bu
   d.apps.slice(0,24).forEach(a=>{const c=mk('button','e44-app');c.append(mk('div','e44-app-ic',(a.title||'?').trim().slice(0,1).toUpperCase()),mk('b',null,a.title),mk('small',null,a.description||'Updated '+dmShort(a.updated_at||a.created_at)));c.onclick=async()=>{await openBuilderApp(a.id);e44View(true)};g.append(c)})}catch{g.innerHTML=''}}
 function e44Phone(){const done=isStandalone();$('e44PhoneT').textContent=done?'You\'re using the Ezer app':'Build in the moment, wherever you are';$('e44PhoneS').textContent=done?'Build and change your apps from your phone, any time.':'Install Ezer on your phone and keep building your apps from anywhere.';$('e44PhoneBtn').classList.toggle('hidden',done)}
 $('e44PhoneBtn').onclick=()=>doInstall();
+function e44Quota(){const q=$('e44Quota'),x=samLimits?.tools?.find(t=>t.id==='appbuilder');if(!q)return;if(!x||x.limit==null){q.classList.add('hidden');return}
+  const more=['premium','max'].filter(p=>['free','premium','max'].indexOf(p)>['free','premium','max'].indexOf(samLimits.plan)).map(p=>`${samLimits.plans[p].label} gets ${limTxt(samLimits.plans[p].limits.appbuilder)}`).join(', ');
+  q.textContent=x.limit===0?`🔒 The App Builder isn't included in your plan.${more?' '+more+'.':''}`:x.left>0?`🧩 ${x.left} of ${x.limit} builds left today${more?' · '+more:''}`:`You've used today's ${x.limit} builds. More at midnight.${more?' '+more+'.':''} Plan first and Discuss still work.`;
+  q.classList.toggle('out',!x.left);q.classList.remove('hidden')}
+{const _br=builderRun;builderRun=async(...a)=>{try{return await _br(...a)}finally{loadLimits()}}}
 e44Labels();
 
 boot();
