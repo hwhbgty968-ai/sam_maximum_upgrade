@@ -48,6 +48,7 @@ const community = require("./lib/community");
 const arcadeScores = require("./lib/arcade-scores");
 const arcadeAdmin = require("./lib/arcade-admin");
 const arcadeAccess = require("./lib/arcade-access");
+const arcadeGifts = require("./lib/arcade-gifts");
 const { log, logError } = require("./lib/log");
 
 const app = express();
@@ -1644,6 +1645,10 @@ const adminOnly = [requireAuth, requireAdmin];
 app.get("/api/arcade/dashboard", adminOnly, wrap(async (req, res) => res.json({ arcade: await arcadeAdmin.dashboard(), site: await arcadeAdmin.site() })));
 app.get("/api/arcade/access", wrap(async (req, res) => res.json(await arcadeAccess.status(req))));
 app.get("/api/arcade/can-play", wrap(async (req, res) => res.json({ game: String(req.query.game || ""), allowed: await arcadeAccess.canPlay(req, req.query.game) })));
+// Coin gifts: admins/owner grant to a username (module enforces staff); any logged-in player claims their own pending gifts on game load.
+app.post("/api/arcade/gift", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeGifts.grant(req.user, (req.body||{}).username, (req.body||{}).amount, (req.body||{}).note))));
+app.get("/api/arcade/gifts", requireAuth, wrap(async (req, res) => res.json(await arcadeGifts.recent(req.user, req.query.limit))));
+app.post("/api/arcade/claim-gifts", requireAuth, api(async (req, res) => res.json(await arcadeGifts.claim(req.user))));
 app.get("/api/admin/overview", adminOnly, wrap(async (req, res) => res.json({ ...(await admin.overview()), providers: ai.providerStatus(), guests: await guests.stats(), credits: await credits.stats() })));
 app.get("/api/admin/credits/config", adminOnly, wrap(async (req, res) => res.json({ config: await credits.config(), defaults: credits.DEFAULTS, features: credits.FEATURES, limitTools: limits.TOOLS, stats: await credits.stats(), models: ai.listModels().filter(m => m.id !== "auto").map(m => ({ model: m.id.split(":")[1], tier: m.tier, provider: m.provider })) })));
 app.put("/api/admin/credits/config", adminOnly, api(async (req, res) => {

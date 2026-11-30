@@ -20,6 +20,8 @@ Exception (Ezer v6.8, at the owner's request): the Arcade's online leaderboards 
 
 Exception (Ezer v6.9, at the owner's request): the Arcade admin dashboard lives in `lib/arcade-admin.js`, `public/arcade-admin.html`, three routes in `server.js` and `tests/arcade-admin.test.js`. Admins only. Change those only for the dashboard, and run `npm test` before publishing.
 
+Exception (coin gifts, at the owner's request): admins/creator grant coins via lib/arcade-gifts.js, routes POST /api/arcade/gift, GET /api/arcade/gifts, POST /api/arcade/claim-gifts; games claim on load. Staff-only for granting. Run npm test before publishing.
+
 ## Game rules
 - One HTML file per game. No libraries, no build step, nothing downloaded at runtime (no web fonts, CDNs or images from elsewhere).
 - Keyboard on desktop, on-screen touch buttons on phones.

@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · Coin gifts (admin+creator). lib/arcade-gifts.js grant/claim/recent, table arcade_gifts, routes /api/arcade/gift|gifts|claim-gifts. Dashboard gift panel + recent list. Every live game claims on load (injected script → localStorage arcade.wallet.v1 + toast). Published on friend's dff508b (they only touched index.html). Tests arcade-gifts (8); full npm test passes.
+
 **2026-11-30 · the game maker's Claude** · New game Aim Trainer (aim-trainer.v1, FREE). 2D Kit game, modes flick/track/grid/daily, 30s runs; scores on speed+accuracy+streak; HUD shows acc and reaction ms. Input: pointer move = aim, click/tap or Space = shoot; tracking scores by holding the cursor inside the moving target. Lock+heartbeat+admin-cheat-gate added to the built file like the others. Card shot + arcade.json entry (inserted 6th). Source in g5/games/aim-trainer.js. Note: input listeners MUST be after Kit.setup (Kit.canvas doesn't exist before it).
 
 **2026-11-30 · the game maker's Claude** · Barrel kickflip fix. Split the board out of rider() into its own board() mesh (boardMesh/boardFor). Render draws the body with RX(flip) as before, but the board gets an extra RZ(kick) about its own long axis at foot height, so a kickflip rolls the deck under an upright rider (was wrongly applying RZ to the whole rider). Tested: rider flip stays 0 during a tap-grab kickflip, scores, board visibly rolls.
