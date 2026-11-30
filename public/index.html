@@ -458,6 +458,8 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 .tr-time{font-variant-numeric:tabular-nums;font-weight:700}.tr-type{display:flex;gap:8px;max-width:640px}.tr-type textarea{flex:1}
 .tr-list{display:grid;gap:10px;margin-top:16px;max-width:760px}.tr-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.tr-card .langs{font-size:12.5px;color:var(--muted)}.tr-card .heard{color:var(--muted);margin:4px 0}.tr-card .out{font-size:20px;font-weight:600;line-height:1.35}
 .tr-card .acts{display:flex;gap:6px;margin-top:6px}.tr-card .acts button{padding:5px 10px;font-size:13px}.tr-card.b{border-color:rgba(167,139,250,.5);margin-left:40px}
+.pr-tabs{display:flex;gap:6px;margin:8px 0}.pr-tabs button{border:1px solid var(--line2);background:none;color:var(--text);border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;font-size:14px}.pr-tabs button.on{background:var(--text);color:var(--bg)}
+.pr-commbar{display:grid;grid-template-columns:1fr 140px;gap:8px;margin-bottom:8px}.pin-chip{border-color:rgba(249,115,22,.45)!important}
 /* ---- Command palette ---- */
 .cmdk{width:min(620px,94vw);background:var(--bg,#0b0f17);border:1px solid var(--line2);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.55);overflow:hidden;align-self:flex-start;margin-top:12vh}.cmdk input{width:100%;border:0;border-bottom:1px solid var(--line2);background:transparent;color:var(--text);font:inherit;font-size:17px;padding:16px 18px;outline:none}
 .cmdk-list{max-height:52vh;overflow:auto;padding:6px}.cmdk-list .grp{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 10px 4px}.cmdk-list button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:var(--text);text-align:left;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:14px}.cmdk-list button .k{margin-left:auto;color:var(--muted);font-size:12px}.cmdk-list button.on{background:var(--panel);box-shadow:inset 3px 0 0 var(--accent)}.cmdk-foot{font-size:11.5px;padding:8px 14px;border-top:1px solid var(--line2)}
@@ -1037,7 +1039,9 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 <h3>Specialist assistants</h3><p class="muted">Each chat can use a specialist. Pick one in the chat header, or start a chat with it here.</p>
 <div id="assistantList"></div>
 <details><summary class="muted" style="cursor:pointer">＋ Create your own assistant</summary><div class="lib-form"><div class="row"><input id="asIcon" class="field" style="flex:0 0 64px" maxlength="4" placeholder="⭐"><input id="asName" class="field" maxlength="40" placeholder="Name, e.g. Physics Pro"></div><textarea id="asInstr" class="field" maxlength="3000" placeholder="How should it behave? e.g. Explain physics with real-world examples and finish with a quick check question."></textarea><button id="asSave" class="primary" style="padding:10px">Save assistant</button><p id="asMsg" class="notice"></p></div></details>
-<h3>Prompt library</h3><p class="muted">Reusable prompts and templates. "Use" drops it into the message box; replace the [brackets] with your details.</p>
+<h3>Prompt library</h3><p class="muted">Reusable prompts and templates. "Use" drops it into the message box; replace the [brackets] with your details. 📌 Pin your favourites: they show as one-tap chips above the chat box.</p>
+<div class="pr-tabs"><button data-pt="mine" class="on">📚 Mine &amp; built-in</button><button data-pt="community">🌍 Community picks</button></div>
+<div id="prCommBar" class="pr-commbar hidden"><input id="prSearch" class="field" placeholder="Search community prompts…"><select id="prSort" class="field"><option value="top">❤️ Top</option><option value="new">🆕 New</option></select></div>
 <div id="promptList"></div>
 <details><summary class="muted" style="cursor:pointer">＋ Save a new prompt</summary><div class="lib-form"><input id="prTitle" class="field" maxlength="80" placeholder="Title"><textarea id="prBody" class="field" maxlength="4000" placeholder="Prompt text — use [brackets] for parts you'll fill in"></textarea><button id="prSave" class="primary" style="padding:10px">Save prompt</button><p id="prMsg" class="notice"></p></div></details>
 
@@ -1749,10 +1753,7 @@ async function loadLibrary(){
   samAssistants.forEach(a=>al.append(card(a.icon+' '+a.name+(a.custom?' (yours)':''),a.instructions||'The classic Sam — a mix of all personalities.',[
     ['Start a chat',()=>createConversation('chat',a.id)],
     ...(a.custom?[['Delete',async()=>{if(!confirm('Delete '+a.name+'?'))return;await api('/api/assistants/'+encodeURIComponent(a.id),{method:'DELETE'});loadLibrary()}]]:[])])));
-  const pl=$('promptList');pl.innerHTML='';
-  try{const d=await api('/api/prompts');d.prompts.forEach(p=>pl.append(card(p.title+(p.custom?' (yours)':''),p.body,[
-    ['Use',()=>{$('prompt').value=p.body;showSection('chat');$('prompt').focus()}],
-    ...(p.custom?[['Delete',async()=>{await api('/api/prompts/'+encodeURIComponent(p.id),{method:'DELETE'});loadLibrary()}]]:[])])))}catch(e){pl.textContent=e.message}
+  prRender();
   const mm=$('modelMarket');mm.innerHTML='';
   try{const d=await api('/api/models/catalog');d.providers.forEach(p=>{
     const c=document.createElement('div');c.className='lib-card';const h=document.createElement('h5');h.textContent=p.label;const badge=document.createElement('span');const broken=p.connected&&p.keyStatus==='invalid';badge.className='badge '+(p.connected&&!broken?'on':'off');badge.textContent=broken?'Key not working':p.connected?'Connected':'Not connected';h.append(badge);
@@ -1762,7 +1763,29 @@ async function loadLibrary(){
     mm.append(c)})}catch(e){mm.textContent=e.message}
 }
 $('asSave').onclick=async()=>{$('asMsg').textContent='';try{await api('/api/assistants',{method:'POST',body:JSON.stringify({name:$('asName').value,icon:$('asIcon').value,instructions:$('asInstr').value})});$('asName').value=$('asInstr').value=$('asIcon').value='';$('asMsg').textContent='✅ Saved.';loadLibrary()}catch(e){$('asMsg').textContent=e.message}};
-$('prSave').onclick=async()=>{$('prMsg').textContent='';try{await api('/api/prompts',{method:'POST',body:JSON.stringify({title:$('prTitle').value,body:$('prBody').value})});$('prTitle').value=$('prBody').value='';$('prMsg').textContent='✅ Saved.';loadLibrary()}catch(e){$('prMsg').textContent=e.message}};
+// ---- Prompt library: 📌 pins, 🌍 Community picks (share, like, save, report) ----
+let prTab='mine';
+function prUse(p){$('prompt').value=p.body;$('prompt').dispatchEvent(new Event('input',{bubbles:true}));showSection('chat');$('prompt').focus();if(p.id.startsWith('c:'))api('/api/prompts/'+encodeURIComponent(p.id)+'/use',{method:'POST'}).catch(()=>{})}
+async function prPin(p){try{await api('/api/prompts/'+encodeURIComponent(p.id)+'/pin',{method:'POST',body:JSON.stringify({on:!p.pinned})});prRender();prChips()}catch(e){alert(e.message)}}
+async function prRender(){const pl=$('promptList');pl.innerHTML='';$('prCommBar').classList.toggle('hidden',prTab!=='community');
+  try{if(prTab==='mine'){const d=await api('/api/prompts');d.prompts.forEach(p=>{const c=card((p.pinned?'📌 ':'')+p.title+(p.custom?' (yours)':p.community?' (community)':'')+(p.shared?' · 🌍 shared':'')+(p.hidden?' · taken down':''),p.body,[
+      ['Use',()=>prUse(p)],[p.pinned?'Unpin':'📌 Pin',()=>prPin(p)],
+      ...(p.custom&&!p.hidden?[[p.shared?'Stop sharing':'🌍 Share',async()=>{if(!p.shared&&!confirm('Share "'+p.title+'" with everyone in Community picks? Your username shows on it. Sam checks it first.'))return;try{await api('/api/prompts/'+encodeURIComponent(p.id)+'/share',{method:'POST',body:JSON.stringify({on:!p.shared})});prRender()}catch(e){alert(e.message)}}]]:[]),
+      ...(p.custom?[['Delete',async()=>{if(!confirm('Delete "'+p.title+'"?'))return;await api('/api/prompts/'+encodeURIComponent(p.id),{method:'DELETE'});prRender();prChips()}]]:[])]);if(p.uses)c.querySelector('.d')?.append(mk('div','muted',`Used ${p.uses} time${p.uses===1?'':'s'} by the community`));pl.append(c)})}
+    else{const d=await api('/api/prompts/community?sort='+$('prSort').value+'&q='+encodeURIComponent($('prSearch').value.trim()));
+      if(!d.prompts.length){pl.append(mk('p','muted',$('prSearch').value.trim()?'No community prompts match that.':'No community prompts yet. Share one of yours from "Mine" to be the first!'));return}
+      d.prompts.forEach(p=>{const c=card(p.title,p.body,[['Use',()=>prUse(p)],[(p.liked?'❤️ ':'🤍 ')+p.likes,async()=>{try{await api('/api/prompts/'+encodeURIComponent(p.id)+'/like',{method:'POST',body:JSON.stringify({on:!p.liked})});prRender()}catch(e){alert(e.message)}}],[p.pinned?'Unpin':'📌 Pin',()=>prPin(p)],
+        ...(p.mine?[]:[['Save to mine',async()=>{try{await api('/api/prompts/'+encodeURIComponent(p.id)+'/copy',{method:'POST'});alert('Saved to your prompts.')}catch(e){alert(e.message)}}],['🚩',async()=>{const r=prompt('Why are you reporting this prompt? (e.g. rude, unsafe, spam)');if(r===null)return;try{const x=await api('/api/prompts/'+encodeURIComponent(p.id)+'/report',{method:'POST',body:JSON.stringify({reason:r})});alert(x.hidden?'Thanks: it\'s hidden now until the admins check it.':'Thanks: the admins will check it.');prRender()}catch(e){alert(e.message)}}]]),
+        ...(d.staff?[['Hide (staff)',async()=>{await api('/api/admin/prompts/'+encodeURIComponent(p.id)+'/hide',{method:'POST',body:JSON.stringify({hidden:true})});prRender()}]]:[])]);
+        c.querySelector('h5,h4,b')?.after?.(mk('div','muted',`by @${p.by}${p.uses?` · used ${p.uses}×`:''}`));pl.append(c)})}}
+  catch(e){pl.textContent=e.message}}
+document.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{prTab=b.dataset.pt;document.querySelectorAll('[data-pt]').forEach(x=>x.classList.toggle('on',x===b));prRender()});
+let prSearchT=null;$('prSearch').addEventListener('input',()=>{clearTimeout(prSearchT);prSearchT=setTimeout(prRender,300)});$('prSort').onchange=prRender;
+// Pinned prompts as chips above the chat box.
+async function prChips(){if(guestMode||!myUsername)return;const q=document.querySelector('.quick');if(!q)return;q.querySelectorAll('.pin-chip').forEach(x=>x.remove());
+  try{const d=await api('/api/prompts');d.prompts.filter(p=>p.pinned).slice(0,6).reverse().forEach(p=>{const b=mk('button','pin-chip','📌 '+p.title);b.type='button';b.title=p.body;b.onclick=()=>prUse(p);q.prepend(b)})}catch{}}
+setTimeout(()=>{try{prChips()}catch{}},2500);
+$('prSave').onclick=async()=>{$('prMsg').textContent='';try{await api('/api/prompts',{method:'POST',body:JSON.stringify({title:$('prTitle').value,body:$('prBody').value})});$('prTitle').value=$('prBody').value='';$('prMsg').textContent='✅ Saved. Pin it or share it with the community from the list.';prTab='mine';document.querySelectorAll('[data-pt]').forEach(x=>x.classList.toggle('on',x.dataset.pt==='mine'));prRender()}catch(e){$('prMsg').textContent=e.message}};
 
 // ---- v4.6 Marketplace: consent, plan rules and revocation are enforced by the server ----
 let mkData=null,mkCat='all';
