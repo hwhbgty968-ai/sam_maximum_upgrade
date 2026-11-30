@@ -188,6 +188,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => OK.has(perm) && (!origin || origin === ORIGIN));
   ipcMain.on("ezer:badge", (e, n) => { const v = Math.max(0, Math.min(999, Number(n) | 0)); app.setBadgeCount(v); tray?.setToolTip(v ? `Ezer: ${v} unread` : "Ezer"); });
   ipcMain.on("ezer:focus", () => showMain());
+  ipcMain.on("ezer:system-overlay-toggle", () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.send("ezer:toggle-overlay"); } });
   app.setAboutPanelOptions({ applicationName: "Ezer", applicationVersion: app.getVersion(), copyright: "Ezer: one platform, endless possibilities", website: START });
 
   if (SMOKE) { // CI check: the app starts, loads Ezer, and the page is really Ezer.
@@ -207,5 +208,7 @@ app.whenReady().then(() => {
   }
   buildMenu(); buildTray(); createMain();
   try { globalShortcut.register(QUICK_KEY, toggleQuick); } catch {}
+  const sysKey = IS_MAC ? "CommandOrControl+Shift+J" : "Ctrl+Shift+J";
+  try { globalShortcut.register(sysKey, () => { if (win) { win.webContents.send("ezer:toggle-overlay"); } }); } catch {}
   setTimeout(() => checkUpdates(false), 8000);
 });
