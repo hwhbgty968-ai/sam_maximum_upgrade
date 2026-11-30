@@ -15,6 +15,7 @@ const limits = require("./lib/limits");
 const lessons = require("./lib/lessons");
 const push = require("./lib/push");
 const whatsNew = require("./lib/whats-new");
+const discord = require("./lib/discord");
 const roles = require("./lib/roles");
 const mailer = require("./lib/mailer");
 const { DbSessionStore } = require("./lib/session-store");
@@ -79,8 +80,10 @@ app.use((req, res, next) => {
   next();
 });
 // Small JSON bodies everywhere; message sending allows a photo (about 650 KB as text).
+// Discord signs the exact bytes it sends, so its endpoint gets the raw body (checked, then parsed).
+const discordRaw = express.raw({ type: "*/*", limit: "100kb" });
 const smallJson = express.json({ limit: "40kb" }), photoJson = express.json({ limit: "1.2mb" }), tabJson = express.json({ limit: "4mb" });
-app.use((req, res, next) => (req.method === "POST" && (req.path === "/api/extension/ask" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path) ? photoJson : smallJson)(req, res, next));
+app.use((req, res, next) => (req.method === "POST" && req.path === "/api/discord/interactions" ? discordRaw : req.method === "POST" && (req.path === "/api/extension/ask" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path) ? photoJson : smallJson)(req, res, next));
 
 // Every request gets a short ID. It's shown in error messages and stored in the error log,
 // so a user can say "it failed with ref abc123" and you can find exactly what happened.
@@ -1029,6 +1032,31 @@ async function pushDm(sender, threadId) {
   const title = t.kind === "direct" ? sender.username : `${sender.username} in ${t.title || "your group"}`;
   for (const m of to) await push.toUserMessage(m.user_id, { title, preview: m.locked ? "🔒 New message" : preview.slice(0, 140), url: `/?dm=${t.id}`, tag: "dm-" + t.id });
 }
+// ---------------- Sam in Discord (slash commands: /ask, /arcade, /leaderboard, /ezer) ----------------
+async function discordAsk(q) {
+  const candidates = ai.routeCandidates({ model: "auto", speed: "fast", mode: "chat", message: q, task: "chat" });
+  if (!candidates.length) throw new Error("no AI model");
+  const result = await ai.complete({ candidates, extra: { maxTokens: 700 }, messages: [{ role: "system", content: discord.SYSTEM }, { role: "user", content: q }] });
+  record(null, "discord", result);
+  return String(result.text || "").trim();
+}
+app.post("/api/discord/interactions", async (req, res) => {
+  if (!discord.configured()) return res.status(404).json({ error: "Sam isn't set up for Discord on this Ezer." });
+  const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  if (!discord.verify(raw, req.get("x-signature-ed25519"), req.get("x-signature-timestamp"))) return res.status(401).send("invalid request signature");
+  let i; try { i = JSON.parse(raw.toString("utf8")); } catch { return res.status(400).send("bad request"); }
+  const later = [];
+  try { res.json(await discord.handle(i, { ask: discordAsk, after: f => later.push(f) })); }
+  catch (e) { logError({ requestId: req.id, route: "discord", error: e }); if (!res.headersSent) res.json({ type: 4, data: { content: "Something went wrong. Try again.", flags: 64 } }); }
+  for (const f of later) f().catch(e => logError({ requestId: req.id, route: "discord follow-up", error: e }));
+});
+app.get("/api/discord/info", (req, res) => res.json({ enabled: discord.configured(), invite: discord.inviteUrls() }));
+app.get("/api/creator/discord", requireAuth, requireOwner, wrap(async (req, res) => {
+  const e = discord.env();
+  res.json({ configured: discord.configured(), hasAppId: !!e.appId, hasPublicKey: !!e.publicKey, hasBotToken: !!e.botToken, endpoint: inviteBase(req) + "/api/discord/interactions",
+    invite: discord.inviteUrls(), limits: discord.LIMITS, commands: discord.commands().map(c => "/" + c.name) });
+}));
+app.post("/api/creator/discord/register", requireAuth, requireOwner, authLimiter, api(async (req, res) => res.json(await discord.registerCommands())));
 // Desktop app (Windows / Linux): the newest GitHub Release built by .github/workflows/desktop.yml.
 const DESKTOP_REPO = process.env.EZER_DESKTOP_REPO || "hwhbgty968-ai/sam_maximum_upgrade";
 let desktopCache = { at: 0, data: null };
