@@ -13,6 +13,8 @@ const guests = require("./lib/guests");
 const credits = require("./lib/credits");
 const limits = require("./lib/limits");
 const lessons = require("./lib/lessons");
+const push = require("./lib/push");
+const whatsNew = require("./lib/whats-new");
 const roles = require("./lib/roles");
 const mailer = require("./lib/mailer");
 const { DbSessionStore } = require("./lib/session-store");
@@ -826,6 +828,7 @@ app.post("/api/messages/threads/:id/typing", requireAuth, api(async (req, res) =
 app.post("/api/messages/threads/:id/send", requireAuth, dmLimiter, api(async (req, res) => {
   const out = await dms.send(req.user, req.params.id, req.body || {}, { unlocked: chatUnlocked(req) });
   res.json(out);
+  pushDm(req.user, out.threadId).catch(e => logError({ requestId: req.id, userId: req.user.id, route: "push dm", error: e }));
   // @Sam: he answers in the conversation. The person who asked pays the normal chat price.
   if (/(^|\s)@sam\b/i.test(String(req.body?.text || ""))) samInThread(req, out.threadId).catch(e => logError({ requestId: req.id, userId: req.user.id, route: "@sam in messages", error: e }));
 }));
@@ -968,6 +971,38 @@ function extractApp(raw){
   const ok=html.length<=100000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
   return {html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
 }
+// ---------------- Push notifications (phones and computers, even when Ezer is closed) ----------------
+app.get("/api/push/key", (req, res, next) => push.vapidKeys().then(k => res.json({ publicKey: k.publicKey, kinds: push.KINDS })).catch(next));
+app.get("/api/push/devices", requireAuth, api(async (req, res) => res.json({ devices: await push.devices(req.user.id), current: req.query.endpoint ? await push.device(req.user.id, req.query.endpoint) : null })));
+app.post("/api/push/subscribe", requireAuth, authLimiter, api(async (req, res) => res.status(201).json(await push.subscribe(req.user.id, req.body?.subscription, { prefs: req.body?.prefs, ua: req.get("user-agent") }))));
+app.patch("/api/push/subscribe", requireAuth, api(async (req, res) => res.json(await push.setPrefs(req.user.id, req.body?.endpoint, req.body?.prefs || {}))));
+app.delete("/api/push/subscribe", requireAuth, api(async (req, res) => res.json(await push.unsubscribe(req.user.id, { endpoint: req.body?.endpoint, id: req.body?.id }))));
+app.post("/api/push/test", requireAuth, authLimiter, api(async (req, res) => {
+  const r = await push.toUser(req.user.id, null, { title: "🔔 Ezer notifications work", body: "This is what notifications from Ezer look like on this device.", url: "/?tab=settings", tag: "ezer-test" });
+  res.json(r);
+}));
+// The Creator: a notification to everyone's devices (or just Max members / staff).
+app.post("/api/creator/push", requireAuth, requireOwner, authLimiter, api(async (req, res) => {
+  const title = String(req.body?.title || "").trim().slice(0, 80), body = String(req.body?.body || "").trim().slice(0, 300);
+  if (!title) return res.status(400).json({ error: "Give the notification a title." });
+  const url = /^\/[^\s]*$/.test(String(req.body?.url || "")) ? req.body.url : "/";
+  const audience = ["all", "max", "staff"].includes(req.body?.audience) ? req.body.audience : "all";
+  const r = await push.broadcast("updates", { title, body, url, tag: "ezer-news" }, { audience });
+  await roles.audit(db, { actorId: req.user.id, action: "push_broadcast", detail: `${audience}: ${title}`.slice(0, 80) });
+  res.json(r);
+}));
+app.get("/api/admin/push", requireAuth, requireAdmin, wrap(async (req, res) => res.json(await push.stats())));
+// Bell notifications (friend requests, invites, the Creator's messages) also go to devices that want "alerts".
+notifications.onSend = (userId, n) => push.toUser(userId, "alerts", { title: n.title, body: n.body, url: "/?tab=notifications", tag: "ezer-alert" });
+// New message → the other people in the chat (not muted; no text for locked chats or devices that hide previews).
+async function pushDm(sender, threadId) {
+  const t = await db.get("SELECT id, kind, title FROM dm_threads WHERE id=?", threadId); if (!t) return;
+  const last = await db.get("SELECT kind, body, meta FROM dm_messages WHERE thread_id=? AND user_id=? ORDER BY id DESC LIMIT 1", t.id, sender.id);
+  const preview = !last ? "New message" : last.kind === "image" ? "📷 Photo" + (last.body ? ": " + last.body : "") : last.kind === "chat" ? "💬 Shared a Sam chat" : String(last.body || "").replace(/\s+/g, " ");
+  const to = await db.all("SELECT user_id, locked FROM dm_members WHERE thread_id=? AND user_id<>? AND left_at IS NULL AND muted=0", t.id, sender.id);
+  const title = t.kind === "direct" ? sender.username : `${sender.username} in ${t.title || "your group"}`;
+  for (const m of to) await push.toUserMessage(m.user_id, { title, preview: m.locked ? "🔒 New message" : preview.slice(0, 140), url: `/?dm=${t.id}`, tag: "dm-" + t.id });
+}
 // Desktop app (Windows / Linux): the newest GitHub Release built by .github/workflows/desktop.yml.
 const DESKTOP_REPO = process.env.EZER_DESKTOP_REPO || "hwhbgty968-ai/sam_maximum_upgrade";
 let desktopCache = { at: 0, data: null };
@@ -1047,6 +1082,7 @@ app.post("/api/lessons/:id/notes", requireAuth, chatLimiter, api(async (req, res
   catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
   const bill = await settle(route.charge, route, { feature: "chat", result, req });
   res.json({ ...saved, model: result.model, credits: bill });
+  push.toUser(req.user.id, "sam", { title: "📒 Your lesson notes are ready", body: saved.title, url: "/?tab=lessons&lesson=" + saved.id, tag: "lesson-" + saved.id }).catch(() => {});
 }));
 // Daily limits: what's left today on this plan, and what each plan gets.
 app.get("/api/limits", requireAuth, api(async (req, res) => {
@@ -1112,6 +1148,7 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
     recordAttempts(req.user.id,"app-builder",result.attempts);record(req.user.id,"app-builder",result);
     const bill=await settle(route.charge,route,{feature:"coding",result,req});
     const done={app:appDoc,model:result.model,plan:out.plan,credits:bill};
+    push.toUser(req.user.id,"sam",{title:"🧩 Sam finished your app",body:appDoc.title||"Your app is ready",url:"/?tab=appbuilder&app="+appDoc.id,tag:"app-"+appDoc.id}).catch(()=>{});
     if(live){send({done});res.end()}else res.json(done);
   }catch(e){
     await route.charge.cancel().catch(()=>{});
@@ -2032,6 +2069,9 @@ async function main() {
     console.log(`[sam] database: ${engine === "postgres" ? "Postgres (" + db.location + ") — permanent" : "SQLite file " + db.location}`);
     console.log(`[sam] AI providers: ${Object.keys(ai.providerStatus()).join(", ") || "NONE — add an API key to .env"}`);
   });
+  // "Ezer updated" notification, once per new version (not on the test site).
+  if (process.env.EZER_TEST_SITE !== "1" && process.env.PUSH_ANNOUNCE !== "0") setTimeout(() => push.announceVersion(APP_VERSION, whatsNew[APP_VERSION])
+    .then(r => r && console.log(`[ezer] update notification sent: ${JSON.stringify(r)}`)).catch(e => console.warn("[ezer] update notification failed:", e.message)), 30000);
   // Live-test every model at most every 6 hours (Render's free plan restarts often), in the background.
   // Results show in the admin dashboard and the log; definite failures (no quota, missing model) are routed around.
   if (process.env.PROVIDER_STARTUP_TEST !== "0" && ai.isConfigured()) (async () => {
