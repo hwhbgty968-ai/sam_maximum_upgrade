@@ -178,6 +178,28 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
 
     <section id="s-backups" class="section">
       <div class="fieldset" style="margin-bottom:14px">
+        <h3>Continuous Loop Monitoring</h3>
+        <p class="muted">Real-time execution telemetry and status for background automation loops.</p>
+        <div class="bar"><button id="refreshLoopHooks">Check Loop Hooks</button><span class="muted" id="loopHookStatus">Hooks idle</span></div>
+        <script>
+          document.addEventListener("DOMContentLoaded", () => {
+            const btn = document.getElementById("refreshLoopHooks");
+            const status = document.getElementById("loopHookStatus");
+            if (btn && status) {
+              btn.onclick = async () => {
+                status.textContent = "Checking...";
+                try {
+                  const res = await api("/api/admin/loops");
+                  status.textContent = `Active loops: ${res.active || 0} (Last check: ${new Date().toLocaleTimeString()})`;
+                } catch (err) {
+                  status.textContent = "Error: " + err.message;
+                }
+              };
+            }
+          });
+        </script>
+      </div>
+      <div class="fieldset" style="margin-bottom:14px">
         <h3>Browser Extensions</h3>
         <p class="muted">Download official browser extension packages for integration with Ezer.</p>
         <div class="bar"><a class="btnlink" href="/api/extensions/tab-viewer/download" download>⬇ Download Sam Tab Viewer</a><span class="muted">Inspect active browser tabs directly.</span></div>
