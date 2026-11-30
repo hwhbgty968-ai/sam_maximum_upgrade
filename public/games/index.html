@@ -499,30 +499,25 @@ function accessory(g,acc,head){
  else if(acc==='headphones'){g.cyl([0,hy+hr*.95,0],'x',hr*.12,hr*2.2,[.1,.1,.12]);g.sph([-hr*1.05,hy,0],hr*.4,[.15,.15,.18]);g.sph([hr*1.05,hy,0],hr*.4,[.15,.15,.18]);}
  else if(acc==='glasses'){g.box(-hr*.45,hy+hr*.1,hr*.95,hr*.5,hr*.4,.04,[.05,.05,.08]);g.box(hr*.45,hy+hr*.1,hr*.95,hr*.5,hr*.4,.04,[.05,.05,.08]);g.box(0,hy+hr*.1,hr*.95,hr*.4,.05,.04,[.05,.05,.08]);}
  // ---- the GX20 glowing skin: a neon badge on the chest + a floating glowing GX20 plate above the head ----
- else if(acc==='gx20'){const gl=[.35,1.4,1.2],gl2=[1.4,1.4,1.5],blu=[.3,.7,1.6];
-   // bright chest emblem plate (emissive)
-   g.box(0,1.25,.23,.56,.26,.05,[.02,.03,.08]);g.box(0,1.25,.26,.5,.2,.02,[.06,.1,.18]);
-   // spell GX20 in little glowing bars across the chest plate (G X 2 0)
-   const gxY=1.25,gxZ=.28,bar=(x,y,w,h,c)=>g.box(x,gxY+y,gxZ,w,h,.015,c);
-   // G
-   bar(-.2,.04,.02,.1,gl2);bar(-.16,.08,.07,.02,gl2);bar(-.16,-.04,.07,.02,gl2);bar(-.13,-.01,.02,.05,gl2);
-   // X
-   bar(-.05,.0,.02,.12,blu);bar(-.08,.0,.02,.05,blu);bar(-.02,.0,.02,.05,blu);
-   // 2
-   bar(.07,.04,.06,.02,gl2);bar(.1,.015,.02,.04,gl2);bar(.07,-.01,.06,.02,gl2);bar(.04,-.03,.02,.04,gl2);bar(.07,-.05,.06,.02,gl2);
-   // 0
-   bar(.18,.0,.02,.12,gl2);bar(.24,.0,.02,.12,gl2);bar(.21,.055,.05,.02,gl2);bar(.21,-.055,.05,.02,gl2);
-   // a floating glowing GX20 halo-plate above the head
-   g.box(0,hy+hr*1.55,0,.8,.3,.06,[.02,.03,.1]);g.box(0,hy+hr*1.55,.05,.68,.2,.03,gl);
-   // corner glow orbs
-   for(const sx of[-1,1])for(const sy of[-1,1])g.sph([sx*.37,hy+hr*1.55+sy*.13,.08],.05,gl2);
-   // a bright halo ring above the head
-   {const rr=hr*1.2;for(let i=0;i<18;i++){const a=i/18*TAU;g.sph([Math.cos(a)*rr,hy+hr*1.25,Math.sin(a)*rr],.045,gl);}}
-   // twinkling star aura swirling around the whole body
-   for(let i=0;i<26;i++){const a=i/26*TAU*3,yy=.2+(i/26)*1.6,rad=.5+.15*Math.sin(i*1.7);g.sph([Math.cos(a)*rad,yy,Math.sin(a)*rad],.03+(i%3===0?.02:0),(i%2)?gl2:blu);}
-   // an aura ring around the feet
-   {const rr=.6;for(let i=0;i<16;i++){const a=i/16*TAU;g.sph([Math.cos(a)*rr,.05,Math.sin(a)*rr],.05,gl);}}}
- // ---- admin-only cosmetics ----
+ else if(acc==='gx20'){const C=[.2,1.6,1.5],W=[1.7,1.7,1.9],B=[.35,.8,2.0],hot=[.6,2.0,1.9];
+   g.box(0,1.26,.215,.62,.3,.06,[.02,.03,.08]);
+   g.box(0,1.26,.25,.56,.24,.03,[.05,.09,.16]);
+   g.box(0,1.39,.265,.6,.02,.02,C);g.box(0,1.13,.265,.6,.02,.02,C);
+   g.box(-.29,1.26,.265,.02,.26,.02,C);g.box(.29,1.26,.265,.02,.26,.02,C);
+   const Y=1.26,Z=.28,bar=(x,y,w,h,c)=>g.box(x,Y+y,Z,w,h,.02,c||W);
+   bar(-.2,.05,.025,.12);bar(-.155,.095,.07,.025);bar(-.155,-.045,.07,.025);bar(-.12,-.015,.025,.055);bar(-.145,-.015,.03,.025,C);
+   bar(-.045,.04,.022,.05,B);bar(-.02,-.01,.022,.05,B);bar(-.045,-.04,.022,.05,B);bar(-.02,.01,.022,.05,B);bar(-.032,0,.03,.022,hot);
+   bar(.075,.055,.065,.025);bar(.105,.025,.025,.04);bar(.075,0,.065,.025);bar(.045,-.03,.025,.04);bar(.075,-.055,.065,.025);
+   bar(.175,0,.025,.13);bar(.235,0,.025,.13);bar(.205,.06,.055,.025);bar(.205,-.06,.055,.025);
+   for(const[ry,tilt,rad,c]of[[1.25,.5,.72,C],[1.25,-.4,.84,B]]){for(let i=0;i<30;i++){const a=i/30*TAU;const x=Math.cos(a)*rad,z=Math.sin(a)*rad*.35,y=ry+Math.sin(a)*rad*tilt*.5;g.sph([x,y,z],.028,c);}}
+   g.sph([-.42,1.45,0],.08,hot);g.sph([.42,1.45,0],.08,hot);
+   let sd=777;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+   for(let i=0;i<40;i++){const a=rnd()*TAU,yy=.15+rnd()*1.9,rad=.55+.25*Math.sin(i*1.3)+rnd()*.15;g.sph([Math.cos(a)*rad,yy,Math.sin(a)*rad],.018+rnd()*.03,[C,W,B,hot][i%4]);}
+   g.box(0,hy+hr*1.7,0,.9,.34,.07,[.02,.03,.1]);g.box(0,hy+hr*1.7,.05,.78,.24,.03,C);
+   for(const sx of[-1,1])for(const sy of[-1,1])g.sph([sx*.42,hy+hr*1.7+sy*.15,.08],.055,W);
+   for(const[rr2,c]of[[hr*1.25,C],[hr*1.5,B]]){for(let i=0;i<20;i++){const a=i/20*TAU;g.sph([Math.cos(a)*rr2,hy+hr*1.2,Math.sin(a)*rr2],.045,c);}}
+   {const rr=.7;for(let i=0;i<24;i++){const a=i/24*TAU;g.sph([Math.cos(a)*rr,.05,Math.sin(a)*rr],.05,[C,W][i%2]);}
+    for(let i=0;i<24;i++){const a=i/24*TAU;g.sph([Math.cos(a)*rr*.6,.04,Math.sin(a)*rr*.6],.03,B);}}}
  else if(acc==='halo'){const rr=hr*1.15;for(let i=0;i<16;i++){const a=i/16*TAU;g.sph([Math.cos(a)*rr,hy+hr*1.35,Math.sin(a)*rr],.05,[1,.92,.4]);}}
  else if(acc==='glowcrown'){const r=hr*1.05,gc=[.3,1,.9];for(let i=0;i<8;i++){const a=i/8*TAU;g.box(Math.cos(a)*r,hy+hr*1.0,Math.sin(a)*r,.08,.24,.08,gc);g.sph([Math.cos(a)*r,hy+hr*1.18,Math.sin(a)*r],.05,[1,1,.6]);}g.cyl([0,hy+hr*.82,0],'y',r,.14,gc);}
  else if(acc==='wings'){const wc=[.75,.85,1];for(const sx of[-1,1]){for(let i=0;i<4;i++){const len=.5-i*.08,yy=1.35-i*.18;g.tri([sx*.35,yy,-.1],[sx*(.35+len*2),yy+.15,-.1],[sx*(.35+len*1.6),yy-.25,-.1],wc);}}}

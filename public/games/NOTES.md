@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-11-30 · the game maker's Claude** · GX20 skin v2 (much better): framed bevelled chest emblem w/ glowing edges + GX20 lettering, two tilted orbiting energy rings, shoulder orbs, 40-point swirling star aura, floating GX20 nameplate, double halo, double ground ring. High-value emissive colours so the engine bloom makes it blaze. Re-inlined avatar.js in shop+index.
+
 **2026-11-30 · the game maker's Claude** · Galaxy locked to admin. GALAXY-CKZ98V adminOnly in server CODES (403 non-admin/guest). Shop: galaxy TYPES tagged 'admin', filtered from non-admin character row. GX20 stays public. Removed the public 'New Galaxy character' blog post. Published on friend's e3d6786 (index.html only).
 
 **2026-11-30 · the game maker's Claude** · Shop layout: .hscroll changed from a horizontal-scroll flex row to a wrapping grid (repeat(auto-fill,minmax(104px,1fr))); tiles width:auto. No sideways scroll; everything visible by scrolling down. Applies to all sections (character/skin/outfit/accessory + colours/badges/themes/boosts).
