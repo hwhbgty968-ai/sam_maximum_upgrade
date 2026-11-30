@@ -12,6 +12,7 @@ const { db, engine, init: initDatabase, getSessionSecret, findUserByUsername, us
 const guests = require("./lib/guests");
 const credits = require("./lib/credits");
 const limits = require("./lib/limits");
+const lessons = require("./lib/lessons");
 const roles = require("./lib/roles");
 const mailer = require("./lib/mailer");
 const { DbSessionStore } = require("./lib/session-store");
@@ -76,7 +77,7 @@ app.use((req, res, next) => {
 });
 // Small JSON bodies everywhere; message sending allows a photo (about 650 KB as text).
 const smallJson = express.json({ limit: "40kb" }), photoJson = express.json({ limit: "1.2mb" }), tabJson = express.json({ limit: "4mb" });
-app.use((req, res, next) => (req.method === "POST" && req.path === "/api/extension/ask" ? tabJson : req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path) ? photoJson : smallJson)(req, res, next));
+app.use((req, res, next) => (req.method === "POST" && (req.path === "/api/extension/ask" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path) ? photoJson : smallJson)(req, res, next));
 
 // Every request gets a short ID. It's shown in error messages and stored in the error log,
 // so a user can say "it failed with ref abc123" and you can find exactly what happened.
@@ -989,6 +990,64 @@ async function desktopLatest() {
   return data;
 }
 app.get("/api/desktop/latest", publicLimiter, api(async (req, res) => res.json(await desktopLatest())));
+// ---------------- Lesson recorder: record → live transcript (Gemini hears audio) → Sam's study notes ----------------
+// Audio arrives as ~45 s WAV pieces, is transcribed and thrown away. Only text is saved.
+const lessonLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, keyGenerator: req => "lesson:" + (req.user?.id || req.ip), standardHeaders: true, legacyHeaders: false, message: { error: "Too many pieces at once: wait a moment." } });
+const audioModels = () => ai.routeCandidates({ model: "auto", speed: "fast", mode: "chat", message: "transcribe audio" }).filter(c => c.provider === "gemini");
+app.get("/api/lessons", requireAuth, api(async (req, res) => {
+  const cfg = await credits.config(), plan = await credits.planOf(req.user.id, cfg);
+  res.json({ lessons: await lessons.list(req.user.id), maxMinutes: lessons.MAX_MINUTES[plan.id] || lessons.MAX_MINUTES.free, available: audioModels().length > 0 });
+}));
+app.post("/api/lessons", requireAuth, api(async (req, res) => {
+  if (!audioModels().length) return res.status(503).json({ error: "Lesson transcription needs Ezer's Gemini connection, which isn't working right now." });
+  const cfg = await credits.config(), use = await limits.take(req.user.id, "lessons", { cfg, plan: await credits.planOf(req.user.id, cfg) });
+  if (!use.ok) return res.status(use.status).json({ error: use.message, code: use.code, limit: use });
+  res.status(201).json(await lessons.create(req.user.id, req.body || {}));
+}));
+app.get("/api/lessons/:id", requireAuth, api(async (req, res) => res.json(await lessons.get(req.user.id, req.params.id))));
+app.patch("/api/lessons/:id", requireAuth, api(async (req, res) => res.json(await lessons.update(req.user.id, req.params.id, req.body || {}))));
+app.delete("/api/lessons/:id", requireAuth, api(async (req, res) => res.json(await lessons.remove(req.user.id, req.params.id))));
+app.post("/api/lessons/:id/audio", requireAuth, lessonLimiter, api(async (req, res) => {
+  const b = req.body || {}, m = typeof b.audio === "string" && b.audio.match(/^data:audio\/(wav|x-wav|mpeg|mp3);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m || m[2].length > 3900000) return res.status(400).json({ error: "That audio piece isn't valid (WAV or MP3, under about 70 seconds)." });
+  const seconds = Math.max(0, Math.min(lessons.CHUNK_MAX_SECONDS, Number(b.seconds) || 0));
+  const cfg = await credits.config(), plan = await credits.planOf(req.user.id, cfg);
+  await lessons.canAdd(req.user.id, req.params.id, seconds, plan.id);
+  const candidates = audioModels();
+  if (!candidates.length) return res.status(503).json({ error: "Lesson transcription needs Ezer's Gemini connection, which isn't working right now. Your recording so far is saved." });
+  const route = await planRoute(req.user.id, { feature: "chat", candidates });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
+  let result;
+  try {
+    result = await ai.complete({ candidates: route.candidates, extra: { maxTokens: 3000 }, messages: [
+      { role: "system", content: lessons.TRANSCRIBE },
+      { role: "user", content: [{ type: "text", text: "Transcribe this piece of the lesson." }, { type: "input_audio", input_audio: { data: m[2], format: /wav/.test(m[1]) ? "wav" : "mp3" } }] }] });
+  } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  record(req.user.id, "lesson-transcribe", result);
+  let piece;
+  try { piece = await lessons.addPiece(req.user.id, req.params.id, { seq: b.seq, seconds, text: String(result.text || "").trim() }); }
+  catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  res.json({ ...piece, credits: bill });
+}));
+app.post("/api/lessons/:id/notes", requireAuth, chatLimiter, api(async (req, res) => {
+  const lesson = await lessons.get(req.user.id, req.params.id);
+  if (lesson.transcript.replace(/\[unclear\]/g, "").trim().length < 40) return res.status(400).json({ error: "There isn't enough speech in this recording to make notes yet." });
+  const settings = await library.getSettings(req.user.id).catch(() => ({}));
+  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: "balanced", mode: "chat", message: "study notes", task: "writing" });
+  if (!candidates.length) return res.status(503).json({ error: "No AI model is available right now." });
+  const route = await planRoute(req.user.id, { feature: "chat", candidates });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
+  let result;
+  try { result = await ai.complete({ candidates: route.candidates, extra: { maxTokens: 6000 }, messages: lessons.notesMessages(lesson, lesson.transcript, { level: settings.profile?.level }) }); }
+  catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  record(req.user.id, "lesson-notes", result);
+  let saved;
+  try { saved = await lessons.update(req.user.id, lesson.id, { notes: String(result.text || "").trim(), status: "done" }); }
+  catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  res.json({ ...saved, model: result.model, credits: bill });
+}));
 // Daily limits: what's left today on this plan, and what each plan gets.
 app.get("/api/limits", requireAuth, api(async (req, res) => {
   const cfg = await credits.config();
