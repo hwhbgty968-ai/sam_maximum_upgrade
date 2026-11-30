@@ -11,6 +11,7 @@ const crypto = require("crypto");
 const { db, engine, init: initDatabase, getSessionSecret, findUserByUsername, usernameTaken, logUsage } = require("./lib/db");
 const guests = require("./lib/guests");
 const credits = require("./lib/credits");
+const limits = require("./lib/limits");
 const roles = require("./lib/roles");
 const mailer = require("./lib/mailer");
 const { DbSessionStore } = require("./lib/session-store");
@@ -954,6 +955,11 @@ function extractApp(raw){
   const ok=html.length<=100000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
   return {html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
 }
+// Daily limits: what's left today on this plan, and what each plan gets.
+app.get("/api/limits", requireAuth, api(async (req, res) => {
+  const cfg = await credits.config();
+  res.json(await limits.summary(req.user.id, { cfg, plan: await credits.planOf(req.user.id, cfg) }));
+}));
 // Plan first / Discuss: Sam talks about the app in the builder chat without writing code.
 app.post("/api/app-builder/talk", requireAuth, chatLimiter, api(async (req, res) => {
   const mode = req.body?.mode === "discuss" ? "discuss" : "plan", text = String(req.body?.prompt || "").trim().slice(0, 4000);
@@ -987,8 +993,9 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
   const bspeed=["best","balanced","fast"].includes(req.body?.speed)?req.body.speed:"best";
   const candidates=ai.routeCandidates({model:settings.defaultModel||"auto",speed:bspeed,mode:"coding",message:brief,task:"coding"});
   if(!candidates.length)return res.status(503).json({error:"No working coding model is available. Check the AI provider settings."});
-  const route=await planRoute(req.user.id,{feature:"coding",candidates});
-  if(!route.charge.ok)return res.status(route.charge.status).json({error:route.charge.message,code:route.charge.code,balance:route.charge.balance,quote:route.charge.quote});
+  const isFix=!!(existing&&Array.isArray(req.body?.errors)&&req.body.errors.length);
+  const route=await planRoute(req.user.id,{feature:"coding",candidates,limit:{tool:"appbuilder",fix:isFix}});
+  if(!route.charge.ok)return res.status(route.charge.status).json({error:route.charge.message,code:route.charge.code,balance:route.charge.balance,quote:route.charge.quote,limit:route.limit&&!route.limit.ok?route.limit:undefined});
   const live=req.body&&req.body.stream===true;
   const controller=new AbortController();
   let send=()=>{};
@@ -1081,7 +1088,7 @@ app.post("/api/creations/:kind/generate", requireAuth, chatLimiter, wrap(async (
   const settings = await library.getSettings(req.user.id);
   const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: "best", mode: kind === "design" ? "coding" : "chat", message: brief, task: kind === "design" ? "coding" : "writing" });
   if (!candidates.length) return res.status(503).json({ error: "No working AI model is available right now." });
-  const route = await planRoute(req.user.id, { feature: kind === "design" ? "coding" : "chat", candidates });
+  const route = await planRoute(req.user.id, { feature: kind === "design" ? "coding" : "chat", candidates, limit: { tool: "studio" } });
   if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
   const controller = new AbortController();
   res.on("close", () => { if (!res.writableFinished) controller.abort(); });
@@ -1117,8 +1124,11 @@ async function imageRequest(req,res,operation){
   const api=imageStudio.getClient();
   if(!api)return res.status(503).json({error:"Image generation isn't connected yet or the API key is invalid. Check EZER_IMAGE_API_KEY or OPENAI_API_KEY on the server."});
   const cfg=await credits.config();
+  const use=await limits.take(req.user.id,"images",{cfg,plan:await credits.planOf(req.user.id,cfg)});
+  if(!use.ok)return res.status(use.status).json({error:use.message,code:use.code,limit:use});
   const charge=await credits.begin(req.user.id,{feature:"image_generation",quoteCredits:cfg.costs.imageGeneration,description:operation==="edit"?"Image edit":"Image generation"});
-  if(!charge.ok)return res.status(charge.status).json({error:charge.message,code:charge.code,balance:charge.balance,quote:charge.quote});
+  if(!charge.ok){await use.release();return res.status(charge.status).json({error:charge.message,code:charge.code,balance:charge.balance,quote:charge.quote})}
+  {const c0=charge.cancel;charge.cancel=async()=>{await use.release();return c0()}}
   try{
     const asset=operation==="edit"?await imageStudio.edit({userId:req.user.id,prompt,size:req.body.size,file:req.file}):await imageStudio.generate({userId:req.user.id,prompt,size:req.body.size});
     const bill=await charge.finish({charged:cfg.costs.imageGeneration,model:imageStudio.model(),tier:"image",description:operation==="edit"?"Edited image":"Generated image"});
@@ -1370,7 +1380,7 @@ app.post("/api/admin/claim", requireAuth, authLimiter, api(async (req, res) => {
 
 const adminOnly = [requireAuth, requireAdmin];
 app.get("/api/admin/overview", adminOnly, wrap(async (req, res) => res.json({ ...(await admin.overview()), providers: ai.providerStatus(), guests: await guests.stats(), credits: await credits.stats() })));
-app.get("/api/admin/credits/config", adminOnly, wrap(async (req, res) => res.json({ config: await credits.config(), defaults: credits.DEFAULTS, features: credits.FEATURES, stats: await credits.stats(), models: ai.listModels().filter(m => m.id !== "auto").map(m => ({ model: m.id.split(":")[1], tier: m.tier, provider: m.provider })) })));
+app.get("/api/admin/credits/config", adminOnly, wrap(async (req, res) => res.json({ config: await credits.config(), defaults: credits.DEFAULTS, features: credits.FEATURES, limitTools: limits.TOOLS, stats: await credits.stats(), models: ai.listModels().filter(m => m.id !== "auto").map(m => ({ model: m.id.split(":")[1], tier: m.tier, provider: m.provider })) })));
 app.put("/api/admin/credits/config", adminOnly, api(async (req, res) => {
   const config = await credits.saveConfig(req.body?.config);
   log("info", "credits settings changed", { by: req.user.username });
@@ -1595,9 +1605,15 @@ function record(userId, mode, result, ok = true) {
 // ---------------- Sam Credits helpers ----------------
 // Works out which models will answer, applies the plan's published fair-use rule (Max: after N top-model
 // messages a day, standard models are used instead — no charge, no block), prices it and reserves credits.
-async function planRoute(userId, { feature, useCouncil = false, councilModels = null, candidates = null }) {
+async function planRoute(userId, { feature, useCouncil = false, councilModels = null, candidates = null, limit = null }) {
   const cfg = await credits.config();
   const plan = await credits.planOf(userId, cfg);
+  // Daily limits (v6.11): reserve one use first; handed back if the credits check or the answer fails.
+  let use = null;
+  if (limit) {
+    use = await limits.take(userId, limit.tool, { cfg, plan, fix: !!limit.fix });
+    if (!use.ok) return { cfg, plan, candidates, charge: { ok: false, status: use.status, code: use.code, message: use.message, cancel: async () => {} }, limit: use };
+  }
   const fair = await credits.fairUse(userId, plan);
   let members = null, chair = null, fairUseNote = null;
   const fairText = `You've used today's ${fair.limit} top-model message${fair.limit === 1 ? "" : "s"} included with ${plan.label} (fair use), so Sam answered with a standard model. No credits were used. Top models are back after midnight UTC.`;
@@ -1617,7 +1633,11 @@ async function planRoute(userId, { feature, useCouncil = false, councilModels = 
   }
   const quoteCredits = credits.quote(cfg, { feature, candidates, members, chair });
   const charge = await credits.begin(userId, { feature, quoteCredits, description: credits.FEATURES[feature] });
-  return { cfg, plan, candidates, members, chair, fairUseNote, quoteCredits, charge };
+  if (use) {
+    if (!charge.ok) await use.release();
+    else { const cancel0 = charge.cancel; charge.cancel = async () => { await use.release(); return cancel0(); }; }
+  }
+  return { cfg, plan, candidates, members, chair, fairUseNote, quoteCredits, charge, limit: use };
 }
 
 // After an answer: charge what the models that really answered cost — never more than the quote.
@@ -1735,6 +1755,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   const feature = useCouncil ? "council" : effMode === "research" ? "research" : wantsSearch ? "web" : effMode === "coding" ? "coding" : "chat";
   const route = await planRoute(userId, {
     feature, useCouncil, councilModels: req.body.councilModels,
+    limit: useCouncil ? { tool: "council" } : mode === "research" ? { tool: "research" } : null,
     candidates: useCouncil ? null : ai.routeCandidates({ model: req.body.model ?? settings.defaultModel, speed: req.body.speed ?? settings.defaultSpeed, mode: effMode, message })
   });
   if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
