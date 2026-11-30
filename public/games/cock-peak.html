@@ -171,7 +171,7 @@ body.photo #hud,body.photo #touch,body.photo #pops{display:none!important}
 .olm{font:600 12px var(--body);opacity:.75;margin:6px 0}.olm.bad{color:#c62828;opacity:1}.olr{font:800 16px var(--body);margin:4px 0 6px}.olr small{display:block;font-weight:600;font-size:12px;opacity:.75}.olr a{color:#2b8fd6}
 .olt{width:100%;border-collapse:collapse;font:600 13px var(--body)}.olt td{padding:4px 6px;border-top:1px solid #dfe8f0}.olt td:first-child{width:24px;font-weight:800;opacity:.6}.olt td:last-child{text-align:right;font-weight:800}.olt tr.me td{background:#e3f1fc}
 </style>
-</head>
+<script>window.__ARCADE_ADMIN=(location.protocol==="file:");if(location.protocol!=="file:")fetch("/api/status").then(function(r){return r.ok?r.json():null}).then(function(j){window.__ARCADE_ADMIN=!!(j&&(j.isAdmin||j.isOwner))}).catch(function(){});</script></head>
 <body>
 <canvas id="gl"></canvas>
 <div id="nogl" hidden><div><h2>WebGL is switched off</h2><p>Cock Peak needs WebGL to draw the mountain. Try Chrome, Edge, Firefox or Safari with hardware acceleration on.</p></div></div>
@@ -1606,7 +1606,7 @@ addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;co
 addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k)K[k]=false;if(e.code==='Space'){if(K.jump)K.jumpR=true;K.jump=false}});
 // secret cheat menu: type the code on the menu, pause or results screen (phones: tap the logo 7 times fast)
 const CHEAT_CODE='cork7';let typed='',taps=[];
-function openCheats(){if(state==='play')return;back=state==='pause'?'pause':state==='results'?'results':'menu';SFX.bank();show('cheats')}
+function openCheats(){if(!window.__ARCADE_ADMIN){try{(typeof toast==="function"?toast:function(){})("Cheats are for admins only")}catch(e){}return}if(!window.__ARCADE_ADMIN){try{Kit.toast?Kit.toast("Cheats are for admins only"):0}catch(e){}return}if(state==='play')return;back=state==='pause'?'pause':state==='results'?'results':'menu';SFX.bank();show('cheats')}
 addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(state==='play'||e.key.length!==1)return;typed=(typed+e.key.toLowerCase()).slice(-20);if(typed.endsWith(CHEAT_CODE)){typed='';openCheats()}});
 addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(!e.shiftKey||!(e.metaKey||e.ctrlKey)||e.repeat)return;
  if(e.code!=='KeyC'&&e.key.toLowerCase()!=='c')return;
