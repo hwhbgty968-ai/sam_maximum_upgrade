@@ -604,8 +604,8 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 <nav class="nav" aria-label="Ezer sections">
 <button class="nav-item hidden" id="upgradesNav" data-tab="upgrades"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Sam Upgrades</button>
 <button class="nav-item hidden" id="creatorNav" data-tab="creator"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg>Creator</button>
-<button class="nav-item hidden" id="ownerModeToggle" type="button" aria-pressed="false" title="Open Private Mode: a separate private chat space only you (the Creator) can open."><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Private Mode · OFF</span></button>
-<button class="nav-item" data-tab="history"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>Chat history</button>
+<button class="nav-item hidden" id="ownerModeToggle" type="button" aria-pressed="false" title="Open Preview AI: a separate private chat space only you (the Creator) can open."><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Preview AI · OFF</span></button>
+<button class="nav-item" data-tab="history"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>Preview AI</button>
 <button class="nav-item" data-tab="messages"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">💬</span>Messages<span id="dmBadge" class="dm-badge hidden"></span></button>
 <button class="nav-item" data-tab="stocks"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">📈</span>Stocks<span class="max-tag">MAX</span></button>
 <button class="nav-item" data-tab="market"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg>Marketplace</button>
@@ -643,7 +643,7 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="shareSum" checked> Start with Sam's summary</label>
 <div id="shareBtns" style="display:flex;gap:8px;flex-wrap:wrap"></div><div id="shareMsg" class="muted" style="margin-top:10px"></div>
 <div style="text-align:right;margin-top:10px"><button id="shareClose" class="secondary" style="padding:7px 14px">Close</button></div></div></div>
-<div id="pvBanner" class="pv-banner hidden" role="status">🔒 <span><b>Private Mode</b> — separate chats, history, search, pins and memory. Only you (the Creator) can open it.</span><span class="grow"></span><button id="pvExit" type="button">← Back to Ezer</button></div>
+<div id="pvBanner" class="pv-banner hidden" role="status">🔒 <span><b>Preview AI</b> — separate chats, history, search, pins and memory. Only you (the Creator) can open it.</span><span class="grow"></span><button id="pvExit" type="button">← Back to Ezer</button></div>
 <header class="topbar">
 <button id="menuBtn" class="icon-btn mobile-only" aria-label="Open menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
 <button id="autoPill" class="pill" title="Automatically switch to coding, research, web or tutor help"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Auto-detect</button>
@@ -1026,7 +1026,7 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 </section>
 
 <section id="historySection" class="section page">
-<h2>Chat history</h2>
+<h2>Preview AI</h2>
 <div class="c-card" style="margin:10px 0 16px"><h3>Import chats from other AIs</h3>
 <p class="muted" style="margin-top:0">Bring your chats from <b>ChatGPT</b>, <b>Claude</b>, <b>Gemini</b>, <b>DeepSeek</b> or <b>Grok</b> into Ezer so Sam can carry on with them. Upload the export exactly as you downloaded it (ZIP), the JSON inside it, or a text transcript with "User:" / "Assistant:" lines. Only the chat text is imported.</p>
 <details style="margin-bottom:8px"><summary class="muted">Where do I get my export?</summary><ul class="muted" style="margin:6px 0 0 18px">
@@ -1976,7 +1976,7 @@ $('mkSearch').oninput=renderMarket;$('mkShow').onchange=renderMarket;
 // ---- Creator Private Mode: the same Ezer interface and features, over separate private storage. ----
 // The server checks the Creator role on every /api/private call and on private chats; the UI just switches URLs.
 function pvReset(){if(typeof activeController!=='undefined'&&activeController)activeController.abort();currentConversationId=null;$('messages').innerHTML='';$('chatSearch').value='';showSection('chat');showWelcome(true);loadConversations()}
-function openPrivate(){if(!samIsOwner||pvOpen)return;pvOpen=true;document.body.classList.add('pv-on','owner-private');$('pvBanner').classList.remove('hidden');document.title='Ezer · Private Mode';try{history.replaceState(null,'','#private')}catch{}renderOwnerModeButton();pvReset()}
+function openPrivate(){if(!samIsOwner||pvOpen)return;pvOpen=true;document.body.classList.add('pv-on','owner-private');$('pvBanner').classList.remove('hidden');document.title='Ezer · Preview AI';try{history.replaceState(null,'','#private')}catch{}renderOwnerModeButton();pvReset()}
 function closePrivate(){if(!pvOpen)return;pvOpen=false;document.body.classList.remove('pv-on','owner-private');$('pvBanner').classList.add('hidden');document.title='Ezer';try{history.replaceState(null,'',location.pathname)}catch{}renderOwnerModeButton();pvReset()}
 $('pvExit').onclick=closePrivate;
 
@@ -2533,7 +2533,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('autoMenu').class
 $('profileBtn').onclick=e=>{e.stopPropagation();const m=$('profileMenu');m.classList.toggle('hidden');$('profileBtn').setAttribute('aria-expanded',String(!m.classList.contains('hidden')))};
 document.addEventListener('click',()=>{$('autoMenu').classList.add('hidden');$('profileMenu').classList.add('hidden')});
 $('autoPill').onclick=async()=>{try{const d=await api('/api/settings',{method:'PUT',body:JSON.stringify({autoMode:samSettings.autoMode===false})});samSettings=d.settings;applyAppearance(samSettings);if($('setAuto'))$('setAuto').checked=samSettings.autoMode}catch(e){alert(e.message)}};
-function renderOwnerModeButton(){const b=$('ownerModeToggle');if(!b)return;b.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>'+(pvOpen?'Leave Private Mode':'Private Mode')+'</span>';b.classList.toggle('active',pvOpen);b.setAttribute('aria-pressed',String(pvOpen));b.title='Open Private Mode: a separate private chat space only you (the Creator) can open.'}
+function renderOwnerModeButton(){const b=$('ownerModeToggle');if(!b)return;b.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>'+(pvOpen?'Leave Preview AI':'Preview AI')+'</span>';b.classList.toggle('active',pvOpen);b.setAttribute('aria-pressed',String(pvOpen));b.title='Open Preview AI: a separate private chat space only you (the Creator) can open.'}
 $('ownerModeToggle').onclick=()=>{if(!samIsOwner)return;pvOpen?closePrivate():openPrivate()};
 function closeDrawer(){document.body.classList.remove('drawer-open')}
 $('menuBtn').onclick=e=>{e.stopPropagation();document.body.classList.toggle('drawer-open')};
