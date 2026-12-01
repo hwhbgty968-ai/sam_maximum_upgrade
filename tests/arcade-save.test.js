@@ -37,5 +37,15 @@ const Save = require(repo + "/lib/arcade-save.js");
     const big = { blob: "x".repeat(70000) };
     await assert.rejects(Save.save(user, big), /too large/);
   });
+  await t("a stale save can never remove what you already own, even without the merge flag", async () => {
+    const user = { id: await db.insert("INSERT INTO users(username,password_hash,role) VALUES(?,?,?)", "stale", "h", "user"), username: "stale" };
+    await Save.save(user, { wallet: { coins: 900 }, shop: { owned: { type_robot: 1, color_gold: 1 } }, games: { "top-bins.v1": { owned: ["a", "b", "c"], coins: 900 } } });
+    await Save.save(user, { wallet: { coins: 40 }, shop: { owned: {} }, games: { "top-bins.v1": { owned: ["a"], coins: 40 } } });   // an old device with nothing
+    const r = (await Save.load(user)).save;
+    assert.deepEqual(Object.keys(r.shop.owned).sort(), ["color_gold", "type_robot"]); assert.deepEqual(r.games["top-bins.v1"].owned.sort(), ["a", "b", "c"]);
+    assert.equal(r.wallet.coins, 40);   // spending is allowed to lower coins
+    await Save.save(user, { wallet: { coins: 40 } });                                // a save with no shop or games at all
+    const r2 = (await Save.load(user)).save; assert.equal(r2.shop.owned.type_robot, 1); assert.deepEqual(r2.games["top-bins.v1"].owned.sort(), ["a", "b", "c"]);
+  });
   done("arcade-save");
 })();

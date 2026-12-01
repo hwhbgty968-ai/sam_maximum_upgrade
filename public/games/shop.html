@@ -671,7 +671,7 @@ var synced=false,dirtyTimer=null;
 function pull(){return fetch("/api/arcade/save").then(function(r){return r.ok?r.json():null}).then(function(j){
   if(j&&j.save){apply(j.save);synced=true;
     // nudge the running game to re-read its save/wallet
-    try{if(window.Kit){var mine=rd(Kit.cfg.id);if(mine)Kit.save=mine;var w=rd(WK);if(w&&Kit.save)Kit.save.coins=w.coins;Kit.paintMenu&&Kit.paintMenu();Kit.paintHud&&Kit.paintHud();}}catch(e){}
+    try{if(typeof Kit!=="undefined"&&Kit.cfg&&Kit.save){var mine=rd(Kit.cfg.id);if(mine&&typeof fill==="function"&&Kit.D){Kit.save=fill(mine,Kit.D);if(Kit.fixOwned)Kit.fixOwned()}if(typeof Wallet!=="undefined")Kit.save.coins=Wallet.pull();Kit.paintMenu&&Kit.paintMenu();Kit.paintHud&&Kit.paintHud();}}catch(e){}
   }else{synced=true;push(true);}  // no account save yet → seed it from local (merge)
 }).catch(function(){});}
 function push(merge){if(!document.cookie&&!synced)return;var data=gather();
