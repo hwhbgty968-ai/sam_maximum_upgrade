@@ -5,7 +5,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Admin — Ezer</title>
 <style>
-:root{--bg:#0a0e16;--panel:#111826;--line:#30323a;--muted:#9297a2;--text:#eceef2;--ok:#7fd1a0;--warn:#e8c27a;--bad:#f0a0a0}
+:root{--bg:#0a0e1f;--panel:#121833;--line:#232c55;--muted:#a6aed0;--text:#f2f4ff;--ok:#7fd1a0;--warn:#e8c27a;--bad:#f0a0a0}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
 header{display:flex;justify-content:space-between;align-items:center;padding:17px 5vw;border-bottom:1px solid var(--line);background:#141519}
@@ -33,7 +33,7 @@ td{padding:8px;border-bottom:1px solid #24262c;vertical-align:top}
 .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;border:1px solid #3a3d46}
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
 .muted{color:var(--muted);font-size:12px}
-input,select,textarea{background:#121317;border:1px solid #393c45;border-radius:8px;color:#fff;padding:8px 10px;font:inherit;font-size:13px}
+input,select,textarea{background:#0d1226;border:1px solid #2f3a70;border-radius:8px;color:#fff;padding:8px 10px;font:inherit;font-size:13px}
 .bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
 pre{white-space:pre-wrap;font-size:11px;color:#b8bcc6;margin:6px 0 0;max-height:220px;overflow:auto}
 .notice{background:#1d2430;border:1px solid #33435a;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
@@ -549,7 +549,7 @@ function userPicker(input, onPick) {
     try {
       const q = input.value.trim(), d = await api("/api/usernames?q=" + encodeURIComponent(q)); close();
       if (!d.users.length || document.activeElement !== input) return;
-      box = el("div", { style: "position:absolute;left:0;top:100%;margin-top:4px;min-width:260px;max-height:300px;overflow:auto;background:#111826;border:1px solid #2a3548;border-radius:10px;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.4)" });
+      box = el("div", { style: "position:absolute;left:0;top:100%;margin-top:4px;min-width:260px;max-height:300px;overflow:auto;background:#121833;border:1px solid #2f3a70;border-radius:10px;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.4)" });
       if (!q) box.append(el("div", { class: "muted", style: "padding:8px 12px;font-size:12px" }, `${d.users.length} accounts · type to search`));
       for (const u of d.users) { const b = el("button", { type: "button", style: "display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;padding:9px 12px;cursor:pointer", onmousedown: e => e.preventDefault(), onclick: () => { input.value = u.username; close(); onPick?.(u.username); } }, el("span", {}, u.username), el("span", { class: "muted", style: "font-size:11px" }, u.role === "owner" ? "Creator" : u.role === "admin" ? "admin" : "")); box.append(b); }
       wrapEl.append(box);
