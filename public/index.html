@@ -1447,7 +1447,8 @@ body.easy #easyColorBtn{padding:0;width:44px;justify-content:center}
 <section id="plansSection" class="section page">
 <h2>Choose your plan</h2>
 <p class="muted">Every plan opens Sam, the tools and the Arcade. A bigger plan gives you more credits each month and more to do with them.</p>
-<div class="pl-trial"><b>7-day free trial: coming soon.</b> Try Premium or Max free for a week, no payment needed. It opens when paid plans go on sale.</div>
+<div class="pl-trial" id="plTrial"><b>7-day free trial: coming soon.</b> Try Premium or Max free for a week, no payment needed. It opens when paid plans go on sale.</div>
+<p class="muted" id="plBillingMsg" role="status"></p>
 <div id="plansCards" class="pl-cards"></div>
 <h3>Compare the plans</h3>
 <div class="c-scroll"><table id="plansTable" class="pl-table"></table></div>
@@ -1701,7 +1702,8 @@ return d}
 let registering=false,guestMode=false,guestInfo=null,guestAvailable=false;
 function setAuthMode(mode){registering=mode;$('ageField').hidden=!mode;$('emailField').hidden=!mode;$('forgotBtn').classList.toggle('hidden',mode);$('forgotBox').classList.add('hidden');$('usernameLabel').textContent=mode?'Username':'Username or email';$('username').placeholder=mode?'3–24 letters, numbers, _ or -':'Your username or email';$('login').textContent=mode?'Back to log in':'Log in';$('register').textContent=mode?'Sign up':'Create account';$('authMessage').textContent=mode?'Choose a username, enter your email and age, and pick a password.':'Log in with your username (or confirmed email) and password.'}
 function showAuth(msg='',mode=false){if(typeof pvOpen!=='undefined'&&pvOpen){pvOpen=false;document.body.classList.remove('pv-on','owner-private');$('pvBanner').classList.add('hidden');document.title='Ezer'}guestMode=false;document.body.classList.remove('guest');setAuthMode(mode);$('guestBtn').classList.toggle('hidden',!guestAvailable);$('guestBtn').textContent=guestInfo?'← Back to my guest chat':'Try Ezer without an account →';$('keepGuestRow').classList.toggle('hidden',!(guestInfo&&guestInfo.hasChat));$('keepGuest').checked=false;$('adminLink').classList.add('hidden');document.body.classList.remove('drawer-open');$('authView').classList.remove('hidden');$('appView').classList.add('hidden');$('logout').classList.add('hidden');if(msg)$('authMessage').textContent=msg}
-let myUsername='';function showApp(username){myUsername=username||'';setTimeout(()=>{try{pushAskMaybe()}catch{}},9000);setTimeout(()=>{try{pushCheckIn()}catch{}},4000);guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(()=>{applySidebar();setTimeout(guideAfterSettings,600)}).then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();loadAccounts();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!(s.isAdmin||s.isInvestor));$('adminSidebarLink').classList.toggle('hidden',!s.isAdmin);if(s.isInvestor&&!s.isAdmin)$('adminLink').lastChild.textContent='Admin dashboard (view only)';samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;samPlan=s.plan||null;if(samIsAdmin||samIsOwner)testingCheck();ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);$('appbuilderNav').classList.toggle('hidden',!s.isOwner);if($('homeApp'))$('homeApp').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':s.isInvestor?'Investor · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
+let BILLING={enabled:false},billingPolls=0;function loadBilling(){return api('/api/billing/status').then(b=>{BILLING=b||{enabled:false};return BILLING}).catch(()=>BILLING)}
+let myUsername='';function showApp(username){myUsername=username||'';try{loadBilling()}catch{}setTimeout(()=>{try{pushAskMaybe()}catch{}},9000);setTimeout(()=>{try{pushCheckIn()}catch{}},4000);guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(()=>{applySidebar();setTimeout(guideAfterSettings,600)}).then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();loadAccounts();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!(s.isAdmin||s.isInvestor));$('adminSidebarLink').classList.toggle('hidden',!s.isAdmin);if(s.isInvestor&&!s.isAdmin)$('adminLink').lastChild.textContent='Admin dashboard (view only)';samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;samPlan=s.plan||null;if(samIsAdmin||samIsOwner)testingCheck();ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);$('appbuilderNav').classList.toggle('hidden',!s.isOwner);if($('homeApp'))$('homeApp').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':s.isInvestor?'Investor · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
 async function boot(){try{const s=await api('/api/status');if(s.testSite&&!document.getElementById('testSiteBar')){const b=document.createElement('div');b.id='testSiteBar';b.textContent='🧪 TEST SITE: changes here are waiting for approval. This is not the real ezer.uk and uses test data.';b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:repeating-linear-gradient(45deg,#f59e0b,#f59e0b 14px,#d97706 14px,#d97706 28px);color:#1c1002;font-weight:800;text-align:center;padding:6px 10px;font-size:13px';document.body.append(b)}guestAvailable=!!s.guestMode;guestInfo=s.guest;if(s.loggedIn)showApp(s.username);else if(s.guest)showGuest();else showAuth();const n=(s.providers||[]).length;if($('aiState'))$('aiState').textContent=s.aiConfigured?n+' AI provider'+(n===1?'':'s'):'No AI key configured';if($('systemStatus')){$('systemStatus').textContent=s.aiConfigured?'Sam · Online & Learning':'Sam · Setup needed';$('systemStatus').classList.toggle('warn',!s.aiConfigured)}$('chipOnline').textContent=s.aiConfigured?'Online':'AI offline';$('chipOnline').classList.toggle('on',!!s.aiConfigured)}catch(e){showAuth('Could not reach the Ezer server. Start it using npm start.')}} 
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
@@ -1724,7 +1726,7 @@ function renderLimits(){const box=$('limitsBox'),L=samLimits;if(!box||!L)return;
   L.tools.forEach(x=>{const tr=mk('tr');tr.append(mk('td',null,x.icon+' '+x.label));
     if(!L.unlimited){const td=mk('td','lim-left',x.limit==null?'Unlimited':x.limit===0?'Not included':`${x.left} of ${x.limit}`);if(x.limit!=null&&x.left===0)td.classList.add('out');tr.append(td)}
     ['free','premium','max'].forEach(p=>tr.append(mk('td',p===L.plan?'on':null,limTxt(L.plans[p].limits[x.id]))));t.append(tr)});
-  box.append(t);box.append(mk('p','muted','Resets at midnight (UTC). If an answer fails, it doesn\'t use up a go. Premium and Max aren\'t on sale yet.'))}
+  box.append(t);box.append(mk('p','muted','Resets at midnight (UTC). If an answer fails, it doesn\'t use up a go.'+(BILLING.enabled?'':' Premium and Max aren\'t on sale yet.')))}
 function mk(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function renderPlan(){
   const c=samCredits,box=$('planBox');if(!c||!box)return;box.innerHTML='';
@@ -1765,7 +1767,7 @@ function renderPlan(){
     d.append(mk('div',null,pl.unlimited?'Unlimited '+name:`${fmtN(pl.monthlyCredits)} ${name} a month`));
     if(pl.unlimited&&pl.topModelDailyMessages)d.append(mk('div','muted',`Top models: ${fmtN(pl.topModelDailyMessages)} message${pl.topModelDailyMessages===1?'':'s'} a day, then standard models (no charge)`));
     cmp.append(d)});
-  box.append(cmp);box.append(mk('p','muted','Premium and Max aren\'t on sale yet: payments come later, and nobody is charged. For now, Ezer\'s admin can move accounts between plans.'));
+  box.append(cmp);box.append(mk('p','muted',BILLING.enabled?'Premium and Max are monthly plans. Open the Plans page to start a free trial or manage billing.':'Premium and Max aren\'t on sale yet: payments come later, and nobody is charged. For now, Ezer\'s admin can move accounts between plans.'));
   box.append(mk('h4',null,'Recent activity'));
   if(!c.history.length)box.append(mk('p','muted','Nothing yet.'));
   else{const t=mk('table','plan-table');c.history.slice(0,25).forEach(r=>{const tr=mk('tr');const amt=r.kind==='included'?'included':(r.delta>0?'+':'')+fmtN(r.delta);
@@ -3430,7 +3432,7 @@ $('homeNav').addEventListener('click',()=>$('newChat').click());
 // Planned prices from the founders' brief. Nothing is on sale until payments exist, so the page says "Coming soon".
 const PLAN_PRICES={free:'£0',premium:'£7.99',max:'£14.99'};
 async function renderPlans(){const cards=$('plansCards'),table=$('plansTable'),note=$('plansNote');if(!cards)return;
-  try{const [c,l,a]=await Promise.all([api('/api/credits'),api('/api/limits'),api('/api/arcade/access').catch(()=>null)]);
+  try{const [c,l,a,b]=await Promise.all([api('/api/credits'),api('/api/limits'),api('/api/arcade/access').catch(()=>null),api('/api/billing/status').catch(()=>({enabled:false}))]);BILLING=b||{enabled:false};
     const name=c.creditName,cur=c.plan.fullAccess?null:c.plan.id,tag={free:'Discover Ezer.',premium:'Do more with Ezer.',max:'The full Ezer experience.'};
     const lim=(n,u,us)=>n==null?'Unlimited '+us:n===0?'No '+us:fmtN(n)+' '+(n===1?u:us);
     cards.innerHTML='';
@@ -3447,8 +3449,21 @@ async function renderPlans(){const cards=$('plansCards'),table=$('plansTable'),n
       if(a)ul.append(mk('li',null,p.id==='free'?'The free Arcade games':'Every Arcade game'));
       if(p.id==='max')ul.append(mk('li',null,'Stocks'));
       d.append(ul);
-      const ft=mk('div','pl-foot'),fb=mk('button',p.id==='premium'&&p.id!==cur?'primary':'secondary',p.id===cur?"You're on "+p.label:p.id==='free'?'Free for every account':'Start 7-day free trial');fb.type='button';fb.disabled=true;ft.append(fb);if(p.id!=='free'&&p.id!==cur)ft.append(mk('div','pl-soon','Free trial coming soon'));d.append(ft);
+      const ft=mk('div','pl-foot'),live=BILLING.enabled&&p.id!=='free'&&p.id!==cur,
+        label=p.id===cur?"You're on "+p.label:p.id==='free'?'Free for every account':live?(BILLING.subscribed?'Manage plan':BILLING.trialAvailable?'Start '+BILLING.trialDays+'-day free trial':'Choose '+p.label):'Start 7-day free trial',
+        fb=mk('button',p.id==='premium'&&p.id!==cur?'primary':'secondary',label);fb.type='button';fb.disabled=!live;ft.append(fb);
+      const go=async(btn,msg,url,body)=>{btn.disabled=true;msg.textContent='';try{const r=await api(url,{method:'POST',body:JSON.stringify(body||{})});location.href=r.url}catch(e){msg.textContent=e.message;btn.disabled=false}};
+      if(live){const msg=mk('div','pl-soon','');fb.onclick=()=>go(fb,msg,BILLING.subscribed?'/api/billing/portal':'/api/billing/checkout',{plan:p.id});ft.append(msg)}
+      else if(p.id!=='free'&&p.id!==cur)ft.append(mk('div','pl-soon','Free trial coming soon'));
+      if(BILLING.enabled&&p.id===cur&&BILLING.canManage){const mb=mk('button','secondary','Manage billing'),mm=mk('div','pl-soon','');mb.type='button';mb.onclick=()=>go(mb,mm,'/api/billing/portal');ft.append(mb,mm)}
+      d.append(ft);
       cards.append(d)});
+    const trialEl=$('plTrial');if(trialEl&&BILLING.enabled){trialEl.innerHTML='';
+      if(BILLING.trialAvailable){trialEl.append(mk('b',null,BILLING.trialDays+'-day free trial. '),document.createTextNode(BILLING.trialNeedsCard?"Try Premium or Max free for a week. Add a card to start; you won't be charged until the week is over, and you can cancel any time.":'Try Premium or Max free for a week, no payment needed.'))}
+      else trialEl.append(mk('b',null,'Monthly plans. '),document.createTextNode('Change or cancel any time from Manage billing.'))}
+    const bm=$('plBillingMsg');if(bm){const ph=cur&&cur!=='free'?c.plans.find(x=>x.id===cur):null;
+      if(BILLING_RETURN==='success'){bm.textContent=ph?"You're all set. Welcome to "+ph.label+'.':'Thanks! Your plan is being set up and this page will update in a moment.';if(!ph&&billingPolls++<6)setTimeout(renderPlans,3000)}
+      else if(BILLING_RETURN==='cancelled')bm.textContent="No problem, you weren't charged.";else bm.textContent=''}
     table.innerHTML='';const th=mk('thead'),hr=mk('tr');hr.append(mk('th',null,'What you get'));c.plans.forEach(p=>hr.append(mk('th',null,p.label)));th.append(hr);table.append(th);
     const tb=mk('tbody'),row=(label,fn)=>{const r=mk('tr');const h=mk('th',null,label);h.scope='row';r.append(h);c.plans.forEach(p=>{const v=fn(p),td=mk('td',null,v[0]);if(v[1])td.className='no';r.append(td)});tb.append(r)};
     row(name+' each month',p=>[p.unlimited?'No monthly cap':fmtN(p.monthlyCredits)]);
@@ -3457,7 +3472,7 @@ async function renderPlans(){const cards=$('plansCards'),table=$('plansTable'),n
     if(a)row('Arcade',p=>[p.id==='free'?'Free games':'Every game']);
     row('Stocks',p=>p.id==='max'?['Included']:['Not included',1]);
     table.append(tb);
-    note.textContent=(c.plan.fullAccess?'You have admin full access, so none of these limits apply to you. ':'')+'An everyday answer takes '+fmtN(c.costs.balanced)+' '+name+' and an image '+fmtN(c.costs.imageGeneration)+'. '+name+" reset on the 1st of each month and don't roll over. Daily uses reset at midnight UTC. Paid plans aren't on sale yet; the prices shown are planned prices.";
+    note.textContent=(c.plan.fullAccess?'You have admin full access, so none of these limits apply to you. ':'')+'An everyday answer takes '+fmtN(c.costs.balanced)+' '+name+' and an image '+fmtN(c.costs.imageGeneration)+'. '+name+" reset on the 1st of each month and don't roll over. Daily uses reset at midnight UTC. "+(BILLING.enabled?'Plans renew monthly. Cancel any time from Manage billing.':"Paid plans aren't on sale yet; the prices shown are planned prices.");
   }catch(e){cards.innerHTML='';cards.append(mk('p','muted',e.message||"Couldn't load the plans."))}}
 
 // ---------------- My Library: everything you've made, in one place ----------------
@@ -3778,6 +3793,7 @@ async function pushRenew(){const pick=PUSH.dev?pushPickOf(PUSH.dev.prefs)||'both
 // Every visit: if this browser has a sign-up, make sure Ezer still has it (it heals itself if it was lost).
 async function pushCheckIn(){try{if(guestMode||!myUsername||IN_DESKTOP||!pushSupported()||Notification.permission!=='granted')return;const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub)await api('/api/push/subscribe',{method:'POST',body:JSON.stringify({subscription:sub.toJSON()})})}catch{}}
 // Taps on a notification open Ezer at the right place: ?tab=, ?dm=, ?lesson=, ?app=
+const BILLING_RETURN=new URLSearchParams(location.search).get('billing')||'';
 (function(){const q=new URLSearchParams(location.search),tab=q.get('tab'),dm=q.get('dm'),lesson=q.get('lesson'),appId=q.get('app');if(!tab&&!dm)return;history.replaceState(null,'',location.pathname+location.hash);
   const go=()=>{if($('appView').classList.contains('hidden')){setTimeout(go,500);return}
     if(dm&&/^\d+$/.test(dm)){showSection('messages');setTimeout(()=>dmOpen(Number(dm)).catch(()=>{}),600);return}

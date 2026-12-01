@@ -11,6 +11,7 @@ const crypto = require("crypto");
 const { db, engine, init: initDatabase, getSessionSecret, findUserByUsername, usernameTaken, logUsage } = require("./lib/db");
 const guests = require("./lib/guests");
 const credits = require("./lib/credits");
+const billing = require("./lib/billing");
 const limits = require("./lib/limits");
 const lessons = require("./lib/lessons");
 const push = require("./lib/push");
@@ -91,11 +92,12 @@ app.use((req, res, next) => {
 // Small JSON bodies everywhere; message sending allows a photo (about 650 KB as text).
 // Discord signs the exact bytes it sends, so its endpoint gets the raw body (checked, then parsed).
 const discordRaw = express.raw({ type: "*/*", limit: "100kb" });
+const stripeRaw = express.raw({ type: "application/json", limit: "1mb" }); // Stripe also signs the exact bytes
 const smallJson = express.json({ limit: "40kb" }), photoJson = express.json({ limit: "1.2mb" }), tabJson = express.json({ limit: "4mb" });
 // The Arcade account save holds every game's save, which is more than the 40 kb default for an active player, and a player with an older
 // version cached can send ghost replays too. This route reads its own body first; the parser below then sees it already parsed and skips it.
 app.post("/api/arcade/save", express.json({ limit: "4mb" }));
-app.use((req, res, next) => (req.method === "POST" && req.path === "/api/discord/interactions" ? discordRaw : req.method === "POST" && (req.path === "/api/extension/ask" || req.path === "/api/translate" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : (req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path)) || (req.method === "PUT" && /^\/api\/messages\/threads\/\d+\/picture$/.test(req.path)) ? photoJson : smallJson)(req, res, next));
+app.use((req, res, next) => (req.method === "POST" && req.path === "/api/discord/interactions" ? discordRaw : req.method === "POST" && req.path === "/api/stripe/webhook" ? stripeRaw : req.method === "POST" && (req.path === "/api/extension/ask" || req.path === "/api/translate" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : (req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path)) || (req.method === "PUT" && /^\/api\/messages\/threads\/\d+\/picture$/.test(req.path)) ? photoJson : smallJson)(req, res, next));
 
 // Every request gets a short ID. It's shown in error messages and stored in the error log,
 // so a user can say "it failed with ref abc123" and you can find exactly what happened.
@@ -967,6 +969,21 @@ app.post("/api/invites/accept", requireAuth, authLimiter, api(async (req, res) =
 app.get("/api/credits", requireAuth, wrap(async (req, res) => {
   res.json({ ...(await credits.summary(req.user.id)), history: await credits.history(req.user.id, req.query.limit) });
 }));
+
+// ---------------- Paid plans (Stripe) ----------------
+// Off until STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are both set; the Plans page then shows real buttons.
+const billingLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
+app.get("/api/billing/status", requireAuth, api(async (req, res) => res.json(await billing.status(req.user.id))));
+app.post("/api/billing/checkout", requireAuth, billingLimit, api(async (req, res) => res.json({ url: await billing.createCheckout(req.user.id, String(req.body?.plan || ""), siteUrl(req)) })));
+app.post("/api/billing/portal", requireAuth, billingLimit, api(async (req, res) => res.json({ url: await billing.createPortal(req.user.id, siteUrl(req)) })));
+// Stripe calls this itself (no login): the signature is the proof. It is the only thing that changes a member's plan.
+app.post("/api/stripe/webhook", async (req, res) => {
+  let event;
+  try { event = billing.verifyWebhook(req.body, req.get("stripe-signature")); }
+  catch (e) { return res.status(e.status === 503 ? 503 : 400).json({ error: "Webhook not accepted." }); }
+  try { res.json({ received: true, ...(await billing.handleEvent(event)) }); }
+  catch (e) { logError({ requestId: req.id, route: "/api/stripe/webhook", error: e }); res.status(500).json({ error: "Could not process the event." }); } // Stripe retries on 500
+});
 
 // ---------------- Ezer Productivity Centre ----------------
 app.get("/api/workspaces/projects", requireAuth, wrap(async (req,res)=>res.json({projects:await workspaces.listProjects(req.user.id)})));
