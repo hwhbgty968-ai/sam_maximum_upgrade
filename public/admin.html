@@ -56,6 +56,7 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <button class="tab active" data-s="overview">Overview</button>
       <button class="tab" data-s="users">Users</button>
       <button class="tab" data-s="founders">Founders</button>
+      <button class="tab" data-s="arcadef">Arcade</button>
       <button class="tab" data-s="usage">Usage &amp; cost</button>
       <button class="tab" data-s="providers">AI providers</button>
       <button class="tab" data-s="credits">Plans &amp; credits</button>
@@ -84,6 +85,18 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <div class="muted" style="display:flex;justify-content:space-between;font-size:12px"><span id="fChartA"></span><span>Time on Ezer each day (bar height); hover a bar for the exact time</span><span id="fChartB"></span></div>
       <h3>Who spends the most time (30 days)</h3>
       <table id="fTop"></table>
+    </section>
+
+    <section id="s-arcadef" class="section">
+      <p class="muted">Private: only the Creator and admins can open this page. Time played counts the minutes signed-in members spend inside a game (guests can't be timed); it started recording when this was added<span id="aSince"></span>.</p>
+      <div id="aCards" class="cards"></div>
+      <h3>Last 30 days</h3>
+      <div id="aChart" style="display:flex;align-items:flex-end;gap:3px;height:130px;border-bottom:1px solid var(--line);margin-bottom:6px"></div>
+      <div class="muted" style="display:flex;justify-content:space-between;font-size:12px"><span id="aChartA"></span><span>Time played each day (bar height); hover a bar for the exact time</span><span id="aChartB"></span></div>
+      <h3>Games (30 days)</h3>
+      <table id="aGames"></table>
+      <h3>Who plays the most (30 days)</h3>
+      <table id="aTop"></table>
     </section>
 
     <section id="s-usage" class="section">
@@ -638,12 +651,32 @@ async function loadTesting() {
   }
   body.append(top);
 }
+function durH(h) { const m = Math.round(h * 60); if (h > 0 && m === 0) return "under a minute"; const hr = Math.floor(m / 60), mi = m % 60, p = (v, w) => v + " " + w + (v === 1 ? "" : "s");
+  return hr && mi ? p(hr, "hour") + " " + p(mi, "minute") : hr ? p(hr, "hour") : p(mi, "minute"); }
+async function loadArcade() {
+  const d = await api("/api/admin/arcade-insights"), hm = durH, mm = m => durH(m / 60);
+  $("aSince").textContent = d.trackingSince ? " on " + d.trackingSince : " (nothing recorded yet)";
+  const c = $("aCards"); c.innerHTML = "";
+  c.append(
+    card("Playing right now", n(d.liveNow), "signed-in members in a game"),
+    card("Time played today", hm(d.time.hoursToday), `${hm(d.time.hours7d)} this week`),
+    card("Time played (30 days)", hm(d.time.hours30d), d.time.shareOfAllTimePercent == null ? "" : d.time.shareOfAllTimePercent + "% of all time on Ezer"),
+    card("Avg per player per day", mm(d.time.minutesPerActivePlayerPerDay30d), "members who played that day"),
+    card("Active players", n(d.active.dau), `today · ${n(d.active.wau)} this week · ${n(d.active.mau)} this month`),
+    card("Stickiness", d.active.stickiness + "%", "daily players ÷ monthly players"),
+    card("Plays finished", n(d.plays.today), `today · ${n(d.plays.last7d)} this week`),
+    card("Guest plays", d.plays.guestShare7dPercent == null ? "none yet" : d.plays.guestShare7dPercent + "%", "of this week's plays were by guests (not timed)")
+  );
+  const ch = $("aChart"); ch.innerHTML = ""; const max = Math.max(0.01, ...d.series.map(s => s.hours));
+  d.series.forEach(s => ch.append(el("div", { title: `${s.day}: ${hm(s.hours)}, ${s.users} player${s.users === 1 ? "" : "s"}`, style: `flex:1;min-width:3px;border-radius:3px 3px 0 0;background:#ffc857;opacity:${s.hours ? 1 : .18};height:${Math.max(3, Math.round(s.hours / max * 126))}px` })));
+  $("aChartA").textContent = d.series[0].day.slice(5); $("aChartB").textContent = d.series[d.series.length - 1].day.slice(5);
+  table("aGames", ["Game", "Time played", "Players", "Plays finished"], d.games.map(g => [g.title, g.hours ? hm(g.hours) : "—", String(g.players), String(g.plays)]));
+  table("aTop", ["Member", "Time played", "Days played"], d.top.map(r => [r.username, hm(r.hours), String(r.days)]));
+}
 async function loadFounders() {
   const d = await api("/api/admin/insights");
   $("fSince").textContent = d.trackingSince ? " on " + d.trackingSince : " (nothing recorded yet)";
-  const hm = h => { const m = Math.round(h * 60); if (h > 0 && m === 0) return "under a minute"; const hr = Math.floor(m / 60), mi = m % 60, p = (v, w) => v + " " + w + (v === 1 ? "" : "s");
-    return hr && mi ? p(hr, "hour") + " " + p(mi, "minute") : hr ? p(hr, "hour") : p(mi, "minute"); };
-  const mm = minutes => hm(minutes / 60);
+  const hm = durH, mm = minutes => durH(minutes / 60);
   const c = $("fCards"); c.innerHTML = "";
   c.append(
     card("Time on Ezer today", hm(d.time.hoursToday), `${mm(d.time.minutesPerActiveUserToday)} per active member`),
@@ -661,7 +694,7 @@ async function loadFounders() {
   $("fChartA").textContent = d.series[0].day.slice(5); $("fChartB").textContent = d.series[d.series.length - 1].day.slice(5);
   table("fTop", ["Member", "Time on Ezer", "Days active"], d.top.map(r => [r.username, hm(r.hours), String(r.days)]));
 }
-const loaders = { founders: loadFounders, testing: loadTesting, reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
+const loaders = { founders: loadFounders, arcadef: loadArcade, testing: loadTesting, reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
 document.querySelectorAll("nav .tab").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav .tab").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === "s-" + b.dataset.s));
