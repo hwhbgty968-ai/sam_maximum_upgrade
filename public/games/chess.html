@@ -528,9 +528,9 @@ function wr(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 // gather everything we want on the account: wallet, shop, avatar, and each game's own save (keyed by its cfg id)
 function gather(){var g={};for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);
   if(key&&key.indexOf(".")>0&&key!==WK&&key!==SK&&key!==AK&&/\.v\d+$/.test(key)){try{g[key]=JSON.parse(localStorage.getItem(key))}catch(e){}}}
-  return {wallet:rd(WK)||{coins:0},shop:rd(SK)||{},avatar:rd(AK)||{},games:g};}
+  return {wallet:rd(WK)||{coins:0},shop:Object.assign({owned:{}},rd(SK)||{}),avatar:rd(AK)||{},games:g};}
 // apply a merged save blob back into localStorage
-function apply(s){if(!s)return;if(s.wallet)wr(WK,s.wallet);if(s.shop)wr(SK,s.shop);if(s.avatar&&s.avatar.type)wr(AK,s.avatar);
+function apply(s){if(!s)return;if(s.wallet)wr(WK,s.wallet);if(s.shop)wr(SK,Object.assign({owned:{}},s.shop,{owned:Object.assign({},s.shop.owned)}));if(s.avatar&&s.avatar.type)wr(AK,s.avatar);
   if(s.games)for(var k in s.games){wr(k,s.games[k]);}}
 var synced=false,dirtyTimer=null;
 function pull(){return fetch("/api/arcade/save").then(function(r){return r.ok?r.json():null}).then(function(j){
