@@ -52,6 +52,7 @@ const arcadeGifts = require("./lib/arcade-gifts");
 const arcadeShop = require("./lib/arcade-shop");
 const arcadeSave = require("./lib/arcade-save");
 const arcadeStreak = require("./lib/arcade-streak");
+const arcadeTournament = require("./lib/arcade-tournament");
 const { log, logError } = require("./lib/log");
 
 const app = express();
@@ -574,7 +575,18 @@ app.post("/api/creator/mail/test", requireAuth, requireOwner, authLimiter, api(a
 // Read by anyone; posting a score needs no account, so it has its own tight limit (and the checks in lib/arcade-scores.js).
 const arcadePostLimiter = rateLimit({ windowMs: 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false, message: { error: "Too many scores at once: try again in a minute." } });
 app.get("/api/arcade/scores", api(async (req, res) => { const b = await arcadeScores.board(req.query); try { const cos = await arcadeShop.forNames(b.rows.map(r => r.name)); for (const r of b.rows) { const c = cos[arcadeShop.keyOf(r.name)]; if (c) { r.color = c.color; r.badge = c.badge; if (c.admin) r.admin = true; } } } catch (e) {} res.json(b); }));
-app.post("/api/arcade/scores", arcadePostLimiter, smallJson, api(async (req, res) => res.status(201).json(await arcadeScores.submit(req.body || {}, req.ip))));
+app.post("/api/arcade/scores", arcadePostLimiter, smallJson, api(async (req, res) => {
+  // a signed-in player's score is tied to their account so weekly tournament prizes go to the right person (the typed name is only for display)
+  let uid = null;
+  if (req.session && req.session.userId) { const u = await db.get("SELECT id FROM users WHERE id=?", req.session.userId); if (u) uid = u.id; }
+  res.status(201).json(await arcadeScores.submit(req.body || {}, req.ip, uid));
+}));
+// Weekly tournament: this week's featured game, the standings, prizes and (when signed in) where you stand.
+app.get("/api/arcade/tournament", wrap(async (req, res) => {
+  let user = null;
+  if (req.session && req.session.userId) user = await db.get("SELECT id, username FROM users WHERE id=?", req.session.userId);
+  res.json(await arcadeTournament.overview(user));
+}));
 const arcadeBeatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: "Slow down." } });
 // A signed-in member tells us which game they're in (every ~20s). Guests send nothing and are only ever a count.
 app.post("/api/arcade/heartbeat", requireAuth, arcadeBeatLimiter, smallJson, api(async (req, res) => { await arcadeAdmin.heartbeat(req.user, req.body && req.body.game); let streak = null; try { streak = await arcadeStreak.touch(req.user); } catch (e) {} res.json({ ok: true, streak }); }));
