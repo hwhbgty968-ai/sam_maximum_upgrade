@@ -730,7 +730,10 @@ app.post("/api/friends/respond", requireAuth, api(async (req, res) => {
   res.json({ status: r.status, username: r.username });
 }));
 app.delete("/api/friends/:username", requireAuth, api(async (req, res) => res.json(await friends.remove(req.user, req.params.username))));
-app.put("/api/profile/avatar", requireAuth, api(async (req, res) => res.json(await friends.setAvatar(req.user.id, req.body?.image))));
+app.put("/api/profile/avatar", requireAuth, express.json({ limit: "100kb" }), api(async (req, res) => {
+  if (!req.body?.image || req.body.image.length > 80000) return res.status(400).json({ error: "Avatar is too large." });
+  res.json(await friends.setAvatar(req.user.id, req.body.image));
+}));
 app.delete("/api/profile/avatar", requireAuth, api(async (req, res) => res.json(await friends.clearAvatar(req.user.id))));
 app.get("/api/avatars/:username", requireAuth, wrap(async (req, res) => {
   const a = await friends.avatarOf(req.params.username); if (!a) return res.status(404).end();
@@ -1623,7 +1626,11 @@ app.get("/api/arcade/dashboard", adminOnly, wrap(async (req, res) => res.json({ 
 app.get("/api/arcade/access", wrap(async (req, res) => res.json(await arcadeAccess.status(req))));
 app.get("/api/arcade/can-play", wrap(async (req, res) => res.json({ game: String(req.query.game || ""), allowed: await arcadeAccess.canPlay(req, req.query.game) })));
 // Coin gifts: admins/owner grant to a username (module enforces staff); any logged-in player claims their own pending gifts on game load.
-app.post("/api/arcade/gift", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeGifts.grant(req.user, (req.body||{}).username, (req.body||{}).amount, (req.body||{}).note))));
+app.post("/api/arcade/gift", requireAuth, smallJson, api(async (req, res) => {
+  const amount = Math.floor(Number(req.body?.amount));
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1000000000) return res.status(400).json({ error: "Invalid gift amount." });
+  res.json(await arcadeGifts.grant(req.user, req.body?.username, amount, req.body?.note));
+}));
 app.get("/api/arcade/gifts", requireAuth, wrap(async (req, res) => res.json(await arcadeGifts.recent(req.user, req.query.limit))));
 app.post("/api/arcade/claim-gifts", requireAuth, api(async (req, res) => res.json(await arcadeGifts.claim(req.user))));
 // Item shop cosmetics: a player equips a leaderboard name colour/badge (no login needed — tied to their leaderboard name, cosmetic only).
