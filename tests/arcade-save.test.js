@@ -34,7 +34,7 @@ const Save = require(repo + "/lib/arcade-save.js");
     await assert.rejects(Save.save(null, { coins: 1 }), /Log in/);
   });
   await t("oversized save is rejected", async () => {
-    const big = { blob: "x".repeat(70000) };
+    const big = { blob: "x".repeat(300000) };
     await assert.rejects(Save.save(user, big), /too large/);
   });
   await t("a stale save can never remove what you already own, even without the merge flag", async () => {
@@ -46,6 +46,23 @@ const Save = require(repo + "/lib/arcade-save.js");
     assert.equal(r.wallet.coins, 40);   // spending is allowed to lower coins
     await Save.save(user, { wallet: { coins: 40 } });                                // a save with no shop or games at all
     const r2 = (await Save.load(user)).save; assert.equal(r2.shop.owned.type_robot, 1); assert.deepEqual(r2.games["top-bins.v1"].owned.sort(), ["a", "b", "c"]);
+  });
+  await t("a save carrying huge ghost replays is accepted, and the ghosts are not stored", async () => {
+    const ghosts = { 0: { t: 70.1, s: Array.from({ length: 40000 }, (_, i) => i * 1.2345678901) } };
+    const big = { wallet: { coins: 777 }, shop: { owned: { a: 1 } }, games: { "apex-gp.v1": { coins: 5, ghosts, best: { tt: 70.1 } } } };
+    assert.ok(JSON.stringify(big).length > 300000);
+    const r = await Save.save(user, big);
+    assert.equal(r.ok, true);
+    const back = await Save.load(user);
+    assert.equal(back.save.wallet.coins, 777); assert.equal(back.save.games["apex-gp.v1"].ghosts, undefined);
+    assert.equal(back.save.games["apex-gp.v1"].best.tt, 70.1);
+  });
+  await t("ghosts already stored by an older version are stripped when loaded", async () => {
+    await db.run("UPDATE arcade_saves SET data=? WHERE user_id=?", JSON.stringify({ wallet: { coins: 9 }, games: { "x.v1": { ghosts: { a: [1, 2, 3] }, n: 1 } } }), id);
+    const back = await Save.load(user); assert.equal(back.save.games["x.v1"].ghosts, undefined); assert.equal(back.save.games["x.v1"].n, 1);
+  });
+  await t("a genuinely oversized save without ghosts is still refused", async () => {
+    await assert.rejects(Save.save(user, { blob: "x".repeat(300000) }), /too large/);
   });
   done("arcade-save");
 })();

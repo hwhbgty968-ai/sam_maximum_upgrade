@@ -45,18 +45,26 @@ pre{white-space:pre-wrap;font-size:11px;color:#b8bcc6;margin:6px 0 0;max-height:
 .fieldset h3{margin:0 0 8px;font-size:15px}
 .checks{display:flex;flex-wrap:wrap;gap:6px 16px}.checks label{display:flex;gap:6px;align-items:center;color:var(--text);font-size:13px;margin:0}
 textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
+#viewOnly{border-color:#6a5a2c;background:#241f12;color:#f0dfae}
+#viewTag{letter-spacing:0;font-weight:600;color:#f0dfae;border-color:#6a5a2c}#viewTag[hidden]{display:none}
+body.view-only .admin-do{display:none!important}
+/* .bar's display:flex was beating the hidden attribute, so Creator-only rows (delete setting, Apply all / Deny all) showed to everyone */
+.bar[hidden]{display:none}
+body.view-only #app input:disabled,body.view-only #app select:disabled,body.view-only #app textarea:disabled,body.view-only #app button:disabled{opacity:.55;cursor:not-allowed}
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="orb"></div>EZER / ADMIN</div><a href="/">← Back to Ezer</a></header>
+<header><div class="brand"><div class="orb"></div>EZER / ADMIN<span id="viewTag" class="pill" hidden>Investor · view only</span></div><a href="/">← Back to Ezer</a></header>
 <main>
   <div id="gate" class="muted">Checking access…</div>
   <div id="app" hidden>
+    <div id="viewOnly" class="notice" hidden>👀 <b>Investor view.</b> You can look at everything admins see here, and at the <a href="/arcade-admin">Arcade dashboard</a>. Nothing can be changed from your account, so the buttons and boxes are switched off.</div>
     <nav>
       <button class="tab active" data-s="overview">Overview</button>
       <button class="tab" data-s="users">Users</button>
-      <button class="tab" data-s="founders">Founders</button>
-      <button class="tab" data-s="arcadef">Arcade</button>
+      <button class="tab" data-s="investors">Investors</button>
+      <button class="tab admin-do" data-s="founders">Founders</button>
+      <button class="tab admin-do" data-s="arcadef">Arcade</button>
       <button class="tab" data-s="usage">Usage &amp; cost</button>
       <button class="tab" data-s="providers">AI providers</button>
       <button class="tab" data-s="credits">Plans &amp; credits</button>
@@ -71,13 +79,24 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
     <section id="s-overview" class="section active"><div id="cards" class="cards"></div><div class="muted" id="sysline"></div></section>
 
     <section id="s-users" class="section">
-      <div class="bar"><input id="userQ" placeholder="Search username…"><button id="userSearch">Search</button><span class="muted" id="userCount"></span></div>
+      <div class="bar"><input id="userQ" data-view placeholder="Search username…"><button id="userSearch" data-view>Search</button><span class="muted" id="userCount"></span></div>
       <div id="deleteModeBox" class="bar" hidden><label for="deleteMode">Deleting accounts (Creator only):</label> <select id="deleteMode"><option value="ask">Ask me to double-check</option><option value="email">Email me a 6-digit code</option></select> <span class="muted" id="deleteModeMsg"></span></div>
       <div id="resetBox" class="notice" hidden></div>
       <div class="panel"><table id="userTable"></table></div>
     </section>
 
-    <section id="s-founders" class="section">
+    <section id="s-investors" class="section">
+      <p class="muted"><b>Investor</b> is a title below admin. An Investor gets the Max plan for their own use of Ezer, can look at everything on this dashboard and on the Arcade dashboard, play every Arcade game and use the Arcade's cheat menu. They can't change anything: no settings, no accounts, no coins. Their own plan (in the Users tab) is kept and applies again if the title is taken away. Admins and the Creator invite them; nothing happens until the person accepts.</p>
+      <div class="fieldset admin-do"><h3>Invite an Investor</h3>
+        <div class="bar"><input id="invUser" placeholder="Their Ezer username" maxlength="25"><button id="invUserBtn">Invite by username</button><span class="muted">Accept / Decline appears in their notifications (the 🔔 bell).</span></div>
+        <div class="bar"><input id="invEmail" type="email" placeholder="Their email address" maxlength="254" style="min-width:240px"><button id="invEmailBtn">Invite by email</button><span class="muted" id="invMailNote">They get a one-time link.</span></div>
+        <div class="muted" id="invMsg"></div>
+      </div>
+      <h3>Investors <span class="muted" id="invCount"></span></h3>
+      <div class="panel"><table id="invTable"></table></div>
+      <h3>Invitations</h3>
+      <div class="panel"><table id="invInvites"></table></div>
+    <section id="s-founders" class="section admin-do">
       <p class="muted">Private: only the Creator and admins can open this page. Time on site counts the minutes a member has Ezer open, visible and active; it started recording when this was added<span id="fSince"></span>.</p>
       <div id="fCards" class="cards"></div>
       <h3>Last 30 days</h3>
@@ -87,7 +106,7 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <table id="fTop"></table>
     </section>
 
-    <section id="s-arcadef" class="section">
+    <section id="s-arcadef" class="section admin-do">
       <p class="muted">Private: only the Creator and admins can open this page. Time played counts the minutes signed-in members spend inside a game (guests can't be timed); it started recording when this was added<span id="aSince"></span>.</p>
       <div id="aCards" class="cards"></div>
       <h3>Last 30 days</h3>
@@ -100,7 +119,7 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
     </section>
 
     <section id="s-usage" class="section">
-      <div class="bar"><select id="usageDays"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select><span id="usageTotal"></span></div>
+      <div class="bar"><select id="usageDays" data-view><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select><span id="usageTotal"></span></div>
       <p class="muted">Costs are only shown for models you've priced in the <code>MODEL_PRICES</code> env var (USD per 1M input/output tokens). Streamed replies use estimated token counts.</p>
       <div class="panel"><table id="usageTable"></table></div>
     </section>
@@ -191,12 +210,12 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
 
     <section id="s-reports" class="section">
       <p class="muted">Reports from Messages. Sam checks each one first. You only see the conversation when Sam decided it needs a person to look (🔴 escalated); otherwise you see just the report. Disabling an account logs them out straight away; admins and the Creator can't be disabled here.</p>
-      <div class="bar"><button id="repOpen">Open</button><button id="repClosed" class="secondary">Closed</button><span class="muted" id="repMsg"></span></div>
+      <div class="bar"><button id="repOpen" data-view>Open</button><button id="repClosed" data-view class="secondary">Closed</button><span class="muted" id="repMsg"></span></div>
       <div id="repList"></div>
     </section>
 
     <section id="s-errors" class="section">
-      <div class="bar"><button id="reloadErrors">Refresh</button><span class="muted">Newest first. Users see the <b>ref</b> code in their error message.</span></div>
+      <div class="bar"><button id="reloadErrors" data-view>Refresh</button><span class="muted">Newest first. Users see the <b>ref</b> code in their error message.</span></div>
       <div class="panel"><table id="errTable"></table></div>
     </section>
 
@@ -226,9 +245,9 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <div class="fieldset" style="margin-bottom:14px">
         <h3>Browser Extensions</h3>
         <p class="muted">Download official browser extension packages for integration with Ezer.</p>
-        <div class="bar"><a class="btnlink" href="/api/extensions/tab-viewer/download" download>⬇ Download Sam Tab Viewer</a><span class="muted">Inspect active browser tabs directly.</span></div>
+        <div class="bar admin-do"><a class="btnlink" href="/api/extensions/tab-viewer/download" download>⬇ Download Sam Tab Viewer</a><span class="muted">Inspect active browser tabs directly.</span></div>
       </div>
-      <div class="bar"><a id="backupDownload" class="btnlink" href="/api/admin/backup/download" download>⬇ Download full backup</a><span class="muted">One JSON file with every account, chat, memory and setting. It contains password hashes, so keep it private.</span></div>
+      <div class="bar admin-do"><a id="backupDownload" class="btnlink" href="/api/admin/backup/download" download>⬇ Download full backup</a><span class="muted">One JSON file with every account, chat, memory and setting. It contains password hashes, so keep it private.</span></div>
       <p class="muted" id="backupPg" hidden>Ezer's database is <b>Postgres</b>, which keeps its own restore history (on Neon's free plan: the last 6 hours). For copies you keep, download a full backup here, or run <code>npm run backup</code> on your computer with <code>DATABASE_URL</code> set. To restore one: <code>npm run restore -- file.json</code> into an empty database.</p>
       <div id="backupSqlite" hidden>
         <div class="bar"><button id="backupNow">Back up now</button><span class="muted" id="backupMsg"></span></div>
@@ -242,7 +261,16 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
 const $ = id => document.getElementById(id);
 let me = null; // your own user id: you can't disable yourself or change your own role
 let iAmOwner = false; // only the Creator (owner) can remove admins; admins are added by invitation in the Creator area
+// Investors see this page view-only. The SERVER is what stops them changing anything (every save/send/delete route is
+// admins-only); this flag just switches the controls off so the page doesn't offer things that would be refused.
+let readOnly = false;
+const VIEW_ONLY = "Investors can look at everything here, but can't change anything.";
+function lockControls() {
+  if (!readOnly) return;
+  for (const c of $("app").querySelectorAll("button:not(.tab):not([data-view]), input:not([data-view]), select:not([data-view]), textarea")) if (!c.disabled) { c.disabled = true; c.title = VIEW_ONLY; }
+}
 async function api(url, opts = {}) {
+  if (readOnly && opts.method && opts.method.toUpperCase() !== "GET") throw Error(VIEW_ONLY);
   const r = await fetch(url, { ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
   const d = await r.json().catch(() => ({}));
   if (r.status === 401) { location.href = "/"; throw Error("Not logged in"); }
@@ -295,15 +323,20 @@ async function loadUsers() {
   const fullAccess = creditData?.config?.adminFullAccess !== false;
   $("userCount").textContent = `${d.total} user${d.total === 1 ? "" : "s"}`;
   // Admins manage normal members only; other admins and the Creator are read-only for them (the server enforces it too).
-  const locked = u => u.id !== me && (u.isOwner || (u.isAdmin && !iAmOwner));
+  const locked = u => readOnly || (u.id !== me && (u.isOwner || (u.isAdmin && !iAmOwner)));
+  const title = u => u.isOwner ? "Creator" : u.isAdmin ? "admin" : u.isInvestor ? "Investor" : null;
+  const pill = u => title(u) ? el("span", { class: "pill", style: "margin-left:6px" }, title(u)) : null;
   table("userTable", ["User", "Age", "Plan", "Credits used (month)", "Joined", "Last login", "Messages", "AI reqs (30d)", "Status", ""], d.users.map(u => locked(u) ? [
-    el("span", {}, u.username, el("span", { class: "pill", style: "margin-left:6px" }, u.isOwner ? "Creator" : "admin")), u.age ?? "—", el("span", { class: "muted" }, u.plan || "free"), n(u.credits_used),
+    el("span", {}, u.username, pill(u)), u.age ?? "—", el("span", { class: "muted" }, u.isInvestor ? "max (Investor)" : u.plan || "free"), n(u.credits_used),
     when(u.created_at), when(u.last_login_at), n(u.messages), n(u.requests30d), u.disabled ? el("span", { class: "bad" }, "Disabled") : el("span", { class: "ok" }, "Active"),
-    el("span", { class: "muted", title: u.isOwner ? "Nobody can change the Creator's account here." : "Only the Creator can change admins." }, "🔒 protected")
+    readOnly ? el("span", { class: "muted", title: VIEW_ONLY }, u.id === me ? "you" : "view only")
+      : el("span", { class: "muted", title: u.isOwner ? "Nobody can change the Creator's account here." : "Only the Creator can change admins." }, "🔒 protected")
   ] : [
-    el("span", {}, u.username, u.isOwner ? el("span", { class: "pill", style: "margin-left:6px" }, "Creator") : u.isAdmin ? el("span", { class: "pill", style: "margin-left:6px" }, "admin") : null),
+    el("span", {}, u.username, pill(u)),
     u.age ?? "—",
-    u.isAdmin && fullAccess ? el("span", {}, planSelect(u), " ", el("span", { class: "pill", title: "Admins have full access: no credits taken, no limits. Their own plan applies if they stop being an admin." }, "full access")) : planSelect(u),
+    u.isAdmin && fullAccess ? el("span", {}, planSelect(u), " ", el("span", { class: "pill", title: "Admins have full access: no credits taken, no limits. Their own plan applies if they stop being an admin." }, "full access"))
+      : u.isInvestor ? el("span", {}, planSelect(u), " ", el("span", { class: "pill", title: "Investors get Max while they have the title. The plan in this box is kept and applies again if the title is taken away." }, "Max (Investor)"))
+      : planSelect(u),
     el("span", {}, n(u.credits_used), " ", el("button", { class: "small", title: "Add or remove credits", onclick: () => adjustCredits(u) }, "±")),
     when(u.created_at), when(u.last_login_at), n(u.messages), n(u.requests30d),
     u.disabled ? el("span", { class: "bad" }, "Disabled") : el("span", { class: "ok" }, "Active"),
@@ -372,6 +405,48 @@ async function resetLink(u) {
     input.select();
   } catch (e) { alert(e.message); }
 }
+
+// ---- Investors: a view-only title below admin. Admins and the Creator invite (by username or email) and remove them. ----
+async function loadInvestors() {
+  const d = await api("/api/admin/investors");
+  $("invCount").textContent = d.investors.length ? `(${d.investors.length})` : "";
+  $("invMailNote").textContent = d.mailReady ? `They get a one-time link that works for ${d.inviteExpiryHours} hours.` : "Email sending isn't set up on Ezer yet, so use the username box for now.";
+  table("invTable", ["Investor", "Joined Ezer", "Last login", "Status", ""], d.investors.map(u => [
+    el("span", {}, u.username, el("span", { class: "pill", style: "margin-left:6px" }, "Investor")), when(u.created_at), when(u.last_login_at),
+    Number(u.disabled) ? el("span", { class: "bad" }, "Disabled") : el("span", { class: "ok" }, "Active"),
+    d.canManage ? el("button", { class: "danger", onclick: async () => {
+      if (!confirm(`Take the Investor title away from ${u.username}? Their account stays, as an ordinary member.`)) return;
+      try { await api(`/api/admin/investors/${u.id}/remove`, { method: "POST", body: "{}" }); loadInvestors(); } catch (e) { alert(e.message); }
+    } }, "Remove Investor") : el("span", { class: "muted" }, u.id === me ? "you" : "")
+  ]));
+  const label = { pending: "Waiting for an answer", accepted: "Accepted", declined: "Declined", revoked: "Withdrawn", expired: "Expired" };
+  table("invInvites", ["Sent to", "Invited by", "Status", "Sent", "Expires", ""], d.invites.map(i => [
+    i.email, i.invited_by || "—",
+    el("span", { class: i.status === "accepted" ? "ok" : i.status === "pending" ? "warn" : "muted" }, (label[i.status] || i.status) + (i.status === "accepted" && i.accepted_by ? ` (${i.accepted_by})` : "")),
+    when(i.created_at), i.status === "pending" ? when(i.expires_at) : "—",
+    d.canManage && i.status === "pending" ? el("button", { onclick: async () => {
+      if (!confirm(`Withdraw the invitation sent to ${i.email}?`)) return;
+      try { await api(`/api/admin/investors/invites/${i.id}/revoke`, { method: "POST", body: "{}" }); loadInvestors(); } catch (e) { alert(e.message); }
+    } }, "Withdraw") : ""
+  ]));
+}
+async function inviteInvestor(body, btn, input) {
+  const msg = $("invMsg"); msg.textContent = ""; msg.className = "muted";
+  if (!input.value.trim()) { msg.textContent = body.email !== undefined ? "Type their email address first." : "Type their username first."; return; }
+  btn.disabled = true;
+  try {
+    const d = await api("/api/admin/investors/invite", { method: "POST", body: JSON.stringify(body) });
+    msg.className = "ok";
+    msg.textContent = d.invite.username ? `✅ Invitation sent to ${d.invite.username}'s notifications${d.invite.emailed ? " (and their email)" : ""}. They become an Investor when they accept.`
+      : `✅ Invitation emailed to ${d.invite.email}. They become an Investor when they open the link and accept.`;
+    input.value = ""; await loadInvestors();
+  } catch (e) { msg.className = "bad"; msg.textContent = e.message; }
+  finally { btn.disabled = false; }
+}
+$("invUserBtn").onclick = () => inviteInvestor({ username: $("invUser").value.trim() }, $("invUserBtn"), $("invUser"));
+$("invEmailBtn").onclick = () => inviteInvestor({ email: $("invEmail").value.trim() }, $("invEmailBtn"), $("invEmail"));
+$("invUser").onkeydown = e => { if (e.key === "Enter") $("invUserBtn").click(); };
+$("invEmail").onkeydown = e => { if (e.key === "Enter") $("invEmailBtn").click(); };
 
 async function loadUsage() {
   const d = await api("/api/admin/usage?days=" + $("usageDays").value);
@@ -575,7 +650,7 @@ function userPicker(input, onPick) {
       if (!d.users.length || document.activeElement !== input) return;
       box = el("div", { style: "position:absolute;left:0;top:100%;margin-top:4px;min-width:260px;max-height:300px;overflow:auto;background:#121833;border:1px solid #2f3a70;border-radius:10px;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.4)" });
       if (!q) box.append(el("div", { class: "muted", style: "padding:8px 12px;font-size:12px" }, `${d.users.length} accounts · type to search`));
-      for (const u of d.users) { const b = el("button", { type: "button", style: "display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;padding:9px 12px;cursor:pointer", onmousedown: e => e.preventDefault(), onclick: () => { input.value = u.username; close(); onPick?.(u.username); } }, el("span", {}, u.username), el("span", { class: "muted", style: "font-size:11px" }, u.role === "owner" ? "Creator" : u.role === "admin" ? "admin" : "")); box.append(b); }
+      for (const u of d.users) { const b = el("button", { type: "button", "data-view": "", style: "display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;padding:9px 12px;cursor:pointer", onmousedown: e => e.preventDefault(), onclick: () => { input.value = u.username; close(); onPick?.(u.username); } }, el("span", {}, u.username), el("span", { class: "muted", style: "font-size:11px" }, u.role === "owner" ? "Creator" : u.role === "admin" ? "admin" : u.role === "investor" ? "Investor" : "")); box.append(b); }
       wrapEl.append(box);
     } catch { close(); }
   };
@@ -585,6 +660,7 @@ function userPicker(input, onPick) {
   input.addEventListener("keydown", e => { if (e.key === "Escape" || e.key === "Enter") close(); });
 }
 userPicker($("userQ"), () => $("userSearch").click());
+userPicker($("invUser"));
 
 async function loadAccSetup() {
   const d = await api("/api/admin/accounts-setup"), box = $("accSetup"); box.innerHTML = "";
@@ -611,6 +687,7 @@ async function loadReports() {
         el("span", { class: "pill" }, d.reasons[r.reason] || r.reason), r.totalAgainst > 1 ? el("span", { class: "pill" }, `${r.totalAgainst} reports about them`) : null, r.reportedDisabled ? el("span", { class: "pill" }, "⛔ disabled") : null),
       r.details ? el("p", {}, "Their note: ", el("i", {}, r.details)) : null,
       el("p", { class: "muted", style: "margin:6px 0" }, ai.status === "pending" ? "⏳ Sam is still checking this…" : esc ? `${sev[ai.severity] || "🔴"} · Sam escalated this: ${ai.summary || ""}` : ai.status === "cleared" ? `✅ Sam checked this and didn't find a problem: ${ai.summary || ""} (the conversation stays private)` : ""));
+    if (r.evidenceHidden) card.append(el("p", { class: "muted" }, "🔒 The conversation is shown to admins only, because it's members' private messages."));
     if (esc && r.evidence) {
       const ev = el("details", { open: ai.severity === "urgent" || ai.severity === "high" ? "" : null }, el("summary", {}, `💬 View the conversation (${r.evidence.length} messages)`));
       const list = el("div", { style: "max-height:340px;overflow:auto;margin-top:6px;font-size:13px" });
@@ -694,7 +771,7 @@ async function loadFounders() {
   $("fChartA").textContent = d.series[0].day.slice(5); $("fChartB").textContent = d.series[d.series.length - 1].day.slice(5);
   table("fTop", ["Member", "Time on Ezer", "Days active"], d.top.map(r => [r.username, hm(r.hours), String(r.days)]));
 }
-const loaders = { founders: loadFounders, arcadef: loadArcade, testing: loadTesting, reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
+const loaders = { investors: loadInvestors, founders: loadFounders, arcadef: loadArcade, testing: loadTesting, reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
 document.querySelectorAll("nav .tab").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav .tab").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === "s-" + b.dataset.s));
@@ -729,8 +806,14 @@ $("backupNow").onclick = async () => {
   try {
     const s = await api("/api/status");
     if (!s.loggedIn) return location.href = "/";
-    if (!s.isAdmin) { $("gate").textContent = s.adminSetupOpen ? "Ezer has no Creator yet. In Ezer, open Settings → Become the Creator and enter the setup code from the server logs." : "Admins only. Admins are invited by Ezer's Creator."; return; }
+    if (!s.isAdmin && !s.isInvestor) { $("gate").textContent = s.adminSetupOpen ? "Ezer has no Creator yet. In Ezer, open Settings → Become the Creator and enter the setup code from the server logs." : "Admins only. Admins are invited by Ezer's Creator."; return; }
     iAmOwner = !!s.isOwner;
+    readOnly = !s.isAdmin; // an Investor: look, don't touch
+    if (readOnly) {
+      document.body.classList.add("view-only"); $("viewOnly").hidden = false; $("viewTag").hidden = false;
+      // Anything a tab draws later (buttons, tick boxes, plan menus) is switched off as it appears.
+      new MutationObserver(lockControls).observe($("app"), { childList: true, subtree: true }); lockControls();
+    }
     $("gate").hidden = true; $("app").hidden = false;
     me = (await api("/api/admin/users?q=" + encodeURIComponent(s.username))).users.find(u => u.username === s.username)?.id ?? null;
     await loadOverview(); loadDeleteMode();
