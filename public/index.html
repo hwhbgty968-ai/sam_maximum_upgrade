@@ -3561,6 +3561,11 @@ $('sideShow').addEventListener('click',()=>{try{localStorage.setItem('ezer.sideH
 document.querySelectorAll('.easy-follow [data-eq]').forEach(b=>b.addEventListener('click',()=>{const p=$('prompt');p.value=b.dataset.eq;p.dispatchEvent(new Event('input',{bubbles:true}));$('send').click()}));
 try{ezApplyMode()}catch(e){}
 
+// ---------------- Time on Ezer: counts seconds while the tab is visible and the member is active (for the owners' private founders' numbers; no content is sent) ----------------
+(function(){let last=Date.now(),sent=Date.now();const poke=()=>{last=Date.now()};['pointerdown','keydown','scroll','touchstart','mousemove'].forEach(e=>addEventListener(e,poke,{passive:true}));
+  setInterval(()=>{if(guestMode||document.visibilityState!=='visible'||Date.now()-last>90000){sent=Date.now();return}
+    const s=Math.min(60,Math.round((Date.now()-sent)/1000));sent=Date.now();if(s<20)return;fetch('/api/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:s}),credentials:'same-origin',keepalive:true}).catch(()=>{})},30000)})();
+
 // ---------------- Sidebar sections fold away; the choice is remembered on this device ----------------
 (function(){let c=null;try{c=JSON.parse(localStorage.getItem('ezer.navCollapsed'))}catch{}
   if(!Array.isArray(c))c=[...document.querySelectorAll('.nav-group .nav-title')].map(t=>t.textContent.trim());
