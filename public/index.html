@@ -837,6 +837,20 @@ body.easy .msg{font-size:17px}
 body.easy:not(.home-on) .easy-follow{display:flex}
 .easy-follow button{min-height:44px;padding:0 16px;border-radius:999px;background:transparent;border:1px solid var(--line2);color:var(--text);font-size:15px}
 .easy-follow button:hover{border-color:var(--accent)}
+
+/* ===== Custom colours (stage 6): colour dots in Easy, colour pickers in Advanced settings. Saved on the device. ===== */
+body.cc-bg{--bg:var(--cbg);--side:color-mix(in srgb,var(--cbg) 96%,var(--ctx));--panel:color-mix(in srgb,var(--cbg) 92%,var(--ctx));--panel2:color-mix(in srgb,var(--cbg) 86%,var(--ctx));--line:color-mix(in srgb,var(--cbg) 82%,var(--ctx));--line2:color-mix(in srgb,var(--cbg) 70%,var(--ctx));--text:var(--ctx);--muted:color-mix(in srgb,var(--ctx) 72%,var(--cbg));--dim:color-mix(in srgb,var(--ctx) 58%,var(--cbg))}
+body.cc-bg .md pre{background:color-mix(in srgb,var(--cbg) 88%,var(--ctx))}
+.cc-box{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
+.cc-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.cc-row label{font-size:13px;color:var(--muted)}
+.cc-row input[type=color]{width:48px;height:38px;padding:3px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);cursor:pointer}
+.cc-menu{width:236px;padding:14px}
+.cc-title{font-size:14px;font-weight:600;margin-bottom:10px}
+.cc-dots{display:grid;grid-template-columns:repeat(4,44px);gap:10px}
+.cc-dots button{display:block;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;border:2px solid transparent}
+.cc-dots button.on{border-color:var(--text);outline:2px solid var(--line2)}
+body.easy #easyColorBtn{padding:0;width:44px;justify-content:center}
 </style></head>
 
 <body>
@@ -1016,7 +1030,7 @@ body.easy:not(.home-on) .easy-follow{display:flex}
 <div id="bellPanel" class="bell-panel hidden" role="dialog" aria-label="Notifications"><div class="bell-head"><b>Notifications</b><span style="flex:1"></span><button id="bellClear" class="linkish" type="button" title="Delete the ones you've read">Clear read</button><button id="bellSettings" class="linkish" type="button" title="Notification settings">⚙️</button></div>
 <div class="bell-tabs" id="bellTabs"><button data-bc="all" class="on">All</button><button data-bc="social">💬 Social</button><button data-bc="credits">⚡ Credits</button><button data-bc="updates">✨ Updates</button><button data-bc="sam">🤖 Sam</button></div><div id="bellList"></div></div>
 
-<button id="newConvTop" class="ghost-btn"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="desk">New conversation</span></button><div class="mode-wrap easy-only"><button id="easyAcct" class="easy-acct" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Your account"></button><div id="easyAcctMenu" class="mode-menu hidden" role="menu"><button type="button" role="menuitem" id="easyAcctMode">Switch to Advanced mode</button><button type="button" role="menuitem" data-tab="settings">Settings</button><button type="button" role="menuitem" id="easyLogout">Log out</button></div></div>
+<button id="newConvTop" class="ghost-btn"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="desk">New conversation</span></button><div class="mode-wrap easy-only"><button id="easyColorBtn" class="pill easy-only" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Change the colour" title="Change the colour"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></button><div id="easyColorMenu" class="mode-menu cc-menu hidden"><div class="cc-title">Pick a colour</div><div class="cc-dots" id="ccDots"></div></div></div><div class="mode-wrap easy-only"><button id="easyAcct" class="easy-acct" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Your account"></button><div id="easyAcctMenu" class="mode-menu hidden" role="menu"><button type="button" role="menuitem" id="easyAcctMode">Switch to Advanced mode</button><button type="button" role="menuitem" data-tab="settings">Settings</button><button type="button" role="menuitem" id="easyLogout">Log out</button></div></div>
 </header>
 
 <section id="chatSection" class="section active chat-view">
@@ -1516,6 +1530,7 @@ body.easy:not(.home-on) .easy-follow{display:flex}
 <textarea id="setCustom" class="field" maxlength="1500"></textarea>
 <h3>Appearance</h3>
 <div class="row" style="flex-wrap:wrap"><div style="flex:0 0 auto"><button id="themeDark" class="secondary">🌙 Dark</button> <button id="themeLight" class="secondary">☀️ Light</button></div><div class="swatches" id="swatches"></div></div>
+<div class="cc-box"><div><b>Custom colours</b> <span class="muted">Pick any colour you like. They sit on top of your theme and are saved on this device.</span></div><div class="cc-row"><label for="ccAccent">Buttons and highlights</label><input type="color" id="ccAccent" value="#7c4dff"><label for="ccBg">Background</label><input type="color" id="ccBg" value="#0a0e1f"><button id="ccReset" class="secondary" type="button" style="padding:8px 14px">Back to Ezer colours</button></div></div>
 <div class="row" style="margin-top:12px"><button id="saveSettings" class="primary" style="padding:12px 16px;flex:0 0 auto">Save settings</button><span id="settingsMsg" class="notice" style="margin:0"></span></div>
 <hr class="sep"><h3>Voice</h3><p class="muted">Voice uses your browser's built-in speech features. Availability depends on your browser and device.</p><div class="row"><button id="voiceToggle" class="secondary">🔊 Voice replies: OFF</button><button id="speakTest" class="secondary">Test voice</button></div><p class="notice">Microphone input requires browser support and permission. Your microphone is only used when you press the microphone button.</p><hr class="sep"><h3>Account</h3><p class="muted">Signed in as <strong id="accountName"></strong>. Your chats, memories and settings are stored in Sam's own database on its server, so they're there on every device.</p>
 <div id="claimBox" class="hidden"><h4>Become the Creator</h4><p class="muted">Ezer doesn't have a Creator (owner) yet. Enter the one-time setup code from Ezer's server logs (on Render: your service → Logs, look for "Admin setup code"). The first person to enter it becomes the Creator: full access, and the only one who can invite admins.</p><div class="row"><input id="claimCode" class="field" placeholder="XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"><button id="claimBtn" class="primary" style="padding:12px 16px;flex:0 0 auto">Become the Creator</button></div><p id="claimMsg" class="notice"></p></div>
@@ -3479,12 +3494,37 @@ function placeComposer(home){if(!ezComposer){ezComposer=document.querySelector('
 $('homeChat').addEventListener('click',()=>$('prompt').focus());
 $('helpNav').addEventListener('click',()=>tourStart(true));
 
+// ---------------- Custom colours (saved on this device) ----------------
+var ezColors={accent:null,bg:null};try{const j=JSON.parse(localStorage.getItem('ezer.colors')||'{}');if(/^#[0-9a-f]{6}$/i.test(j.accent||''))ezColors.accent=j.accent.toLowerCase();if(/^#[0-9a-f]{6}$/i.test(j.bg||''))ezColors.bg=j.bg.toLowerCase()}catch(e){}
+const EZ_PRESETS=[['Ezer violet',null],['Blue','#4c9aff'],['Cyan','#22d3ee'],['Green','#34d399'],['Yellow','#facc15'],['Orange','#fb923c'],['Pink','#f472b6'],['Red','#f87171']];
+function ezLum(h){const v=[1,3,5].map(i=>{const c=parseInt(h.substr(i,2),16)/255;return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4)});return .2126*v[0]+.7152*v[1]+.0722*v[2]}
+function ezMix(a,b,t){const p=i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0');return '#'+p(1)+p(3)+p(5)}
+function ezContrast(a,b){const x=ezLum(a),y=ezLum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+const ezInk=c=>ezContrast(c,'#ffffff')>=ezContrast(c,'#0b1020')?'#ffffff':'#0b1020';
+function ezApplyColors(){const body=document.body,st=body.style;['--accent','--accent-ink','--accent2','--fill','--fill-ink','--grad','--cbg','--ctx'].forEach(p=>st.removeProperty(p));
+  const bg=ezColors.bg,a=ezColors.accent;body.classList.toggle('cc-bg',!!bg);
+  let text=body.classList.contains('light')?'#121722':'#f2f4ff',base=body.classList.contains('light')?'#f4f6fb':'#0a0e1f';
+  if(bg){text=ezLum(bg)>.4?'#121722':'#f2f4ff';base=bg;st.setProperty('--cbg',bg);st.setProperty('--ctx',text)}
+  if(a){let t=a;for(let i=0;i<10&&ezContrast(t,base)<4.5;i++)t=ezMix(t,text,.15); // the colour used for text and icons is nudged until it can be read on the background
+    st.setProperty('--accent',t);st.setProperty('--accent2',t);st.setProperty('--accent-ink',ezInk(t));const f=ezContrast(a,base)<1.6?t:a;st.setProperty('--fill',f);st.setProperty('--fill-ink',ezInk(f));st.setProperty('--grad','linear-gradient(135deg,'+a+','+ezMix(a,'#ffffff',.45)+')')}
+  const ia=$('ccAccent'),ib=$('ccBg');if(ia)ia.value=a||'#7c4dff';if(ib)ib.value=bg||'#0a0e1f';
+  document.querySelectorAll('#ccDots button').forEach(d=>d.classList.toggle('on',(d.dataset.c||'')===(a||'')))}
+function ezSetColors(patch){Object.assign(ezColors,patch);try{localStorage.setItem('ezer.colors',JSON.stringify(ezColors))}catch(e){}ezApplyColors()}
+EZ_PRESETS.forEach(([name,hex])=>{const d=document.createElement('button');d.type='button';d.dataset.c=hex||'';d.title=name;d.setAttribute('aria-label',name);d.style.background=hex||'linear-gradient(135deg,#62cdf2,#a78bfa)';d.addEventListener('click',()=>ezSetColors({accent:hex}));$('ccDots').append(d)});
+$('easyColorMenu').addEventListener('click',e=>e.stopPropagation());
+$('ccAccent').addEventListener('input',e=>ezSetColors({accent:e.target.value.toLowerCase()}));
+$('ccBg').addEventListener('input',e=>ezSetColors({bg:e.target.value.toLowerCase()}));
+$('ccReset').addEventListener('click',()=>ezSetColors({accent:null,bg:null}));
+$('swatches').addEventListener('click',e=>{if(e.target.closest('.swatch')&&ezColors.accent)ezSetColors({accent:null})}); // choosing one of the standard accents replaces a custom one
+['themeDark','themeLight'].forEach(id=>$(id).addEventListener('click',()=>{if(ezColors.bg)ezSetColors({bg:null});else setTimeout(ezApplyColors,0)}));
+try{ezApplyColors()}catch(e){}
+
 // ---------------- Easy and Advanced modes (the choice is remembered on this device) ----------------
 var ezMode='advanced';try{ezMode=localStorage.getItem('ezer.mode')==='easy'?'easy':'advanced'}catch(e){}
 function renderEasyGauge(){const box=$('easyGauge'),c=samCredits;if(!box)return;box.innerHTML='';if(!c||!c.plan)return;const p=c.plan,name=c.creditName||'credits';
   const total=Number(p.monthlyCredits)||0,left=Math.max(0,Number(c.balance)||0),used=Math.max(0,total-left),capless=!!(p.fullAccess||p.unlimited)||!total,pct=capless?0:Math.min(100,Math.round(used/total*100));
   box.append(mk('div','eg-h','Usage this month'));
-  const w=document.createElement('div');w.innerHTML='<svg width="200" height="116" viewBox="0 0 200 116" role="img"><defs><linearGradient id="ezGaugeFill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5fd6f5"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="var(--line2)" stroke-width="16" stroke-linecap="round"/><path class="eg-fill" d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="url(#ezGaugeFill)" stroke-width="16" stroke-linecap="round" pathLength="100"/><line class="eg-needle" x1="100" y1="100" x2="38" y2="100" stroke="var(--text)" stroke-width="4" stroke-linecap="round"/><circle cx="100" cy="100" r="8" fill="var(--text)"/></svg>';
+  const w=document.createElement('div');w.innerHTML='<svg width="200" height="116" viewBox="0 0 200 116" role="img"><defs><linearGradient id="ezGaugeFill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--accent2)"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient></defs><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="var(--line2)" stroke-width="16" stroke-linecap="round"/><path class="eg-fill" d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="url(#ezGaugeFill)" stroke-width="16" stroke-linecap="round" pathLength="100"/><line class="eg-needle" x1="100" y1="100" x2="38" y2="100" stroke="var(--text)" stroke-width="4" stroke-linecap="round"/><circle cx="100" cy="100" r="8" fill="var(--text)"/></svg>';
   const svg=w.firstChild,fill=svg.querySelector('.eg-fill');svg.setAttribute('aria-label',capless?'No monthly cap':fmtN(used)+' of '+fmtN(total)+' '+name+' used, '+pct+' percent');
   if(pct)fill.setAttribute('stroke-dasharray',pct+' 100');else fill.style.display='none';svg.querySelector('.eg-needle').setAttribute('transform','rotate('+(pct*1.8)+' 100 100)');box.append(svg);
   if(capless){box.append(mk('div','eg-big',p.fullAccess?'Full access':'No monthly cap'),mk('div','eg-sub',p.fullAccess?'Nothing is limited for you.':name+" aren't taken for the included features."));return}
@@ -3502,7 +3542,7 @@ function ezApplyMode(){const b=document.body,on=ezMode==='easy'&&!guestMode&&!b.
   try{renderEasyGauge()}catch(e){}}
 function ezSetMode(m){ezMode=m==='easy'?'easy':'advanced';try{localStorage.setItem('ezer.mode',ezMode)}catch(e){}ezApplyMode()}
 function ezMenu(btn,menu){btn.addEventListener('click',e=>{e.stopPropagation();const open=menu.classList.contains('hidden');document.querySelectorAll('.mode-menu').forEach(x=>x.classList.add('hidden'));menu.classList.toggle('hidden',!open);btn.setAttribute('aria-expanded',String(open))})}
-ezMenu($('modeBtn'),$('modeMenu'));ezMenu($('easyAcct'),$('easyAcctMenu'));
+ezMenu($('modeBtn'),$('modeMenu'));ezMenu($('easyAcct'),$('easyAcctMenu'));ezMenu($('easyColorBtn'),$('easyColorMenu'));
 document.addEventListener('click',()=>{document.querySelectorAll('.mode-menu').forEach(x=>x.classList.add('hidden'));$('modeBtn').setAttribute('aria-expanded','false');$('easyAcct').setAttribute('aria-expanded','false')});
 document.querySelectorAll('#modeMenu [data-mode]').forEach(x=>x.addEventListener('click',()=>ezSetMode(x.dataset.mode)));
 $('easyLogout').addEventListener('click',()=>$('logout').click());
