@@ -520,8 +520,8 @@ function playerStep(dt){const K=Kit.K,c=P,loc=locate(c.x,c.z,c.idx);c.idx=loc.i;
  if(sf.kerb&&v>15)shake=Math.max(shake,.12);if(sf.off&&!c.offNow&&run.phase==='race'&&run.mode!=='gp'&&!run.invalid&&Math.abs(loc.o)>HW+1.6){run.invalid=true;Kit.pop('Track limits<small>this lap won’t count</small>')}c.offNow=!!sf.off;
  const g8=Math.min(8,1+Math.floor(Math.max(0,c.v)/(VTOP/7.6)));if(g8!==c.gear){c.gear=g8;Kit.sfx(180,.05,'square',.03,120)}c.rpm=(Math.max(0,c.v)-(c.gear-1)*VTOP/7.6)/(VTOP/7.6);c.wheelA+=c.v*dt/.36;c.wear=Math.min(1,c.wear+dt*(.0018+use*use*.004)*(Kit.cheat.tyres?0:1));
  // crossing the line
- if(c.prevIdx>T.N*.85&&c.idx<T.N*.15){if(c.lap>=0){const lt=run.time-c.lapStart;if(c.lap>0||run.mode==='gp'){if(!run.invalid){c.laps.push(lt);if(!run.best||lt<run.best){run.best=lt;Kit.pop(`Lap ${lt.toFixed(3)}<small>fastest lap</small>`)}if(c===P&&run.mode!=='gp'&&(!Kit.save.ghosts[T.ci]||lt<Kit.save.ghosts[T.ci].t)){Kit.save.ghosts[T.ci]={t:+lt.toFixed(3),s:run.rec.slice()};run.ghostData=Kit.save.ghosts[T.ci].s;Kit.persist()}else Kit.pop(`Lap ${lt.toFixed(3)}`)}else Kit.pop('Lap cancelled<small>track limits</small>')}}
-  c.lap++;c.lapStart=run.time;run.invalid=false;if(c===P)run.rec.length=0;if(c.lap>(run.mode==='gp'?run.laps-1:run.laps))finish()}
+ if(c.prevIdx>T.N*.85&&c.idx<T.N*.15){if(c.lap>=0){const lt=run.time-c.lapStart;if(c.lap>0||run.mode==='gp'){if(!run.invalid){c.laps.push(lt);if(!run.best||lt<run.best){run.best=lt;Kit.pop(`Lap ${lt.toFixed(3)}<small>fastest lap</small>`)}if(c===P&&run.mode!=='gp'&&gOK()&&(!Kit.save.ghosts[T.ci]||lt<Kit.save.ghosts[T.ci].t)){Kit.save.ghosts[T.ci]={t:+lt.toFixed(3),s:run.rec.slice(),v:2};run.ghostData=Kit.save.ghosts[T.ci].s;Kit.persist()}else Kit.pop(`Lap ${lt.toFixed(3)}`)}else Kit.pop('Lap cancelled<small>track limits</small>')}}
+  c.lap++;c.lapStart=run.time;run.invalid=false;if(c===P)(run.rec.length=0,run.gAcc=0);if(c.lap>(run.mode==='gp'?run.laps-1:run.laps))finish()}
  else if(c.prevIdx<T.N*.15&&c.idx>T.N*.85){c.lap--}c.prevIdx=c.idx;c.prog=c.lap*T.N+c.idx+nl.u}
 function aiStep(a,dt){const{N,V,RL,K,W}=T;if(run.phase!=='race'){a.v=0;return}if(a.rt>0){a.rt-=dt;return}
  const i=W(Math.floor(a.s)),tv=Math.min(V[i],V[W(i+2)])*a.skill*(1-a.wear*.05);if(a.v<tv)a.v=Math.min(tv,a.v+Math.max(.5,Math.min(10.5,PM*.97/Math.max(a.v,8))-CD*a.v*a.v)*dt);else a.v=Math.max(tv,a.v-42*dt);
@@ -537,9 +537,12 @@ function newRun(m){const ci=m==='daily'?dayKey()%3:(Kit.save.circ??0);if(!T||T.c
  ais=[];if(gp){const sk=[.9,.94,.985][Kit.save.ai??1],pal=[[.72,.75,.78],[.07,.1,.3],[1,.5,.05],[.02,.35,.25],[.05,.4,.85],[.95,.95,.96],[1,.45,.7],[.4,.1,.5],[.1,.5,.45]];let c=0;
   for(let j=0;j<10;j++){if(j===7)continue;const s=slot(j);ais.push({...s,v:0,lap:-1,skill:sk*(1-j*.006)+(Math.random()-.5)*.012,pref:(Math.random()-.5)*1.2,rt:.18+Math.random()*.35,wear:0,wheelA:0,col:pal[c++%pal.length],prog:-(N-s.s)})}P.lap=-1;P.prog=-(N-st.s)}
  parts=[];cam.p=[P.x-Math.sin(P.psi)*8,3,P.z+Math.cos(P.psi)*8];cam.t=[P.x,1,P.z]}
-function ghostAt(t){const G=run.ghostData;if(!G||!G.length)return null;const fps=60,f=t*fps,i=Math.floor(f)*5,i2=Math.min(G.length-5,i+5),k=f-Math.floor(f);if(i<0||i>=G.length)return null;return[G[i]+(G[i2]-G[i])*k,G[i+1]+(G[i2+1]-G[i+1])*k,G[i+2]+(G[i2+2]-G[i+2])*k,G[i+3],G[i+4]]}
+const GSTEP=1/30;function gOK(){if(Kit.cheated)return false;try{const t=localStorage.getItem('arcade.tier.v1');return !t||t==='pro'}catch(e){return true}}
+function gRec(run,dt,v){run.gAcc=(run.gAcc||0)+dt;let n=0;while(run.gAcc>=GSTEP&&n++<3){run.gAcc-=GSTEP;for(let i=0;i<v.length;i++)run.rec.push(Math.round(v[i]*100)/100)}}
+function gAt(G,t,n){if(!G||!G.length)return null;const f=t*30,i0=Math.floor(f),i=i0*n,i2=Math.min(G.length-n,i+n);if(i<0||i>=G.length)return null;const k=f-i0,o=[];for(let j=0;j<n;j++)o.push(G[i+j]+(G[i2+j]-G[i+j])*k);return o}
+function ghostAt(t){const G=run.ghostData;if(!G||!G.length)return null;const fps=30,f=t*fps,i=Math.floor(f)*5,i2=Math.min(G.length-5,i+5),k=f-Math.floor(f);if(i<0||i>=G.length)return null;return[G[i]+(G[i2]-G[i])*k,G[i+1]+(G[i2+1]-G[i+1])*k,G[i+2]+(G[i2+2]-G[i+2])*k,G[i+3],G[i+4]]}
 function update(dt){const n=3;if(run.phase==='grid'){run.lt+=dt;const lit=Math.min(5,Math.floor(run.lt/.9));if(lit!==run.lit){run.lit=lit;if(lit>0)Kit.sfx(520,.12,'square',.05)}if(run.lt>4.5+run.hold){run.phase='race';run.lightsOut=run.time;Kit.sfx(880,.35,'square',.07);Kit.pop('LIGHTS OUT!')}}
- run.time+=dt;for(let i=0;i<n;i++)playerStep(dt/n);if(run.done)return;if(run.phase==='race'&&P.lap>=0&&!run.invalid){run.rec.push(P.x,P.z,P.psi,P.wheelA,P.steer)}else if(run.invalid){run.rec.length=0}for(const a of ais)aiStep(a,dt);
+ run.time+=dt;for(let i=0;i<n;i++)playerStep(dt/n);if(run.done)return;if(run.phase==='race'&&P.lap>=0&&!run.invalid){gRec(run,dt,[P.x,P.z,P.psi,P.wheelA,P.steer])}else if(run.invalid){(run.rec.length=0,run.gAcc=0)}for(const a of ais)aiStep(a,dt);
  // contact between cars
  for(const a of ais){const dx=P.x-a.x,dz=P.z-a.z,d=Math.hypot(dx,dz);if(d<2.5&&d>0&&!Kit.cheat.ghost){const nx=dx/d,nz=dz/d;P.x+=nx*(2.5-d)*.6;P.z+=nz*(2.5-d)*.6;const behind=(P.prog<a.prog);if(behind)P.v=Math.min(P.v,a.v*.94);else a.v*=.93;shake=Math.max(shake,.25);if(!a.hitT||run.time-a.hitT>1){a.hitT=run.time;Kit.noise(.15,.12,900)}}}
  if(run.mode==='gp'){let p=1;for(const a of ais)if(a.prog>P.prog)p++;if(p!==run.pos&&run.phase==='race'&&run.time-run.lightsOut>3){if(p<run.pos)Kit.pop(`Up to P${p}`);run.pos=p}else run.pos=p}
@@ -625,11 +628,11 @@ function rd(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return nu
 function wr(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 // gather everything we want on the account: wallet, shop, avatar, and each game's own save (keyed by its cfg id)
 function gather(){var g={};for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);
-  if(key&&key.indexOf(".")>0&&key!==WK&&key!==SK&&key!==AK&&/\.v\d+$/.test(key)){try{g[key]=JSON.parse(localStorage.getItem(key))}catch(e){}}}
+  if(key&&key.indexOf(".")>0&&key!==WK&&key!==SK&&key!==AK&&/\.v\d+$/.test(key)){try{var gv=JSON.parse(localStorage.getItem(key));if(gv&&typeof gv==="object"&&gv.ghosts)delete gv.ghosts;g[key]=gv}catch(e){}}}
   return {wallet:rd(WK)||{coins:0},shop:Object.assign({owned:{}},rd(SK)||{}),avatar:rd(AK)||{},games:g};}
 // apply a merged save blob back into localStorage
 function apply(s){if(!s)return;if(s.wallet)wr(WK,s.wallet);if(s.shop)wr(SK,Object.assign({owned:{}},s.shop,{owned:Object.assign({},s.shop.owned)}));if(s.avatar&&s.avatar.type)wr(AK,s.avatar);
-  if(s.games)for(var k in s.games){wr(k,s.games[k]);}}
+  if(s.games)for(var k in s.games){var gv=s.games[k],lc=rd(k);if(gv&&typeof gv==="object"&&lc&&lc.ghosts)gv.ghosts=lc.ghosts;wr(k,gv);}}
 var synced=false,dirtyTimer=null;
 function pull(){return fetch("/api/arcade/save").then(function(r){return r.ok?r.json():null}).then(function(j){
   if(j&&j.save){apply(j.save);synced=true;
@@ -715,5 +718,5 @@ function ensure(){var k=K();if(!k||k.state!=="menu")return;var snd=document.getE
   b.onclick=function(){tier=ORDER[(ORDER.indexOf(tier)+1)%3];try{localStorage.setItem(KEY,tier)}catch(e){}label(b);var kk=K();if(kk&&kk.toast)kk.toast(T[tier].n+": "+T[tier].note);if(kk&&kk.sfx)kk.sfx(520,.05,"square",.03)}}label(b)}
 setInterval(function(){install();ensure()},400);install();
 })();</script>
-</body>
+<script id="ghostfix">(function(){try{if(typeof Kit==="undefined"||!Kit.save||!Kit.save.ghosts)return;var g=Kit.save.ghosts,ch=false;for(var k in g){if(!g[k]||g[k].v!==2){delete g[k];ch=true}}if(ch&&Kit.persist)Kit.persist()}catch(e){}})();</script></body>
 </html>

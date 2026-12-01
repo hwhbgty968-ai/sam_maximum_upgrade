@@ -487,12 +487,15 @@ function buildGates(){if(gateMesh)for(const m of gateMesh)R.free(m);const mk=(co
 const gateM=a=>M4.chain(M4.T(a.x,a.y,a.z),M4.RY(-Math.atan2(a.nz,a.nx)+0));
 
 // ---- the drone: angle mode with altitude assist. It tilts toward your stick and its thrust follows the tilt.
+const GSTEP=1/30;function gOK(){if(Kit.cheated)return false;try{const t=localStorage.getItem('arcade.tier.v1');return !t||t==='pro'}catch(e){return true}}
+function gRec(run,dt,v){run.gAcc=(run.gAcc||0)+dt;let n=0;while(run.gAcc>=GSTEP&&n++<3){run.gAcc-=GSTEP;for(let i=0;i<v.length;i++)run.rec.push(Math.round(v[i]*100)/100)}}
+function gAt(G,t,n){if(!G||!G.length)return null;const f=t*30,i0=Math.floor(f),i=i0*n,i2=Math.min(G.length-n,i+n);if(i<0||i>=G.length)return null;const k=f-i0,o=[];for(let j=0;j<n;j++)o.push(G[i+j]+(G[i2+j]-G[i+j])*k);return o}
+let gGM=null;function gGhostMesh(){if(gGM)return gGM;const g=new GB(),c=[.4,.8,1];g.seg([-.28,0,-.28],[.28,0,.28],.05,c);g.seg([.28,0,-.28],[-.28,0,.28],.05,c);g.box(0,0,0,.2,.08,.34,[.55,.92,1]);for(const[x,z]of[[-.28,-.28],[.28,-.28],[-.28,.28],[.28,.28]])g.cyl([x,.05,z],'y',.15,.02,[.75,.96,1],8);gGM=R.mesh(g.f32());return gGM}
 function newRun(m){const seed=m==='daily'?dayKey():m==='race'?4242:777;buildArena(seed);const g0=gates[gates.length-1],g1=gates[0];
  D={p:[g0.x-g0.nx*6,g0.y,g0.z-g0.nz*6],v:[0,0,0],yaw:Math.atan2(g1.x-g0.x,-(g1.z-g0.z)),pitch:0,roll:0,crash:0,next:0,lastGate:gates.length-1,prop:0};
- run={mode:m,lap:1,laps:m==='free'?99:3,time:0,lapStart:0,best:null,laptimes:[],crashes:0,gatesPassed:0,done:false,started:false}}
-function bodyVecs(d){const fx=Math.sin(d.yaw),fz=-Math.cos(d.yaw),rx=Math.cos(d.yaw),rz=Math.sin(d.yaw),sp=Math.sin(d.pitch),cp=Math.cos(d.pitch),sr=Math.sin(d.roll),cr=Math.cos(d.roll);
+ run={mode:m,lap:1,laps:m==='free'?99:3,time:0,lapStart:0,best:null,laptimes:[],crashes:0,gatesPassed:0,done:false,started:false};run.gkey=m==='daily'?'daily'+dayKey():m;run.rec=[];run.gAcc=0;{const gg=m==='free'?null:(Kit.save.ghosts||{})[run.gkey];run.ghostData=gg&&gg.v===2?gg.s:null;run.ghostOn=!!(Kit.save.ghost??1)&&!!run.ghostData}} function bodyVecs(d){const fx=Math.sin(d.yaw),fz=-Math.cos(d.yaw),rx=Math.cos(d.yaw),rz=Math.sin(d.yaw),sp=Math.sin(d.pitch),cp=Math.cos(d.pitch),sr=Math.sin(d.roll),cr=Math.cos(d.roll);
  const up=[fx*sp*cr+rx*sr,cp*cr,fz*sp*cr+rz*sr],fwd=[fx*cp,-sp,fz*cp];const ul=Math.hypot(...up);return{up:up.map(v=>v/ul),fwd,right:[rx,0,rz]}}
-function update(dt){const K=Kit.K,d=D;if(!run.started){run.started=true}run.time+=dt;
+function update(dt){const K=Kit.K,d=D;if(!run.started){run.started=true}run.time+=dt;if(run.mode!=='free'&&!run.done)gRec(run,dt,[d.p[0],d.p[1],d.p[2],d.yaw,d.pitch,d.roll]);
  if(d.crash>0){d.crash-=dt;if(d.crash<=0){const g=gates[d.lastGate],n=gates[d.next];d.p=[g.x+g.nx*2,g.y,g.z+g.nz*2];d.v=[0,0,0];d.yaw=Math.atan2(n.x-g.x,-(n.z-g.z));d.pitch=d.roll=0}return hud()}
  const kbP=(K.fwd?1:0)-(K.back?1:0),kbR=(K.rr?1:0)-(K.rl?1:0),kbT=(K.up?1:0)-(K.down?1:0),kbY=(K.yr?1:0)-(K.yl?1:0);
  const pIn=clamp(kbP-stick.R.y,-1,1),rIn=clamp(kbR+stick.R.x,-1,1),tIn=clamp(kbT-stick.L.y,-1,1),yIn=clamp(kbY+stick.L.x,-1,1);
@@ -520,7 +523,7 @@ function passGate(){const d=D;d.lastGate=d.next;d.next=(d.next+1)%gates.length;r
  if(d.lastGate===gates.length-1){const lt=run.time-run.lapStart;if(run.lap>0){run.laptimes.push(lt);if(!run.best||lt<run.best){run.best=lt;Kit.pop(`Lap ${run.lap}: ${lt.toFixed(2)} s<small>best lap</small>`)}else Kit.pop(`Lap ${run.lap}: ${lt.toFixed(2)} s`)}
   run.lapStart=run.time;run.lap++;if(run.lap>run.laps)return finish()}}
 function crash(){const d=D;d.crash=1.1;run.crashes++;if(run.mode!=='free')run.time+=2;for(let i=0;i<30;i++)parts.push({p:[...d.p],v:[(Math.random()-.5)*8,Math.random()*6,(Math.random()-.5)*8],l:1,c:[1,.6,.2]});Kit.noise(.5,.25,800);Kit.sfx(120,.3,'sawtooth',.07,40);Kit.pop('Crashed<small>+2 s, back to the last gate</small>')}
-function finish(){if(run.done)return;run.done=true;const tot=run.time;
+function finish(){if(run.done)return;run.done=true;const tot=run.time;if(run.mode!=='free'&&gOK()){const G=Kit.save.ghosts=Kit.save.ghosts||{},prev=G[run.gkey];if(!prev||prev.v!==2||tot<prev.t){G[run.gkey]={t:+tot.toFixed(2),s:run.rec.slice(),v:2};Kit.persist()}}
  Kit.gameOver({title:'Race finished',score:Math.round(tot*100)/100,scoreText:tot.toFixed(2)+' s',coins:25+Math.max(0,60-Math.round(tot/2))+run.laptimes.length*5,lines:[['Total',tot.toFixed(2)+' s'],...run.laptimes.map((t,i)=>[`Lap ${i+1}`,t.toFixed(2)+' s']),['Crashes',String(run.crashes)]]})}
 function hud(){const sp=Math.hypot(...D.v);Kit.hud(run.mode==='free'?'Free flight':(run.time).toFixed(2)+' s',`${run.mode==='free'?'':`Lap ${Math.min(run.lap,run.laps)}/${run.laps} · `}gate ${D.next+1}/${gates.length} · ${fmt(sp*3.6)} km/h`,run.time<5?(Kit.touch?'Left stick: height and turn · right stick: fly':'W/S height · A/D turn · arrows fly'):'',fmt(Kit.save.coins))}
 
@@ -534,7 +537,8 @@ function render(dt){if(!R||!arena)return;const W=Kit.canvas.width,H=Kit.canvas.h
  gates.forEach((a,i)=>{const nx=i===d.next;R.draw(gateMesh[nx?1:0],gateM(a),nx?1:.8)});
  if(chase||Kit.state==='menu'){const sk=Kit.skinObj();if(droneFor!==sk.id){if(droneMesh)R.free(droneMesh);const g=new GB();g.seg([-.28,0,-.28],[.28,0,.28],.05,sk.frame);g.seg([.28,0,-.28],[-.28,0,.28],.05,sk.frame);g.box(0,.05,0,.16,.08,.26,sk.frame);g.box(0,.06,-.15,.06,.06,.05,[.1,.1,.1]);g.box(0,0,.14,.12,.02,.02,sk.led);droneMesh=R.mesh(g.f32());droneFor=sk.id;const pg=new GB();pg.box(0,0,0,.26,.01,.04,sk.prop);propMesh=R.mesh(pg.f32())}
   const M=M4.chain(M4.T(...d.p),M4.RY(-d.yaw),M4.RX(-d.pitch),M4.RZ(-d.roll));R.draw(droneMesh,M);for(const[x,z]of[[-.28,-.28],[.28,-.28],[-.28,.28],[.28,.28]])R.draw(propMesh,M4.chain(M,M4.T(x,.06,z),M4.RY(d.prop*(x*z>0?1:-1))),.4)}
- {const a=gates[d.next],L=Math.hypot(a.x-d.p[0],a.y-d.p[1],a.z-d.p[2]),n=Math.min(14,Math.floor(L/2.5));for(let i=1;i<=n;i++){const t=i/(n+1);parts.push({p:[lerp(d.p[0],a.x,t),lerp(d.p[1],a.y,t),lerp(d.p[2],a.z,t)],v:[0,0,0],l:.001,c:[.2,1,.5]})}}
+ if(run.ghostOn&&run.ghostData&&Kit.state!=='menu'){const q=gAt(run.ghostData,run.time,6);if(q)R.draw(gGhostMesh(),M4.chain(M4.T(q[0],q[1],q[2]),M4.RY(-q[3]),M4.RX(-q[4]),M4.RZ(-q[5]),M4.S(1.5)),.7,.5)}
+  {const a=gates[d.next],L=Math.hypot(a.x-d.p[0],a.y-d.p[1],a.z-d.p[2]),n=Math.min(14,Math.floor(L/2.5));for(let i=1;i<=n;i++){const t=i/(n+1);parts.push({p:[lerp(d.p[0],a.x,t),lerp(d.p[1],a.y,t),lerp(d.p[2],a.z,t)],v:[0,0,0],l:.001,c:[.2,1,.5]})}}
  if(parts.length){const pb=new GB();for(const q of parts){for(let i=0;i<3;i++)q.p[i]+=q.v[i]*dt;pb.box(q.p[0],q.p[1],q.p[2],q.l<=.002?.11:.06,q.l<=.002?.11:.06,q.l<=.002?.11:.06,q.c)}for(const q of parts)q.l-=dt;parts=parts.filter(q=>q.l>0);R.update(pmesh,pb.f32());R.draw(pmesh,null,1,.8)}
  // the OSD: crosshair, horizon line, next-gate arrow, altitude, sticks
  const c=o2,cw=Kit.W,ch=Kit.H,dp=Kit.dpr;if(ov.width!==Math.round(cw*dp)){ov.width=Math.round(cw*dp);ov.height=Math.round(ch*dp)}c.setTransform(dp,0,0,dp,0,0);c.clearRect(0,0,cw,ch);if(Kit.state==='menu')return;
@@ -552,7 +556,7 @@ document.body.insertAdjacentHTML('beforeend','<canvas id="ov"></canvas><div id="
 Kit.setup({id:'gate-runner.v1',title:'Gate Runner',tagline:'FPV drone racing through a warehouse of neon gates.',code:'fpv',skins:SKINS,drawSkin,maxDpr:1.5,
  modes:[{id:'race',label:'Race',sub:'three laps of the warehouse',low:true,fmt:v=>v.toFixed(2)+' s'},{id:'daily',label:'Daily Track',sub:'a new course for everyone today',low:true,fmt:v=>v.toFixed(2)+' s'},{id:'free',label:'Free Flight',sub:'no clock, just fly'}],
  keys:{KeyW:'up',KeyS:'down',KeyA:'yl',KeyD:'yr',ArrowUp:'fwd',ArrowDown:'back',ArrowLeft:'rl',ArrowRight:'rr'},
- menuExtra:[{label:()=>'Camera: '+((Kit.save.view??1)?'Chase (easier)':'FPV'),fn:()=>{Kit.save.view=(Kit.save.view??1)?0:1;Kit.persist()}},{label:()=>'Height assist: '+((Kit.save.hassist??1)?'On':'Off'),fn:()=>{Kit.save.hassist=(Kit.save.hassist??1)?0:1;Kit.persist()}}],
+ menuExtra:[{label:()=>'Ghost of your best race: '+((Kit.save.ghost??1)?'On':'Off'),fn:()=>{Kit.save.ghost=(Kit.save.ghost??1)?0:1;Kit.persist()}},{label:()=>'Camera: '+((Kit.save.view??1)?'Chase (easier)':'FPV'),fn:()=>{Kit.save.view=(Kit.save.view??1)?0:1;Kit.persist()}},{label:()=>'Height assist: '+((Kit.save.hassist??1)?'On':'Off'),fn:()=>{Kit.save.hassist=(Kit.save.hassist??1)?0:1;Kit.persist()}}],
  cheats:[{id:'ghost',label:'Ghost drone (through walls)'},{id:'tough',label:'Indestructible'},{id:'boost',label:'Turbo motors'},{id:'race',label:'Race tune (more tilt, less drag)'}],
  cheatSliders:[{id:'thrust',label:'Climb power',min:.4,max:3,step:.1,def:1,unit:'×'},{id:'tilt',label:'Max tilt',min:.5,max:1.6,step:.05,def:1,unit:'×'}],
  cheatActions:[['Skip to the next gate',()=>{if(D){const a=gates[D.next];D.p=[a.x-a.nx*3,a.y,a.z-a.nz*3];D.v=[0,0,0];D.yaw=Math.atan2(a.nx,-a.nz)}}],['Finish the race',()=>{if(run&&!run.done&&run.mode!=='free'){Kit.cheated=true;finish()}}]],
@@ -580,11 +584,11 @@ function rd(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return nu
 function wr(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 // gather everything we want on the account: wallet, shop, avatar, and each game's own save (keyed by its cfg id)
 function gather(){var g={};for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);
-  if(key&&key.indexOf(".")>0&&key!==WK&&key!==SK&&key!==AK&&/\.v\d+$/.test(key)){try{g[key]=JSON.parse(localStorage.getItem(key))}catch(e){}}}
+  if(key&&key.indexOf(".")>0&&key!==WK&&key!==SK&&key!==AK&&/\.v\d+$/.test(key)){try{var gv=JSON.parse(localStorage.getItem(key));if(gv&&typeof gv==="object"&&gv.ghosts)delete gv.ghosts;g[key]=gv}catch(e){}}}
   return {wallet:rd(WK)||{coins:0},shop:Object.assign({owned:{}},rd(SK)||{}),avatar:rd(AK)||{},games:g};}
 // apply a merged save blob back into localStorage
 function apply(s){if(!s)return;if(s.wallet)wr(WK,s.wallet);if(s.shop)wr(SK,Object.assign({owned:{}},s.shop,{owned:Object.assign({},s.shop.owned)}));if(s.avatar&&s.avatar.type)wr(AK,s.avatar);
-  if(s.games)for(var k in s.games){wr(k,s.games[k]);}}
+  if(s.games)for(var k in s.games){var gv=s.games[k],lc=rd(k);if(gv&&typeof gv==="object"&&lc&&lc.ghosts)gv.ghosts=lc.ghosts;wr(k,gv);}}
 var synced=false,dirtyTimer=null;
 function pull(){return fetch("/api/arcade/save").then(function(r){return r.ok?r.json():null}).then(function(j){
   if(j&&j.save){apply(j.save);synced=true;

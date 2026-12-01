@@ -506,8 +506,11 @@ function newRun(m){seed=m==='daily'?dayKey()%9973+.5:m==='race'?23.5:Math.floor(
  B={s:4,o:0,v:4,th:0,y:tH(4,0),vy:0,air:false,whip:0,flip:0,tab:0,airT:0,crash:0,check:4,pitch:0,lean:0,trickName:'',pumpHeld:false,lastGround:tH(4,0)};
  const gkey=(m==='daily')?('d'+dayKey()):m;run={mode:m,time:0,score:0,coins:0,tricks:0,crashes:0,best:'',maxV:0,airTime:0,done:false,gkey:gkey,rec:[],ghostOn:(Kit.save.ghost??1)&&(m==='race'||m==='daily'),ghostData:((Kit.save.ghosts||{})[gkey]||{}).s||null};Kit.save.ghosts=Kit.save.ghosts||{};ensure(4)}
 function slopeAt(s){return(tH(s+.5,B.o)-tH(s-.5,B.o))/SEG}
-function ghostAt(t){const G=run.ghostData;if(!G||!G.length)return null;const fps=60,f=t*fps,i=Math.floor(f)*11,i2=Math.min(G.length-11,i+11),k=f-Math.floor(f);if(i<0||i>=G.length)return null;const L=(a,b)=>G[a]+(G[b]-G[a])*k;return{s:L(i,i2),o:L(i+1,i2+1),y:L(i+2,i2+2),air:G[i+3]>.5,th:G[i+4],whip:G[i+5],pitch:L(i+6,i2+6),flip:L(i+7,i2+7),lean:L(i+8,i2+8),tab:L(i+9,i2+9),crash:G[i+10]}}
-function update(dt){const K=Kit.K,P=Kit.P,b=B,g=9.81*(Kit.cheat.moon?.45:1);run.time+=dt;if((run.mode==='race'||run.mode==='daily')&&!run.done){run.rec.push(b.s,b.o,b.y,b.air?1:0,b.th,b.whip,b.pitch,b.flip,b.lean,b.tab,b.crash>0?1:0)}
+const GSTEP=1/30;function gOK(){if(Kit.cheated)return false;try{const t=localStorage.getItem('arcade.tier.v1');return !t||t==='pro'}catch(e){return true}}
+function gRec(run,dt,v){run.gAcc=(run.gAcc||0)+dt;let n=0;while(run.gAcc>=GSTEP&&n++<3){run.gAcc-=GSTEP;for(let i=0;i<v.length;i++)run.rec.push(Math.round(v[i]*100)/100)}}
+function gAt(G,t,n){if(!G||!G.length)return null;const f=t*30,i0=Math.floor(f),i=i0*n,i2=Math.min(G.length-n,i+n);if(i<0||i>=G.length)return null;const k=f-i0,o=[];for(let j=0;j<n;j++)o.push(G[i+j]+(G[i2+j]-G[i+j])*k);return o}
+function ghostAt(t){const G=run.ghostData;if(!G||!G.length)return null;const fps=30,f=t*fps,i=Math.floor(f)*11,i2=Math.min(G.length-11,i+11),k=f-Math.floor(f);if(i<0||i>=G.length)return null;const L=(a,b)=>G[a]+(G[b]-G[a])*k;return{s:L(i,i2),o:L(i+1,i2+1),y:L(i+2,i2+2),air:G[i+3]>.5,th:G[i+4],whip:G[i+5],pitch:L(i+6,i2+6),flip:L(i+7,i2+7),lean:L(i+8,i2+8),tab:L(i+9,i2+9),crash:G[i+10]}}
+function update(dt){const K=Kit.K,P=Kit.P,b=B,g=9.81*(Kit.cheat.moon?.45:1);run.time+=dt;if((run.mode==='race'||run.mode==='daily')&&!run.done){gRec(run,dt,[b.s,b.o,b.y,b.air?1:0,b.th,b.whip,b.pitch,b.flip,b.lean,b.tab,b.crash>0?1:0])}
  if(b.crash>0){b.crash-=dt;if(b.crash<=0){b.s=b.check;b.o=0;b.th=0;b.v=3;b.air=false;b.y=tH(b.s,0);b.whip=b.flip=b.tab=0}return hud()}
  const i=Math.floor(b.s),p=trail[clamp(i,0,LEN-1)],w=p.w;
  if(!b.air){const sl=slopeAt(b.s),ang=Math.atan(sl),onTrail=Math.abs(b.o)<=w/2;
@@ -562,7 +565,7 @@ function land(gh){const b=B,sl=slopeAt(b.s),ang=Math.atan(sl),vel=Math.atan2(b.v
  if(names.length){run.score+=pts;run.tricks++;run.coins+=Math.floor(pts/150);Kit.pop(`${names.join(' + ')}<small>+${fmt(pts)}${impact<4?' · stomped':''}</small>`);Kit.sfx(780,.12,'triangle',.07,1170)}
  run.airTime+=b.airT;b.maxWhip=0;b.maxTab=0;b.comp=clamp(impact/7+.25,0,1);shake=clamp(impact/14,0,.6);Kit.noise(.12,.12+impact*.01,700)}
 function crashOut(why){const b=B;b.crash=1.5;b.air=false;run.crashes++;Kit.pop(`${why}<small>back to the last checkpoint</small>`);Kit.noise(.6,.25,500);Kit.sfx(110,.3,'sawtooth',.07,40);shake=.8;b.v=0}
-function finish(){run.done=true;const m=run.mode;if((m==='race'||m==='daily')){const prev=Kit.save.ghosts[run.gkey];if(!prev||run.time<prev.t){Kit.save.ghosts[run.gkey]={t:+run.time.toFixed(2),s:run.rec.slice()};Kit.persist()}}
+function finish(){run.done=true;const m=run.mode;if((m==='race'||m==='daily')){const prev=Kit.save.ghosts[run.gkey];if((!prev||run.time<prev.t)&&gOK()){Kit.save.ghosts[run.gkey]={t:+run.time.toFixed(2),s:run.rec.slice(),v:2};Kit.persist()}}
  if(m==='freeride')Kit.gameOver({title:'Bottom of the hill',score:run.score,coins:run.coins+20,lines:[['Trick points',fmt(run.score)],['Tricks landed',String(run.tricks)],['Air time',run.airTime.toFixed(1)+' s'],['Crashes',String(run.crashes)]]});
  else Kit.gameOver({title:'Run complete',score:Math.round(run.time*100)/100,scoreText:run.time.toFixed(2)+' s',coins:30+run.coins,lines:[['Time',run.time.toFixed(2)+' s'],['Top speed',fmt(run.maxV*3.6)+' km/h'],['Air time',run.airTime.toFixed(1)+' s'],['Crashes',String(run.crashes)]]})}
 function hud(){const b=B;b.comp=(b.comp||0)*.9;b.maxWhip=Math.max(b.maxWhip||0,Math.abs(b.whip));b.maxTab=Math.max(b.maxTab||0,b.tab);
@@ -623,11 +626,11 @@ function rd(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return nu
 function wr(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 // gather everything we want on the account: wallet, shop, avatar, and each game's own save (keyed by its cfg id)
 function gather(){var g={};for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);
-  if(key&&key.indexOf(".")>0&&key!==WK&&key!==SK&&key!==AK&&/\.v\d+$/.test(key)){try{g[key]=JSON.parse(localStorage.getItem(key))}catch(e){}}}
+  if(key&&key.indexOf(".")>0&&key!==WK&&key!==SK&&key!==AK&&/\.v\d+$/.test(key)){try{var gv=JSON.parse(localStorage.getItem(key));if(gv&&typeof gv==="object"&&gv.ghosts)delete gv.ghosts;g[key]=gv}catch(e){}}}
   return {wallet:rd(WK)||{coins:0},shop:Object.assign({owned:{}},rd(SK)||{}),avatar:rd(AK)||{},games:g};}
 // apply a merged save blob back into localStorage
 function apply(s){if(!s)return;if(s.wallet)wr(WK,s.wallet);if(s.shop)wr(SK,Object.assign({owned:{}},s.shop,{owned:Object.assign({},s.shop.owned)}));if(s.avatar&&s.avatar.type)wr(AK,s.avatar);
-  if(s.games)for(var k in s.games){wr(k,s.games[k]);}}
+  if(s.games)for(var k in s.games){var gv=s.games[k],lc=rd(k);if(gv&&typeof gv==="object"&&lc&&lc.ghosts)gv.ghosts=lc.ghosts;wr(k,gv);}}
 var synced=false,dirtyTimer=null;
 function pull(){return fetch("/api/arcade/save").then(function(r){return r.ok?r.json():null}).then(function(j){
   if(j&&j.save){apply(j.save);synced=true;
@@ -713,5 +716,5 @@ function ensure(){var k=K();if(!k||k.state!=="menu")return;var snd=document.getE
   b.onclick=function(){tier=ORDER[(ORDER.indexOf(tier)+1)%3];try{localStorage.setItem(KEY,tier)}catch(e){}label(b);var kk=K();if(kk&&kk.toast)kk.toast(T[tier].n+": "+T[tier].note);if(kk&&kk.sfx)kk.sfx(520,.05,"square",.03)}}label(b)}
 setInterval(function(){install();ensure()},400);install();
 })();</script>
-</body>
+<script id="ghostfix">(function(){try{if(typeof Kit==="undefined"||!Kit.save||!Kit.save.ghosts)return;var g=Kit.save.ghosts,ch=false;for(var k in g){if(!g[k]||g[k].v!==2){delete g[k];ch=true}}if(ch&&Kit.persist)Kit.persist()}catch(e){}})();</script></body>
 </html>
