@@ -675,10 +675,40 @@ body.guest .home-credits{display:none}
 .auth-points .ic{width:40px;height:40px;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
 .auth-points b{display:block;font-size:15px;color:var(--text)}
 .auth-points span{color:var(--muted);font-size:14px}
+
+/* ===== Ezer makeover, stage 3: Plans page, My Library, Home in the sidebar ===== */
+.pl-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:18px}
+.pl-card{border:1px solid var(--line);border-radius:20px;padding:22px;background:linear-gradient(180deg,color-mix(in srgb,var(--panel2) 45%,var(--panel)),var(--panel));box-shadow:inset 0 1px 0 #ffffff0a,var(--elev);display:flex;flex-direction:column;gap:8px}
+.pl-card.pop{border-color:color-mix(in srgb,var(--fill) 70%,transparent)}
+.pl-card.cur{box-shadow:var(--ring),var(--elev)}
+.pl-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pl-head h3{margin:0;font-size:22px}
+.pl-card p{margin:0}
+.pl-pop{background:var(--fill);color:var(--fill-ink);border-color:transparent;font-weight:600}
+.pl-big{font-family:var(--display);font-size:36px;font-weight:600;line-height:1.1;margin-top:8px}
+.pl-card ul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px}
+.pl-card li{padding-left:24px;position:relative}
+.pl-card li::before{content:"";position:absolute;left:2px;top:5px;width:10px;height:6px;border-left:2px solid var(--accent2);border-bottom:2px solid var(--accent2);transform:rotate(-45deg)}
+.pl-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);font-size:13px}
+.pl-table{width:100%;min-width:560px;border-collapse:collapse;font-size:14px}
+.pl-table th,.pl-table td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left}
+.pl-table thead th{font-family:var(--display);font-size:15px}
+.pl-table tbody th{color:var(--muted);font-weight:500}
+.pl-table .no{color:var(--dim)}
+.ml-row{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);text-align:left;margin-bottom:8px;transition:border-color .15s}
+.ml-row:hover{border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.ml-row .ic{width:32px;height:32px;padding:7px;border-radius:9px;background:color-mix(in srgb,var(--accent2) 14%,transparent);color:var(--accent2)}
+.ml-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.ml-k,.ml-d{font-size:13px;color:var(--muted);flex:none}
+.ml-d{width:64px;text-align:right}
+#mylibFilters{margin-top:16px}
+.recent-head .links{display:flex;gap:16px}
+#plansSection>*,#mylibSection>*,.sidebar>*{flex-shrink:0}
 </style></head>
 
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
 <symbol id="i-share" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
 <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
@@ -765,6 +795,9 @@ body.guest .home-credits{display:none}
 </div>
 <button id="newChat" class="new-chat"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New chat</button>
 <nav class="nav" aria-label="Ezer sections">
+<div class="nav-group"><button class="nav-item" id="homeNav" type="button"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Home</button>
+<button class="nav-item" data-tab="mylib"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg>My Library</button>
+</div>
 <div class="nav-group"><button type="button" class="nav-title" aria-expanded="true">Creator<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item hidden" id="upgradesNav" data-tab="upgrades"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Sam Upgrades</button>
 <button class="nav-item hidden" id="creatorNav" data-tab="creator" style="display:none !important;"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg>Creator</button>
@@ -806,6 +839,7 @@ body.guest .home-credits{display:none}
 <button class="nav-item" data-tab="market"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg>Marketplace</button>
 </div>
 <div class="nav-group"><button type="button" class="nav-title" aria-expanded="true">More<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+<button class="nav-item" data-tab="plans"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg>Plans</button>
 <button class="nav-item" data-tab="stocks"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>Stocks<span class="max-tag">MAX</span></button>
 <button class="nav-item" data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
 </div>
@@ -867,7 +901,7 @@ body.guest .home-credits{display:none}
 <button class="home-tool" data-tab="productivity"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg>Design Studio</button>
 <a class="home-tool arcade" href="/games/"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg>Arcade</a>
 </div>
-<div class="recent-head"><span class="t">RECENT CONVERSATIONS</span><button class="link-btn" data-tab="history">All chats →</button></div>
+<div class="recent-head"><span class="t">RECENT CONVERSATIONS</span><span class="links"><button class="link-btn" data-tab="mylib">My Library →</button><button class="link-btn" data-tab="history">All chats →</button></span></div>
 <div class="recent" id="recentList"></div>
 </div>
 <div id="messages" class="messages"></div>
@@ -1237,6 +1271,20 @@ body.guest .home-credits{display:none}
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="impFile" type="file" accept=".zip,.json,.txt,.md,application/zip,application/json,text/plain"><button id="impGo" class="primary" style="padding:9px 14px">Import</button><span id="impMsg" class="muted"></span></div></div><p class="muted">All your chats. Use ⋯ to rename, pin, archive or delete. Search from the sidebar.</p>
 <div id="historyList"></div>
 </section>
+<section id="plansSection" class="section page">
+<h2>Plans</h2>
+<p class="muted">Every plan opens Sam, the tools and the Arcade. A bigger plan gives you more each month and more uses a day.</p>
+<div id="plansCards" class="pl-cards"></div>
+<h3>Compare the plans</h3>
+<div class="c-scroll"><table id="plansTable" class="pl-table"></table></div>
+<p class="muted" id="plansNote"></p>
+</section>
+<section id="mylibSection" class="section page">
+<h2>My Library</h2>
+<p class="muted">Everything you've made in Ezer, in one place. Pick something to open it where it was made.</p>
+<div id="mylibFilters" class="mk-cats"></div>
+<div id="mylibList"></div>
+</section>
 <section id="memorySection" class="section page">
 <h2>Memory</h2>
 <p class="muted">Add notes you want Sam to use in future chats. You control and can delete these notes.</p><div class="row"><input id="memoryInput" class="field" placeholder="e.g. Explain things in simple steps"><button id="saveMemory" class="primary">Save</button></div><div id="memoryList"></div>
@@ -1568,7 +1616,7 @@ function renderHomeCredits(){const box=$('homeCredits'),c=samCredits;if(!box)ret
   else{const total=Number(p.monthlyCredits)||0,left=Math.max(0,Number(c.balance)||0);box.append(mk('div','hc-big',fmtN(left)),mk('div','hc-sub',(total?'of '+fmtN(total)+' ':'')+name+' left'));
     if(total){const m=mk('div','plan-meter'),sp=mk('span');sp.style.width=Math.min(100,Math.round(left/total*100))+'%';m.append(sp);box.append(m)}
     const d=new Date(c.resetsAt);if(!isNaN(d))box.append(mk('div','hc-sub','Resets '+d.toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'})))}
-  const b=mk('button','link-btn','Plan & credits →');b.type='button';b.onclick=()=>{showSection('settings');setTimeout(()=>{const x=$('planBox');if(x)x.scrollIntoView({behavior:'smooth',block:'start'})},80)};box.append(b)}
+  const b=mk('button','link-btn','See plans →');b.type='button';b.onclick=()=>showSection('plans');box.append(b)}
 function updateCreditHint(){
   try{renderHomeCredits()}catch(e){}
   const c=samCredits,h=$('creditHint');if(!c||!h||guestMode){h&&h.classList.add('hidden');return}
@@ -2745,12 +2793,13 @@ async function loadEmail(){try{const d=await api('/api/account/email');$('emailS
 $('emailSave').onclick=async()=>{$('emailMsg').textContent='';$('emailSave').disabled=true;try{const d=await api('/api/account/email',{method:'POST',body:JSON.stringify({email:$('emailInput').value})});await loadEmail();$('emailMsg').textContent=`We sent a 6-digit code to ${d.email} (valid 15 minutes).`;openCodeModal(d.email)}catch(e){$('emailMsg').textContent=e.message}finally{$('emailSave').disabled=false}};
 $('emailRemove').onclick=async()=>{if(!confirm('Remove your email? You won\'t be able to reset your password by email.'))return;try{await api('/api/account/email',{method:'DELETE'});loadEmail()}catch(e){$('emailMsg').textContent=e.message}};
 // ---- v3.4 redesign: sections, welcome, composer toggles, drawer ----
-const SECTIONS=['translate','lessons','stocks','docs','messages','chat','history','memory','pinned','library','models','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
+const SECTIONS=['plans','mylib','translate','lessons','stocks','docs','messages','chat','history','memory','pinned','library','models','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
 let webOn=false,councilToggleOn=false,lastConvs=[],ownerModeOn=false;
 function showSection(name){
   if(!SECTIONS.includes(name))name='chat';
   document.querySelectorAll('.nav-item[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
   SECTIONS.forEach(n=>$(n+'Section').classList.toggle('active',n===name));
+  $('homeNav').classList.toggle('active',name==='chat');if(name==='plans')renderPlans();if(name==='mylib')renderMyLib(true);
   $('profileMenu').classList.add('hidden');closeDrawer();
   if(name==='messages')dmOpenSection();else dmLeave();
   if(name==='memory')loadMemories();if(name==='pinned')loadPins();if(name==='library'||name==='models')loadLibrary();
@@ -3196,6 +3245,63 @@ $('shareNew').onclick=async()=>{try{const d=await api('/api/conversations/'+curr
 $('slClose').onclick=()=>$('shareModal').classList.add('hidden');
 addEventListener('load',()=>{if(location.hash==='#messages')setTimeout(()=>{if(!guestMode&&myUsername)showSection('messages')},1800)});
 
+
+// ---------------- Home in the sidebar ----------------
+$('homeNav').addEventListener('click',()=>$('newChat').click());
+
+// ---------------- Plans page: the plan settings the server really enforces, side by side ----------------
+async function renderPlans(){const cards=$('plansCards'),table=$('plansTable'),note=$('plansNote');if(!cards)return;
+  try{const [c,l,a]=await Promise.all([api('/api/credits'),api('/api/limits'),api('/api/arcade/access').catch(()=>null)]);
+    const name=c.creditName,cur=c.plan.fullAccess?null:c.plan.id,tag={free:'Discover Ezer.',premium:'Do more with Ezer.',max:'The full Ezer experience.'};
+    const lim=(n,u,us)=>n==null?'Unlimited '+us:n===0?'No '+us:fmtN(n)+' '+(n===1?u:us);
+    cards.innerHTML='';
+    c.plans.forEach(p=>{const d=mk('div','pl-card'+(p.id===cur?' cur':'')+(p.id==='premium'?' pop':''));
+      const h=mk('div','pl-head');h.append(mk('h3',null,p.label));if(p.id===cur)h.append(mk('span','pill','Your plan'));else if(p.id==='premium')h.append(mk('span','pill pl-pop','Most popular'));d.append(h);
+      d.append(mk('p','muted',tag[p.id]||''));
+      d.append(mk('div','pl-big',p.unlimited?'No monthly cap':fmtN(p.monthlyCredits)));
+      d.append(mk('div','muted',p.unlimited?name+" aren't taken for the included features":name+' every month'));
+      const ul=mk('ul');
+      if(!p.unlimited)ul.append(mk('li',null,'About '+fmtN(Math.floor(p.monthlyCredits/Math.max(1,c.costs.balanced)))+' everyday answers, or '+fmtN(Math.floor(p.monthlyCredits/Math.max(1,c.costs.imageGeneration)))+' images'));
+      if(p.unlimited&&p.topModelDailyMessages)ul.append(mk('li',null,'Top models: up to '+fmtN(p.topModelDailyMessages)+' messages a day, then standard models'));
+      const L=l.plans&&l.plans[p.id]&&l.plans[p.id].limits;
+      if(L)ul.append(mk('li',null,lim(L.images,'image','images')+' and '+lim(L.studio,'studio creation','studio creations')+' a day'));
+      if(a)ul.append(mk('li',null,p.id==='free'?'The free Arcade games':'Every Arcade game'));
+      if(p.id==='max')ul.append(mk('li',null,'Stocks'));
+      d.append(ul);
+      d.append(mk('div','pl-foot muted',p.id===cur?'You are on this plan.':p.id==='free'?'Free for every account.':'Not on sale yet.'));
+      cards.append(d)});
+    table.innerHTML='';const th=mk('thead'),hr=mk('tr');hr.append(mk('th',null,'What you get'));c.plans.forEach(p=>hr.append(mk('th',null,p.label)));th.append(hr);table.append(th);
+    const tb=mk('tbody'),row=(label,fn)=>{const r=mk('tr');const h=mk('th',null,label);h.scope='row';r.append(h);c.plans.forEach(p=>{const v=fn(p),td=mk('td',null,v[0]);if(v[1])td.className='no';r.append(td)});tb.append(r)};
+    row(name+' each month',p=>[p.unlimited?'No monthly cap':fmtN(p.monthlyCredits)]);
+    (l.tools||[]).forEach(t=>row(t.label,p=>{const n=l.plans&&l.plans[p.id]?l.plans[p.id].limits[t.id]:undefined;return n===undefined?['']:n==null?['Unlimited']:n===0?['Not included',1]:[fmtN(n)+' a day']}));
+    if(c.plans.some(p=>p.unlimited&&p.topModelDailyMessages))row('Top-model messages',p=>p.unlimited&&p.topModelDailyMessages?[fmtN(p.topModelDailyMessages)+' a day, then standard models']:['Paid for with '+name]);
+    if(a)row('Arcade',p=>[p.id==='free'?'Free games':'Every game']);
+    row('Stocks',p=>p.id==='max'?['Included']:['Not included',1]);
+    table.append(tb);
+    note.textContent=(c.plan.fullAccess?'You have admin full access, so none of these limits apply to you. ':'')+'An everyday answer takes '+fmtN(c.costs.balanced)+' '+name+' and an image '+fmtN(c.costs.imageGeneration)+'. '+name+" reset on the 1st of each month and don't roll over. Daily uses reset at midnight UTC.";
+  }catch(e){cards.innerHTML='';cards.append(mk('p','muted',e.message||"Couldn't load the plans."))}}
+
+// ---------------- My Library: everything you've made, in one place ----------------
+let mylibKind='all',mylibItems=[];
+const MYLIB={chat:['Chats','i-chat','Chat'],doc:['Documents','i-doc','Document'],design:['Designs','i-palette','Design'],quiz:['Quizzes','i-quiz','Quiz'],lesson:['Lessons','i-mic','Lesson'],image:['Images','i-photo','Image']};
+function mylibOpenStudio(tab,id){showSection(tab);let n=0;const t=setInterval(()=>{const sel=document.querySelector('#'+tab+'Section .st-list'),ok=sel&&[...sel.options].some(o=>o.value===String(id));if(ok){clearInterval(t);sel.value=String(id);sel.dispatchEvent(new Event('change'))}else if(++n>30)clearInterval(t)},100)}
+async function mylibData(){const out=[],add=(kind,id,title,when,open)=>out.push({kind,id,title:title||'Untitled',when:String(when||''),open});
+  lastConvs.filter(c=>c.title!=='New chat').forEach(c=>add('chat',c.id,c.title,c.updated_at||c.created_at,()=>{showSection('chat');openConversation(c.id)}));
+  const [d,q,ls,im]=await Promise.all([api('/api/creations/design').catch(()=>null),api('/api/creations/quiz').catch(()=>null),api('/api/lessons').catch(()=>null),api('/api/images').catch(()=>null)]);
+  if(d&&d.items)d.items.forEach(x=>{const isDoc=!!(d.formats&&d.formats[x.format]&&d.formats[x.format].doc);add(isDoc?'doc':'design',x.id,x.title,x.updated_at||x.created_at,()=>mylibOpenStudio(isDoc?'docs':'productivity',x.id))});
+  if(q&&q.items)q.items.forEach(x=>add('quiz',x.id,x.title,x.updated_at||x.created_at,()=>mylibOpenStudio('quiz',x.id)));
+  if(ls&&ls.lessons)ls.lessons.forEach(x=>add('lesson',x.id,x.title,x.createdAt||x.created_at,()=>{showSection('lessons');setTimeout(()=>{try{lsOpen(x.id)}catch(e){}},300)}));
+  if(im&&im.images)im.images.forEach(x=>add('image',x.id,x.prompt,x.created_at,()=>showSection('images')));
+  return out.sort((a,b)=>b.when.localeCompare(a.when))}
+async function renderMyLib(fresh){const box=$('mylibList'),f=$('mylibFilters');if(!box)return;
+  if(fresh){box.innerHTML='';box.append(mk('p','muted','Loading…'));try{mylibItems=await mylibData()}catch(e){mylibItems=[]}}
+  const counts={};mylibItems.forEach(i=>counts[i.kind]=(counts[i.kind]||0)+1);
+  f.innerHTML='';[['all','All',mylibItems.length],...Object.entries(MYLIB).map(([k,v])=>[k,v[0],counts[k]||0])].forEach(([k,label,n])=>{const b=mk('button',mylibKind===k?'on':null,label+' '+n);b.type='button';b.onclick=()=>{mylibKind=k;renderMyLib(false)};f.append(b)});
+  box.innerHTML='';const items=mylibItems.filter(i=>mylibKind==='all'||i.kind===mylibKind);
+  if(!items.length){box.append(mk('p','muted',mylibItems.length?'Nothing of this kind yet.':'Nothing here yet. Chats, studio creations, lessons you record and images you generate will show up here.'));return}
+  items.slice(0,200).forEach(i=>{const m=MYLIB[i.kind],r=mk('button','ml-row');r.type='button';r.innerHTML='<svg class="ic" aria-hidden="true"><use href="#'+m[1]+'"/></svg>';
+    const dt=new Date(i.when.replace(' ','T')+(/[zZ]$|[+-]\d\d:?\d\d$/.test(i.when)?'':'Z'));
+    r.append(mk('span','ml-t',i.title),mk('span','ml-k',m[2]),mk('span','ml-d',isNaN(dt)?'':dt.toLocaleDateString('en-GB',{day:'numeric',month:'short'})));r.onclick=i.open;box.append(r)})}
 
 // ---------------- Sidebar sections fold away; the choice is remembered on this device ----------------
 (function(){let c=[];try{c=JSON.parse(localStorage.getItem('ezer.navCollapsed')||'[]')}catch{}
