@@ -576,10 +576,113 @@ body.pv-on .nav-group+.nav-group{margin-top:0}
 body.light .nav-item.nav-arcade .ic,body.light .home-tool.arcade .ic{color:#b7791f}
 body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .home-tools{display:none}
 .recent-head .t{font-family:var(--display);font-size:11px;font-weight:600;letter-spacing:.14em;color:var(--dim)}
+
+/* ===== Ezer makeover, stage 2: design polish across every page ===== */
+:root{--elev:0 10px 28px #02041055;--ring:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+body.light{--elev:0 6px 18px #1b254716}
+::selection{background:color-mix(in srgb,var(--accent) 40%,transparent)}
+*{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:999px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+:where(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.section.active{animation:ezIn .2s ease-out}@keyframes ezIn{from{opacity:0}to{opacity:1}}}
+/* atmosphere */
+.main{background:radial-gradient(900px 520px at 88% -12%,color-mix(in srgb,var(--fill) 20%,transparent),transparent 62%),radial-gradient(760px 460px at 6% -18%,color-mix(in srgb,var(--accent2) 11%,transparent),transparent 60%),var(--bg)}
+/* top bar */
+.topbar{padding:12px 22px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.ghost-btn{min-height:36px}
+.ghost-btn .ic{width:18px;height:18px}
+.pill,.guide-btn,#cmdkBtn{background:color-mix(in srgb,var(--panel) 70%,transparent)}
+.guide-btn{display:inline-flex;align-items:center;gap:7px;border-color:var(--line2)}
+.guide-btn .ic{width:16px;height:16px;color:var(--accent2)}
+.guide-btn:hover,#cmdkBtn:hover{border-color:var(--accent)}
+#cmdkBtn{border:1px solid var(--line2);border-radius:999px;padding:6px 8px 6px 12px;gap:10px;font-size:13px;color:var(--muted)}
+#cmdkBtn .ic{width:16px;height:16px}
+#cmdkBtn kbd{font:inherit;font-size:11px;border:1px solid var(--line2);border-radius:6px;padding:1px 6px;color:var(--dim)}
+/* sidebar */
+.sidebar{background:linear-gradient(180deg,var(--side),color-mix(in srgb,var(--side) 78%,var(--bg)))}
+.profile .psub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.profile{background:color-mix(in srgb,var(--panel) 70%,transparent);border-radius:14px}
+.avatar{background:var(--grad);color:#0b1020}
+.new-chat{border-radius:12px;padding:12px}
+.nav-item{padding:8px 12px}
+.nav-title{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;text-align:left;cursor:pointer;border-radius:8px;padding:4px 12px}
+.nav-title:hover{color:var(--muted)}
+.nav-title .ic{width:14px;height:14px;transition:transform .15s}
+.nav-group.collapsed .nav-title .ic{transform:rotate(-90deg)}
+.nav-group.collapsed .nav-item:not(.active){display:none}
+body.pv-on .nav-group.collapsed .nav-item{display:flex}
+/* pages */
+.page{padding-top:32px}
+.page h2{font-size:30px;line-height:1.15;letter-spacing:-.01em;margin:0 0 8px}
+.page h3{font-family:var(--display);font-size:18px}
+.card-box,.c-card,.lib-card,.pin-item,.memory,.plan-box,.mk-card{background:linear-gradient(180deg,color-mix(in srgb,var(--panel2) 45%,var(--panel)),var(--panel));box-shadow:inset 0 1px 0 #ffffff0a,var(--elev)}
+.task,.home-tool,.recent button,.mk-card,.lib-card{transition:transform .15s,border-color .15s}
+.task:hover,.home-tool:hover,.recent button:hover{transform:translateY(-1px)}
+/* buttons and fields */
+.primary,.secondary{transition:filter .15s,border-color .15s,transform .05s}
+.primary{box-shadow:inset 0 1px 0 #ffffff33,0 4px 12px color-mix(in srgb,var(--fill) 22%,transparent)}
+.primary:active,.secondary:active{transform:translateY(1px)}
+.field,.pick,textarea.field{background:color-mix(in srgb,var(--bg) 55%,var(--panel));transition:border-color .15s,box-shadow .15s}
+.field:focus,.pick:focus,textarea.field:focus{box-shadow:var(--ring)}
+/* chat */
+.composer{border-radius:22px;background:color-mix(in srgb,var(--panel) 90%,transparent);box-shadow:var(--elev)}
+.composer:focus-within{box-shadow:var(--ring),var(--elev)}
+.quick button{background:transparent;font-size:13px;padding:7px 14px;color:var(--muted)}
+.quick button:hover{color:var(--text)}
+.msg{border-radius:18px}
+/* plan box */
+.plan-big{font-size:30px}
+.plan-meter{border-radius:999px}
+.plan-meter span{border-radius:999px;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+.plan-compare>div{border-radius:16px;padding:16px;background:color-mix(in srgb,var(--bg) 45%,transparent)}
+.plan-compare .cur{box-shadow:var(--ring)}
+/* home: a greeting panel with this month's credits, then starters, tools and recent chats */
+.welcome{max-width:1036px;text-align:left}
+.home-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center;border:1px solid var(--line);border-radius:22px;padding:24px 26px;background:linear-gradient(135deg,color-mix(in srgb,var(--fill) 17%,var(--panel)),var(--panel) 58%);box-shadow:inset 0 1px 0 #ffffff0d,var(--elev)}
+.home-hello{display:flex;gap:18px;align-items:center;min-width:0}
+.welcome .home-hello .logo{margin:0;flex:none}
+.welcome .home-hero h1{font-size:clamp(26px,3.3vw,40px);margin:0 0 6px}
+.welcome .home-hero .lead{margin:0;max-width:560px;font-size:15.5px;line-height:1.5}
+.home-hero .chips{grid-column:1;justify-content:flex-start;margin:12px 0 0}
+.home-credits{grid-column:2;grid-row:1 / span 2;width:250px;border:1px solid var(--line2);border-radius:16px;padding:16px;background:color-mix(in srgb,var(--bg) 55%,transparent);display:grid;gap:4px}
+.home-credits.hidden{display:none}
+.hc-plan{font-family:var(--display);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent2)}
+.hc-big{font-family:var(--display);font-size:32px;font-weight:600;line-height:1.1}
+.hc-sub{font-size:13px;color:var(--muted)}
+.home-credits .plan-meter{margin:8px 0 4px}
+.home-credits .link-btn{text-align:left;margin-top:4px}
+.home-head{margin-top:26px}
+.home-tool .ic{width:32px;height:32px;padding:7px;border-radius:9px;background:color-mix(in srgb,var(--accent2) 14%,transparent)}
+.home-tool.arcade .ic{background:#ffc85722}
+@media (min-width:1180px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.task{flex-direction:column;align-items:flex-start;gap:12px;padding:18px}}
+@media (max-width:860px){.home-hero{grid-template-columns:minmax(0,1fr);padding:18px}.home-credits{grid-column:1;grid-row:auto;width:auto;margin-top:12px}.home-hello{gap:14px}}
+body.guest .home-credits{display:none}
+@media (max-width:860px){#cmdkBtn{border:0;background:none;padding:6px 8px}#cmdkBtn kbd{display:none}.welcome .home-hero .lead{font-size:14px}.home-credits{grid-template-columns:1fr auto;align-items:center}.home-credits .plan-meter,.home-credits .hc-plan{grid-column:1 / -1}.home-credits .link-btn{grid-column:2;grid-row:2 / span 2;margin:0}}
+.auth-card .brand-sub{white-space:normal}
+.auth-card .row button{white-space:nowrap;padding-left:10px;padding-right:10px}
+/* login */
+.auth{grid-template-columns:minmax(0,1fr);gap:44px;background:radial-gradient(900px 560px at 86% -6%,#7c4dff2e,transparent 60%),radial-gradient(720px 480px at 4% 104%,#5fd6f51a,transparent 60%),var(--bg)}
+.auth-hero{display:none}
+.auth-card{box-shadow:0 30px 80px #02041099}
+@media (min-width:980px){.auth{grid-template-columns:minmax(0,500px) minmax(0,440px);justify-content:center}.auth-hero{display:block}}
+.auth-kicker{font-family:var(--display);font-weight:700;letter-spacing:.2em;font-size:13px;color:var(--accent2)}
+.auth-hero h1{font-family:var(--display);font-size:clamp(36px,4.2vw,54px);line-height:1.05;letter-spacing:-.02em;margin:10px 0 14px}
+.auth-hero>p{color:var(--muted);font-size:17px;line-height:1.5;max-width:430px;margin:0 0 26px}
+.auth-points{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.auth-points li{display:flex;gap:14px;align-items:center}
+.auth-points .ic{width:40px;height:40px;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.auth-points b{display:block;font-size:15px;color:var(--text)}
+.auth-points span{color:var(--muted);font-size:14px}
 </style></head>
 
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
 <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M5 15l4-5 4 3 6-8"/><path d="M15 5h4v4"/></symbol>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2z"/><path d="M12 6v14"/></symbol>
@@ -620,6 +723,17 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
 <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
 </svg>
 <section id="authView" class="auth">
+<div class="auth-hero">
+<div class="auth-kicker">EZER</div>
+<h1>One platform.<br><span class="grad">Endless possibilities.</span></h1>
+<p>Sam, your AI assistant, plus the tools to learn, create and play, all in one account.</p>
+<ul class="auth-points">
+<li><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span><b>Sam</b>Chat, research and coding help from several AI models</span></li>
+<li><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span><b>Learn</b>Record a lesson and get notes, flashcards and a quiz</span></li>
+<li><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><span><b>Create</b>Images, documents, designs and code</span></li>
+<li><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg><span><b>Arcade</b>Free games with online leaderboards</span></li>
+</ul>
+</div>
 <div class="auth-card">
 <div class="brand-row"><div class="logo">E</div><div><div class="brand-name">EZER</div><div class="brand-sub">ENDLESS POSSIBILITIES</div></div><a class="arcade-btn arcade-pill" href="/games/" title="Play the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a></div>
 <h2>Welcome to Ezer</h2><p class="tagline">One platform. Endless possibilities.</p><p class="muted">Log in, or create an account to keep your chats, memories and settings. Sam, your AI assistant, is ready when you are.</p>
@@ -651,14 +765,14 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
 </div>
 <button id="newChat" class="new-chat"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New chat</button>
 <nav class="nav" aria-label="Ezer sections">
-<div class="nav-group"><div class="nav-title">Creator</div>
+<div class="nav-group"><button type="button" class="nav-title" aria-expanded="true">Creator<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item hidden" id="upgradesNav" data-tab="upgrades"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Sam Upgrades</button>
 <button class="nav-item hidden" id="creatorNav" data-tab="creator" style="display:none !important;"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg>Creator</button>
 <a class="nav-item hidden" id="adminSidebarLink" href="/admin" style="text-decoration:none; display:none !important;"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>Admin dashboard</a>
 <button class="nav-item hidden" id="ownerModeToggle" type="button" aria-pressed="false" title="Open Preview AI: a separate private chat space only you (the Creator) can open."><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Preview AI · OFF</span></button>
 <button class="nav-item hidden" id="ownerModeExitNav" type="button" title="Switch back to standard chat"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg><span>Exit Preview AI</span></button>
 </div>
-<div class="nav-group"><div class="nav-title">Sam</div>
+<div class="nav-group"><button type="button" class="nav-title" aria-expanded="true">Sam<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item" data-tab="history"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>Chats</button>
 <button class="nav-item" data-tab="memory"><svg class="ic" aria-hidden="true"><use href="#i-brain"/></svg>Memory</button>
 <button class="nav-item" data-tab="pinned"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>Pinned</button>
@@ -667,19 +781,19 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
 <button class="nav-item" data-tool="research"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Research</button>
 <button class="nav-item" data-tool="vision"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>File analysis</button>
 </div>
-<div class="nav-group"><div class="nav-title">Create</div>
+<div class="nav-group"><button type="button" class="nav-title" aria-expanded="true">Create<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item" data-tab="images"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg>Image Studio</button>
 <button class="nav-item" data-tab="docs"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Docs Studio</button>
 <button class="nav-item" data-tab="translate"><svg class="ic" aria-hidden="true"><use href="#i-translate"/></svg>Translate</button>
 <button class="nav-item" data-tool="creative"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg>Creative studio</button>
 </div>
-<div class="nav-group"><div class="nav-title">Learn</div>
+<div class="nav-group"><button type="button" class="nav-title" aria-expanded="true">Learn<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item" data-tab="lessons"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Lessons</button>
 <button class="nav-item" data-tab="quiz"><svg class="ic" aria-hidden="true"><use href="#i-quiz"/></svg>Quiz Maker</button>
 <button class="nav-item" data-tool="homework"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>Homework coach</button>
 <button class="nav-item" data-tool="study"><svg class="ic" aria-hidden="true"><use href="#i-school"/></svg>Study &amp; learning</button>
 </div>
-<div class="nav-group"><div class="nav-title">Studio</div>
+<div class="nav-group"><button type="button" class="nav-title" aria-expanded="true">Studio<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item hidden" id="appbuilderNav" data-tab="appbuilder"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg>App Builder</button>
 <button class="nav-item" data-tab="productivity"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg>Design Studio</button>
 <button class="nav-item" data-tab="code"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg>Coding</button>
@@ -687,11 +801,11 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
 <div class="nav-group">
 <a class="nav-item nav-arcade" href="/games/" title="Arcade" aria-label="Open the Arcade"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg>Arcade</a>
 </div>
-<div class="nav-group"><div class="nav-title">Community</div>
+<div class="nav-group"><button type="button" class="nav-title" aria-expanded="true">Community<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item" data-tab="messages"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Messages<span id="dmBadge" class="dm-badge hidden"></span></button>
 <button class="nav-item" data-tab="market"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg>Marketplace</button>
 </div>
-<div class="nav-group"><div class="nav-title">More</div>
+<div class="nav-group"><button type="button" class="nav-title" aria-expanded="true">More<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item" data-tab="stocks"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>Stocks<span class="max-tag">MAX</span></button>
 <button class="nav-item" data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
 </div>
@@ -715,13 +829,13 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
 <button id="autoPill" class="pill" title="Automatically switch to coding, research, web or tutor help"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Auto-detect</button>
 
 <span id="modeLabel" class="pill mode desk">Normal chat</span>
-<span class="grow"></span><a class="arcade-btn arcade-pill" href="/games/" title="Play the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a><button id="guideBtn" class="guide-btn" title="Take the guided tour of Ezer (you can skip it any time)">🧭 Guide</button><span class="grow"></span>
+<span class="grow"></span><a class="arcade-btn arcade-pill" href="/games/" title="Play the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a><button id="guideBtn" class="guide-btn" title="Take the guided tour of Ezer (you can skip it any time)"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg>Guide</button><span class="grow"></span>
 <span id="aiState" class="muted desk" style="display:none;"></span>
 <button id="ezerOverlayToggle" class="ghost-btn" title="Toggle Ezer Chat Overlay (Cmd+Shift+J on macOS, Ctrl+Shift+J on Windows/Linux)" aria-label="Toggle Ezer Chat Overlay" style="display:none;">🖥️ System Overlay</button>
-<a id="testingBtn" class="ghost-btn hidden" href="/admin#testing" title="Changes waiting on the test site (admins and the Creator only)">🧪 <span id="testingN"></span></a><button id="cmdkBtn" class="ghost-btn" title="Jump to anything (Ctrl+K)" aria-label="Open the command palette" onclick="cmdkOpen()">⌘K</button><div class="share-wrap"><button id="shareMenuBtn" class="ghost-btn" aria-haspopup="true" aria-expanded="false" title="Share this chat">↗<span class="desk">Share</span></button><div id="shareMenu" class="share-menu hidden" role="menu"><button id="shareLink" class="sh-item" title="Make a public, read-only link to this chat" aria-label="Share link" onclick="shareOpen()">🔗<span>Share link</span></button><button id="shareFriend" class="sh-item" title="Send this Sam chat to a friend on Ezer" aria-label="Send this chat to a friend" onclick="dmShareCurrentChat()">💬<span>Send to friend</span></button><button id="shareAI" class="sh-item" title="Share this chat with ChatGPT, Claude, Gemini, DeepSeek or Grok" aria-label="Share with another AI"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>Share with AI</span></button></div></div>
+<a id="testingBtn" class="ghost-btn hidden" href="/admin#testing" title="Changes waiting on the test site (admins and the Creator only)">🧪 <span id="testingN"></span></a><button id="cmdkBtn" class="ghost-btn" title="Jump to anything (Ctrl+K)" aria-label="Open the command palette" onclick="cmdkOpen()"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="desk">Jump to…</span><kbd>⌘K</kbd></button><div class="share-wrap"><button id="shareMenuBtn" class="ghost-btn" aria-haspopup="true" aria-expanded="false" title="Share this chat"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span class="desk">Share</span></button><div id="shareMenu" class="share-menu hidden" role="menu"><button id="shareLink" class="sh-item" title="Make a public, read-only link to this chat" aria-label="Share link" onclick="shareOpen()">🔗<span>Share link</span></button><button id="shareFriend" class="sh-item" title="Send this Sam chat to a friend on Ezer" aria-label="Send this chat to a friend" onclick="dmShareCurrentChat()">💬<span>Send to friend</span></button><button id="shareAI" class="sh-item" title="Share this chat with ChatGPT, Claude, Gemini, DeepSeek or Grok" aria-label="Share with another AI"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>Share with AI</span></button></div></div>
 <button id="clearChat" data-tool="clear" class="ghost-btn" title="Delete this chat" aria-label="Delete this chat"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
-<button id="ideaBtn" class="ghost-btn bell" title="Suggest an upgrade for Ezer" aria-label="Suggest an upgrade"><span aria-hidden="true">💡</span><span id="ideaCount" class="bell-count hidden">0</span></button>
-<button id="bellBtn" class="ghost-btn bell" title="Notifications" aria-label="Notifications" aria-haspopup="true"><span aria-hidden="true">🔔</span><span id="bellCount" class="bell-count hidden">0</span></button>
+<button id="ideaBtn" class="ghost-btn bell" title="Suggest an upgrade for Ezer" aria-label="Suggest an upgrade"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg><span id="ideaCount" class="bell-count hidden">0</span></button>
+<button id="bellBtn" class="ghost-btn bell" title="Notifications" aria-label="Notifications" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg><span id="bellCount" class="bell-count hidden">0</span></button>
 <div id="bellPanel" class="bell-panel hidden" role="dialog" aria-label="Notifications"><div class="bell-head"><b>Notifications</b><span style="flex:1"></span><button id="bellClear" class="linkish" type="button" title="Delete the ones you've read">Clear read</button><button id="bellSettings" class="linkish" type="button" title="Notification settings">⚙️</button></div>
 <div class="bell-tabs" id="bellTabs"><button data-bc="all" class="on">All</button><button data-bc="social">💬 Social</button><button data-bc="credits">⚡ Credits</button><button data-bc="updates">✨ Updates</button><button data-bc="sam">🤖 Sam</button></div><div id="bellList"></div></div>
 
@@ -731,10 +845,13 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
 <section id="chatSection" class="section active chat-view">
 <div class="scroll" id="chatScroll">
 <div id="welcome" class="welcome">
-<div class="logo">S</div>
-<h1>Hello, <span class="grad" id="helloName"></span></h1>
-<p class="lead">Ask about homework, research a topic, debug code or plan your week. Sam works out what you need on its own.</p>
+<div class="home-hero">
+<div class="home-hello"><div class="logo">S</div><div><h1>Hello, <span class="grad" id="helloName"></span></h1>
+<p class="lead">Ask about homework, research a topic, debug code or plan your week. Sam works out what you need on its own.</p></div></div>
+<aside class="home-credits hidden" id="homeCredits" aria-label="Your plan this month"></aside>
 <div class="chips"><span class="chip" id="chipAuto">Auto routing</span><span class="chip" id="chipMemory">Memory on</span><span class="chip" id="chipWeb">Web off</span><span class="chip on" id="chipOnline">Online</span></div>
+</div>
+<div class="home-head">Start with Sam</div>
 <div class="cards">
 <button class="task" data-task="explain"><span class="tic"><svg class="ic" aria-hidden="true"><use href="#i-school"/></svg></span><span><b>Explain a topic</b><span>Get a clear walkthrough with examples</span></span></button>
 <button class="task" data-task="research"><span class="tic"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg></span><span><b>Research an assignment</b><span>Gather sources and build research notes</span></span></button>
@@ -867,7 +984,7 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
 <div id="dmPhotoModal" class="code-modal hidden" role="dialog" aria-modal="true"><img id="dmPhotoBig" alt="Photo" style="max-width:94vw;max-height:90vh;border-radius:12px"></div>
 </section>
 <section id="translateSection" class="section page">
-<h2>🗣️ Translate <span class="muted" style="font-size:15px;font-weight:500">Speak any language, hear it in another</span></h2>
+<h2>Translate <span class="muted" style="font-size:15px;font-weight:500">Speak any language, hear it in another</span></h2>
 <div class="tr-bar"><select id="trFrom" class="field" aria-label="From"></select><button id="trSwap" class="secondary" title="Swap languages" aria-label="Swap">⇄</button><select id="trTo" class="field" aria-label="To"></select></div>
 <div class="tr-opts"><label><input type="checkbox" id="trConvo"> 👥 Conversation mode <span class="muted">(two people take turns, each in their own language)</span></label><label><input type="checkbox" id="trSpeak" checked> 🔊 Read translations out loud</label></div>
 <div class="tr-micwrap"><button id="trMic" class="tr-mic" aria-label="Speak">🎙</button><div id="trHint" class="muted">Tap and speak. Tap again when you're done.</div><div id="trTime" class="tr-time hidden">0:00</div></div>
@@ -876,7 +993,7 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
 <p class="muted" style="font-size:12.5px;margin-top:14px">🔒 Recordings are only used to translate and are never stored. Translations aren't saved either: copy anything you want to keep.</p>
 </section>
 <section id="lessonsSection" class="section page">
-<h2>🎙 Lessons <span class="muted" style="font-size:15px;font-weight:500">Record a lesson, get the notes</span></h2>
+<h2>Lessons <span class="muted" style="font-size:15px;font-weight:500">Record a lesson, get the notes</span></h2>
 <div id="lsOff" class="warn hidden" style="margin-bottom:12px"></div>
 <div class="ls-grid">
   <div class="ls-side">
@@ -908,7 +1025,7 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
 <button id="lsPill" class="ls-pill hidden" type="button" title="Back to the recording">REC <span id="lsPillTime">00:00</span></button>
 <div id="fcModal" class="fc-modal hidden"><div class="fc-box"><div class="fc-bar"><b id="fcCount"></b></div><div id="fcCard" class="fc-card" tabindex="0"></div><div class="fc-bar"><button id="fcPrev" class="secondary">← Back</button><button id="fcFlip" class="primary">Flip (space)</button><button id="fcNext" class="secondary">Next →</button><button id="fcShuffle" class="secondary">🔀</button><button id="fcClose" class="secondary">✕ Close</button></div></div></div>
 <section id="stocksSection" class="section page">
-<div class="sk-head"><h2>📈 Stocks</h2><span class="grow"></span><span id="skUpdated" class="muted"></span><button id="skAnswers" class="secondary">⚙️ My answers</button><button id="skRefresh" class="secondary">↻ Refresh</button></div>
+<div class="sk-head"><h2>Stocks</h2><span class="grow"></span><span id="skUpdated" class="muted"></span><button id="skAnswers" class="secondary">⚙️ My answers</button><button id="skRefresh" class="secondary">↻ Refresh</button></div>
 <div id="skLocked" class="sk-locked hidden"><div style="font-size:42px">📈</div><h3>Stocks is a Max feature</h3><p class="muted">Live share prices, green/red charts, and ideas that fit you, with Sam explaining any stock in plain English. Ask the Creator about Max.</p></div>
 <div id="skApp" class="hidden">
   <div id="skTeen" class="sk-note hidden">🎓 You're under 18, so this is in <b>learning mode</b>: you can't buy shares yourself in the UK. If you want to invest, a parent or guardian can open a Junior ISA for you.</div>
@@ -968,7 +1085,7 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
 </section>
 
 <section id="productivitySection" class="section page">
-<h2>🎨 Design Studio</h2>
+<h2>Design Studio</h2>
 <p class="muted">Posters, flyers, social posts, invitations, certificates and slide presentations. Tell Sam what you want, watch it appear, then keep chatting to change it. Download a PDF, present your slides, or take it to Canva, PowerPoint or Google Slides.</p>
 <div id="designStudio" class="studio-app"></div>
 <details class="old-prod"><summary>📋 Your projects, tasks &amp; notes</summary>
@@ -992,7 +1109,7 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
 </details>
 </section>
 <section id="codeSection" class="section page">
-<div class="cs-headrow"><h2>💻 Code Studio</h2><button class="secondary" data-tool="coding">💬 Coding chat instead</button></div>
+<div class="cs-headrow"><h2>Code Studio</h2><button class="secondary" data-tool="coding">💬 Coding chat instead</button></div>
 <p class="muted">Paste code on the left: HTML, CSS and JavaScript run live in a safe preview. On the right, Sam decodes it step by step, finds bugs, fixes and improves it, and answers your questions. Apply his fix in one tap.</p>
 <div class="cs-grid">
  <div class="cs-left">
@@ -1009,9 +1126,9 @@ body.guest .home-head,body.guest .home-tools,body.pv-on .home-head,body.pv-on .h
  </div>
 </div>
 </section>
-<section id="docsSection" class="section page"><h2>📄 Docs Studio</h2><p class="muted">Essays, reports, CVs, letters, revision notes and worksheets, written live on the page while you chat with Sam. Download as Word or PDF.</p><div id="docsStudio" class="studio-app"></div></section>
+<section id="docsSection" class="section page"><h2>Docs Studio</h2><p class="muted">Essays, reports, CVs, letters, revision notes and worksheets, written live on the page while you chat with Sam. Download as Word or PDF.</p><div id="docsStudio" class="studio-app"></div></section>
 <section id="quizSection" class="section page">
-<h2>🧠 Quiz Maker</h2>
+<h2>Quiz Maker</h2>
 <p class="muted">Tell Sam the topic and level: he writes the quiz while you watch, then you can play it, flip through flashcards, print a worksheet with the answers, or keep asking for changes ("make it harder", "add 5 more on volcanoes").</p>
 <div id="quizStudio" class="studio-app"></div>
 </section>
@@ -1443,7 +1560,17 @@ function estimateCredits(){
   if(speed&&speed!=='auto'){const t=speed==='best'?'deep':speed;const m=samModels.find(x=>x.tier===t);return (m?costOf(m.id):tierCost(t))+extra}
   const all=samModels.map(m=>costOf(m.id));return all.length?[Math.min(...all)+extra,Math.max(...all)+extra]:null;
 }
+// Home: this month's plan and credits, from the same numbers as Settings → Plan & credits.
+function renderHomeCredits(){const box=$('homeCredits'),c=samCredits;if(!box)return;if(!c||!c.plan||guestMode){box.classList.add('hidden');return}
+  box.classList.remove('hidden');box.innerHTML='';const p=c.plan,name=c.creditName||'credits';
+  box.append(mk('div','hc-plan',p.fullAccess?'Admin':p.label+' plan'));
+  if(p.fullAccess||p.unlimited){box.append(mk('div','hc-big',p.fullAccess?'Full access':'Unlimited'),mk('div','hc-sub',p.fullAccess?'Nothing is limited for you':name))}
+  else{const total=Number(p.monthlyCredits)||0,left=Math.max(0,Number(c.balance)||0);box.append(mk('div','hc-big',fmtN(left)),mk('div','hc-sub',(total?'of '+fmtN(total)+' ':'')+name+' left'));
+    if(total){const m=mk('div','plan-meter'),sp=mk('span');sp.style.width=Math.min(100,Math.round(left/total*100))+'%';m.append(sp);box.append(m)}
+    const d=new Date(c.resetsAt);if(!isNaN(d))box.append(mk('div','hc-sub','Resets '+d.toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'})))}
+  const b=mk('button','link-btn','Plan & credits →');b.type='button';b.onclick=()=>{showSection('settings');setTimeout(()=>{const x=$('planBox');if(x)x.scrollIntoView({behavior:'smooth',block:'start'})},80)};box.append(b)}
 function updateCreditHint(){
+  try{renderHomeCredits()}catch(e){}
   const c=samCredits,h=$('creditHint');if(!c||!h||guestMode){h&&h.classList.add('hidden');return}
   h.classList.remove('hidden');const name=c.creditName;
   if(c.plan.fullAccess){h.textContent='Full access (Admin)';return}
@@ -3069,6 +3196,12 @@ $('shareNew').onclick=async()=>{try{const d=await api('/api/conversations/'+curr
 $('slClose').onclick=()=>$('shareModal').classList.add('hidden');
 addEventListener('load',()=>{if(location.hash==='#messages')setTimeout(()=>{if(!guestMode&&myUsername)showSection('messages')},1800)});
 
+
+// ---------------- Sidebar sections fold away; the choice is remembered on this device ----------------
+(function(){let c=[];try{c=JSON.parse(localStorage.getItem('ezer.navCollapsed')||'[]')}catch{}
+  document.querySelectorAll('.nav-group').forEach(g=>{const t=g.querySelector('.nav-title');if(!t)return;const k=t.textContent.trim();
+    const set=on=>{g.classList.toggle('collapsed',on);t.setAttribute('aria-expanded',String(!on))};set(c.includes(k));
+    t.addEventListener('click',()=>{const on=!g.classList.contains('collapsed');set(on);c=on?[...new Set([...c,k])]:c.filter(x=>x!==k);try{localStorage.setItem('ezer.navCollapsed',JSON.stringify(c))}catch{}})})})();
 
 // ---------------- Customise the sidebar ----------------
 const navKey=b=>b.dataset.tab?'tab:'+b.dataset.tab:b.dataset.tool?'tool:'+b.dataset.tool:null;
