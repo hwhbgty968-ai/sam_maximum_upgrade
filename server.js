@@ -91,8 +91,9 @@ app.use((req, res, next) => {
 // Small JSON bodies everywhere; message sending allows a photo (about 650 KB as text).
 // Discord signs the exact bytes it sends, so its endpoint gets the raw body (checked, then parsed).
 const discordRaw = express.raw({ type: "*/*", limit: "100kb" });
+const stripeRaw = express.raw({ type: "application/json", limit: "100kb" });
 const smallJson = express.json({ limit: "40kb" }), photoJson = express.json({ limit: "1.2mb" }), tabJson = express.json({ limit: "4mb" });
-app.use((req, res, next) => (req.method === "POST" && req.path === "/api/discord/interactions" ? discordRaw : req.method === "POST" && (req.path === "/api/extension/ask" || req.path === "/api/translate" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : (req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path)) || (req.method === "PUT" && /^\/api\/messages\/threads\/\d+\/picture$/.test(req.path)) ? photoJson : smallJson)(req, res, next));
+app.use((req, res, next) => (req.method === "POST" && req.path === "/api/discord/interactions" ? discordRaw : req.method === "POST" && req.path === "/api/webhooks/stripe" ? stripeRaw : req.method === "POST" && (req.path === "/api/extension/ask" || req.path === "/api/translate" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : (req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path)) || (req.method === "PUT" && /^\/api\/messages\/threads\/\d+\/picture$/.test(req.path)) ? photoJson : smallJson)(req, res, next));
 
 // Every request gets a short ID. It's shown in error messages and stored in the error log,
 // so a user can say "it failed with ref abc123" and you can find exactly what happened.
@@ -194,6 +195,55 @@ app.get("/healthz", async (req, res) => {
   try { await db.get("SELECT 1 AS ok"); res.json({ ok: true, ai: ai.isConfigured(), database: engine }); }
   catch (e) { res.status(500).json({ ok: false, error: "database" }); }
 });
+
+// ---------------- Stripe Webhooks ----------------
+app.post("/api/webhooks/stripe", wrap(async (req, res) => {
+  const sig = req.get("stripe-signature");
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!webhookSecret) return res.status(500).json({ error: "Stripe webhook secret not configured." });
+  if (!sig) return res.status(400).json({ error: "Missing stripe-signature." });
+
+  let event;
+  const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from(JSON.stringify(req.body || {}));
+  try {
+    const elements = sig.split(",");
+    let timestamp, v1Signature;
+    for (const el of elements) {
+      const [key, val] = el.split("=");
+      if (key === "t") timestamp = val;
+      if (key === "v1") v1Signature = val;
+    }
+    if (!timestamp || !v1Signature) throw new Error("Invalid signature format.");
+    const signedPayload = `${timestamp}.${rawBody.toString("utf8")}`;
+    const expectedSignature = crypto.createHmac("sha256", webhookSecret).update(signedPayload).digest("hex");
+    if (!crypto.timingSafeEqual(Buffer.from(v1Signature, "hex"), Buffer.from(expectedSignature, "hex"))) {
+      throw new Error("Signature mismatch.");
+    }
+    event = JSON.parse(rawBody.toString("utf8"));
+  } catch (err) {
+    return res.status(400).json({ error: `Webhook Error: ${err.message}` });
+  }
+
+  if (event.type === "checkout.session.completed") {
+    const session = event.data.object;
+    const userId = session.client_reference_id || session.metadata?.userId;
+    if (userId) {
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      await credits.setPlan(Number(userId), "max");
+      await db.run("UPDATE users SET plan=?, settings = json_set(COALESCE(settings, '{}'), '$.subscriptionExpiresAt', ?) WHERE id=?", "max", expiresAt, Number(userId)).catch(() => {});
+    }
+  } else if (event.type === "customer.subscription.deleted") {
+    const subscription = event.data.object;
+    const customerId = subscription.customer;
+    const user = await db.get("SELECT id FROM users WHERE settings LIKE ?", [`%${customerId}%`]);
+    if (user) {
+      await credits.setPlan(user.id, "free");
+      await db.run("UPDATE users SET plan='free', settings = json_remove(COALESCE(settings, '{}'), '$.subscriptionExpiresAt') WHERE id=?", user.id).catch(() => {});
+    }
+  }
+
+  res.json({ received: true });
+}));
 
 app.get("/api/status", wrap(async (req, res) => {
   let user = req.session.userId ? await db.get("SELECT age, role, disabled, password_changed_at FROM users WHERE id=?", req.session.userId) : null;
