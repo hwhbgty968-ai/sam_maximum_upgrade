@@ -92,6 +92,9 @@ app.use((req, res, next) => {
 // Discord signs the exact bytes it sends, so its endpoint gets the raw body (checked, then parsed).
 const discordRaw = express.raw({ type: "*/*", limit: "100kb" });
 const smallJson = express.json({ limit: "40kb" }), photoJson = express.json({ limit: "1.2mb" }), tabJson = express.json({ limit: "4mb" });
+// The Arcade account save holds every game's save, which is more than the 40 kb default for an active player, and a player with an older
+// version cached can send ghost replays too. This route reads its own body first; the parser below then sees it already parsed and skips it.
+app.post("/api/arcade/save", express.json({ limit: "4mb" }));
 app.use((req, res, next) => (req.method === "POST" && req.path === "/api/discord/interactions" ? discordRaw : req.method === "POST" && (req.path === "/api/extension/ask" || req.path === "/api/translate" || /^\/api\/lessons\/\d+\/audio$/.test(req.path)) ? tabJson : (req.method === "POST" && /^\/api\/messages\/threads\/\d+\/send$/.test(req.path)) || (req.method === "PUT" && /^\/api\/messages\/threads\/\d+\/picture$/.test(req.path)) ? photoJson : smallJson)(req, res, next));
 
 // Every request gets a short ID. It's shown in error messages and stored in the error log,
