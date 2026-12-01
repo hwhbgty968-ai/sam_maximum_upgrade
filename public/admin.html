@@ -81,7 +81,7 @@ textarea.wide{width:100%;min-height:110px;box-sizing:border-box;line-height:1.5}
       <div id="fCards" class="cards"></div>
       <h3>Last 30 days</h3>
       <div id="fChart" style="display:flex;align-items:flex-end;gap:3px;height:130px;border-bottom:1px solid var(--line);margin-bottom:6px"></div>
-      <div class="muted" style="display:flex;justify-content:space-between;font-size:12px"><span id="fChartA"></span><span>Hours on Ezer each day (bar height); hover a bar for the numbers</span><span id="fChartB"></span></div>
+      <div class="muted" style="display:flex;justify-content:space-between;font-size:12px"><span id="fChartA"></span><span>Time on Ezer each day (bar height); hover a bar for the exact time</span><span id="fChartB"></span></div>
       <h3>Who spends the most time (30 days)</h3>
       <table id="fTop"></table>
     </section>
@@ -641,12 +641,14 @@ async function loadTesting() {
 async function loadFounders() {
   const d = await api("/api/admin/insights");
   $("fSince").textContent = d.trackingSince ? " on " + d.trackingSince : " (nothing recorded yet)";
-  const hm = h => h < 1 ? Math.round(h * 60) + " min" : h >= 100 ? n(Math.round(h)) + " h" : (+h.toFixed(1)) + " h";
+  const hm = h => { const m = Math.round(h * 60); if (h > 0 && m === 0) return "under a minute"; const hr = Math.floor(m / 60), mi = m % 60, p = (v, w) => v + " " + w + (v === 1 ? "" : "s");
+    return hr && mi ? p(hr, "hour") + " " + p(mi, "minute") : hr ? p(hr, "hour") : p(mi, "minute"); };
+  const mm = minutes => hm(minutes / 60);
   const c = $("fCards"); c.innerHTML = "";
   c.append(
-    card("Time on Ezer today", hm(d.time.hoursToday), `${d.time.minutesPerActiveUserToday} min per active member`),
+    card("Time on Ezer today", hm(d.time.hoursToday), `${mm(d.time.minutesPerActiveUserToday)} per active member`),
     card("Time this week", hm(d.time.hours7d), `${hm(d.time.hours30d)} in 30 days`),
-    card("Avg per active day", d.time.minutesPerActiveUserPerDay30d + " min", "per member who used Ezer that day (30 days)"),
+    card("Avg per active day", mm(d.time.minutesPerActiveUserPerDay30d), "per member who used Ezer that day (30 days)"),
     card("Active today", n(d.active.dau), `${n(d.active.wau)} this week · ${n(d.active.mau)} this month`),
     card("Stickiness", d.active.stickiness + "%", "daily actives ÷ monthly actives"),
     card("Members", n(d.users.total), `${n(d.users.new7d)} joined this week · ${n(d.users.new30d)} this month`),
@@ -655,9 +657,9 @@ async function loadFounders() {
     card("AI cost (30 days)", "$" + d.aiCost30dUsd.toFixed(2), d.aiCostPerActiveUserUsd == null ? "no active members yet" : "$" + d.aiCostPerActiveUserUsd + " per active member")
   );
   const ch = $("fChart"); ch.innerHTML = ""; const max = Math.max(0.01, ...d.series.map(s => s.hours));
-  d.series.forEach(s => ch.append(el("div", { title: `${s.day}: ${s.hours} h, ${s.users} active member${s.users === 1 ? "" : "s"}`, style: `flex:1;min-width:3px;border-radius:3px 3px 0 0;background:#4cc3e6;opacity:${s.hours ? 1 : .18};height:${Math.max(3, Math.round(s.hours / max * 126))}px` })));
+  d.series.forEach(s => ch.append(el("div", { title: `${s.day}: ${hm(s.hours)}, ${s.users} active member${s.users === 1 ? "" : "s"}`, style: `flex:1;min-width:3px;border-radius:3px 3px 0 0;background:#4cc3e6;opacity:${s.hours ? 1 : .18};height:${Math.max(3, Math.round(s.hours / max * 126))}px` })));
   $("fChartA").textContent = d.series[0].day.slice(5); $("fChartB").textContent = d.series[d.series.length - 1].day.slice(5);
-  table("fTop", ["Member", "Hours", "Days active"], d.top.map(r => [r.username, r.hours + " h", String(r.days)]));
+  table("fTop", ["Member", "Time on Ezer", "Days active"], d.top.map(r => [r.username, hm(r.hours), String(r.days)]));
 }
 const loaders = { founders: loadFounders, testing: loadTesting, reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
 document.querySelectorAll("nav .tab").forEach(b => b.onclick = () => {
