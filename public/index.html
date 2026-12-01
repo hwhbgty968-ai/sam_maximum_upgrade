@@ -590,7 +590,7 @@ body.light{--elev:0 6px 18px #1b254716}
 /* atmosphere */
 .main{background:radial-gradient(900px 520px at 88% -12%,color-mix(in srgb,var(--fill) 20%,transparent),transparent 62%),radial-gradient(760px 460px at 6% -18%,color-mix(in srgb,var(--accent2) 11%,transparent),transparent 60%),var(--bg)}
 /* top bar */
-.topbar{padding:12px 22px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.topbar{padding:12px 22px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);position:relative;z-index:6}
 .ghost-btn{min-height:36px}
 .ghost-btn .ic{width:18px;height:18px}
 .pill,.guide-btn,#cmdkBtn{background:color-mix(in srgb,var(--panel) 70%,transparent)}
@@ -750,10 +750,94 @@ body.guest .home-month,body.guest .home-actions,body.pv-on .home-actions,body.pv
 #mylibFilters{margin-top:16px}
 .recent-head .links{display:flex;gap:16px}
 #plansSection>*,#mylibSection>*,.sidebar>*{flex-shrink:0}
+
+/* ===== Easy mode (stage 5): one simple screen, chosen from the Mode menu. Advanced is everything as before. ===== */
+.easy-only{display:none}
+.mode-wrap{position:relative}
+.mode-btn{gap:8px;cursor:pointer}
+.topbar .pill,.topbar .ghost-btn{white-space:nowrap}
+@media (max-width:1560px){body:not(.easy) #cmdkBtn .desk,body:not(.easy) #newConvTop .desk{display:none}}
+@media (max-width:860px){body:not(.easy) #menuBtn{order:-3}body:not(.easy) #autoPill{order:-2}body:not(.easy) .mode-wrap:not(.easy-only){order:-1}body:not(.easy) .mode-btn #modeNow,body:not(.easy) .mode-btn .ic{display:none}body:not(.easy) .mode-btn .mode-k{color:var(--text);font-weight:600}body:not(.easy) .mode-btn{padding:6px 9px}body:not(.easy) .topbar>.grow{display:none}.mode-menu{position:fixed!important;left:12px!important;right:12px!important;top:60px!important;width:auto!important}}
+body.easy .sidebar .brand-sub{display:none}
+@media (max-width:560px){body.easy #prompt{font-size:17px;min-width:110px}}
+.mode-btn .mode-k{color:var(--muted)}
+.mode-btn .ic{width:14px;height:14px}
+.mode-menu{position:absolute;right:0;top:calc(100% + 8px);width:280px;padding:8px;border-radius:16px;background:var(--panel);border:1px solid var(--line2);box-shadow:0 18px 50px #020410aa;display:grid;gap:4px;z-index:60}
+.mode-menu.hidden{display:none}
+.mode-menu button{display:flex;align-items:center;gap:12px;min-height:52px;width:100%;padding:8px 12px;border-radius:12px;background:none;border:0;color:var(--text);text-align:left;font-size:15px}
+.mode-menu button:hover{background:var(--panel2)}
+.mode-menu button>span{flex:1;display:grid;gap:2px}
+.mode-menu button>span>span{font-size:13px;color:var(--muted)}
+.mode-menu .tick{color:var(--accent2);visibility:hidden}
+.mode-menu button.on{background:color-mix(in srgb,var(--fill) 22%,transparent)}
+.mode-menu button.on .tick{visibility:visible}
+body.guest .mode-wrap{display:none}
+.pl-rec{border-color:color-mix(in srgb,var(--accent2) 55%,transparent);color:var(--accent2);font-weight:600}
+/* the foot group has a "More" title that only Easy uses */
+body:not(.easy) .nav-bottom.collapsed .nav-item:not(.hidden):not(.sb-hidden){display:flex}
+body:not(.easy) .nav-bottom .nav-item{margin-left:0;width:100%;font-size:14.5px;padding:8px 12px}
+/* Easy: top bar */
+body.easy #autoPill,body.easy #modeLabel,body.easy .topbar .arcade-pill,body.easy #guideBtn,body.easy #cmdkBtn,body.easy .topbar .share-wrap,body.easy #clearChat,body.easy #ideaBtn,body.easy #bellBtn,body.easy #newConvTop,body.easy #testingBtn,body.easy #ezerOverlayToggle,body.easy #aiState,body.easy #helpNav{display:none!important}
+body.easy .topbar{border-bottom-color:transparent;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+body.easy .pill.easy-only{display:inline-flex;min-height:44px;font-size:15px;font-weight:600;cursor:pointer}
+body.easy.home-on #easyNew,body.easy:not(.side-hidden) #sideShow{display:none}
+body.easy .mode-wrap.easy-only{display:block}
+body.easy .mode-btn{min-height:44px;padding:0 16px;font-size:15px}
+.easy-acct{width:44px;height:44px;border-radius:50%;border:0;background:var(--fill);color:var(--fill-ink);font-family:var(--display);font-weight:600;font-size:17px}
+/* Easy: the side column. Everything is still here, inside rows that open; it can hide to the left. */
+body.easy .sidebar .profile,body.easy #profileMenu,body.easy #newChat,body.easy .sidebar>.nav-sep,body.easy .side-search,body.easy #conversationList,body.easy #toggleArchived,body.easy .pv-side-tag{display:none!important}
+.side-hide{margin-left:auto;width:40px;height:40px;border-radius:11px;background:none;border:1px solid var(--line2);color:var(--muted);place-items:center}
+.side-hide:hover{color:var(--text)}
+body.easy .side-hide{display:grid}
+body.easy .nav{gap:6px}
+body.easy .nav-group+.nav-group{margin-top:0}
+body.easy .nav-title,body.easy .nav-group>.nav-item:first-child{min-height:48px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:16px;font-weight:600;color:var(--text)}
+body.easy .nav-title.easy-only{display:flex}
+body.easy .nav-title~.nav-item{min-height:44px;font-size:15px}
+body.easy .nav-bottom{margin-top:0!important;padding-top:0;border-top:0}
+.easy-gauge{margin-top:auto;flex-direction:column;align-items:center;gap:4px;padding:16px 14px 14px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+body.easy .easy-gauge{display:flex}
+.eg-h{align-self:flex-start;font-size:14px;font-weight:600;color:var(--muted)}
+.eg-ends{display:flex;justify-content:space-between;width:184px;font-size:12px;color:var(--muted)}
+.eg-big{font-family:var(--display);font-size:32px;font-weight:600;line-height:1.1}
+.eg-big small{font-family:inherit;font-size:14px;font-weight:400;color:var(--muted);margin-left:8px}
+.eg-sub{font-size:13px;color:var(--muted);text-align:center}
+@media (min-width:861px){body.easy.side-hidden .sidebar{display:none}}
+@media (max-width:860px){#sideShow,.side-hide{display:none!important}}
+/* Easy: home */
+body.easy .home-hero,body.easy .welcome .cards,body.easy .home-actions,body.easy .home-cols{display:none}
+body.easy .welcome{max-width:720px;padding-top:clamp(20px,7vh,84px)}
+body.easy .welcome h1.easy-only{display:block;font-size:clamp(34px,5vw,52px);line-height:1.08;letter-spacing:-.02em;margin:0}
+body.easy .welcome p.easy-only{display:block;margin:10px 4px 0;color:var(--muted);font-size:15px}
+body.easy .home-ask{margin-top:26px}
+body.easy .home-ask-label{font-family:inherit;font-size:14px;letter-spacing:0;text-transform:none}
+body.easy .easy-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-top:26px}
+.easy-act{display:flex;align-items:center;gap:16px;min-height:80px;padding:0 20px;border-radius:18px;background:var(--panel);border:1px solid var(--line);color:var(--text);text-decoration:none;font-size:19px;font-weight:600;text-align:left;transition:transform .15s,border-color .15s}
+.easy-act:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.easy-act .ic{width:48px;height:48px;padding:11px;border-radius:13px;background:color-mix(in srgb,var(--accent2) 14%,transparent);color:var(--accent2)}
+.easy-act.alt .ic{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.easy-act.arcade .ic{background:#ffc85722;color:#ffc857}
+body.light .easy-act.arcade .ic{color:#b7791f}
+/* Easy: the message box is one line and a send button; chats use bigger text */
+body.easy .composer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-radius:22px;padding:10px 10px 10px 18px}
+body.easy .composer .image-preview{flex-basis:100%}
+body.easy #prompt{flex:1;min-width:150px;font-size:20px;padding:10px 4px}
+body.easy .composer-bar{flex:none;flex-wrap:nowrap}
+body.easy #webToggle,body.easy .composer .auto-wrap,body.easy #councilToggle,body.easy .composer-bar .grow{display:none}
+body.easy .send{width:52px;height:52px;border-radius:50%}
+body.easy .composer-wrap{max-width:824px}
+body.easy .messages{max-width:760px}
+body.easy .msg{font-size:17px}
+.easy-follow{gap:10px;flex-wrap:wrap;margin-bottom:10px}
+body.easy:not(.home-on) .easy-follow{display:flex}
+.easy-follow button{min-height:44px;padding:0 16px;border-radius:999px;background:transparent;border:1px solid var(--line2);color:var(--text);font-size:15px}
+.easy-follow button:hover{border-color:var(--accent)}
 </style></head>
 
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15.5 9.5 13 12l2.5 2.5"/></symbol>
 <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
@@ -831,7 +915,7 @@ body.guest .home-month,body.guest .home-actions,body.pv-on .home-actions,body.pv
 
 <div id="appView" class="app hidden">
 <aside class="sidebar" id="sidebar">
-<div class="brand-row"><div class="logo">E</div><div><div class="brand-name">EZER</div><div class="brand-sub">ENDLESS POSSIBILITIES</div></div></div>
+<div class="brand-row"><div class="logo">E</div><div><div class="brand-name">EZER</div><div class="brand-sub">ENDLESS POSSIBILITIES</div></div><button id="sideHide" class="side-hide easy-only" type="button" aria-label="Hide the menu" title="Hide the menu"><svg class="ic" aria-hidden="true"><use href="#i-panel"/></svg></button></div>
 <button class="profile" id="profileBtn" aria-expanded="false"><span class="avatar" id="avatarInitial">S</span><span style="min-width:0;flex:1"><span class="pname" id="welcomeUser" style="display:block"></span><span class="psub" id="profileSub">Personal account</span></span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <div id="profileMenu" class="profile-menu hidden">
 <button data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
@@ -889,12 +973,13 @@ body.guest .home-month,body.guest .home-actions,body.pv-on .home-actions,body.pv
 <div class="nav-group">
 <button class="nav-item" data-tab="mylib"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg>My Library</button>
 </div>
-<div class="nav-group nav-bottom">
+<div class="nav-group nav-bottom"><button type="button" class="nav-title easy-only" aria-expanded="true"><svg class="ic lead" aria-hidden="true"><use href="#i-settings"/></svg><span>More</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item nav-plan" data-tab="plans"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg><span id="navPlanLabel">Plans</span></button>
 <button class="nav-item" data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
 <button class="nav-item" id="helpNav" type="button"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg>Help and guide</button>
 </div>
 </nav>
+<section id="easyGauge" class="easy-gauge easy-only" aria-label="Usage this month"></section>
 <div class="nav-sep"></div>
 <div class="side-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="chatSearch" class="field chat-search" placeholder="Search chats" autocomplete="off"></div>
 <div class="pv-side-tag">🔒 PRIVATE CHATS</div><div id="conversationList" class="conversation-list"></div>
@@ -911,10 +996,11 @@ body.guest .home-month,body.guest .home-actions,body.pv-on .home-actions,body.pv
 <div id="pvBanner" class="pv-banner hidden" role="status">🔒 <span><b>Preview AI</b> — separate chats, history, search, pins and memory. Only you (the Creator) can open it.</span><span class="grow"></span><button id="pvExit" type="button">← Back to Ezer</button></div>
 <header class="topbar">
 <button id="menuBtn" class="icon-btn mobile-only" aria-label="Open menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+<button id="sideShow" class="pill easy-only" type="button"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg>Menu</button><button id="easyNew" class="pill easy-only" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New chat</button>
 <button id="autoPill" class="pill" title="Automatically switch to coding, research, web or tutor help"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Auto-detect</button>
 
 <span id="modeLabel" class="pill mode desk">Normal chat</span>
-<span class="grow"></span><a class="arcade-btn arcade-pill" href="/games/" title="Play the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a><button id="guideBtn" class="guide-btn" title="Take the guided tour of Ezer (you can skip it any time)"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg>Guide</button><span class="grow"></span>
+<span class="grow"></span><a class="arcade-btn arcade-pill" href="/games/" title="Play the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a><button id="guideBtn" class="guide-btn" title="Take the guided tour of Ezer (you can skip it any time)"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg>Guide</button><span class="grow"></span><div class="mode-wrap"><button id="modeBtn" class="pill mode-btn" type="button" aria-haspopup="true" aria-expanded="false" title="Switch between Easy and Advanced"><span class="mode-k">Mode</span><b id="modeNow">Advanced</b><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button><div id="modeMenu" class="mode-menu hidden" role="menu"><button type="button" role="menuitemradio" data-mode="easy"><span><b>Easy</b><span>Just Sam and the basics</span></span><svg class="ic tick" aria-hidden="true"><use href="#i-check"/></svg></button><button type="button" role="menuitemradio" data-mode="advanced"><span><b>Advanced</b><span>Every tool, model and setting</span></span><svg class="ic tick" aria-hidden="true"><use href="#i-check"/></svg></button></div></div>
 <span id="aiState" class="muted desk" style="display:none;"></span>
 <button id="ezerOverlayToggle" class="ghost-btn" title="Toggle Ezer Chat Overlay (Cmd+Shift+J on macOS, Ctrl+Shift+J on Windows/Linux)" aria-label="Toggle Ezer Chat Overlay" style="display:none;">🖥️ System Overlay</button>
 <a id="testingBtn" class="ghost-btn hidden" href="/admin#testing" title="Changes waiting on the test site (admins and the Creator only)">🧪 <span id="testingN"></span></a><button id="cmdkBtn" class="ghost-btn" title="Jump to anything (Ctrl+K)" aria-label="Open the command palette" onclick="cmdkOpen()"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="desk">Jump to…</span><kbd>⌘K</kbd></button><div class="share-wrap"><button id="shareMenuBtn" class="ghost-btn" aria-haspopup="true" aria-expanded="false" title="Share this chat"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span class="desk">Share</span></button><div id="shareMenu" class="share-menu hidden" role="menu"><button id="shareLink" class="sh-item" title="Make a public, read-only link to this chat" aria-label="Share link" onclick="shareOpen()">🔗<span>Share link</span></button><button id="shareFriend" class="sh-item" title="Send this Sam chat to a friend on Ezer" aria-label="Send this chat to a friend" onclick="dmShareCurrentChat()">💬<span>Send to friend</span></button><button id="shareAI" class="sh-item" title="Share this chat with ChatGPT, Claude, Gemini, DeepSeek or Grok" aria-label="Share with another AI"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>Share with AI</span></button></div></div>
@@ -924,18 +1010,26 @@ body.guest .home-month,body.guest .home-actions,body.pv-on .home-actions,body.pv
 <div id="bellPanel" class="bell-panel hidden" role="dialog" aria-label="Notifications"><div class="bell-head"><b>Notifications</b><span style="flex:1"></span><button id="bellClear" class="linkish" type="button" title="Delete the ones you've read">Clear read</button><button id="bellSettings" class="linkish" type="button" title="Notification settings">⚙️</button></div>
 <div class="bell-tabs" id="bellTabs"><button data-bc="all" class="on">All</button><button data-bc="social">💬 Social</button><button data-bc="credits">⚡ Credits</button><button data-bc="updates">✨ Updates</button><button data-bc="sam">🤖 Sam</button></div><div id="bellList"></div></div>
 
-<button id="newConvTop" class="ghost-btn"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="desk">New conversation</span></button>
+<button id="newConvTop" class="ghost-btn"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="desk">New conversation</span></button><div class="mode-wrap easy-only"><button id="easyAcct" class="easy-acct" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Your account"></button><div id="easyAcctMenu" class="mode-menu hidden" role="menu"><button type="button" role="menuitem" data-tab="settings">Settings</button><button type="button" role="menuitem" id="easyLogout">Log out</button></div></div>
 </header>
 
 <section id="chatSection" class="section active chat-view">
 <div class="scroll" id="chatScroll">
 <div id="welcome" class="welcome">
+<h1 class="easy-only">Hi <span id="easyName"></span>.<br>What do you need?</h1>
 <div class="home-hero">
 <div class="home-hello"><div class="logo">S</div><div><h1><span id="helloGreet">Hello</span>, <span class="grad" id="helloName"></span></h1>
 <p class="lead">Ask Sam, or jump straight into a tool.</p></div></div>
 <div class="chips"><span class="chip" id="chipAuto">Auto routing</span><span class="chip" id="chipMemory">Memory on</span><span class="chip" id="chipWeb">Web off</span><span class="chip on" id="chipOnline">Online</span></div>
 </div>
 <div class="home-ask" id="homeAsk"><div class="home-ask-label">Ask Sam</div></div>
+<p class="easy-only" id="easyHint">Sam picks the best AI for your question.</p>
+<div class="easy-acts easy-only">
+<button class="easy-act" type="button" id="easyHomework"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>Help with homework</button>
+<button class="easy-act alt" data-tab="images"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg>Make a picture</button>
+<button class="easy-act alt" data-tab="docs"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Write something</button>
+<a class="easy-act arcade" href="/games/"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg>Play a game</a>
+</div>
 <div class="cards">
 <button class="task" data-task="explain"><span class="tic"><svg class="ic" aria-hidden="true"><use href="#i-school"/></svg></span><span><b>Explain a topic</b><span>Get a clear walkthrough with examples</span></span></button>
 <button class="task" data-task="research"><span class="tic"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg></span><span><b>Research an assignment</b><span>Gather sources and build research notes</span></span></button>
@@ -960,6 +1054,7 @@ body.guest .home-month,body.guest .home-actions,body.pv-on .home-actions,body.pv
 <div id="messages" class="messages"></div>
 </div>
 <div class="composer-wrap">
+<div class="easy-follow easy-only"><button type="button" data-eq="Explain that in more detail, step by step.">Explain more</button><button type="button" data-eq="Quiz me on this. Ask me three questions, one at a time, and tell me if I'm right.">Quiz me on this</button></div>
 <div class="quick"><button data-q="Analyse this assignment brief and tell me exactly what I need to do: ">Analyse assignment brief</button><button data-q="Make me a 5-question quiz on [topic]. Ask one question at a time and mark my answers.">Generate quiz on topic</button><button data-q="Explain this diagram step by step (attach it with the 📎 button): ">Explain this diagram</button><button data-q="Debug this code snippet and explain the fix:
 
 ">Debug code snippet</button></div>
@@ -1670,7 +1765,7 @@ function renderHomeCredits(){const box=$('homeCredits'),c=samCredits,nl=$('navPl
     if(total){const m=mk('div','plan-meter'),sp=mk('span');sp.style.width=Math.min(100,Math.round(left/total*100))+'%';m.append(sp);box.append(m)}
     if(c.costs){box.append(row('Everyday answer',fmtN(c.costs.balanced)+' '+name),row('Image',fmtN(c.costs.imageGeneration)+' '+name))}
     const d=new Date(c.resetsAt);if(!isNaN(d))box.append(row('Resets',d.toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'})))}
-  const b=mk('button','primary','See plans');b.type='button';b.onclick=()=>showSection('plans');box.append(b)}
+  const b=mk('button','primary','See plans');b.type='button';b.onclick=()=>showSection('plans');box.append(b);try{renderEasyGauge()}catch(e){}}
 function updateCreditHint(){
   try{renderHomeCredits()}catch(e){}
   const c=samCredits,h=$('creditHint');if(!c||!h||guestMode){h&&h.classList.add('hidden');return}
@@ -3117,7 +3212,7 @@ function tourSteps(){const a=tourAudience(),rank={guest:0,free:1,max:2,admin:3,o
   return TOUR.filter(s=>{const who=s[4];if(a==='guest')return who==='guest'||(!who&&GUEST_STEPS.has(s[0]));if(who==='guest')return false;if(who==='free')return a==='free';if(who==='max')return rank>=2;if(who==='admin')return rank>=3;if(who==='owner')return a==='owner';return true})
     .map(s=>s[0]===null&&s[1].includes('Welcome')?[null,s[1],{guest:'A quick look at what you can do as a guest. Skip any time.',free:'A quick look at everything your free account can do (Max extras are marked). Skip any time.',max:'A quick look at everything, including your Max extras. Skip any time.',admin:'Everything members see, plus your admin tools at the end. Skip any time.',owner:'Everything in Ezer, plus your Creator tools at the end. Skip any time.'}[a]]:s)}
 let TOUR_NOW=TOUR;
-function tourStart(restart){document.querySelectorAll('.nav-group.collapsed').forEach(g=>g.classList.remove('collapsed'));TOUR_NOW=tourSteps();TR.i=0;TR.on=true;$('tour').classList.remove('hidden');tele(restart?'tour_restart':'tour_start');tourShow()}
+function tourStart(restart){if(document.body.classList.contains('easy'))return;document.querySelectorAll('.nav-group.collapsed').forEach(g=>g.classList.remove('collapsed'));TOUR_NOW=tourSteps();TR.i=0;TR.on=true;$('tour').classList.remove('hidden');tele(restart?'tour_restart':'tour_start');tourShow()}
 function tourEnd(done){if(!TR.on)return;TR.on=false;if(innerWidth<=820)document.body.classList.remove('drawer-open');$('tour').classList.add('hidden');tele(done?'tour_done':'tour_skip','step '+(TR.i+1));
   if(!guestMode&&samSettings.tourDone!==true)api('/api/settings',{method:'PUT',body:JSON.stringify({tourDone:true})}).then(d=>{samSettings=d.settings}).catch(()=>{});$('guideBtn').focus()}
 function tourShow(){const [sel,title,text,pre]=TOUR_NOW[TR.i];if(pre)try{pre()}catch{}
@@ -3312,7 +3407,7 @@ async function renderPlans(){const cards=$('plansCards'),table=$('plansTable'),n
     const lim=(n,u,us)=>n==null?'Unlimited '+us:n===0?'No '+us:fmtN(n)+' '+(n===1?u:us);
     cards.innerHTML='';
     c.plans.forEach(p=>{const d=mk('div','pl-card '+p.id+(p.id===cur?' cur':'')+(p.id==='premium'?' pop':''));
-      const h=mk('div','pl-head');h.append(mk('h3',null,p.label));if(p.id===cur)h.append(mk('span','pill','Your plan'));else if(p.id==='premium')h.append(mk('span','pill pl-pop','Most popular'));d.append(h);
+      const h=mk('div','pl-head');h.append(mk('h3',null,p.label));if(p.id===cur)h.append(mk('span','pill','Your plan'));else if(p.id==='premium')h.append(mk('span','pill pl-pop','Most popular'));else if(p.id==='max')h.append(mk('span','pill pl-rec','Recommended'));d.append(h);
       d.append(mk('p','muted',tag[p.id]||''));
       if(PLAN_PRICES[p.id]){const pr=mk('div','pl-price',PLAN_PRICES[p.id]);pr.append(mk('small',null,'a month'));d.append(pr)}
       const ul=mk('ul');
@@ -3374,16 +3469,51 @@ function placeComposer(home){if(!ezComposer){ezComposer=document.querySelector('
   document.body.classList.toggle('home-on',on);
   if(on){if(ezComposer.parentElement!==slot)slot.append(ezComposer)}else if(ezComposer.parentElement!==ezComposerWrap){const d=ezComposerWrap.querySelector('.disclaimer');ezComposerWrap.insertBefore(ezComposer,d||null)}
   if(had)$('prompt').focus();
-  const g=$('helloGreet');if(g){const h=new Date().getHours();g.textContent=h<12?'Good morning':h<18?'Good afternoon':'Good evening'}}
+  const g=$('helloGreet');if(g){const h=new Date().getHours();g.textContent=h<12?'Good morning':h<18?'Good afternoon':'Good evening'}try{ezApplyMode()}catch(e){}}
 $('homeChat').addEventListener('click',()=>$('prompt').focus());
 $('helpNav').addEventListener('click',()=>tourStart(true));
+
+// ---------------- Easy and Advanced modes (the choice is remembered on this device) ----------------
+var ezMode='advanced';try{ezMode=localStorage.getItem('ezer.mode')==='easy'?'easy':'advanced'}catch(e){}
+function renderEasyGauge(){const box=$('easyGauge'),c=samCredits;if(!box)return;box.innerHTML='';if(!c||!c.plan)return;const p=c.plan,name=c.creditName||'credits';
+  const total=Number(p.monthlyCredits)||0,left=Math.max(0,Number(c.balance)||0),used=Math.max(0,total-left),capless=!!(p.fullAccess||p.unlimited)||!total,pct=capless?0:Math.min(100,Math.round(used/total*100));
+  box.append(mk('div','eg-h','Usage this month'));
+  const w=document.createElement('div');w.innerHTML='<svg width="200" height="116" viewBox="0 0 200 116" role="img"><defs><linearGradient id="ezGaugeFill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5fd6f5"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="var(--line2)" stroke-width="16" stroke-linecap="round"/><path class="eg-fill" d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="url(#ezGaugeFill)" stroke-width="16" stroke-linecap="round" pathLength="100"/><line class="eg-needle" x1="100" y1="100" x2="38" y2="100" stroke="var(--text)" stroke-width="4" stroke-linecap="round"/><circle cx="100" cy="100" r="8" fill="var(--text)"/></svg>';
+  const svg=w.firstChild,fill=svg.querySelector('.eg-fill');svg.setAttribute('aria-label',capless?'No monthly cap':fmtN(used)+' of '+fmtN(total)+' '+name+' used, '+pct+' percent');
+  if(pct)fill.setAttribute('stroke-dasharray',pct+' 100');else fill.style.display='none';svg.querySelector('.eg-needle').setAttribute('transform','rotate('+(pct*1.8)+' 100 100)');box.append(svg);
+  if(capless){box.append(mk('div','eg-big',p.fullAccess?'Full access':'No monthly cap'),mk('div','eg-sub',p.fullAccess?'Nothing is limited for you.':name+" aren't taken for the included features."));return}
+  const ends=mk('div','eg-ends');ends.append(mk('span',null,'0'),mk('span',null,fmtN(total)));box.append(ends);
+  const big=mk('div','eg-big',fmtN(used));big.append(mk('small',null,name+' used'));box.append(big);
+  const d=new Date(c.resetsAt);box.append(mk('div','eg-sub',fmtN(left)+' left'+(isNaN(d)?'':' · resets '+d.toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'}))))}
+function ezApplyMode(){const b=document.body,on=ezMode==='easy'&&!guestMode&&!b.classList.contains('pv-on'),was=b.classList.contains('easy');b.classList.toggle('easy',on);
+  let hid=false;try{hid=localStorage.getItem('ezer.sideHidden')==='1'}catch(e){}b.classList.toggle('side-hidden',on&&hid);
+  $('modeNow').textContent=ezMode==='easy'?'Easy':'Advanced';document.querySelectorAll('#modeMenu [data-mode]').forEach(x=>{const sel=x.dataset.mode===ezMode;x.classList.toggle('on',sel);x.setAttribute('aria-checked',String(sel))});
+  const en=$('easyName'),hn=$('helloName');if(en&&hn)en.textContent=hn.textContent;const ac=$('easyAcct'),av=$('avatarInitial');if(ac&&av)ac.textContent=(av.textContent||'').trim().slice(0,1)||'?';
+  if(on&&!was){try{if(webOn)$('webToggle').click()}catch(e){}const ct=$('councilToggle');if(ct&&ct.classList.contains('on'))ct.click();
+    let seen=false;document.querySelectorAll('.nav-group').forEach(g=>{const t=g.querySelector('.nav-title');if(!t||g.classList.contains('collapsed'))return;if(seen){g.classList.add('collapsed');t.setAttribute('aria-expanded','false')}seen=true})}
+  const pr=$('prompt'),LONG='Ask Sam anything — studying, research, code, planning…',SHORTS=['Type your question here','Ask anything'],SHORT=SHORTS[innerWidth<=560?1:0];if(pr){if(on&&(pr.placeholder.startsWith('Ask Sam anything')||SHORTS.includes(pr.placeholder)))pr.placeholder=SHORT;else if(!on&&SHORTS.includes(pr.placeholder))pr.placeholder=innerWidth<=560?'Ask Sam anything…':LONG}
+  const hint=$('easyHint'),mp=$('modelPick');if(hint)hint.classList.toggle('hidden',!!(mp&&mp.value&&mp.value!=='auto'));
+  try{renderEasyGauge()}catch(e){}}
+function ezSetMode(m){ezMode=m==='easy'?'easy':'advanced';try{localStorage.setItem('ezer.mode',ezMode)}catch(e){}ezApplyMode()}
+function ezMenu(btn,menu){btn.addEventListener('click',e=>{e.stopPropagation();const open=menu.classList.contains('hidden');document.querySelectorAll('.mode-menu').forEach(x=>x.classList.add('hidden'));menu.classList.toggle('hidden',!open);btn.setAttribute('aria-expanded',String(open))})}
+ezMenu($('modeBtn'),$('modeMenu'));ezMenu($('easyAcct'),$('easyAcctMenu'));
+document.addEventListener('click',()=>{document.querySelectorAll('.mode-menu').forEach(x=>x.classList.add('hidden'));$('modeBtn').setAttribute('aria-expanded','false');$('easyAcct').setAttribute('aria-expanded','false')});
+document.querySelectorAll('#modeMenu [data-mode]').forEach(x=>x.addEventListener('click',()=>ezSetMode(x.dataset.mode)));
+$('easyLogout').addEventListener('click',()=>$('logout').click());
+$('easyNew').addEventListener('click',()=>$('newChat').click());
+$('easyHomework').addEventListener('click',()=>{const t=document.querySelector('.sidebar .nav-item[data-tool="homework"]');if(t)t.click()});
+$('sideHide').addEventListener('click',()=>{try{localStorage.setItem('ezer.sideHidden','1')}catch(e){}ezApplyMode()});
+$('sideShow').addEventListener('click',()=>{try{localStorage.setItem('ezer.sideHidden','0')}catch(e){}ezApplyMode()});
+document.querySelectorAll('.easy-follow [data-eq]').forEach(b=>b.addEventListener('click',()=>{const p=$('prompt');p.value=b.dataset.eq;p.dispatchEvent(new Event('input',{bubbles:true}));$('send').click()}));
+try{ezApplyMode()}catch(e){}
 
 // ---------------- Sidebar sections fold away; the choice is remembered on this device ----------------
 (function(){let c=null;try{c=JSON.parse(localStorage.getItem('ezer.navCollapsed'))}catch{}
   if(!Array.isArray(c))c=[...document.querySelectorAll('.nav-group .nav-title')].map(t=>t.textContent.trim());
   document.querySelectorAll('.nav-group').forEach(g=>{const t=g.querySelector('.nav-title');if(!t)return;const k=t.textContent.trim();
     const set=on=>{g.classList.toggle('collapsed',on);t.setAttribute('aria-expanded',String(!on))};set(c.includes(k));
-    t.addEventListener('click',()=>{const on=!g.classList.contains('collapsed');set(on);c=on?[...new Set([...c,k])]:c.filter(x=>x!==k);try{localStorage.setItem('ezer.navCollapsed',JSON.stringify(c))}catch{}})})})();
+    t.addEventListener('click',()=>{const on=!g.classList.contains('collapsed');set(on);c=on?[...new Set([...c,k])]:c.filter(x=>x!==k);
+      if(!on&&document.body.classList.contains('easy'))document.querySelectorAll('.nav-group').forEach(o=>{const ot=o.querySelector('.nav-title');if(o===g||!ot||o.classList.contains('collapsed'))return;o.classList.add('collapsed');ot.setAttribute('aria-expanded','false');const ok=ot.textContent.trim();if(!c.includes(ok))c.push(ok)});try{localStorage.setItem('ezer.navCollapsed',JSON.stringify(c))}catch{}})})})();
 
 // ---------------- Customise the sidebar ----------------
 const navKey=b=>b.dataset.tab?'tab:'+b.dataset.tab:b.dataset.tool?'tool:'+b.dataset.tool:null;
