@@ -28,5 +28,19 @@ const admin = require(repo + "/lib/admin.js");
     await db.run("DELETE FROM daily_usage"); const i = await admin.insights();
     assert.equal(i.active.mau, 0); assert.equal(i.retention30d.percent, null); assert.equal(i.aiCostPerActiveUserUsd, null);
   });
+  await t("arcade time: a beat adds time, a rapid repeat is refused, bad game ids are ignored", async () => {
+    assert.equal(await admin.arcadeBeat(a, "../../x"), false);
+    assert.equal(await admin.arcadeBeat(a, "chess"), true);
+    assert.equal(await admin.arcadeBeat(a, "chess"), false);
+    const r = await db.get("SELECT n FROM daily_usage WHERE user_id=? AND tool='arc:chess'", a); assert.equal(Number(r.n), 10);
+  });
+  await t("arcade insights counts players, time and games, and works with no data", async () => {
+    await admin.arcadeBeat(b, "cube-rush");
+    const i = await admin.arcadeInsights();
+    assert.equal(i.active.dau, 2); assert.ok(i.time.hoursToday > 0); assert.equal(i.series.length, 30);
+    assert.ok(i.games.some(g => g.game === "chess" && g.players === 1)); assert.equal(i.games.find(g => g.game === "chess").title, "Chess");
+    await db.run("DELETE FROM daily_usage"); const e = await admin.arcadeInsights();
+    assert.equal(e.active.mau, 0); assert.equal(e.time.shareOfAllTimePercent, null); assert.deepEqual(e.games, []);
+  });
   done("insights");
 })();

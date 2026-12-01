@@ -589,7 +589,7 @@ app.get("/api/arcade/tournament", wrap(async (req, res) => {
 }));
 const arcadeBeatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: "Slow down." } });
 // A signed-in member tells us which game they're in (every ~20s). Guests send nothing and are only ever a count.
-app.post("/api/arcade/heartbeat", requireAuth, arcadeBeatLimiter, smallJson, api(async (req, res) => { await arcadeAdmin.heartbeat(req.user, req.body && req.body.game); let streak = null; try { streak = await arcadeStreak.touch(req.user); } catch (e) {} res.json({ ok: true, streak }); }));
+app.post("/api/arcade/heartbeat", requireAuth, arcadeBeatLimiter, smallJson, api(async (req, res) => { await arcadeAdmin.heartbeat(req.user, req.body && req.body.game); try { await admin.arcadeBeat(req.user.id, req.body && req.body.game); } catch (e) {} let streak = null; try { streak = await arcadeStreak.touch(req.user); } catch (e) {} res.json({ ok: true, streak }); }));
 // Daily streak: how many days in a row this member has played, and what the next day pays.
 app.get("/api/arcade/streak", requireAuth, wrap(async (req, res) => res.json(await arcadeStreak.state(req.user))));
 // A run finished (counts toward popularity). Login optional: a guest's play is counted without a name.
@@ -1808,6 +1808,7 @@ app.post("/api/admin/users/:id/reset-link", adminOnly, wrap(async (req, res) => 
   // Token goes in the #fragment so it never reaches server logs or other sites via the Referer header.
   res.json({ url: `${req.protocol}://${req.get("host")}/reset#token=${token}`, expiresInMinutes });
 }));
+app.get("/api/admin/arcade-insights", adminOnly, wrap(async (req, res) => res.json(await admin.arcadeInsights())));
 app.get("/api/admin/insights", adminOnly, wrap(async (req, res) => res.json(await admin.insights())));
 app.post("/api/heartbeat", requireAuth, api(async (req, res) => res.json({ ok: await admin.heartbeat(req.user.id, req.body?.seconds) })));
 app.get("/api/admin/usage", adminOnly, wrap(async (req, res) => res.json(await admin.usageReport(req.query.days))));
