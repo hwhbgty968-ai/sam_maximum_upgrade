@@ -51,6 +51,7 @@ const arcadeAccess = require("./lib/arcade-access");
 const arcadeGifts = require("./lib/arcade-gifts");
 const arcadeShop = require("./lib/arcade-shop");
 const arcadeSave = require("./lib/arcade-save");
+const arcadeStreak = require("./lib/arcade-streak");
 const { log, logError } = require("./lib/log");
 
 const app = express();
@@ -576,7 +577,9 @@ app.get("/api/arcade/scores", api(async (req, res) => { const b = await arcadeSc
 app.post("/api/arcade/scores", arcadePostLimiter, smallJson, api(async (req, res) => res.status(201).json(await arcadeScores.submit(req.body || {}, req.ip))));
 const arcadeBeatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: "Slow down." } });
 // A signed-in member tells us which game they're in (every ~20s). Guests send nothing and are only ever a count.
-app.post("/api/arcade/heartbeat", requireAuth, arcadeBeatLimiter, smallJson, api(async (req, res) => { await arcadeAdmin.heartbeat(req.user, req.body && req.body.game); res.json({ ok: true }); }));
+app.post("/api/arcade/heartbeat", requireAuth, arcadeBeatLimiter, smallJson, api(async (req, res) => { await arcadeAdmin.heartbeat(req.user, req.body && req.body.game); let streak = null; try { streak = await arcadeStreak.touch(req.user); } catch (e) {} res.json({ ok: true, streak }); }));
+// Daily streak: how many days in a row this member has played, and what the next day pays.
+app.get("/api/arcade/streak", requireAuth, wrap(async (req, res) => res.json(await arcadeStreak.state(req.user))));
 // A run finished (counts toward popularity). Login optional: a guest's play is counted without a name.
 app.post("/api/arcade/played", arcadeBeatLimiter, smallJson, api(async (req, res) => { await arcadeAdmin.played(req.user, req.body && req.body.game); res.json({ ok: true }); }));
 // The dashboard itself (admins only).
