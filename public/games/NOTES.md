@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-01 · the game maker's Claude** · Hoop Streak REBUILT (hoop-streak.v2). Ryder called the 2D v1 a tragedy (flat black screen; slingshot had no room below the ball so shots did not fire). v2 is forked from the live buzzer-beater.html: same toolkit, gl engine, court build, ball/rim/board physics, swipe + Space input, and all injected Arcade scripts. Own rules: nextSpot() after every make (distance 3.8 m + 0.3 per make, capped 11.5, angle clamped inside the side lines), shot clock shotMax=max(3.2, 8-0.2*makes) that only runs after the first shot and while no ball is in the air, multiplier = streak up to x10, pts=(10+2d)*(1.5 if swish)*mult, 3 lives (miss or clock), modes streak / rush (45 s, +2 s make, +3 s swish) / daily (seeded). One ball at a time. Court recoloured blue. If Buzzer Beater's shared code gets a fix, Hoop Streak needs the same fix by hand. The old 2D source g5/games/hoop-streak.js is dead.
+
 **2026-12-01 · the game maker's Claude** · New game Hoop Streak (hoop-streak.v1, FREE). 2D slingshot basketball Kit game: drag back from ball → vx=dx*.14,vy=dy*.16; gravity 30; score on downward pass through rim (swish if |vx|<2.2); streak bonus; hoop moves+spreads with streak level; modes streak(3 lives)/sudden(1). Input listeners AFTER Kit.setup. Full Arcade wiring incl. account-sync. Card shot + arcade.json (8th). Source g5/games/hoop-streak.js.
 
 **2026-12-01 · the game maker's Claude** · Stay-logged-in. Session cookie 30d→180d (rolling refreshes each visit → active users never age out). Left secure/sameSite/store/secret untouched. One line in server.js. Edits Ezer core at Ryder's request.
