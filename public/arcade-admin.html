@@ -44,27 +44,30 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 6px;b
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>Number(n).toLocaleString('en-GB'),app=$('#app');
 const NAMES={}; // game id → pretty name, filled from arcade.json
-let timer=null,paused=false,range='7d';
+let timer=null,paused=false,range='7d',viewOnly=false; // viewOnly: an Investor (looks, changes nothing)
 async function j(u,o){const r=await fetch(u,o);if(!r.ok)throw r;return r.json()};
 function gate(html){app.innerHTML='<div class="gate"><div class="card">'+html+'</div></div>'}
 async function boot(){
   let me;try{me=await j('/api/status')}catch{me=null}
   if(!me||!me.loggedIn){gate('<h1 style="font-size:24px;margin-bottom:10px">Admin only</h1><p class="muted">Log in to Ezer as the admin, then come back.</p><p style="margin-top:14px"><a class="btn" href="/">Go to Ezer</a></p>');return}
-  if(!(me.isAdmin||me.isOwner)){gate('<h1 style="font-size:24px;margin-bottom:10px">Admin only</h1><p class="muted">This page is for the Arcade admin. You\u2019re signed in as <b>'+esc(me.username||'')+'</b>, which isn\u2019t an admin account.</p><p style="margin-top:14px"><a class="btn" href="/games/">Back to the Arcade</a></p>');return}
+  viewOnly=!(me.isAdmin||me.isOwner)&&!!me.isInvestor;
+  if(!(me.isAdmin||me.isOwner||me.isInvestor)){gate('<h1 style="font-size:24px;margin-bottom:10px">Admin only</h1><p class="muted">This page is for the Arcade admin. You\u2019re signed in as <b>'+esc(me.username||'')+'</b>, which isn\u2019t an admin account.</p><p style="margin-top:14px"><a class="btn" href="/games/">Back to the Arcade</a></p>');return}
   try{const a=await j('/games/arcade.json');for(const g of a.games)NAMES[g.id]=g.title}catch{}
   render();load();timer=setInterval(()=>{if(!paused)load()},8000);
 }
 function shell(){app.innerHTML=`
-  <div class="top"><h1>🏆 Arcade Dashboard</h1>
+  <div class="top"><h1>🏆 Arcade Dashboard${viewOnly?' <span style="font-size:12px;font-weight:700;vertical-align:middle;border:1px solid rgba(240,223,174,.5);color:#f0dfae;border-radius:8px;padding:3px 8px">Investor · view only</span>':''}</h1>
    <div class="r"><span class="live"><span class="dot"></span><span id="liveN">—</span> playing now</span>
     <button class="btn" id="pauseB">⏸ Pause</button><button class="btn" id="refreshB">↻ Refresh</button>
     <a class="btn" href="/admin">Ezer admin →</a><a class="btn" href="/games/">Arcade →</a></div></div>
-  <div class="card" style="margin-bottom:14px"><h2>🎁 Gift coins</h2>
+  ${viewOnly?`<div class="card" style="margin-bottom:14px"><h2>🎁 Coin gifts</h2>
+    <p class="muted" style="font-size:13px;margin:-4px 0 10px">Investor view: you can see the coins admins have given out. Only admins can give coins.</p>
+    <div id="gRecent" style="margin-top:6px"></div></div>`:`<div class="card" style="margin-bottom:14px"><h2>🎁 Gift coins</h2>
     <p class="muted" style="font-size:13px;margin:-4px 0 10px">Give coins to a player by username, or type <b>me</b> for yourself. They get them next time they open any game.</p>
     <div class="giftrow"><div class="gpick"><input id="gUser" placeholder="search username (or type: me)" autocomplete="off"><div id="gList" class="gdrop"></div></div><input id="gAmt" type="number" min="1" placeholder="coins"><button class="btn on" id="gBtn">Send</button></div>
     <input id="gNote" placeholder="optional message (shown to them)" autocomplete="off" maxlength="120" style="width:100%;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0e1524;color:var(--ink);font:600 14px var(--font)">
     <p id="gMsg" class="muted" style="font-size:13px;margin-top:8px"></p>
-    <div id="gRecent" style="margin-top:6px"></div></div>
+    <div id="gRecent" style="margin-top:6px"></div></div>`}
   <div id="body"></div><p class="updated" id="upd"></p>`;
   wireGift();
   $('#pauseB').onclick=()=>{paused=!paused;$('#pauseB').textContent=paused?'▶ Resume':'⏸ Pause';$('#pauseB').classList.toggle('on',paused);if(!paused)load()};
@@ -122,7 +125,7 @@ function esc2(x){return String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 async function loadGiftRecent(){try{const j=await j2('/api/arcade/gifts?limit=12');const el=document.getElementById('gRecent');if(!el)return;
   el.innerHTML=j.length?`<table class="gifttab">${j.map(r=>`<tr><td><b>${esc2(r.to)}</b></td><td>+${Number(r.amount).toLocaleString('en-GB')}</td><td>${r.claimed?'claimed':'waiting'}</td></tr>`).join('')}</table>`:'<p class="muted" style="font-size:12px">No gifts yet.</p>';}catch(e){}}
 function j2(u,o){return fetch(u,o).then(r=>r.json())}
-function wireGift(){const btn=document.getElementById('gBtn');if(!btn)return;loadGiftRecent();
+function wireGift(){const btn=document.getElementById('gBtn');if(!btn){loadGiftRecent();return}loadGiftRecent();
   btn.onclick=async()=>{const u=document.getElementById('gUser').value.trim(),a=document.getElementById('gAmt').value,msg=document.getElementById('gMsg');
    if(!u||!a){msg.textContent='Enter a username and an amount.';return}btn.disabled=true;msg.textContent='Sending…';
    try{const r=await fetch('/api/arcade/gift',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,amount:Number(a),note:(document.getElementById('gNote').value||'').trim()})});const j=await r.json();

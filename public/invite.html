@@ -40,6 +40,7 @@ const $ = id => document.getElementById(id);
 let token = new URLSearchParams(location.hash.slice(1)).get("t");
 if (token) { try { sessionStorage.setItem("ezer.invite", token); } catch {} history.replaceState(null, "", "/invite"); }
 else { try { token = sessionStorage.getItem("ezer.invite"); } catch {} }
+let investor = false; // which title this invitation gives (set once the link has been looked up)
 const done = text => { $("form").hidden = true; $("needLogin").hidden = true; $("msg").textContent = text; try { sessionStorage.removeItem("ezer.invite"); } catch {} };
 (async () => {
   if (!token) return done("This link is missing its invitation code. Ask Ezer's Creator to send a new invitation.");
@@ -47,12 +48,15 @@ const done = text => { $("form").hidden = true; $("needLogin").hidden = true; $(
   const inv = await r.json().catch(() => ({}));
   if (!r.ok) return done(inv.error || "This invitation link isn't valid.");
   const exp = new Date(inv.expiresAt.replace(" ", "T") + "Z").toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-  if (inv.status !== "pending") { $("what").textContent = ""; return done(inv.status === "accepted" ? "This invitation has already been used." : inv.status === "revoked" ? "This invitation was revoked by the Creator." : "This invitation has expired. Ask Ezer's Creator for a new one."); }
-  $("what").innerHTML = ""; $("what").append("You've been invited to be an admin of Ezer. The invitation was sent to ", Object.assign(document.createElement("b"), { textContent: inv.email }), ` and works until ${exp}.`);
+  investor = inv.role === "investor";
+  if (inv.status !== "pending") { $("what").textContent = ""; return done(inv.status === "accepted" ? "This invitation has already been used." : inv.status === "revoked" ? (investor ? "This invitation was withdrawn." : "This invitation was revoked by the Creator.") : investor ? "This invitation has expired. Ask whoever invited you for a new one." : "This invitation has expired. Ask Ezer's Creator for a new one."); }
+  if (investor) { document.title = "Investor invitation — Ezer"; $("accept").textContent = "Accept and become an Investor"; for (const h of document.querySelectorAll("h1")) if (/admin/i.test(h.textContent)) h.textContent = "Investor invitation"; }
+  $("what").innerHTML = ""; $("what").append(investor ? "You've been invited to take the Investor title on Ezer: you'll get the Max plan, be able to look at the admin and Arcade dashboards (view only, nothing can be changed) and use the Arcade's cheat menu. It's a title on your Ezer account: nothing to pay and nothing to sign. The invitation was sent to " : "You've been invited to be an admin of Ezer. The invitation was sent to ", Object.assign(document.createElement("b"), { textContent: inv.email }), ` and works until ${exp}.`);
   const s = await (await fetch("/api/status")).json().catch(() => ({}));
   if (!s.loggedIn) { $("needLogin").hidden = false; return; }
   $("who").textContent = s.username; $("form").hidden = false;
   if (s.isOwner) return done("You're Ezer's Creator, so you already have full access.");
+  if (investor && s.isAdmin) return done("You're an admin already, which includes everything an Investor can see.");
 })().catch(() => done("Couldn't reach Ezer. Check your connection and reload."));
 $("accept").onclick = async () => {
   $("accept").disabled = true; $("msg").textContent = "";
@@ -60,8 +64,8 @@ $("accept").onclick = async () => {
     const r = await fetch("/api/invites/accept", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, email: $("email").value }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { $("msg").textContent = d.error || "Something went wrong."; if (["INVITE_USED", "INVITE_REVOKED", "INVITE_EXPIRED"].includes(d.code)) done(d.error); return; }
-    done("✅ You're now an admin of Ezer. ");
-    $("msg").append(Object.assign(document.createElement("a"), { href: "/", textContent: "Open Ezer" }), " · ", Object.assign(document.createElement("a"), { href: "/admin", textContent: "Admin dashboard" }));
+    done(investor ? "✅ You're now an Investor on Ezer. " : "✅ You're now an admin of Ezer. ");
+    $("msg").append(Object.assign(document.createElement("a"), { href: "/", textContent: "Open Ezer" }), " · ", Object.assign(document.createElement("a"), { href: "/admin", textContent: investor ? "Admin dashboard (view only)" : "Admin dashboard" }));
   } finally { $("accept").disabled = false; }
 };
 </script>

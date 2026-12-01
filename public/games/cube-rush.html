@@ -117,7 +117,7 @@ body.inmenu #exitTop{display:block}
 
 :root{--bg:#0b0720;--panel:#170f33;--ink:#f1ecff;--muted:#a597c9;--accent:#33e1ff;--accent2:#ff3df0;--onaccent:#06202a;--soft:#22174a;--mode:#22174a;--onmode:#f1ecff;--line:#33265e}
 </style>
-<script>window.__ARCADE_ADMIN=(location.protocol==="file:");if(location.protocol!=="file:")fetch("/api/status").then(function(r){return r.ok?r.json():null}).then(function(j){window.__ARCADE_ADMIN=!!(j&&(j.isAdmin||j.isOwner))}).catch(function(){});</script></head>
+<script>window.__ARCADE_ADMIN=(location.protocol==="file:");if(location.protocol!=="file:")fetch("/api/status").then(function(r){return r.ok?r.json():null}).then(function(j){window.__ARCADE_ADMIN=!!(j&&(j.isAdmin||j.isOwner||j.canCheat))}).catch(function(){});</script></head>
 <body>
 <noscript>This game needs JavaScript switched on.</noscript>
 <script>
@@ -141,7 +141,7 @@ const Wallet={K:'arcade.wallet.v1',last:0,
 const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:'boot',mode:null,timeScale:1,W:1,H:1,dpr:1,cheated:false,cheatsOpen:false,resetArm:false,
  touch:matchMedia('(pointer:coarse)').matches,
  setup(c){window.Kit=Kit;Kit.cfg=c;document.title=c.title;
-  Kit.isAdmin=(location.protocol==='file:');if(location.protocol!=='file:')fetch('/api/status').then(r=>r.ok?r.json():null).then(j=>{Kit.isAdmin=!!(j&&(j.isAdmin||j.isOwner))}).catch(()=>{});
+  Kit.isAdmin=(location.protocol==='file:');if(location.protocol!=='file:')fetch('/api/status').then(r=>r.ok?r.json():null).then(j=>{Kit.isAdmin=!!(j&&(j.isAdmin||j.isOwner||j.canCheat))}).catch(()=>{});
   // premium games: check with Ezer whether this viewer may play. Free games and offline (file://) always play.
   Kit.locked=false;Kit._arcadeId2=String(c.id||'').replace(/\.v\d+$/,'');
   if(location.protocol!=='file:'&&Kit._arcadeId2)fetch('/api/arcade/can-play?game='+Kit._arcadeId2).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.allowed===false)Kit.locked=true}).catch(()=>{});

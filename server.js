@@ -174,7 +174,11 @@ const requireAuth = wrap(async (req, res, next) => {
   if (user && user.role === "owner") upgrades.markOwnerSeen(); // lets Autopilot know whether the Creator is online
   next();
 });
-const requireAdmin = (req, res, next) => admin.isAdmin(req.user) ? next() : res.status(403).json({ error: "Admins only." });
+const requireAdmin = (req, res, next) => admin.isAdmin(req.user) ? next() : res.status(403).json(roles.isInvestor(req.user) ? { error: "Investors can look at everything here, but can't change anything.", code: "VIEW_ONLY" } : { error: "Admins only." });
+// Investors (below admins) see what admins see and change nothing. A route is opened to them one at a time, by using
+// this instead of requireAdmin, and only ever for GET: anything that saves, sends, tests or deletes stays requireAdmin.
+// A new admin route is therefore admin-only until someone deliberately lists it here.
+const requireAdminView = (req, res, next) => (admin.isAdmin(req.user) || (roles.isInvestor(req.user) && req.method === "GET")) ? next() : requireAdmin(req, res, next);
 const requireOwner = (req, res, next) => roles.isOwner(req.user) ? next() : res.status(403).json({ error: "Only the Creator can do this." });
 
 function startSession(req, user) {
@@ -207,6 +211,9 @@ app.get("/api/status", wrap(async (req, res) => {
     guest: guestId ? { active: true, hasChat: guests.messages(guestId).length > 0, ...(await guests.remaining(guestId, req.ip)) } : null,
     isAdmin: admin.isAdmin(user),
     isOwner: roles.isOwner(user),
+    isInvestor: roles.isInvestor(user), // view-only: sees the admin and Arcade dashboards, changes nothing
+    staffView: roles.canViewAdmin(user), // may open the admin pages (admins, the Creator, Investors)
+    canCheat: roles.canCheat(user), // may open the Arcade's cheat menu
     plan: user ? (await credits.planOf(req.session.userId)).id : null,
     testSite: process.env.EZER_TEST_SITE === "1",
     role: user ? user.role || "user" : (req.session.guestId ? "guest" : null),
@@ -523,8 +530,8 @@ const usernames = wrap(async (req, res) => {
   const rows = await db.all("SELECT username, role FROM users WHERE lower(username) LIKE ? ORDER BY (lower(username) LIKE ?) DESC, lower(username) LIMIT 500", `%${q}%`, `${q}%`);
   res.json({ users: rows.map(r => ({ username: r.username, role: r.role })) });
 });
-app.get("/api/usernames", requireAuth, requireAdmin, usernames);
-app.get("/api/creator/usernames", requireAuth, requireAdmin, usernames);
+app.get("/api/usernames", requireAuth, requireAdminView, usernames);
+app.get("/api/creator/usernames", requireAuth, requireAdminView, usernames);
 // Send a notification (message) to someone's account by username. It appears in their bell.
 app.post("/api/creator/notify", requireAuth, requireOwner, authLimiter, api(async (req, res) => {
   const name = String(req.body?.username || "").trim().replace(/^@/, "");
@@ -561,6 +568,26 @@ app.post("/api/creator/admins/:id/remove", requireAuth, requireOwner, api(async 
   const id = idOf(req.params.id);
   if (!id) return res.status(404).json({ error: "User not found." });
   res.json({ ok: true, changed: await roles.removeAdmin(req.user, id) });
+}));
+// ---------------- Investors (a view-only title below admins; admins and the Creator invite and remove them) ----------------
+app.get("/api/admin/investors", requireAuth, requireAdminView, wrap(async (req, res) => res.json(await roles.investorOverview(req.user))));
+// { email } sends a one-time link to that address; { username } puts Accept / Decline in that member's notifications.
+app.post("/api/admin/investors/invite", requireAuth, requireAdmin, authLimiter, api(async (req, res) => {
+  const email = String(req.body?.email || "").trim(), username = String(req.body?.username || "").trim();
+  if (!email && !username) return res.status(400).json({ error: "Enter an email address or a username." });
+  try { res.json({ ok: true, invite: email ? await roles.inviteInvestorByEmail(req.user, email, inviteBase(req)) : await roles.inviteInvestorByUsername(req.user, username, inviteBase(req)) }); }
+  catch (e) { if (e.cause) logError({ requestId: req.id, userId: req.user.id, route: "investor invite email", error: e.cause }); if (e.status && e.status < 600) return res.status(e.status).json({ error: e.message, code: e.code }); throw e; }
+}));
+app.post("/api/admin/investors/invites/:id/revoke", requireAuth, requireAdmin, api(async (req, res) => {
+  const id = idOf(req.params.id);
+  if (!id) return res.status(404).json({ error: "Invitation not found." });
+  await roles.revokeInvestorInvite(req.user, id); // Investor invitations only: admin invitations stay the Creator's
+  res.json({ ok: true });
+}));
+app.post("/api/admin/investors/:id/remove", requireAuth, requireAdmin, api(async (req, res) => {
+  const id = idOf(req.params.id);
+  if (!id) return res.status(404).json({ error: "User not found." });
+  res.json({ ok: true, changed: await roles.removeInvestor(req.user, id) });
 }));
 app.post("/api/creator/mail/test", requireAuth, requireOwner, authLimiter, api(async (req, res) => {
   const to = String(req.body?.email || req.user.email || "").trim();
@@ -648,7 +675,7 @@ app.delete("/api/accounts/:p", requireAuth, wrap(async (req, res) => res.json(aw
 // Doing something in a connected account: only from a button the person pressed (and confirmed) on one of Sam's cards.
 app.post("/api/accounts/act", requireAuth, chatLimiter, api(async (req, res) => res.json(await connected.act(req.user, req.body || {}))));
 // For the Creator: what to register with each company, and the exact redirect URL to give them.
-app.get("/api/admin/accounts-setup", requireAuth, requireAdmin, wrap(async (req, res) => res.json({ providers: Object.entries(connected.PROVIDERS).map(([id, P]) => ({
+app.get("/api/admin/accounts-setup", requireAuth, requireAdminView, wrap(async (req, res) => res.json({ providers: Object.entries(connected.PROVIDERS).map(([id, P]) => ({
   id, name: P.name, icon: P.icon, apiKey: !!P.apiKey, configured: connected.configured(id), env: P.apiKey ? null : [P.env + "_CLIENT_ID", P.env + "_CLIENT_SECRET"],
   redirect: P.apiKey ? null : connected.redirectUri(id, inviteBase(req)), register: P.register || null, how: P.registerHow || P.keyHelp, scopes: P.scopes || null })) })));
 
@@ -660,7 +687,7 @@ app.post("/api/telemetry", requireAuth, api(async (req, res) => {
   const ev = String(req.body?.event || ""); if (!TELEMETRY_EVENTS.has(ev)) return res.status(400).json({ error: "Unknown event." });
   await db.run("INSERT INTO telemetry(user_id, event, detail) VALUES(?,?,?)", req.user.id, ev, String(req.body?.detail || "").replace(/[^\w .:-]/g, "").slice(0, 60)); res.json({ ok: true });
 }));
-app.get("/api/admin/telemetry", requireAuth, requireAdmin, wrap(async (req, res) => res.json({ events: await db.all("SELECT event, COUNT(*) AS count FROM telemetry GROUP BY event ORDER BY event") })));
+app.get("/api/admin/telemetry", requireAuth, requireAdminView, wrap(async (req, res) => res.json({ events: await db.all("SELECT event, COUNT(*) AS count FROM telemetry GROUP BY event ORDER BY event") })));
 
 // ---------------- Public share links (read-only snapshots of a Sam chat) ----------------
 app.post("/api/conversations/:id/share", requireAuth, authLimiter, api(async (req, res) => { const r = await shares.create(req.user.id, req.params.id); res.json({ ...r, url: inviteBase(req) + r.path }); }));
@@ -677,7 +704,7 @@ app.get("/s/:token", publicChatLimiter, wrap(async (req, res) => {
 }));
 
 // ---------------- Admin testing: nothing goes live until admins/Creator approve (Creator's switch) ----------------
-app.get("/api/testing", requireAuth, requireAdmin, api(async (req, res) => { await upgrades.promoteIfReady(req.user.id).catch(() => null); res.json({ ...(await upgrades.testingStatus()), isCreator: roles.isOwner(req.user) }); }));
+app.get("/api/testing", requireAuth, requireAdminView, api(async (req, res) => { if (admin.isAdmin(req.user)) await upgrades.promoteIfReady(req.user.id).catch(() => null); /* an Investor looking never moves a go-live along */ res.json({ ...(await upgrades.testingStatus()), isCreator: roles.isOwner(req.user) }); }));
 app.put("/api/testing", requireAuth, requireOwner, api(async (req, res) => {
   const r = await upgrades.setTesting(req.body || {});
   await roles.audit(db, { actorId: req.user.id, action: "testing_settings", detail: `admin testing ${r.enabled ? "on" : "off"}` }).catch(() => {}); res.json(r);
@@ -783,7 +810,12 @@ async function reportTriage(reportId) {
   if (verdict.escalate) for (const a of await db.all("SELECT id FROM users WHERE role IN ('admin','owner') AND (disabled IS NULL OR disabled=0)"))
     note(a.id, { kind: "report", title: `🚩 ${verdict.severity === "urgent" || verdict.severity === "high" ? "Urgent: " : ""}report about @${reported} needs checking`, body: `${friends.REASONS[r.reason]}. ${verdict.summary} Review it in Admin → Reports.` });
 }
-app.get("/api/admin/reports", requireAuth, requireAdmin, wrap(async (req, res) => res.json({ reports: await friends.reports({ status: req.query.status }), reasons: friends.REASONS })));
+app.get("/api/admin/reports", requireAuth, requireAdminView, wrap(async (req, res) => {
+  let reports = await friends.reports({ status: req.query.status });
+  // The escalated conversation is shown to admins so they can act on it. Investors can't act, so they never get members' private messages.
+  if (!admin.isAdmin(req.user)) reports = reports.map(r => ({ ...r, snapshot: null, evidence: null, evidenceHidden: !!r.evidence }));
+  res.json({ reports, reasons: friends.REASONS });
+}));
 app.post("/api/admin/reports/:id/close", requireAuth, requireAdmin, api(async (req, res) => {
   const r = await friends.closeReport(req.user.id, req.params.id, req.body?.note);
   await roles.audit(db, { actorId: req.user.id, action: "report_closed", detail: `report #${Number(req.params.id)}` }).catch(() => {}); res.json(r);
@@ -914,8 +946,9 @@ app.delete("/api/notifications/read", requireAuth, wrap(async (req, res) => { aw
 app.delete("/api/notifications/:id", requireAuth, wrap(async (req, res) => { await notifications.remove(req.user.id, idOf(req.params.id)); res.json({ ok: true }); }));
 app.post("/api/notifications/:id/respond", requireAuth, authLimiter, api(async (req, res) => {
   const n = await notifications.get(req.user.id, idOf(req.params.id));
-  if (n.kind !== "admin_invite" || !n.data?.inviteId) return res.status(400).json({ error: "Nothing to answer here." });
-  const r = await roles.respondInvite(req.user, n.data.inviteId, req.body?.accept === true);
+  if ((n.kind !== "admin_invite" && n.kind !== "investor_invite") || !n.data?.inviteId) return res.status(400).json({ error: "Nothing to answer here." });
+  // The kind of notification decides which invitation table is read, so an Investor invitation can only ever give the Investor title.
+  const r = n.kind === "investor_invite" ? await roles.respondInvestorInvite(req.user, n.data.inviteId, req.body?.accept === true) : await roles.respondInvite(req.user, n.data.inviteId, req.body?.accept === true);
   await notifications.markRead(req.user.id, n.id);
   res.json(r);
 }));
@@ -1044,7 +1077,7 @@ app.post("/api/creator/push", requireAuth, requireOwner, authLimiter, api(async 
   await roles.audit(db, { actorId: req.user.id, action: "push_broadcast", detail: `${audience}: ${title}`.slice(0, 80) });
   res.json(r);
 }));
-app.get("/api/admin/push", requireAuth, requireAdmin, wrap(async (req, res) => res.json(await push.stats())));
+app.get("/api/admin/push", requireAuth, requireAdminView, wrap(async (req, res) => res.json(await push.stats())));
 // Bell notifications (friend requests, invites, the Creator's messages) also go to devices that want "alerts".
 notifications.onSend = (userId, n) => push.toUser(userId, "alerts", { title: n.title, body: n.body, url: "/?tab=notifications", tag: "ezer-alert" });
 // New message → the other people in the chat (not muted; no text for locked chats or devices that hide previews).
@@ -1389,11 +1422,11 @@ advice.setAI({ complete: (...a) => ai.complete(...a), routeCandidates: (...a) =>
 
 // ---------------- Member advice (💡 ideas for upgrades) ----------------
 app.post("/api/advice", requireAuth, authLimiter, api(async (req, res) => res.status(201).json(await advice.submit(req.user, req.body?.text))));
-app.get("/api/advice", requireAuth, requireAdmin, wrap(async (req, res) => {
-  advice.reviewPending().catch(() => {});
+app.get("/api/advice", requireAuth, requireAdminView, wrap(async (req, res) => {
+  if (admin.isAdmin(req.user)) advice.reviewPending().catch(() => {}); // an Investor looking never starts Sam's review
   res.json({ ideas: await advice.list(), canBuild: roles.isOwner(req.user) });
 }));
-app.get("/api/advice/count", requireAuth, requireAdmin, wrap(async (req, res) => res.json({ count: await advice.count() })));
+app.get("/api/advice/count", requireAuth, requireAdminView, wrap(async (req, res) => res.json({ count: await advice.count() })));
 app.delete("/api/advice/:id", requireAuth, requireOwner, wrap(async (req, res) => { await advice.remove(idOf(req.params.id)); res.json({ ok: true }); }));
 // Creator: deny (delete) every kept idea, or send them all to Sam as one upgrade (max 10 at a time).
 app.post("/api/advice/deny-all", requireAuth, requireOwner, wrap(async (req, res) => {
@@ -1637,7 +1670,8 @@ app.post("/api/admin/claim", requireAuth, authLimiter, api(async (req, res) => {
 }));
 
 const adminOnly = [requireAuth, requireAdmin];
-app.get("/api/arcade/dashboard", adminOnly, wrap(async (req, res) => res.json({ arcade: await arcadeAdmin.dashboard(), site: await arcadeAdmin.site() })));
+const adminView = [requireAuth, requireAdminView]; // GET pages an Investor may look at too (see requireAdminView)
+app.get("/api/arcade/dashboard", adminView, wrap(async (req, res) => res.json({ arcade: await arcadeAdmin.dashboard(), site: await arcadeAdmin.site() })));
 app.get("/api/arcade/access", wrap(async (req, res) => res.json(await arcadeAccess.status(req))));
 app.get("/api/arcade/can-play", wrap(async (req, res) => res.json({ game: String(req.query.game || ""), allowed: await arcadeAccess.canPlay(req, req.query.game) })));
 // Coin gifts: admins/owner grant to a username (module enforces staff); any logged-in player claims their own pending gifts on game load.
@@ -1646,7 +1680,7 @@ app.post("/api/arcade/gift", requireAuth, smallJson, api(async (req, res) => {
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1000000000) return res.status(400).json({ error: "Invalid gift amount." });
   res.json(await arcadeGifts.grant(req.user, req.body?.username, amount, req.body?.note));
 }));
-app.get("/api/arcade/gifts", requireAuth, wrap(async (req, res) => res.json(await arcadeGifts.recent(req.user, req.query.limit))));
+app.get("/api/arcade/gifts", requireAuth, api(async (req, res) => res.json(await arcadeGifts.recent(req.user, req.query.limit)))); // api(): a member gets a clean "Admins only", not a server error
 app.post("/api/arcade/claim-gifts", requireAuth, api(async (req, res) => res.json(await arcadeGifts.claim(req.user))));
 // Item shop cosmetics: a player equips a leaderboard name colour/badge (no login needed — tied to their leaderboard name, cosmetic only).
 // Redeem a code for an avatar unlock. GX20 is admin/creator only (so the glow skin stays exclusive).
@@ -1677,8 +1711,8 @@ app.post("/api/arcade/cosmetic", smallJson, api(async (req, res) => {
   }
   res.json(await arcadeShop.equip(req.body || {}, staff));
 }));
-app.get("/api/admin/overview", adminOnly, wrap(async (req, res) => res.json({ ...(await admin.overview()), providers: ai.providerStatus(), guests: await guests.stats(), credits: await credits.stats() })));
-app.get("/api/admin/credits/config", adminOnly, wrap(async (req, res) => res.json({ config: await credits.config(), defaults: credits.DEFAULTS, features: credits.FEATURES, limitTools: limits.TOOLS, stats: await credits.stats(), models: ai.listModels().filter(m => m.id !== "auto").map(m => ({ model: m.id.split(":")[1], tier: m.tier, provider: m.provider })) })));
+app.get("/api/admin/overview", adminView, wrap(async (req, res) => res.json({ ...(await admin.overview()), providers: ai.providerStatus(), guests: await guests.stats(), credits: await credits.stats() })));
+app.get("/api/admin/credits/config", adminView, wrap(async (req, res) => res.json({ config: await credits.config(), defaults: credits.DEFAULTS, features: credits.FEATURES, limitTools: limits.TOOLS, stats: await credits.stats(), models: ai.listModels().filter(m => m.id !== "auto").map(m => ({ model: m.id.split(":")[1], tier: m.tier, provider: m.provider })) })));
 app.put("/api/admin/credits/config", adminOnly, api(async (req, res) => {
   const config = await credits.saveConfig(req.body?.config);
   log("info", "credits settings changed", { by: req.user.username });
@@ -1686,7 +1720,7 @@ app.put("/api/admin/credits/config", adminOnly, api(async (req, res) => {
 }));
 // AI Provider Settings: switch providers off without deleting keys, and choose who goes first for each task.
 async function loadRouting() { try { const r = await db.get("SELECT value FROM app_settings WHERE key='routing_config'"); ai.setRouting(r ? JSON.parse(r.value) : {}); } catch (e) { logError({ route: "load routing", error: e }); } }
-app.get("/api/admin/routing", adminOnly, wrap(async (req, res) => res.json({ routing: ai.getRouting(), defaults: ai.ROUTING_DEFAULTS, tasks: ai.TASKS,
+app.get("/api/admin/routing", adminView, wrap(async (req, res) => res.json({ routing: ai.getRouting(), defaults: ai.ROUTING_DEFAULTS, tasks: ai.TASKS,
   providers: Object.entries(ai.PROVIDERS).map(([id, p]) => ({ id, label: p.label, configured: !!ai.providerStatus()[id], key: ai.providerStatus()[id]?.key || "missing" })), order: (process.env.PROVIDER_ORDER || "gemini,anthropic,openai,deepseek,xai,mistral") })));
 app.put("/api/admin/routing", adminOnly, api(async (req, res) => {
   const routing = ai.validateRouting(req.body?.routing);
@@ -1697,7 +1731,7 @@ app.put("/api/admin/routing", adminOnly, api(async (req, res) => {
   await roles.audit(db, { actorId: req.user.id, action: "routing_config", detail: `off: ${routing.disabled.join(", ") || "none"}` });
   res.json({ routing: ai.getRouting() });
 }));
-app.get("/api/admin/plugins", adminOnly, wrap(async (req, res) => res.json({ config: await plugins.config(), plans: await planLabels(), tests: await plugins.loadTests(), stats: await plugins.adminStats(),
+app.get("/api/admin/plugins", adminView, wrap(async (req, res) => res.json({ config: await plugins.config(), plans: await planLabels(), tests: await plugins.loadTests(), stats: await plugins.adminStats(),
   plugins: Object.entries(plugins.BUILTIN).map(([id, p]) => ({ id, name: p.name, icon: p.icon, category: plugins.CATEGORIES[p.category], provider: p.provider, permissions: p.permissions, requirements: p.requirements })),
   planned: Object.entries(plugins.PLANNED).map(([id, p]) => ({ id, name: p.name, icon: p.icon, requirements: p.requirements })) })));
 app.put("/api/admin/plugins/config", adminOnly, api(async (req, res) => {
@@ -1729,7 +1763,7 @@ app.post("/api/admin/users/:id/credits", adminOnly, api(async (req, res) => {
   log("info", "credits adjusted", { by: req.user.username, userId: id, amount: req.body?.amount });
   res.json({ ok: true, balance });
 }));
-app.get("/api/admin/users", adminOnly, wrap(async (req, res) => res.json(await admin.listUsers(req.query))));
+app.get("/api/admin/users", adminView, wrap(async (req, res) => res.json(await admin.listUsers(req.query))));
 // { disabled: true|false } and/or { role: "admin"|"user" }
 app.patch("/api/admin/users/:id", adminOnly, api(async (req, res) => {
   if (!(await guardTarget(req, res, { allowSelf: true }))) return;
@@ -1764,7 +1798,7 @@ const deleteTarget = async (req, res) => {
   if (target.role === "owner" || target.id === req.user.id) { res.status(403).json({ error: "The Creator's account can't be deleted." }); return null; }
   return target;
 };
-app.get("/api/admin/delete-confirm", adminOnly, wrap(async (req, res) => res.json({ mode: await deleteMode(), owner: roles.isOwner(req.user) })));
+app.get("/api/admin/delete-confirm", adminView, wrap(async (req, res) => res.json({ mode: await deleteMode(), owner: roles.isOwner(req.user) })));
 app.put("/api/admin/delete-confirm", adminOnly, api(async (req, res) => {
   if (!roles.isOwner(req.user)) return res.status(403).json({ error: "Only the Creator can change this." });
   const mode = req.body?.mode === "email" ? "email" : req.body?.mode === "ask" ? "ask" : null;
@@ -1808,16 +1842,17 @@ app.post("/api/admin/users/:id/reset-link", adminOnly, wrap(async (req, res) => 
   // Token goes in the #fragment so it never reaches server logs or other sites via the Referer header.
   res.json({ url: `${req.protocol}://${req.get("host")}/reset#token=${token}`, expiresInMinutes });
 }));
+// Founders and Arcade time numbers: Creator and admins only, never Investors (Ryder's rule). Keep these adminOnly.
 app.get("/api/admin/arcade-insights", adminOnly, wrap(async (req, res) => res.json(await admin.arcadeInsights())));
 app.get("/api/admin/insights", adminOnly, wrap(async (req, res) => res.json(await admin.insights())));
 app.post("/api/heartbeat", requireAuth, api(async (req, res) => res.json({ ok: await admin.heartbeat(req.user.id, req.body?.seconds) })));
-app.get("/api/admin/usage", adminOnly, wrap(async (req, res) => res.json(await admin.usageReport(req.query.days))));
-app.get("/api/admin/errors", adminOnly, wrap(async (req, res) => res.json({ errors: await admin.recentErrors(req.query.limit) })));
+app.get("/api/admin/usage", adminView, wrap(async (req, res) => res.json(await admin.usageReport(req.query.days))));
+app.get("/api/admin/errors", adminView, wrap(async (req, res) => res.json({ errors: await admin.recentErrors(req.query.limit) })));
 app.post("/api/admin/providers/recheck", adminOnly, wrap(async (req, res) => {
   await ai.verifyModels(); res.json({ providers: ai.providerStatus(), missing: ai.missingProviders() });
 }));
 // Provider diagnostics: key status, models, last live test, recent failures by type. Never includes keys.
-app.get("/api/admin/providers", adminOnly, wrap(async (req, res) => {
+app.get("/api/admin/providers", adminView, wrap(async (req, res) => {
   res.json({ providers: ai.providerStatus(), missing: ai.missingProviders(), lastTest: (await loadProviderTests())?.at || null });
 }));
 // Live test: a tiny request to every configured model (costs a few tokens per model).
@@ -1828,9 +1863,10 @@ app.post("/api/admin/providers/test", adminOnly, wrap(async (req, res) => {
   log("info", "admin ran provider test", { requestId: req.id, adminId: req.user.id, summary: summariseTests(run) });
   res.json({ test: run, providers: ai.providerStatus(), missing: ai.missingProviders() });
 }));
-app.get("/api/admin/backups", adminOnly, (req, res) => res.json({ backups: admin.listBackups(), dir: admin.BACKUP_DIR, engine }));
+app.get("/api/admin/backups", adminView, (req, res) => res.json({ backups: admin.listBackups(), dir: admin.BACKUP_DIR, engine }));
 app.post("/api/admin/backups", adminOnly, api(async (req, res) => res.json(await admin.runBackup())));
 // The whole database as one JSON file (works on SQLite and Postgres). Contains password hashes: keep it private.
+// Admins only, never Investors: this is a copy of every account and chat to take away, not something to look at.
 app.get("/api/admin/backup/download", adminOnly, wrap(async (req, res) => {
   const dump = await backup.dumpAll({ includePrivate: roles.isOwner(req.user) }); // admins never get the Creator's private chats
   log("info", "admin downloaded full backup", { requestId: req.id, adminId: req.user.id, counts: dump.counts });
