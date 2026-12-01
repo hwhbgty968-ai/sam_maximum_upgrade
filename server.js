@@ -50,6 +50,7 @@ const arcadeAdmin = require("./lib/arcade-admin");
 const arcadeAccess = require("./lib/arcade-access");
 const arcadeGifts = require("./lib/arcade-gifts");
 const arcadeShop = require("./lib/arcade-shop");
+const arcadeSave = require("./lib/arcade-save");
 const { log, logError } = require("./lib/log");
 
 const app = express();
@@ -1627,6 +1628,9 @@ app.get("/api/arcade/gifts", requireAuth, wrap(async (req, res) => res.json(awai
 app.post("/api/arcade/claim-gifts", requireAuth, api(async (req, res) => res.json(await arcadeGifts.claim(req.user))));
 // Item shop cosmetics: a player equips a leaderboard name colour/badge (no login needed — tied to their leaderboard name, cosmetic only).
 // Redeem a code for an avatar unlock. GX20 is admin/creator only (so the glow skin stays exclusive).
+// Arcade account save: a logged-in player's coins + owned skins live on their account (follow them across devices).
+app.get("/api/arcade/save", requireAuth, wrap(async (req, res) => res.json(await arcadeSave.load(req.user))));
+app.post("/api/arcade/save", requireAuth, photoJson, api(async (req, res) => res.json(await arcadeSave.save(req.user, (req.body||{}).data, (req.body||{}).merge))));
 app.post("/api/arcade/redeem", smallJson, api(async (req, res) => {
   const code = String((req.body || {}).code || "").trim().toUpperCase();
   let staff = false;
