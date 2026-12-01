@@ -2211,7 +2211,7 @@ async function main() {
     resave: false,
     saveUninitialized: false,
     rolling: true,
-    cookie: { httpOnly: true, sameSite: "lax", secure: IS_PROD, maxAge: 30 * 24 * 60 * 60 * 1000 }
+    cookie: { httpOnly: true, sameSite: "lax", secure: IS_PROD, maxAge: 180 * 24 * 60 * 60 * 1000 }
   });
   await roles.ensureOwner();
   await admin.ensureSetupCode();

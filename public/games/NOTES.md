@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-01 · the game maker's Claude** · Stay-logged-in. Session cookie 30d→180d (rolling refreshes each visit → active users never age out). Left secure/sameSite/store/secret untouched. One line in server.js. Edits Ezer core at Ryder's request.
+
 **2026-12-01 · the game maker's Claude** · Account-synced coins & skins. lib/arcade-save.js (arcade_saves table, JSON blob/user, 64KB, merge keeps higher coins + unions owned). GET/POST /api/arcade/save (requireAuth, photoJson). Every game+shop: injected sync script pulls account save on load → localStorage, seeds account if none, wraps setItem to POST (throttled) + visibilitychange/pagehide. Guests unaffected. Tested cross-session. 24 game files.
 
 **2026-11-30 · the game maker's Claude** · Galaxy skin rebuilt from Ryder's REAL images: a humanoid silhouette filled with the starfield photo (istockphoto blue galaxy) + the real GX20 chrome logo composited on the chest, cyan glow rim; shown via galaxyPane() (animated float/glow), admin-only, hidden from non-admins, not on blog. Replaced the old galaxy data URI in shop+index. Note: can't texture the 3D block human with a photo (engine limit) — the GX20 logo lives on the galaxy image skin; human keeps the block GX20 emblem accessory.
