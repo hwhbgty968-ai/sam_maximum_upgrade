@@ -1796,6 +1796,8 @@ app.post("/api/admin/users/:id/reset-link", adminOnly, wrap(async (req, res) => 
   // Token goes in the #fragment so it never reaches server logs or other sites via the Referer header.
   res.json({ url: `${req.protocol}://${req.get("host")}/reset#token=${token}`, expiresInMinutes });
 }));
+app.get("/api/admin/insights", adminOnly, wrap(async (req, res) => res.json(await admin.insights())));
+app.post("/api/heartbeat", requireAuth, api(async (req, res) => res.json({ ok: await admin.heartbeat(req.user.id, req.body?.seconds) })));
 app.get("/api/admin/usage", adminOnly, wrap(async (req, res) => res.json(await admin.usageReport(req.query.days))));
 app.get("/api/admin/errors", adminOnly, wrap(async (req, res) => res.json({ errors: await admin.recentErrors(req.query.limit) })));
 app.post("/api/admin/providers/recheck", adminOnly, wrap(async (req, res) => {
