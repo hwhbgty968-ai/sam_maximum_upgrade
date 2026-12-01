@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-01 · the game maker's Claude** · New game Hoop Streak (hoop-streak.v1, FREE). 2D slingshot basketball Kit game: drag back from ball → vx=dx*.14,vy=dy*.16; gravity 30; score on downward pass through rim (swish if |vx|<2.2); streak bonus; hoop moves+spreads with streak level; modes streak(3 lives)/sudden(1). Input listeners AFTER Kit.setup. Full Arcade wiring incl. account-sync. Card shot + arcade.json (8th). Source g5/games/hoop-streak.js.
+
 **2026-12-01 · the game maker's Claude** · Stay-logged-in. Session cookie 30d→180d (rolling refreshes each visit → active users never age out). Left secure/sameSite/store/secret untouched. One line in server.js. Edits Ezer core at Ryder's request.
 
 **2026-12-01 · the game maker's Claude** · Account-synced coins & skins. lib/arcade-save.js (arcade_saves table, JSON blob/user, 64KB, merge keeps higher coins + unions owned). GET/POST /api/arcade/save (requireAuth, photoJson). Every game+shop: injected sync script pulls account save on load → localStorage, seeds account if none, wraps setItem to POST (throttled) + visibilitychange/pagehide. Guests unaffected. Tested cross-session. 24 game files.
