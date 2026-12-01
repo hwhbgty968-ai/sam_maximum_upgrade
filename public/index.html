@@ -607,6 +607,7 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 <button class="nav-item hidden" id="upgradesNav" data-tab="upgrades"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Sam Upgrades</button>
 <button class="nav-item hidden" id="creatorNav" data-tab="creator"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg>Creator</button>
 <button class="nav-item hidden" id="ownerModeToggle" type="button" aria-pressed="false" title="Open Preview AI: a separate private chat space only you (the Creator) can open."><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Preview AI · OFF</span></button>
+<button class="nav-item hidden" id="ownerModeExitNav" type="button" title="Switch back to standard chat"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg><span>Exit Preview AI</span></button>
 <button class="nav-item" data-tab="history"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>Chats</button>
 <button class="nav-item" data-tab="messages"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">💬</span>Messages<span id="dmBadge" class="dm-badge hidden"></span></button>
 <button class="nav-item" data-tab="stocks"><span class="ic" aria-hidden="true" style="display:inline-grid;place-items:center">📈</span>Stocks<span class="max-tag">MAX</span></button>
@@ -2025,9 +2026,10 @@ $('mkSearch').oninput=renderMarket;$('mkShow').onchange=renderMarket;
 // ---- Creator Private Mode: the same Ezer interface and features, over separate private storage. ----
 // The server checks the Creator role on every /api/private call and on private chats; the UI just switches URLs.
 function pvReset(){if(typeof activeController!=='undefined'&&activeController)activeController.abort();currentConversationId=null;$('messages').innerHTML='';$('chatSearch').value='';showSection('chat');showWelcome(true);loadConversations()}
-function openPrivate(){if(!samIsOwner||pvOpen)return;pvOpen=true;document.body.classList.add('pv-on','owner-private');$('pvBanner').classList.remove('hidden');document.title='Ezer · Preview AI';try{history.replaceState(null,'','#private')}catch{}renderOwnerModeButton();pvReset()}
-function closePrivate(){if(!pvOpen)return;pvOpen=false;document.body.classList.remove('pv-on','owner-private');$('pvBanner').classList.add('hidden');document.title='Ezer';try{history.replaceState(null,'',location.pathname)}catch{}renderOwnerModeButton();pvReset()}
+function openPrivate(){if(!samIsOwner||pvOpen)return;pvOpen=true;document.body.classList.add('pv-on','owner-private');$('pvBanner').classList.remove('hidden');$('ownerModeExitNav').classList.remove('hidden');document.title='Ezer · Preview AI';try{history.replaceState(null,'','#private')}catch{}renderOwnerModeButton();pvReset()}
+function closePrivate(){if(!pvOpen)return;pvOpen=false;document.body.classList.remove('pv-on','owner-private');$('pvBanner').classList.add('hidden');$('ownerModeExitNav').classList.add('hidden');document.title='Ezer';try{history.replaceState(null,'',location.pathname)}catch{}renderOwnerModeButton();pvReset()}
 $('pvExit').onclick=closePrivate;
+$('ownerModeExitNav').onclick=closePrivate;
 
 // ---- Sam Upgrades (Creator only; the server checks the Creator role on every /api/upgrades call) ----
 let upTimer=null,upFilesLoaded=false,upDeploys=[];
