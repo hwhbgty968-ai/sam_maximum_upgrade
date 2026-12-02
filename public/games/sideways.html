@@ -468,7 +468,11 @@ const terrain=(x,z)=>9*(vn(x/120,z/120)-.5)+3.2*(vn(x/33+40,z/33)-.5)+.8*(vn(x/9
 const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function extend(n){while(road.length<n){const p=road[road.length-1];
  if(gen.left<=0){const r=rr();if(r<.25){gen.kt=0;gen.left=15+rr()*30}else if(r<.62){gen.kt=(rr()<.5?-1:1)*(.012+rr()*.02);gen.left=14+rr()*22}else if(r<.88){gen.kt=(rr()<.5?-1:1)*(.026+rr()*.016);gen.left=11+rr()*14}else{gen.kt=(rr()<.5?-1:1)*(.046+rr()*.016);gen.left=16+rr()*8}}
- gen.left--;gen.k+=(gen.kt-gen.k)*.16;const a=p.a+gen.k*SEG,x=p.x+Math.sin(a)*SEG,z=p.z-Math.cos(a)*SEG;road.push({x,z,a,k:gen.k,h:lerp(p.h,terrain(x,z),.07)})}}
+ gen.left--;gen.k+=(gen.kt-gen.k)*.16;const a=p.a+gen.k*SEG,x=p.x+Math.sin(a)*SEG,z=p.z-Math.cos(a)*SEG;let tg=terrain(x,z),rate=.07;
+ // where the stage loops back across itself, level the two roads so one never cuts through the other as a ridge
+ {let bd=1e9,bh=0;for(let j=0,L=road.length-45;j<L;j++){const d=(x-road[j].x)**2+(z-road[j].z)**2;if(d<bd){bd=d;bh=road[j].h}}
+  const w=1-sm(8,50,Math.sqrt(bd));if(w>0){tg=lerp(tg,bh,w);rate=lerp(.07,.3,w)}}
+ road.push({x,z,a,k:gen.k,h:lerp(p.h,tg,rate)})}}
 function perp(p){return[Math.cos(p.a),Math.sin(p.a)]}
 function cross_h(p,o){const[px,pz]=perp(p),x=p.x+px*o,z=p.z+pz*o,ao=Math.abs(o);if(ao<=4.6)return p.h;if(ao<=5.4)return p.h-.04;const t=sm(5.4,17,ao);return lerp(p.h-.1,terrain(x,z),t)}
 // nearest point on the road (searching around a hint index), signed sideways offset, and the ground height there
