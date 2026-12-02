@@ -595,7 +595,7 @@ function cpuStrike(){const k=keeper,early=k.state!=='set',side=early?-k.sgn:(rng
  const b=ball;b.v=solveLaunch([x,y,0],sp,w);b.v[0]+=gauss()*.25;b.w=w;b.live=true;b.t=0;phase='flight';run.info={kmh:Math.round(sp*3.6),rps:(Math.abs(w[1])/TAU).toFixed(1),dist:11,t:0};Kit.noise(.08,.28,2500);Kit.sfx(110,.12,'sine',.14,60)}
 function diveUser(dx,dy){const k=keeper;if(!k.user||k.state!=='set'||phase==='aim')return;const tx=-dx*2.9;k.ty=dy>0?2.05:dy<0?.35:1.15;k.tx=tx;
  if(dx){k.state='dive';k.sgn=Math.sign(tx)||1;k.vx=k.sgn*6.2;k.vy=k.ty>1.5?4.3:k.ty<.5?.2:1.6}else{k.state='block';k.sgn=1;k.vx=0;k.vy=dy>0?3.8:0}Kit.noise(.15,.06,500)}
-function strike(){const b=ball;b.v=b.pending.v;b.w=b.pending.w;const s=Math.hypot(...b.v),wm=Math.hypot(...b.w);run.info={kmh:Math.round(s*3.6),rps:(wm/TAU).toFixed(1),dist:Math.round(K.d),t:0};
+function strike(){const b=ball;kicker.s=[...b.p];b.v=b.pending.v;b.w=b.pending.w;const s=Math.hypot(...b.v),wm=Math.hypot(...b.w);run.info={kmh:Math.round(s*3.6),rps:(wm/TAU).toFixed(1),dist:Math.round(K.d),t:0};
  if(Kit.cheat.knuckle||b.pending.knuckle){b.knuckle=1;b.w=b.w.map(x=>x*.15);Kit.pop('Knuckleball')}
  b.live=true;b.t=0;phase='flight';run.shots++;Kit.noise(.08,.28,2500);Kit.sfx(110,.12,'sine',.14,60);
  if(Kit.cheat.laser){preview=[];flyTo(b.p,b.v,b.w,true,-2,preview)}
@@ -707,7 +707,7 @@ function render(dt){if(!R)return;const W=Kit.canvas.width,H=Kit.canvas.height;le
  const wa=Math.atan2(wind[2],wind[0]),wm=Math.hypot(wind[0],wind[2]);for(const[x,z]of[[-34,0],[34,0]])R.draw(meshes.flag,M4.chain(M4.T(x,0,z),M4.RY(-wa),M4.S(1,1,1+wm*.0)),.2);
  if(meshes.wall)R.draw(meshes.wall,M4.T(0,wl,0));
  if(ball){const kp_=phase==='replay'?{state:'dive',ty:1}:keeper,kg=new GB(),kkit=K&&K.cpu?{...Kit.skinObj(),gloves:1}:{shirt:[.95,.85,.1],shorts:[.1,.1,.12],socks:[.95,.85,.1],gloves:1};body(kg,kkit,keeperPose(kp_,tt));R.update(keDyn,kg.f32());R.draw(keDyn,M4.chain(M4.T(kk[0],kk[1],keeper.z),M4.RZ(kk[2])));
-  if(phase!=='replay'){const kq=kicker,to=nrm([-ball.p[0],0,-ball.p[2]]),ru=phase==='runup'||phase==='cpurun'?Math.min(1,kq.t/(RUN-.04)):phase==='flight'?1:0,kp=[lerp(kq.x,ball.p[0]-to[0]*.45+to[2]*.35,ru),0,lerp(kq.z,ball.p[2]-to[2]*.45-to[0]*.35,ru)];
+  if(phase!=='replay'){const kq=kicker,bs=phase==='flight'&&kq.s?kq.s:ball.p,to=nrm([-bs[0],0,-bs[2]]),ru=phase==='runup'||phase==='cpurun'?Math.min(1,kq.t/(RUN-.04)):phase==='flight'?1:0,kp=[lerp(kq.x,bs[0]-to[0]*.45+to[2]*.35,ru),0,lerp(kq.z,bs[2]-to[2]*.45-to[0]*.35,ru)];
    if(!(phase==='flight'&&ball.t>1.1&&!K.cpu)){const g=new GB();body(g,K.cpu?OPP:Kit.skinObj(),xfJ(kickPose(phase==='aim'?0:kq.t),kp[0],kp[2],kq.yaw));R.update(kDyn,g.f32());R.draw(kDyn)}}
   const ss=BR/.11;R.draw(meshes.shadow,M4.chain(M4.T(bp[0],.015,bp[2]),M4.S(ss*(1+bp[1]*.15),1,ss*(1+bp[1]*.15))),0,clamp(.55-bp[1]*.06,.12,.55));
   R.draw(meshes.ball,M4.chain(M4.T(...bp),brq,M4.S(ss)))}
