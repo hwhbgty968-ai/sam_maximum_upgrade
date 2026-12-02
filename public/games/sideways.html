@@ -468,6 +468,10 @@ const terrain=(x,z)=>9*(vn(x/120,z/120)-.5)+3.2*(vn(x/33+40,z/33)-.5)+.8*(vn(x/9
 const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function extend(n){while(road.length<n){const p=road[road.length-1];
  if(gen.left<=0){const r=rr();if(r<.25){gen.kt=0;gen.left=15+rr()*30}else if(r<.62){gen.kt=(rr()<.5?-1:1)*(.012+rr()*.02);gen.left=14+rr()*22}else if(r<.88){gen.kt=(rr()<.5?-1:1)*(.026+rr()*.016);gen.left=11+rr()*14}else{gen.kt=(rr()<.5?-1:1)*(.046+rr()*.016);gen.left=16+rr()*8}}
+ // never head back towards an earlier stretch of this stage, so the road doesn't cross itself (a crossing showed up as a hill in the road)
+ if(road.length>30){const fx=Math.sin(p.a),fz=-Math.cos(p.a),rx=Math.cos(p.a),rz=Math.sin(p.a);let bd=1e9,bs=0;
+  for(let j=0,L=road.length-30;j<L;j++){const dx=road[j].x-p.x,dz=road[j].z-p.z;if(dx*fx+dz*fz<-5)continue;const d=Math.hypot(dx,dz);if(d<bd){bd=d;bs=dx*rx+dz*rz}}
+  if(bd<160){gen.kt=(bs>0?-1:1)*(bd<96?.062:.045);gen.left=Math.max(gen.left,4)}}
  gen.left--;gen.k+=(gen.kt-gen.k)*.16;const a=p.a+gen.k*SEG,x=p.x+Math.sin(a)*SEG,z=p.z-Math.cos(a)*SEG;let tg=terrain(x,z),rate=.07;
  // where the stage loops back across itself, level the two roads so one never cuts through the other as a ridge
  {let bd=1e9,bh=0;for(let j=0,L=road.length-45;j<L;j++){const d=(x-road[j].x)**2+(z-road[j].z)**2;if(d<bd){bd=d;bh=road[j].h}}

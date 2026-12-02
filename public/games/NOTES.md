@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-02 · Ryder's Claude** · SIDEWAYS 2.2: the 2.1 levelling wasn't enough. When the stage looped back over itself, the grassy banks of one pass still poked up to 3 m through the other (measured offline over 200 seeds). extend() now steers away from earlier stretches (within 160 m, ahead of the car), keeping the 2.1 levelling as a backstop: about 94% of stages never cross themselves now, the rest only have small bumps. NOTE: this changes the road layout, so existing rally/daily ghosts and best times no longer match. Only sideways.html changed.
+
 **2026-12-02 · Ryder's Claude** · TOP BINS 3.3: after the shot the kicker was drawn relative to the ball's live position, so he chased it towards goal (faster than the ball). strike() now stores the strike spot (kicker.s) and the render uses it during flight, so he follows through on the spot. Only top-bins.html changed.
 
 **2026-12-02 · Ryder's Claude** · TOP BINS 3.2: keeper's idle bob removed so he stands still until he moves. SIDEWAYS 2.1: stages loop back across themselves, and each pass had its own height, so one road cut through the other as a hill. extend() now levels the road to the older pass where they meet (blend 8-50 m). Same road layout, so rally/daily seeds and ghosts still match. Only these two game files changed.
