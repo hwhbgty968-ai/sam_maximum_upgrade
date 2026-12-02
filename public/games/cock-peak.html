@@ -946,7 +946,68 @@ function genRow(){const d0=nextD;let d=d0;rowN++;let len=grnd(50,72);
  if(rowN>2&&gr()<.38)tryPU(d,len);
  const span=d+len-d0,nObs=rowN<3?1:2+Math.floor(gr()*4)+Math.floor(span/90);
  for(let i=0;i<nObs*3&&i<36;i++){const x=grnd(-27,27),dd=d0+grnd(0,span);if(zoneFree(x-2,x+2,dd-3,dd+3)){spawnObstacle(x,dd);zones.push({x0:x-2,x1:x+2,d0:dd-2,d1:dd+2})}}
- edgeTrees(d0,d+len);nextD=d+len}
+ edgeTrees(d0,d+len);patchGen(d0,d,len);nextD=d+len}
+// ================= snowcat, snow types and cold breath (v2.1)
+// A black snowcat grooms up the piste every now and then. It has no badge on purpose: just a dark body, chrome trim and a beacon.
+function catGeo(){const g=new Geo(),blk=[.035,.035,.045],trim=[.62,.64,.68],glass=[.1,.14,.2],rub=[.09,.09,.1];
+ const B=(w,h,d,x,y,z,c)=>g.add(box(w,h,d,c),mat([x,y,z]));
+ for(const sx of[-1,1]){B(1.4,1.25,8.2,sx*1.85,.72,0,rub);B(1.5,.16,8.4,sx*1.85,1.38,0,[.05,.05,.06]);for(let i=0;i<5;i++)B(1.5,.9,.5,sx*1.85,.62,-3.4+i*1.7,[.16,.16,.18])}
+ B(3.7,1.2,7.4,0,1.7,-.1,blk);B(3.74,.07,7.0,0,2.12,-.1,trim);          // body and chrome belt line
+ B(3.5,.9,1.9,0,1.55,3.55,blk);B(2.4,.34,.07,0,1.62,4.52,trim);          // nose and grille bar
+ B(3.2,1.35,3.5,0,3.0,-.5,blk);B(3.0,1.0,.08,0,3.05,1.27,glass);          // cabin and windscreen
+ for(const sx of[-1,1]){B(.08,.9,2.7,sx*1.62,3.05,-.5,glass);B(.1,.08,3.3,sx*1.62,2.45,-.5,trim)}
+ B(3.5,.14,3.7,0,3.74,-.5,blk);B(3.0,.9,.08,0,3.1,-2.27,glass);
+ B(6.0,1.15,.38,0,1.0,5.45,[.14,.14,.16]);B(6.04,.14,.44,0,.5,5.45,[.72,.74,.78]);   // push blade with a steel edge
+ for(const sx of[-1,1])B(.25,.9,1.4,sx*3.0,1.0,4.9,[.14,.14,.16]);
+ B(5.8,.8,1.0,0,.85,-4.9,[.08,.08,.09]);for(let i=0;i<8;i++)B(.16,.4,.9,-2.5+i*.72,.35,-5.5,[.5,.52,.56]);   // grooming comb
+ return g}
+function catLitGeo(){const g=new Geo(),w=[1,.95,.78];for(const sx of[-1,1]){g.add(box(.7,.2,.08,w),mat([sx*1.25,1.9,4.52]));g.add(box(.45,.14,.08,[1,.2,.1]),mat([sx*1.4,1.9,-3.82]))}
+ g.add(box(2.4,.1,.16,w),mat([0,3.62,1.15]));return g}
+MESH.cat=mesh(catGeo());MESH.catLit=mesh(catLitGeo());MESH.catBeacon=mesh(box(.5,.34,.5,[1,.62,.05]));
+const cat={on:false,x:0,d:0,y:0,v:5.5,timer:0,snd:0,lastG:0,root:node(MESH.cat,[1,1,1])};
+cat.lit=node(MESH.catLit,[1,1,1],{em:.9});cat.bea=node(MESH.catBeacon,[1,.7,.1],{em:1});cat.bea.p=[0,3.98,-.6];cat.root.kids.push(cat.lit,cat.bea);
+const GR={b:gl.createBuffer(),n:0,segs:[],dirty:false,said:false},grNode=node(GR,[1,1,1]);grNode.W=mat([0,0,0]);
+const catOK=()=>state==='play'&&!['daily','vs','slope','bigair'].includes(mode);
+function catReset(){PS=gseeded?(GSEED%1000)*.37:Math.random()*1000;cat.on=false;cat.timer=rnd(25,45);GR.segs.length=0;GR.n=0;GR.dirty=false;GR.said=false;for(const q of patches){gl.deleteBuffer(q.n.mesh.b)}patches.length=0}
+function catStep(dt){
+ if(!catOK())return;
+ if(!cat.on){cat.timer-=dt;if(cat.timer<=0&&P.bail<=0){cat.on=true;cat.x=clamp(P.x+rnd(-7,7),-17,17);cat.d=P.d+rnd(270,300);cat.lastG=cat.d;cat.snd=0;GR.said=false;
+  popup('<span class="q combo">Snowcat grooming</span><br><small>coming up the piste. Keep clear of the blade</small>')}return}
+ cat.d-=cat.v*dt;cat.y=heightAt(cat.x,cat.d)[0];
+ while(cat.lastG-cat.d>=1.5){const d0=cat.lastG,d1=d0-1.5,x=cat.x,hw=3.1;cat.lastG=d1;
+  GR.segs.push({x,d0,d1,hl0:heightAt(x-hw,d0)[0],hr0:heightAt(x+hw,d0)[0],hl1:heightAt(x-hw,d1)[0],hr1:heightAt(x+hw,d1)[0]});GR.dirty=true}
+ const dd=P.d-cat.d,dx=P.x-cat.x;
+ if(P.bail<=0&&!cheat.nobail&&P.y-cat.y<3.6&&Math.abs(dd)<5.6&&Math.abs(dx)<3.2)bail('Hit the snowcat');
+ cat.snd-=dt;if(cat.snd<=0&&Math.abs(dd)<90){cat.snd=.17;noise(.2,95+Math.random()*30,.16*(1-Math.abs(dd)/90))}
+ if(cat.d<P.d-45){cat.on=false;cat.timer=rnd(50,85)}}
+function drawCat(){const r=cat.root;r.p=[cat.x,cat.y,-cat.d];r.q=qx(TH);cat.bea.em=.35+.65*Math.max(0,Math.sin(T*9));cat.bea.s=[1,1,1];upd(r);drawTree(r,false)}
+function buildGroom(){if(!GR.dirty)return;GR.dirty=false;const a=[],k=save.tod==='night'?.55:1,c1=[.91*k,.95*k,1*k],c2=[.985*k,.99*k,1*k],N=6;
+ for(const g of GR.segs){const w=6.2/N;for(let i=0;i<N;i++){const xa=g.x-3.1+i*w,xb=xa+w,t0=i/N,t1=(i+1)/N,c=i%2?c1:c2,
+   h=(l,r,t)=>l+(r-l)*t+.02,A=[xa,h(g.hl0,g.hr0,t0),-g.d0],Bq=[xb,h(g.hl0,g.hr0,t1),-g.d0],C=[xb,h(g.hl1,g.hr1,t1),-g.d1],D=[xa,h(g.hl1,g.hr1,t0),-g.d1];
+   for(const v of[A,Bq,C,A,C,D])a.push(v[0],v[1],v[2],0,1,0,c[0],c[1],c[2])}}
+ GR.n=a.length/9;if(GR.n){gl.bindBuffer(gl.ARRAY_BUFFER,GR.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW);lastB=null}}
+function groomA(x,d){const S=GR.segs;if(!S.length||d>S[0].d0||d<S[S.length-1].d1)return 0;
+ for(let i=S.length-1,e=Math.max(0,S.length-220);i>=e;i--){const g=S[i];if(d<=g.d0&&d>=g.d1){if(Math.abs(x-g.x)<3.1){if(!GR.said){GR.said=true;popup('<span class="q combo">Fresh corduroy</span><br><small>groomed snow is fast</small>')}return .9}return 0}}return 0}
+// snow types: patches of ice, powder and slush that change speed and grip
+const ICE={name:'Ice patch',hint:'fast, but it barely turns',a:1.8,turn:.45},POW={name:'Deep powder',hint:'soft and slow. Carve it',a:-1.7,turn:1},SLU={name:'Slush',hint:'heavy and slow',a:-3.4,turn:.8},patches=[];
+let PS=0;const hq=(a,b)=>{const q=Math.sin(a*12.9898+b*78.233+PS)*43758.5453;return q-Math.floor(q)};   // own hash, so it never disturbs the seeded course
+function patchGen(d0,d,len){if(mode==='slope'||mode==='bigair'||rowN<2||hq(rowN,1)>.62)return;
+ const tv=hq(rowN,2),T_=tv<.4?ICE:tv<.75?POW:SLU,w=8+hq(rowN,3)*6,L=18+hq(rowN,6)*16;let x0,x1,dd0,dd1,ok=false;
+ for(let t=0;t<10&&!ok;t++){const x=(hq(rowN,4+t*3)-.5)*40;x0=x-w/2;x1=x+w/2;dd0=d0+hq(rowN,5+t*3)*Math.max(4,d+len-d0-L-6);dd1=dd0+L;ok=zoneFree(x0-1,x1+1,dd0-2,dd1+2)}
+ if(!ok)return;
+ const g=new Geo(),nx=Math.max(2,Math.round(w/3)),nz=Math.max(3,Math.round(L/3)),base=T_===ICE?[.64,.83,1]:T_===POW?[.99,1,1]:[.66,.62,.56],lift=T_===POW?.09:.04;
+ const H=(i,j)=>{const X=x0+w*i/nx,D=dd0+L*j/nz,n=T_===POW?(hq(i*7+rowN,j*3)-.5)*.14:0;return[X,heightAt(X,D)[0]+lift+n,-D]};
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=1-hq(i+rowN*3,j)*.07;g.quad(H(i,j),H(i+1,j),H(i+1,j+1),H(i,j+1),[base[0]*k,base[1]*k,base[2]*k])}
+ const n=node(mesh(g),[1,1,1]);n.W=mat([0,0,0]);patches.push({x0,x1,d0:dd0,d1:dd1,t:T_,n,seen:false})}
+function patchCleanup(cut){for(let i=patches.length-1;i>=0;i--)if(patches[i].d1<cut){gl.deleteBuffer(patches[i].n.mesh.b);patches.splice(i,1)}
+ const S=GR.segs;let k=0;while(k<S.length&&S[k].d1>P.d+400)k++;while(S.length&&S[S.length-1].d0<P.d-90){S.pop();GR.dirty=true}}
+function snowAt(x,d){for(const q of patches)if(x>q.x0&&x<q.x1&&d>q.d0&&d<q.d1){if(!q.seen){q.seen=true;popup(`<span class="q combo">${q.t.name}</span><br><small>${q.t.hint}</small>`)}return q.t}return null}
+function snowFx(sn,dt){if(!sn||P.v<4||P.air)return;
+ if(sn===ICE){if(Math.random()<dt*16)emit(P.x+rnd(-.4,.4),P.y+.05,P.d,rnd(-.5,.5),rnd(.4,1.2),P.v*.4,.35,rnd(.06,.12),[.8,.93,1,.9]);if(Math.random()<dt*7)noise(.06,6500,.018)}
+ else if(sn===POW){if(Math.random()<dt*34)emit(P.x+rnd(-.6,.6),P.y+.3,P.d-.4,rnd(-1.6,1.6),rnd(1,3),P.v*.5,.75,rnd(.26,.5),[1,1,1,.7])}
+ else if(Math.random()<dt*22)emit(P.x+rnd(-.5,.5),P.y+.1,P.d-.3,rnd(-1.4,1.4),rnd(1,2.6),P.v*.35,.5,rnd(.14,.28),[.55,.5,.42,.9])}
+function breathStep(dt){if(state!=='play'||P.bail>0||cheat.giant)return;if(Math.random()<dt*1.3)emit(P.x+Math.sin(P.psi)*.25,P.y+1.5,P.d+.15,rnd(-.2,.2),rnd(.25,.55),(P.air?P.vd:P.v)*.18,.9,rnd(.1,.17),[1,1,1,.3])}
+
 function spawnNPC(){const i=Math.floor(Math.random()*NPCCOL.length);
  npcs.push({x:rnd(-26,26),d:P.d+rnd(70,260),v:rnd(10,16),ph:Math.random()*9,sw:rnd(.3,1.2),i,passed:false,n:node(MESH.npc[i],[1,1,1])})}
 function npcStep(dt){
@@ -980,6 +1041,7 @@ function cleanup(){const cut=P.d-150;
  for(let i=coins.length-1;i>=0;i--)if(coins[i].d<cut)coins.splice(i,1);
  for(let i=zones.length-1;i>=0;i--)if(zones[i].d1<cut)zones.splice(i,1);
  for(let i=pus.length-1;i>=0;i--)if(pus[i].d<cut)pus.splice(i,1);
+ patchCleanup(cut);
  const ck=gkey(cut);for(const k of glade.keys())if(k<ck)glade.delete(k)}
 function heightAt(x,d){let h=0,dh=0,dx=0,sf=null;
  for(const f of feats){if(d<f.d0||d>f.d1)continue;const ty=f.type;
@@ -997,7 +1059,7 @@ function heightAt(x,d){let h=0,dh=0,dx=0,sf=null;
  {const ax=Math.abs(x);if(ax>XMAX-7){const t=(ax-(XMAX-7))/7,bh=4*t*t;if(bh>h){h=bh;dh=0;dx=Math.sign(x)*8*t/7;sf=null}}}   // the boundary bank
  return[h,dh,dx,sf]}
 function inPipe(x,d){for(const f of feats){if(f.type!=='pipe'||d<f.d0||d>f.d1)continue;const o=x-f.x,u=Math.abs(o);if(u<PIPE.w||(f.sides.includes(Math.sign(o)||1)&&u<PIPE.w+PIPE.R-.03))return f}return null}
-function resetWorld(){feats.length=0;coins.length=0;zones.length=0;nextD=40;rowN=0;
+function resetWorld(){catReset();feats.length=0;coins.length=0;zones.length=0;nextD=40;rowN=0;
  Object.assign(P,{x:0,d:0,y:0,vy:0,v:10,psi:0,vx:0,vd:0,air:false,grind:null,spin:0,flip:0,spinV:0,flipV:0,airT:0,grabT:{},grab:null,switch:false,takeSwitch:false,surf:null,charge:0,pit:0,fromHip:false,bail:0,dh:0,comp:0,bal:0,balV:0,airPsi:0,lean:0,tS:0,tF:0,gDist:0,pu:{},maxH:0,gvx:0,dx:0,butter:null,pipeAir:false,inpipe:false,gi:-1,tree:0});
  C.list=[];C.pts=0;C.t=0;parts.length=0;pus.length=0;npcs.length=0;balls.length=0;glade.clear();REP.buf.length=0;REP.cap=null;REP.clip=null;REP.play=false;tracks[0].length=0;tracks[1].length=0;edgeTrees(-170,40);while(nextD<P.d+340)genRow();cam.h=0}
 
@@ -1079,11 +1141,12 @@ function groundStep(dt){
  if(!pf&&butterStep(dt,t))return;
  if(pf){if(!P.inpipe){P.inpipe=true;P.gvx=P.v*Math.sin(P.psi);P.v=Math.max(5,P.v*Math.cos(P.psi))}}
  else if(P.inpipe){P.inpipe=false;P.psi=clamp(Math.atan2(P.gvx,Math.max(4,P.v)),-1.1,1.1);P.v=Math.hypot(P.v,P.gvx);P.gvx=0}
- if(!pf){P.psi+=t*1.9*dt;if(!t)P.psi-=P.psi*Math.min(1,.7*dt);P.psi=clamp(P.psi,-1.15,1.15);
+ const sn=pf?null:snowAt(P.x,P.d);
+ if(!pf){P.psi+=t*1.9*dt*(sn?sn.turn:1);if(!t)P.psi-=P.psi*Math.min(1,.7*dt);P.psi=clamp(P.psi,-1.15,1.15);
   const eb=Math.abs(P.x)-(XMAX-7);if(eb>0){P.psi=lerp(P.psi,-Math.sign(P.x)*.55,Math.min(1,dt*eb*.45));if(!run.edgeSeen&&eb>2){run.edgeSeen=true;popup('Piste boundary<br><small>the bank turns you back in</small>')}}}
  const tuck=!!K.up,brake=!!K.down,drag=cheat.speed?.0018:tuck?.0036:.0056,sp=pf?0:Math.abs(Math.sin(P.psi));
  let a=gS()*(pf?1:Math.cos(P.psi))-.035*gN()-drag*P.v*P.v-(brake?7:0)-(pf?0:Math.abs(t)*.5)-sp*1.4+(tuck?1.4:0)-gN()*(pf?P.dh:P.dh*Math.cos(P.psi)+P.dx*Math.sin(P.psi))*.45;
- const off=Math.max(0,Math.abs(P.x)-PISTE);if(off>0)a-=1.75+Math.min(off,14)*.06;if(Math.abs(P.x)>XMAX-2)a-=5;const rk=P.pu.rocket>0;if(rk)a+=9;
+ a+=(sn?sn.a:0)+groomA(P.x,P.d);const off=Math.max(0,Math.abs(P.x)-PISTE);if(off>0)a-=1.75+Math.min(off,14)*.06;if(Math.abs(P.x)>XMAX-2)a-=5;const rk=P.pu.rocket>0;if(rk)a+=9;
  P.v=clamp(P.v+a*dt,2.5,VMAX()+(rk?14:0));
  let vx,vd;
  if(pf){P.gvx+=(-gN()*P.dx+t*12)*dt;P.gvx*=1-Math.min(1,.12*dt);vx=P.gvx;vd=P.v;
@@ -1104,6 +1167,7 @@ function groundStep(dt){
  P.y=h;P.dh=dh;P.dx=dx;P.surf=sf;
  if(sf&&sf.hip)P.psi=lerp(P.psi,sf.yaw,Math.min(1,9*dt));   // a hip's angled ramp turns you so the lip throws you sideways
  if(pf&&Math.abs(P.gvx)>5&&Math.abs(P.x-pf.x)>PIPE.w)spray(1);
+ snowFx(sn,dt);
  if(!pf&&(Math.abs(t)&&P.v>8||brake&&P.v>4))spray(brake?4:2+Math.round(clamp((P.v-8)/9,0,3)));
   else if(!pf&&P.v>13&&Math.random()<.35)spray(1);   // a fine powder trail off the tails when running straight and fast
  if(P.v>26&&Math.random()<.5)emit(P.x+rnd(-4,4),P.y+rnd(.4,2.6),P.d+rnd(5,16),rnd(-.4,.4),rnd(-.3,.3),-P.v*1.5,.42,rnd(.07,.14),[1,1,1,.55]);}
@@ -1414,6 +1478,8 @@ function render(){resize();
  for(const m of MTN){m.n.p=toLocal([Pw[0]+m.o[0],Pw[1]+m.o[1],Pw[2]+m.o[2]]);m.n.q=qx(TH);m.n.s=[m.r,m.h,m.r];upd(m.n);drawNode(m.n)}
  gl.clear(gl.DEPTH_BUFFER_BIT);
  const g0=Math.floor((P.d-170)/100)*100;GROUND.forEach((n,i)=>{place(n,0,0,g0+i*100);drawNode(n)});
+ for(const q of patches)if(q.d1>P.d-25)drawNode(q.n);
+ buildGroom();if(GR.n)drawNode(grNode);
  buildTracks();if(TRK.n)drawNode(trkNode);
  for(const f of feats){if(f.d1<P.d-25&&!REP.play)continue;for(const n of f.nodes)drawNode(n);if(f.lamps)for(const n of f.lamps){if(n.lamp&&save.tod!=='night')continue;
   if(n.chair){const c=n.chair;let o=(c.o+c.dir*T*2.4)%110;if(o<0)o+=110;n.p[2]=-(c.d+o);upd(n)}   // uphill chairs on one cable, downhill on the other
@@ -1423,6 +1489,7 @@ function render(){resize();
  if(Y.on&&(state==='play'||state==='pause'||state==='results'))drawYeti();
  for(const o of npcs){o.n.p=[o.x,o.y||0,-o.d];o.n.q=qMul(qx(TH),qy(-(o.psi||0)*2.2));upd(o.n);drawNode(o.n)}
  for(const b of balls){b.n.p=[b.x,b.y,-b.d];upd(b.n);drawNode(b.n)}
+ if(cat.on)drawCat();
  if(AV.on&&(state==='play'||state==='pause'||state==='results')){AV.n.p=[P.x*.25,0,-Y.d];AV.n.q=qx(TH);upd(AV.n);drawNode(AV.n)}
  drawTree(SK.root,false);
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -1531,7 +1598,7 @@ function step(dt){
   if(gap<46&&gap>3&&!run.caught){run.bt=(run.bt||0)-dt;if(run.bt<=0){run.bt=rnd(1.8,3.4);throwBall()}}}
  else if(mode==='ava')avaStep(dt);
  if(balls.length)ballStep(dt);
- npcStep(dt);
+ npcStep(dt);catStep(dt);breathStep(dt);
  trackStep();repRec(dt);
  const offp=Math.abs(P.x)-PISTE;
  if(offp>1.5&&P.bail<=0&&!P.air){P.tree=(P.tree||0)+P.v*dt;
