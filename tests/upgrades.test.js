@@ -34,6 +34,10 @@ const up = require(repo + "/lib/self-upgrade.js");
     assert.match(bad[0], /bad\.js/);
   });
 
+  await t("Stricter pre-upgrade validation and protected files check", async () => {
+    assert.equal(up.touchesProtected({ payload: { edits: [{ path: "lib/ai.js", search: "a", replace: "b" }] } }), true);
+  });
+
   await t("Autopilot is off by default; security files always wait for the Creator", async () => {
     assert.equal((await up.autopilot()).enabled, false);
     const a = await up.setAutopilot({ enabled: true, dailyLimit: 99 });
