@@ -200,6 +200,15 @@ const quiet = { warn: () => {} };
     assert.equal(ai.pickMembers(["openai:gpt-6-astra"]), null);
   });
 
+  await t("Gemini Plus model lineup includes the required models and descriptions", () => {
+    const modelsLib = require("../lib/models.js");
+    assert.ok(modelsLib.geminiPlus.includes("gemini-4-carbon"));
+    assert.ok(modelsLib.geminiPlus.includes("gemini-4-neon"));
+    assert.ok(modelsLib.geminiPlus.includes("gemini-4-argon"));
+    assert.ok(modelsLib.geminiPlus.includes("gemini-3.1-pro-preview"));
+    assert.ok(modelsLib.geminiPlusDescriptions["gemini-4-carbon"].includes("Strongest reasoning model"));
+  });
+
   await t("live test: a paid-only model (no quota) is switched to a backup that answers; a bad key stops after one call", async () => {
     global.FAKE = { [G]: { failModels: { "gemini-3.1-pro-preview": { status: 429, message: "429 You exceeded your current quota ... limit: 0" } } }, openai: { fail: "401 Incorrect API key", status: 401 } };
     global.CALLS = []; const w = console.warn; console.warn = () => {};
