@@ -414,12 +414,12 @@ c*=mix(vec3(.97,.99,1.05),vec3(1.05,1.01,.95),smoothstep(.25,.8,l));vec2 d=v-.5;
   const sT=mkT(w,h),sF=mkF(sT),rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);
   const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE,bw=Math.max(1,w>>2),bh=Math.max(1,h>>2),aT=mkT(bw,bh),aF=mkF(aT),bT=mkT(bw,bh),bF=mkF(bT);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(!ok){ppBad=true;return null}PP={w,h,sT,sF,rb,bw,bh,aT,aF,bT,bF};return PP}
- const quad=(pr,qa,fb,w,h)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,w,h);gl.useProgram(pr);gl.bindBuffer(gl.ARRAY_BUFFER,tri);gl.enableVertexAttribArray(qa);gl.vertexAttribPointer(qa,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(qa)};
+ const quad=(pr,qa,fb,w,h)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(fb?0:(window.__XO||0),0,w,h);gl.useProgram(pr);gl.bindBuffer(gl.ARRAY_BUFFER,tri);gl.enableVertexAttribArray(qa);gl.vertexAttribPointer(qa,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(qa)};
  const API={gl,
   mesh(d,dyn){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,dyn?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);return{b,n:d.length/9}},
   update(m,d,n){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW);m.n=(n==null?d.length:n)/9},
   free(m){gl.deleteBuffer(m.b)},
-  frame(o){try{ppQ=localStorage.getItem('arcade.gfx')||'high'}catch(e){ppQ='high'}ppOn=ppQ!=='low'&&!ppBad&&!!ppSize(o.w,o.h);gl.bindFramebuffer(gl.FRAMEBUFFER,ppOn?PP.sF:null);gl.viewport(0,0,o.w,o.h);gl.clearColor(o.fog[0],o.fog[1],o.fog[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  frame(o){try{ppQ=localStorage.getItem('arcade.gfx')||'high'}catch(e){ppQ='high'}ppOn=ppQ!=='low'&&!ppBad&&!!ppSize(o.w,o.h);gl.bindFramebuffer(gl.FRAMEBUFFER,ppOn?PP.sF:null);gl.viewport(ppOn?0:(window.__XO||0),0,o.w,o.h);gl.clearColor(o.fog[0],o.fog[1],o.fog[2],1);if(window.__VS&&!ppOn){gl.enable(gl.SCISSOR_TEST);gl.scissor(window.__XO||0,0,o.w,o.h)}gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(window.__VS&&!ppOn)gl.disable(gl.SCISSOR_TEST);
    const k=o.sky;if(k){gl.disable(gl.DEPTH_TEST);gl.useProgram(S);gl.bindBuffer(gl.ARRAY_BUFFER,tri);gl.enableVertexAttribArray(SA);gl.vertexAttribPointer(SA,2,gl.FLOAT,false,0,0);
     gl.uniform3fv(SU.top,k.top);gl.uniform3fv(SU.bot,k.bot);gl.uniform3fv(SU.sc,k.sunc);gl.uniform2fv(SU.sp,k.sunp);gl.uniform1f(SU.asp,o.w/o.h);gl.uniform1f(SU.st,k.stars||0);
     gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(SA);gl.enable(gl.DEPTH_TEST)}
@@ -459,6 +459,7 @@ function drawSkin(g,sk,w,h){g.fillStyle='#0d1422';g.fillRect(0,0,w,h);g.save();g
 // ---- arena: a warehouse 120 m square, 24 m to the roof
 const AX=60,AZ=60,AY=24;
 let R=null,ov,o2,arena=null,boxes=[],gates=[],gateMesh=null,D,run,stick={L:{x:0,y:0,id:null,ox:0,oy:0},R:{x:0,y:0,id:null,ox:0,oy:0}},parts=[],pmesh,droneMesh,droneFor='',propMesh,rngT=Math.random;
+let VS=false,VP=[null,null],VSP=0,skinMesh=null,blueMesh=null;const VK={};window.__VS=false;window.__XO=0;
 function buildArena(seed){rngT=mulberry(seed);const r=rngT,g=new GB();boxes=[];
  const add=(cx,cy,cz,w,h,d,col,top)=>{g.box(cx,cy,cz,w,h,d,col,top);boxes.push([cx-w/2,cy-h/2,cz-d/2,cx+w/2,cy+h/2,cz+d/2])};
  // floor with painted lanes, walls, roof lights
@@ -491,11 +492,12 @@ const GSTEP=1/30;function gOK(){if(Kit.cheated)return false;try{const t=localSto
 function gRec(run,dt,v){run.gAcc=(run.gAcc||0)+dt;let n=0;while(run.gAcc>=GSTEP&&n++<3){run.gAcc-=GSTEP;for(let i=0;i<v.length;i++)run.rec.push(Math.round(v[i]*100)/100)}}
 function gAt(G,t,n){if(!G||!G.length)return null;const f=t*30,i0=Math.floor(f),i=i0*n,i2=Math.min(G.length-n,i+n);if(i<0||i>=G.length)return null;const k=f-i0,o=[];for(let j=0;j<n;j++)o.push(G[i+j]+(G[i2+j]-G[i+j])*k);return o}
 let gGM=null;function gGhostMesh(){if(gGM)return gGM;const g=new GB(),c=[.4,.8,1];g.seg([-.28,0,-.28],[.28,0,.28],.05,c);g.seg([.28,0,-.28],[-.28,0,.28],.05,c);g.box(0,0,0,.2,.08,.34,[.55,.92,1]);for(const[x,z]of[[-.28,-.28],[.28,-.28],[-.28,.28],[.28,.28]])g.cyl([x,.05,z],'y',.15,.02,[.75,.96,1],8);gGM=R.mesh(g.f32());return gGM}
-function newRun(m){const seed=m==='daily'?dayKey():m==='race'?4242:777;buildArena(seed);const g0=gates[gates.length-1],g1=gates[0];
+function newRun(m){const seed=m==='daily'?dayKey():(m==='race'||m==='versus')?4242:777;buildArena(seed);const g0=gates[gates.length-1],g1=gates[0];
  D={p:[g0.x-g0.nx*6,g0.y,g0.z-g0.nz*6],v:[0,0,0],yaw:Math.atan2(g1.x-g0.x,-(g1.z-g0.z)),pitch:0,roll:0,crash:0,next:0,lastGate:gates.length-1,prop:0};
- run={mode:m,lap:1,laps:m==='free'?99:3,time:0,lapStart:0,best:null,laptimes:[],crashes:0,gatesPassed:0,done:false,started:false};run.gkey=m==='daily'?'daily'+dayKey():m;run.rec=[];run.gAcc=0;{const gg=m==='free'?null:(Kit.save.ghosts||{})[run.gkey];run.ghostData=gg&&gg.v===2?gg.s:null;run.ghostOn=!!(Kit.save.ghost??1)&&!!run.ghostData}} function bodyVecs(d){const fx=Math.sin(d.yaw),fz=-Math.cos(d.yaw),rx=Math.cos(d.yaw),rz=Math.sin(d.yaw),sp=Math.sin(d.pitch),cp=Math.cos(d.pitch),sr=Math.sin(d.roll),cr=Math.cos(d.roll);
+ run={mode:m,lap:1,laps:m==='free'?99:3,time:0,lapStart:0,best:null,laptimes:[],crashes:0,gatesPassed:0,done:false,started:false};run.gkey=m==='daily'?'daily'+dayKey():m;run.rec=[];run.gAcc=0;{const gg=(m==='free'||m==='versus')?null:(Kit.save.ghosts||{})[run.gkey];run.ghostData=gg&&gg.v===2?gg.s:null;run.ghostOn=!!(Kit.save.ghost??1)&&!!run.ghostData}vsSetup(m)} function bodyVecs(d){const fx=Math.sin(d.yaw),fz=-Math.cos(d.yaw),rx=Math.cos(d.yaw),rz=Math.sin(d.yaw),sp=Math.sin(d.pitch),cp=Math.cos(d.pitch),sr=Math.sin(d.roll),cr=Math.cos(d.roll);
  const up=[fx*sp*cr+rx*sr,cp*cr,fz*sp*cr+rz*sr],fwd=[fx*cp,-sp,fz*cp];const ul=Math.hypot(...up);return{up:up.map(v=>v/ul),fwd,right:[rx,0,rz]}}
-function update(dt){const K=Kit.K,d=D;if(!run.started){run.started=true}run.time+=dt;if(run.mode!=='free'&&!run.done)gRec(run,dt,[d.p[0],d.p[1],d.p[2],d.yaw,d.pitch,d.roll]);
+function update(dt){if(VS)return updateVS(dt);return update1(dt)}
+function update1(dt){const K=Kit.K,d=D;if(!run.started){run.started=true}run.time+=dt;if(run.mode!=='free'&&run.mode!=='versus'&&!run.done)gRec(run,dt,[d.p[0],d.p[1],d.p[2],d.yaw,d.pitch,d.roll]);
  if(d.crash>0){d.crash-=dt;if(d.crash<=0){const g=gates[d.lastGate],n=gates[d.next];d.p=[g.x+g.nx*2,g.y,g.z+g.nz*2];d.v=[0,0,0];d.yaw=Math.atan2(n.x-g.x,-(n.z-g.z));d.pitch=d.roll=0}return hud()}
  const kbP=(K.fwd?1:0)-(K.back?1:0),kbR=(K.rr?1:0)-(K.rl?1:0),kbT=(K.up?1:0)-(K.down?1:0),kbY=(K.yr?1:0)-(K.yl?1:0);
  const pIn=clamp(kbP-stick.R.y,-1,1),rIn=clamp(kbR+stick.R.x,-1,1),tIn=clamp(kbT-stick.L.y,-1,1),yIn=clamp(kbY+stick.L.x,-1,1);
@@ -523,11 +525,12 @@ function passGate(){const d=D;d.lastGate=d.next;d.next=(d.next+1)%gates.length;r
  if(d.lastGate===gates.length-1){const lt=run.time-run.lapStart;if(run.lap>0){run.laptimes.push(lt);if(!run.best||lt<run.best){run.best=lt;Kit.pop(`Lap ${run.lap}: ${lt.toFixed(2)} s<small>best lap</small>`)}else Kit.pop(`Lap ${run.lap}: ${lt.toFixed(2)} s`)}
   run.lapStart=run.time;run.lap++;if(run.lap>run.laps)return finish()}}
 function crash(){const d=D;d.crash=1.1;run.crashes++;if(run.mode!=='free')run.time+=2;for(let i=0;i<30;i++)parts.push({p:[...d.p],v:[(Math.random()-.5)*8,Math.random()*6,(Math.random()-.5)*8],l:1,c:[1,.6,.2]});Kit.noise(.5,.25,800);Kit.sfx(120,.3,'sawtooth',.07,40);Kit.pop('Crashed<small>+2 s, back to the last gate</small>')}
-function finish(){if(run.done)return;run.done=true;const tot=run.time;if(run.mode!=='free'&&gOK()){const G=Kit.save.ghosts=Kit.save.ghosts||{},prev=G[run.gkey];if(!prev||prev.v!==2||tot<prev.t){G[run.gkey]={t:+tot.toFixed(2),s:run.rec.slice(),v:2};Kit.persist()}}
+function finish(){if(VS)return vsFinish();if(run.done)return;run.done=true;const tot=run.time;if(run.mode!=='free'&&run.mode!=='versus'&&gOK()){const G=Kit.save.ghosts=Kit.save.ghosts||{},prev=G[run.gkey];if(!prev||prev.v!==2||tot<prev.t){G[run.gkey]={t:+tot.toFixed(2),s:run.rec.slice(),v:2};Kit.persist()}}
  Kit.gameOver({title:'Race finished',score:Math.round(tot*100)/100,scoreText:tot.toFixed(2)+' s',coins:25+Math.max(0,60-Math.round(tot/2))+run.laptimes.length*5,lines:[['Total',tot.toFixed(2)+' s'],...run.laptimes.map((t,i)=>[`Lap ${i+1}`,t.toFixed(2)+' s']),['Crashes',String(run.crashes)]]})}
-function hud(){const sp=Math.hypot(...D.v);Kit.hud(run.mode==='free'?'Free flight':(run.time).toFixed(2)+' s',`${run.mode==='free'?'':`Lap ${Math.min(run.lap,run.laps)}/${run.laps} · `}gate ${D.next+1}/${gates.length} · ${fmt(sp*3.6)} km/h`,run.time<5?(Kit.touch?'Left stick: height and turn · right stick: fly':'W/S height · A/D turn · arrows fly'):'',fmt(Kit.save.coins))}
+function hud(){if(VS)return;const sp=Math.hypot(...D.v);Kit.hud(run.mode==='free'?'Free flight':(run.time).toFixed(2)+' s',`${run.mode==='free'?'':`Lap ${Math.min(run.lap,run.laps)}/${run.laps} · `}gate ${D.next+1}/${gates.length} · ${fmt(sp*3.6)} km/h`,run.time<5?(Kit.touch?'Left stick: height and turn · right stick: fly':'W/S height · A/D turn · arrows fly'):'',fmt(Kit.save.coins))}
 
-function render(dt){if(!R||!arena)return;const W=Kit.canvas.width,H=Kit.canvas.height,d=D,tt=performance.now()/1000;
+function render(dt){if(!VS||Kit.state==='menu')return render1(dt);renderVS(dt)}
+function render1(dt){if(!R||!arena)return;const W=VS?Kit.canvas.width>>1:Kit.canvas.width,H=Kit.canvas.height,d=D,tt=performance.now()/1000;
  const{up,fwd}=bodyVecs(d),chase=(Kit.save.view??1)===1||Kit.state==='menu',ut=.42;let e,tg,cu;
  if(chase){const bx=-Math.sin(d.yaw),bz=Math.cos(d.yaw);e=[d.p[0]+bx*4.2,d.p[1]+1.5,d.p[2]+bz*4.2];tg=[d.p[0]-bx*5,d.p[1]+.1,d.p[2]-bz*5];cu=[0,1,0];if(Kit.state==='menu'){const a=tt*.15;e=[Math.cos(a)*40,14,Math.sin(a)*40];tg=[0,5,0]}}
  else{const cf=fwd.map((v,i)=>v*Math.cos(ut)+up[i]*Math.sin(ut)),cuv=up.map((v,i)=>v*Math.cos(ut)-fwd[i]*Math.sin(ut));e=[...d.p];tg=[d.p[0]+cf[0],d.p[1]+cf[1],d.p[2]+cf[2]];cu=cuv}
@@ -537,11 +540,12 @@ function render(dt){if(!R||!arena)return;const W=Kit.canvas.width,H=Kit.canvas.h
  gates.forEach((a,i)=>{const nx=i===d.next;R.draw(gateMesh[nx?1:0],gateM(a),nx?1:.8)});
  if(chase||Kit.state==='menu'){const sk=Kit.skinObj();if(droneFor!==sk.id){if(droneMesh)R.free(droneMesh);const g=new GB();g.seg([-.28,0,-.28],[.28,0,.28],.05,sk.frame);g.seg([.28,0,-.28],[-.28,0,.28],.05,sk.frame);g.box(0,.05,0,.16,.08,.26,sk.frame);g.box(0,.06,-.15,.06,.06,.05,[.1,.1,.1]);g.box(0,0,.14,.12,.02,.02,sk.led);droneMesh=R.mesh(g.f32());droneFor=sk.id;const pg=new GB();pg.box(0,0,0,.26,.01,.04,sk.prop);propMesh=R.mesh(pg.f32())}
   const M=M4.chain(M4.T(...d.p),M4.RY(-d.yaw),M4.RX(-d.pitch),M4.RZ(-d.roll));R.draw(droneMesh,M);for(const[x,z]of[[-.28,-.28],[.28,-.28],[-.28,.28],[.28,.28]])R.draw(propMesh,M4.chain(M,M4.T(x,.06,z),M4.RY(d.prop*(x*z>0?1:-1))),.4)}
+ if(VS)vsRival();
  if(run.ghostOn&&run.ghostData&&Kit.state!=='menu'){const q=gAt(run.ghostData,run.time,6);if(q)R.draw(gGhostMesh(),M4.chain(M4.T(q[0],q[1],q[2]),M4.RY(-q[3]),M4.RX(-q[4]),M4.RZ(-q[5]),M4.S(1.5)),.7,.5)}
   {const a=gates[d.next],L=Math.hypot(a.x-d.p[0],a.y-d.p[1],a.z-d.p[2]),n=Math.min(14,Math.floor(L/2.5));for(let i=1;i<=n;i++){const t=i/(n+1);parts.push({p:[lerp(d.p[0],a.x,t),lerp(d.p[1],a.y,t),lerp(d.p[2],a.z,t)],v:[0,0,0],l:.001,c:[.2,1,.5]})}}
  if(parts.length){const pb=new GB();for(const q of parts){for(let i=0;i<3;i++)q.p[i]+=q.v[i]*dt;pb.box(q.p[0],q.p[1],q.p[2],q.l<=.002?.11:.06,q.l<=.002?.11:.06,q.l<=.002?.11:.06,q.c)}for(const q of parts)q.l-=dt;parts=parts.filter(q=>q.l>0);R.update(pmesh,pb.f32());R.draw(pmesh,null,1,.8)}
  // the OSD: crosshair, horizon line, next-gate arrow, altitude, sticks
- const c=o2,cw=Kit.W,ch=Kit.H,dp=Kit.dpr;if(ov.width!==Math.round(cw*dp)){ov.width=Math.round(cw*dp);ov.height=Math.round(ch*dp)}c.setTransform(dp,0,0,dp,0,0);c.clearRect(0,0,cw,ch);if(Kit.state==='menu')return;
+ const c=o2,cw=VS?Kit.W/2:Kit.W,ch=Kit.H,dp=Kit.dpr;if(!VS&&ov.width!==Math.round(cw*dp)){ov.width=Math.round(cw*dp);ov.height=Math.round(ch*dp)}c.setTransform(dp,0,0,dp,VS?VSP*cw*dp:0,0);c.clearRect(0,0,cw,ch);if(Kit.state==='menu')return;
  c.strokeStyle='rgba(120,255,200,.85)';c.lineWidth=2;c.fillStyle='rgba(120,255,200,.85)';
  if(!chase){c.save();c.translate(cw/2,ch/2);c.rotate(-d.roll);const hy=(d.pitch-ut)*ch*.45;c.beginPath();c.moveTo(-cw*.18,-hy);c.lineTo(-cw*.05,-hy);c.moveTo(cw*.05,-hy);c.lineTo(cw*.18,-hy);c.stroke();c.restore();c.beginPath();c.arc(cw/2,ch/2,6,0,TAU);c.stroke()}
  c.font='700 13px ui-monospace,Menlo,monospace';c.textAlign='left';c.fillText(`ALT ${d.p[1].toFixed(1)} m`,16,ch-(Kit.touch?190:40));c.fillText(`SPD ${fmt(Math.hypot(...d.v)*3.6)} km/h`,16,ch-(Kit.touch?172:22));
@@ -552,22 +556,44 @@ function render(dt){if(!R||!arena)return;const W=Kit.canvas.width,H=Kit.canvas.h
  if(Kit.touch)for(const[k,x]of[['L',cw*.2],['R',cw*.8]]){const s=stick[k],ox=s.id!=null?s.ox:x,oy=s.id!=null?s.oy:ch-110;c.strokeStyle='rgba(255,255,255,.4)';c.lineWidth=3;c.beginPath();c.arc(ox,oy,56,0,TAU);c.stroke();c.fillStyle='rgba(255,255,255,.55)';c.beginPath();c.arc(ox+s.x*50,oy+s.y*50,20,0,TAU);c.fill()}
  if(d.crash>0){c.fillStyle=`rgba(255,80,40,${d.crash*.3})`;c.fillRect(0,0,cw,ch);c.fillStyle='#fff';c.font='800 40px Impact,"Arial Black",sans-serif';c.textAlign='center';c.fillText('SIGNAL LOST',cw/2,ch/2)}}
 
+
+// ---- two players, split screen, one keyboard: each drone runs through the normal single-player code, one after the other
+function mkDrone(fc,lc){const g=new GB();g.seg([-.28,0,-.28],[.28,0,.28],.05,fc);g.seg([.28,0,-.28],[-.28,0,.28],.05,fc);g.box(0,.05,0,.16,.08,.26,fc);g.box(0,.06,-.15,.06,.06,.05,[.1,.1,.1]);g.box(0,0,.14,.12,.02,.02,lc);return R.mesh(g.f32())}
+function vsSetup(m){VS=m==='versus';window.__VS=VS;window.__XO=0;if(!VS){VP=[null,null];return}
+ const g0=gates[gates.length-1],lx=-g0.nz,lz=g0.nx,mk=o=>{const d=JSON.parse(JSON.stringify(D));d.p=[D.p[0]+lx*o,D.p[1],D.p[2]+lz*o];return d};
+ const r2=JSON.parse(JSON.stringify(run));r2.rec=[];r2.ghostOn=false;run.ghostOn=false;VP=[{D:mk(1.6),run:run},{D:mk(-1.6),run:r2}];D=VP[0].D;for(const k in VK)delete VK[k]}
+function vkeys(i){const k=i?{fwd:'KeyI',back:'KeyK',yl:'KeyJ',yr:'KeyL',up:'KeyU',down:'KeyO'}:{fwd:'KeyW',back:'KeyS',yl:'KeyA',yr:'KeyD',up:'KeyE',down:'KeyQ'},o={rl:false,rr:false};for(const n in k)o[n]=!!VK[k[n]];return o}
+function updateVS(dt){if(Kit.state!=='play')return;const sk=Kit.K;
+ for(let i=0;i<2;i++){if(Kit.state!=='play')break;const pl=VP[i];if(pl.run.done)continue;D=pl.D;run=pl.run;Kit.K=vkeys(i);try{update1(dt)}finally{Kit.K=sk}}
+ D=VP[0].D;run=VP[0].run;const t=VP[0].run.time;Kit.hud('2 PLAYERS',`First to finish ${run.laps} laps wins`,t<7?'P1: W S A D Q E  ·  P2: I K J L U O':'',fmt(Kit.save.coins))}
+function vsFinish(){if(Kit.state!=='play')return;const w=VP.findIndex(p=>p.run===run);if(w<0||run.done)return;run.done=true;const o=VP[1-w];
+ Kit.gameOver({title:`Player ${w+1} wins!`,score:Math.round(run.time*100)/100,scoreText:run.time.toFixed(2)+' s',noBest:true,coins:30,lines:[['Winner','Player '+(w+1)],['Time',run.time.toFixed(2)+' s'],['Player '+(2-w)+' had reached','lap '+Math.min(o.run.lap,o.run.laps)+', gate '+(o.D.next+1)+' of '+gates.length],['Crashes','P1 '+VP[0].run.crashes+' · P2 '+VP[1].run.crashes]]})}
+function vsRival(){const o=VP[1-VSP].D,M=M4.chain(M4.T(...o.p),M4.RY(-o.yaw),M4.RX(-o.pitch),M4.RZ(-o.roll)),m=VSP===0?blueMesh:skinMesh;if(!m)return;R.draw(m,M);for(const[x,z]of[[-.28,-.28],[.28,-.28],[-.28,.28],[.28,.28]])R.draw(propMesh,M4.chain(M,M4.T(x,.06,z),M4.RY(o.prop*(x*z>0?1:-1))),.4)}
+function renderVS(dt){const dp=Kit.dpr,fullW=Math.round(Kit.W*dp);if(ov.width!==fullW){ov.width=fullW;ov.height=Math.round(Kit.H*dp)}
+ const sk=Kit.skinObj();if(droneFor!==sk.id||!droneMesh||droneMesh===blueMesh){if(droneMesh&&droneMesh!==blueMesh)R.free(droneMesh);droneMesh=mkDrone(sk.frame,sk.led);droneFor=sk.id;const pg=new GB();pg.box(0,0,0,.26,.01,.04,sk.prop);propMesh=R.mesh(pg.f32())}
+ skinMesh=droneMesh;if(!blueMesh)blueMesh=mkDrone([.1,.35,.95],[.3,.6,1]);const half=Kit.canvas.width>>1;
+ for(let i=0;i<2;i++){VSP=i;D=VP[i].D;run=VP[i].run;window.__XO=i*half;droneMesh=i?blueMesh:skinMesh;render1(i?0:dt);
+  const c=o2,cw=Kit.W/2;c.setTransform(dp,0,0,dp,i*cw*dp,0);c.font='800 15px ui-monospace,Menlo,monospace';c.textAlign='left';c.fillStyle=i?'#7fb6ff':'#00ffb0';c.fillText(`P${i+1} · LAP ${Math.min(run.laps,run.lap)}/${run.laps} · ${run.time.toFixed(1)} s`,12,92);
+  if(window.__GLR)window.__GLR.end()}
+ droneMesh=skinMesh;window.__XO=0;parts=parts.filter(q=>q.l>.002);D=VP[0].D;run=VP[0].run;VSP=0;
+ const c=o2;c.setTransform(dp,0,0,dp,0,0);c.fillStyle='#0b0f1a';c.fillRect(Kit.W/2-2,0,4,Kit.H)}
+addEventListener('keydown',e=>{if(VS&&!e.repeat)VK[e.code]=1});addEventListener('keyup',e=>{delete VK[e.code]});addEventListener('blur',()=>{for(const k in VK)delete VK[k]});
 document.body.insertAdjacentHTML('beforeend','<canvas id="ov"></canvas><div id="nogl"><p>This game needs WebGL, which this browser has switched off.</p></div>');
 Kit.setup({id:'gate-runner.v1',title:'Gate Runner',tagline:'FPV drone racing through a warehouse of neon gates.',code:'fpv',skins:SKINS,drawSkin,maxDpr:1.5,
- modes:[{id:'race',label:'Race',sub:'three laps of the warehouse',low:true,fmt:v=>v.toFixed(2)+' s'},{id:'daily',label:'Daily Track',sub:'a new course for everyone today',low:true,fmt:v=>v.toFixed(2)+' s'},{id:'free',label:'Free Flight',sub:'no clock, just fly'}],
+ modes:[{id:'race',label:'Race',sub:'three laps of the warehouse',low:true,fmt:v=>v.toFixed(2)+' s'},{id:'daily',label:'Daily Track',sub:'a new course for everyone today',low:true,fmt:v=>v.toFixed(2)+' s'},{id:'versus',label:'2 Players',sub:'split-screen race on one keyboard'},{id:'free',label:'Free Flight',sub:'no clock, just fly'}],
  keys:{KeyW:'up',KeyS:'down',KeyA:'yl',KeyD:'yr',ArrowUp:'fwd',ArrowDown:'back',ArrowLeft:'rl',ArrowRight:'rr'},
  menuExtra:[{label:()=>'Ghost of your best race: '+((Kit.save.ghost??1)?'On':'Off'),fn:()=>{Kit.save.ghost=(Kit.save.ghost??1)?0:1;Kit.persist()}},{label:()=>'Camera: '+((Kit.save.view??1)?'Chase (easier)':'FPV'),fn:()=>{Kit.save.view=(Kit.save.view??1)?0:1;Kit.persist()}},{label:()=>'Height assist: '+((Kit.save.hassist??1)?'On':'Off'),fn:()=>{Kit.save.hassist=(Kit.save.hassist??1)?0:1;Kit.persist()}}],
  cheats:[{id:'ghost',label:'Ghost drone (through walls)'},{id:'tough',label:'Indestructible'},{id:'boost',label:'Turbo motors'},{id:'race',label:'Race tune (more tilt, less drag)'}],
  cheatSliders:[{id:'thrust',label:'Climb power',min:.4,max:3,step:.1,def:1,unit:'×'},{id:'tilt',label:'Max tilt',min:.5,max:1.6,step:.05,def:1,unit:'×'}],
  cheatActions:[['Skip to the next gate',()=>{if(D){const a=gates[D.next];D.p=[a.x-a.nx*3,a.y,a.z-a.nz*3];D.v=[0,0,0];D.yaw=Math.atan2(a.nx,-a.nz)}}],['Finish the race',()=>{if(run&&!run.done&&run.mode!=='free'){Kit.cheated=true;finish()}}]],
- help:`<p><b>Keyboard</b>: <kbd>W</kbd>/<kbd>S</kbd> climb and descend, <kbd>A</kbd>/<kbd>D</kbd> turn, the <b>arrow keys</b> tilt the drone, which is how it moves (forward, back, sideways).</p>
+ help:`<p><b>2 Players</b> (keyboard only, one screen split in two): player 1 flies with <kbd>W</kbd> <kbd>S</kbd> to tilt forward and back, <kbd>A</kbd> <kbd>D</kbd> to turn, <kbd>E</kbd> to climb and <kbd>Q</kbd> to drop. Player 2 uses <kbd>I</kbd> <kbd>K</kbd>, <kbd>J</kbd> <kbd>L</kbd>, <kbd>U</kbd> to climb and <kbd>O</kbd> to drop. First to finish three laps wins. Two-player races are not ranked.</p><p><b>Keyboard</b>: <kbd>W</kbd>/<kbd>S</kbd> climb and descend, <kbd>A</kbd>/<kbd>D</kbd> turn, the <b>arrow keys</b> tilt the drone, which is how it moves (forward, back, sideways).</p>
 <p><b>Phone</b>: two thumbsticks, like a real controller. The left one is height and turning, the right one tilts the drone to fly.</p>
 <p>The drone responds instantly: tilt to move, and <b>let go to brake to a hover</b>. With <b>height assist</b> on (the default) it lines itself up with the next gate's height on its own, so you can fly with just the arrows and <kbd>A</kbd>/<kbd>D</kbd>. Follow the green dots to the next gate.</p>
 <p>Fly through the <b>bright gate</b> next, in order. The arrow points to it when it's off screen. Only a really hard hit crashes you (+2 s, back to the last gate). Everything else just bounces. The chase camera is the default. Switch to FPV in the menu when you want the real thing.</p>`,
  saveDefaults:{view:1,hassist:1,rec:{bestLap:0}},
  records:()=>{const r=Kit.save.rec;return[['Best lap',r.bestLap?r.bestLap.toFixed(2)+' s':'–']]},
  onRecord:()=>{const r=Kit.save.rec;if(run.best&&(!r.bestLap||run.best<r.bestLap))r.bestLap=+run.best.toFixed(2)},
- onStart:m=>newRun(m),onMenu:()=>{if(R)newRun('race')}});
+ onStart:m=>{if(m==='versus'&&Kit.touch){newRun('race');Kit.toast&&Kit.toast('Two players needs a keyboard');setTimeout(()=>Kit.menu(),0);return}newRun(m)},onMenu:()=>{if(R)newRun('race')}});
 ov=$('#ov');o2=ov.getContext('2d');
 // twin thumbsticks for touch screens
 const cv=Kit.canvas;
