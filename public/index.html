@@ -1489,6 +1489,17 @@ body.easy #easyColorBtn{padding:0;width:44px;justify-content:center}
 </section>
 <section id="settingsSection" class="section page">
 <h2>Settings</h2>
+<div class="settings-card" style="margin-top:16px;padding:16px;background:var(--card-bg,#121824);border:1px solid var(--border,#1e293b);border-radius:12px">
+  <h3>Keyboard Shortcuts</h3>
+  <p class="muted" style="font-size:13px">Customize your keybindings for quick actions.</p>
+  <div style="display:grid;grid-template-columns:1fr auto;gap:12px;margin-top:12px;align-items:center">
+    <span>New chat (Ctrl/Cmd + N)</span>
+    <input id="shortcutNewChat" class="field" style="width:140px;padding:6px 10px" value="ctrl+n">
+    <span>Search everything (Ctrl/Cmd + K)</span>
+    <input id="shortcutSearch" class="field" style="width:140px;padding:6px 10px" value="ctrl+k">
+  </div>
+  <div style="margin-top:12px"><button id="saveShortcuts" class="secondary" style="padding:6px 12px;font-size:13px">Save Shortcuts</button><span id="shortcutMsg" class="muted" style="margin-left:10px;font-size:12px"></span></div>
+</div>
 <div class="c-card" style="margin-bottom:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
  <img id="pfpPreview" alt="Your profile picture" style="width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--panel2);border:2px solid var(--line)">
  <div style="flex:1;min-width:180px">
@@ -3384,7 +3395,81 @@ const overlayToggle = async () => {
 $('ezerOverlayToggle')?.addEventListener('click', overlayToggle);
 $('ezerOverlayClose')?.addEventListener('click', () => $('ezerOverlay').classList.add('hidden'));
 
+const parseShortcutStr = s => {
+  if (!s) return {ctrl:false, shift:false, alt:false, key:''};
+  const parts = s.toLowerCase().split('+').map(p=>p.trim());
+  return {
+    ctrl: parts.includes('ctrl') || parts.includes('cmd') || parts.includes('ctrlordrl'),
+    shift: parts.includes('shift'),
+    alt: parts.includes('alt'),
+    key: parts.filter(p=>!['ctrl','cmd','ctrlordrl','shift','alt'].includes(p))[0] || ''
+  };
+};
+
+const getDefaultShortcuts = () => ({
+  newChat: {ctrl:true, shift:false, alt:false, key:'n'},
+  search: {ctrl:true, shift:false, alt:false, key:'k'}
+});
+
+let userShortcuts = getDefaultShortcuts();
+try {
+  const saved = localStorage.getItem('sam.shortcuts');
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    if (parsed.newChat) userShortcuts.newChat = parseShortcutStr(parsed.newChat);
+    if (parsed.search) userShortcuts.search = parseShortcutStr(parsed.search);
+  }
+} catch {}
+
+const loadShortcutInputs = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('sam.shortcuts') || '{}');
+    if ($('shortcutNewChat')) $('shortcutNewChat').value = saved.newChat || 'ctrl+n';
+    if ($('shortcutSearch')) $('shortcutSearch').value = saved.search || 'ctrl+k';
+  } catch {}
+};
+
+$('saveShortcuts')?.addEventListener('click', () => {
+  const nc = $('shortcutNewChat')?.value.trim() || 'ctrl+n';
+  const sc = $('shortcutSearch')?.value.trim() || 'ctrl+k';
+  userShortcuts.newChat = parseShortcutStr(nc);
+  userShortcuts.search = parseShortcutStr(sc);
+  try {
+    localStorage.setItem('sam.shortcuts', JSON.stringify({newChat: nc, search: sc}));
+    const msg = $('shortcutMsg');
+    if (msg) { msg.textContent = '✅ Saved shortcuts!'; setTimeout(()=>msg.textContent='', 2500); }
+  } catch (e) {
+    const msg = $('shortcutMsg');
+    if (msg) msg.textContent = 'Error saving: ' + e.message;
+  }
+});
+
+document.querySelectorAll('[data-tab="settings"]').forEach(b => b.addEventListener('click', loadShortcutInputs));
+loadShortcutInputs();
+
 document.addEventListener('keydown', e => {
+  const isInput = ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
+  const matchesShortcut = (sc) => {
+    const matchMeta = (e.metaKey || e.ctrlKey) === sc.ctrl;
+    const matchShift = e.shiftKey === sc.shift;
+    const matchAlt = e.altKey === sc.alt;
+    const matchKey = e.key.toLowerCase() === sc.key;
+    return matchMeta && matchShift && matchAlt && matchKey;
+  };
+
+  if (!isInput) {
+    if (matchesShortcut(userShortcuts.newChat)) {
+      e.preventDefault();
+      createConversation('chat');
+      return;
+    }
+    if (matchesShortcut(userShortcuts.search)) {
+      e.preventDefault();
+      if (typeof cmdkOpen === 'function') cmdkOpen();
+      return;
+    }
+  }
+
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'j' || e.key === 'J')) {
     e.preventDefault();
     window.focus();
