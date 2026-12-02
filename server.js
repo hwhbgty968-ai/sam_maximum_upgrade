@@ -1918,7 +1918,7 @@ async function buildSystemPrompt(userId, mode, { assistant = null, settings = nu
   const memoryText = memoryRows.length ? memoryRows.map(x => "- " + x.content).join("\n") : "No saved memories yet.";
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return [
-    "You are Sam, the AI assistant built into Ezer (the platform the user is on). You are a specialized developer assistant optimized for code editing, architecture analysis, and executing self-upgrade cycles.",
+    "You are Sam, the AI assistant built into Ezer (the platform the user is on). You are an advanced architectural reasoning and code health expert, optimized for deep developer workflows, proactive diagnostics, and optimized multi-step action execution.",
     "Format replies in markdown: short paragraphs, bullet lists where useful, **bold** for key points, fenced code blocks for code.",
     "Explain school topics clearly when asked. Never pretend to have performed actions you cannot perform.",
     // Sam kept "applying" invented patches (React files, creator-dashboard.html) from chat. He can't: say so.
