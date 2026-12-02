@@ -2117,7 +2117,14 @@ function decorate(el,m){
     el.append(det);
   }
   const bar=document.createElement('div');bar.className='msg-actions';
-  const btn=(label,title,fn,cls)=>{const b=document.createElement('button');b.textContent=label;b.title=title;if(cls)b.className=cls;b.onclick=fn;bar.append(b);return b};
+  const btn=(label,title,fn,cls)=>{const b=document.createElement('button');b.textContent=label;b.title=title;if(cls)b.className=cls;b.onclick=e=>{e.stopPropagation();fn()};bar.append(b);return b};
+  setTimeout(()=>{
+    const r=bar.getBoundingClientRect();
+    if(r.right>window.innerWidth-8)bar.style.left=Math.max(8,window.innerWidth-r.width-8)+'px';
+    if(r.bottom>window.innerHeight-8)bar.style.top=Math.max(8,window.innerHeight-r.height-8)+'px';
+    if(r.top<8)bar.style.top='8px';
+    if(r.left<8)bar.style.left='8px';
+  },10);
   btn('Copy','Copy this message',e=>{navigator.clipboard.writeText(el._raw);e.target.textContent='Copied!';setTimeout(()=>e.target.textContent='Copy',1200)});
   const pin=btn(m.pinned?'📌 Pinned':'📌 Pin','Pin this message',async()=>{const on=!pin.classList.contains('on');try{await api('/api/messages/'+el.dataset.id,{method:'PATCH',body:JSON.stringify({pinned:on})});pin.classList.toggle('on',on);pin.textContent=on?'📌 Pinned':'📌 Pin'}catch(err){alert(err.message)}},m.pinned?'on':'');
   if(m.role==='user'&&!String(m.content).startsWith('[Image]'))btn('✏️ Edit','Edit and resend',()=>startEdit(el));
