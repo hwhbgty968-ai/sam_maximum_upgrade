@@ -922,7 +922,7 @@ body.easy #easyColorBtn{padding:0;width:44px;justify-content:center}
 <div class="auth-card">
 <div class="brand-row"><div class="logo">E</div><div><div class="brand-name">EZER</div><div class="brand-sub">ENDLESS POSSIBILITIES</div></div><a class="arcade-btn arcade-pill" href="/games/" title="Play the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a></div>
 <h2>Welcome to Ezer</h2><p class="tagline">One platform. Endless possibilities.</p><p class="muted">Log in, or create an account to keep your chats, memories and settings. Sam, your AI assistant, is ready when you are.</p>
-<label for="username" id="usernameLabel">Username or email</label><input id="username" class="field" maxlength="254" autocomplete="username" placeholder="Your username or email"><div id="nameSugg" class="sugg"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><label for="username" id="usernameLabel" style="margin:0">Username or email</label><select id="authLangSelect" class="pick" style="width:auto;font-size:12px;padding:4px 8px"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select></div><input id="username" class="field" maxlength="254" autocomplete="username" placeholder="Your username or email"><div id="nameSugg" class="sugg"></div>
 <div id="emailField" hidden><label for="regEmail">Email</label><input id="regEmail" class="field" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com (we'll send a link to confirm it)"></div>
 <div id="ageField" hidden><label for="age">Age</label><input id="age" class="field" type="number" min="13" max="120" placeholder="Your age (Ezer is for ages 13 and up)"></div>
 <label for="password">Password</label><input id="password" class="field" type="password" autocomplete="current-password" placeholder="At least 10 characters">
@@ -1534,6 +1534,10 @@ body.easy #easyColorBtn{padding:0;width:44px;justify-content:center}
 <div id="emailCodeRow" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="emailCode" class="field code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6-digit code" style="max-width:180px"><button id="emailCodeGo" class="primary" type="button" style="padding:9px 14px">Verify</button><button id="emailCodeOpen" class="secondary" type="button" style="padding:9px 14px">Enter code in a pop-up</button></div>
 <p id="emailMsg" class="muted" style="font-size:13px"></p><p class="muted" style="font-size:12px;margin:0">A confirmed email lets you log in with it and reset your password if you forget it.</p></div>
 
+<h3>Language &amp; Localization</h3>
+<div class="settings-grid" style="margin-bottom:14px">
+<div><label for="setLang">Display Language</label><select id="setLang" class="pick"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select></div>
+</div>
 <h3>Personalisation</h3>
 <div class="settings-grid">
 <div><label for="setPersonality">Sam's personality</label><select id="setPersonality" class="pick"></select></div>
@@ -1704,6 +1708,27 @@ const $=id=>document.getElementById(id);let voiceOn=false,recognition=null;
 const IN_DESKTOP=/EzerDesktop\//.test(navigator.userAgent),DESKTOP=window.ezerDesktop||null,IS_MAC=DESKTOP?.platform?DESKTOP.platform==='darwin':/Mac/.test(navigator.platform||navigator.userAgent);
 if(IN_DESKTOP)document.documentElement.classList.add('in-desktop');
 const SESSION_CODES=['AUTH_REQUIRED','PASSWORD_CHANGED','ACCOUNT_DISABLED'];
+let currentLang = localStorage.getItem('sam.lang') || 'en';
+const I18N = {
+  en: { login: 'Log in', register: 'Create account', userPlaceholder: 'Your username or email', welcome: 'Welcome to Ezer', hero: 'Sam, your AI assistant, plus the tools to learn, create and play, all in one account.' },
+  es: { login: 'Iniciar sesión', register: 'Crear cuenta', userPlaceholder: 'Tu usuario o correo', welcome: 'Bienvenido a Ezer', hero: 'Sam, tu asistente de IA, más herramientas para aprender, crear y jugar, todo en una sola cuenta.' },
+  fr: { login: 'Se connecter', register: 'Créer un compte', userPlaceholder: 'Votre nom d\'utilisateur ou e-mail', welcome: 'Bienvenue sur Ezer', hero: 'Sam, votre assistant IA, ainsi que les outils pour apprendre, créer et jouer, le tout dans un seul compte.' },
+  de: { login: 'Anmelden', register: 'Konto erstellen', userPlaceholder: 'Benutzername oder E-Mail', welcome: 'Willkommen bei Ezer', hero: 'Sam, Ihr KI-Assistent, sowie Tools zum Lernen, Erstellen und Spielen, alles in einem Konto.' }
+};
+function applyLanguage(lang) {
+  currentLang = I18N[lang] ? lang : 'en';
+  try { localStorage.setItem('sam.lang', currentLang); } catch {}
+  const t = I18N[currentLang];
+  if ($('login')) $('login').textContent = registering ? $('register').textContent : t.login;
+  if ($('register')) $('register').textContent = registering ? t.register : (registering ? t.register : $('register').textContent);
+  if ($('username')) $('username').placeholder = t.userPlaceholder;
+  const wlHead = document.querySelector('.auth-card h2');
+  if (wlHead) wlHead.textContent = t.welcome;
+  const wlTag = document.querySelector('.auth-card .tagline');
+  if (wlTag) wlTag.textContent = t.welcome;
+  if ($('authLangSelect')) $('authLangSelect').value = currentLang;
+  if ($('setLang')) $('setLang').value = currentLang;
+}
 function authExpired(d={}){const m=d.code==='ACCOUNT_DISABLED'?'This account has been disabled.':d.code==='PASSWORD_CHANGED'?'Your password was changed — please log in again.':'Your session ended — please log in again.';showAuth(m);return Error(m)}
 let pvOpen=false;
 const PV_PATHS=['/api/conversations','/api/search','/api/messages/','/api/pins','/api/history','/api/memories'];
@@ -1719,6 +1744,8 @@ async function boot(){try{const s=await api('/api/status');if(s.testSite&&!docum
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
 function showSuggestions(box,list,onPick){box.innerHTML='';(list||[]).forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>onPick(n);box.append(b)})}
+if ($('authLangSelect')) { $('authLangSelect').value = currentLang; $('authLangSelect').onchange = e => applyLanguage(e.target.value); }
+if ($('setLang')) { $('setLang').value = currentLang; $('setLang').onchange = e => applyLanguage(e.target.value); }
 $('register').onclick=async()=>{if(!registering){setAuthMode(true);return}$('nameSugg').innerHTML='';try{const d=await api('/api/register',{method:'POST',body:JSON.stringify({username:$('username').value,email:$('regEmail').value,password:$('password').value,age:$('age').value,keepGuestChat:keepGuestChoice()})});afterAuth(d);if(d.emailSent)setTimeout(()=>openCodeModal(d.email),700)}catch(e){$('authMessage').textContent=e.message;if(e.data?.suggestions?.length)showSuggestions($('nameSugg'),e.data.suggestions,n=>{$('username').value=n;$('nameSugg').innerHTML='';$('authMessage').textContent=`"${n}" is free. Press Sign up to take it.`})}};
 $('login').onclick=async()=>{if(registering){setAuthMode(false);return}try{const d=await api('/api/login',{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value,keepGuestChat:keepGuestChoice()})});afterAuth(d)}catch(e){$('authMessage').textContent=e.message}};
 // ---- Plan & Sam Credits: everything here comes from the server, so members see exactly the rules Sam applies ----
