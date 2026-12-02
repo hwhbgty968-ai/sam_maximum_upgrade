@@ -69,6 +69,27 @@ ai.init();
 // Check every provider's model list (free; also catches rejected keys before any user does).
 const modelsChecked = ai.verifyModels().catch(e => console.warn("[sam] model check failed:", e.message));
 
+app.post("/api/tasks/start", requireAuth, wrap(async (req, res) => {
+  const taskId = crypto.randomUUID();
+  await db.run("INSERT INTO background_tasks (id, user_id, status) VALUES (?, ?, ?)", taskId, req.user.id, "running");
+  (async () => {
+    try {
+      const messages = req.body?.messages || [];
+      const candidates = ai.routeCandidates({ model: req.body?.model || "auto", speed: req.body?.speed || "auto", mode: req.body?.mode || "chat", message: messages[messages.length - 1]?.content || "" });
+      const result = await ai.complete({ messages, candidates });
+      await db.run("UPDATE background_tasks SET status = ?, result = ? WHERE id = ?", "completed", JSON.stringify(result), taskId);
+    } catch (e) {
+      await db.run("UPDATE background_tasks SET status = ?, error = ? WHERE id = ?", "failed", e.message, taskId);
+    }
+  })();
+  res.json({ taskId });
+}));
+app.get("/api/tasks/:id", requireAuth, wrap(async (req, res) => {
+  const task = await db.get("SELECT * FROM background_tasks WHERE id = ?", req.params.id);
+  if (!task || task.user_id !== req.user.id) return res.status(404).json({ error: "Task not found" });
+  res.json({ id: task.id, status: task.status, result: task.result ? JSON.parse(task.result) : null, error: task.error });
+}));
+
 // Express 4 doesn't catch errors from async handlers by itself; this passes them to the error handler.
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 // Ids from URLs and request bodies: positive whole numbers that fit the database's integer type, else null.
