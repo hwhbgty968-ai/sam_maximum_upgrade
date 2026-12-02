@@ -2346,6 +2346,7 @@ function applyAppearance(st){document.body.dataset.skin=st.skin||'midnight';cons
 function fillModelSelect(sel,value){if(!sel||!samModels)return;sel.innerHTML='';[{id:'auto',label:'Auto (Sam picks)'},...samModels].forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.label;sel.append(o)});sel.value=[...sel.options].some(o=>o.value===value)?value:'auto'}
 // Explicit Gemini Plus models support check for dropdown selection
 function ensureGeminiPlusModels(){if(!window.samModels)window.samModels=[];}
+async function updateGeminiPlusManifest(){try{const res=await api('/api/models');if(res&&res.models)window.samModels=res.models;}catch{}}
 async function loadSettings(){
   try{const d=await api('/api/settings');samSettings=d.settings;samOptions=d.options;
     const fill=(sel,items,val)=>{sel.innerHTML='';items.forEach(i=>{const o=document.createElement('option');o.value=i.id;o.textContent=i.label;sel.append(o)});sel.value=val};
