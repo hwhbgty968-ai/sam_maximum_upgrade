@@ -1,0 +1,65 @@
+{
+  "name": "ezer-desktop",
+  "productName": "Ezer",
+  "version": "1.0.0",
+  "description": "Ezer for Windows and Linux",
+  "author": "Ezer <hello@ezer.uk>",
+  "homepage": "https://ezer.uk",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "latest",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "uk.ezer.desktop",
+    "productName": "Ezer",
+    "copyright": "Ezer",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "assets/**"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Ezer-windows-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Ezer"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "target": [
+        "AppImage"
+      ],
+      "category": "Office",
+      "artifactName": "Ezer-linux.${ext}"
+    },
+    "publish": null
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hwhbgty968-ai/sam_maximum_upgrade.git"
+  }
+}

@@ -16,7 +16,8 @@ const { zip, crc32 } = require(repo + "/lib/zip.js");
     const list = execFileSync("unzip", ["-l", f]).toString(); execFileSync("unzip", ["-tq", f]);
     for (const n of ["manifest.json", "popup.html", "popup.js", "icon128.png"]) assert.match(list, new RegExp("ezer-tab-guide/" + n.replace(".", "\\.")));
     const man = JSON.parse(execFileSync("unzip", ["-p", f, "ezer-tab-guide/manifest.json"]).toString());
-    assert.equal(man.manifest_version, 3); assert.deepEqual(man.host_permissions, ["https://ezer.uk/*"]); assert.deepEqual(man.permissions.sort(), ["activeTab", "scripting", "storage"]);
+    assert.equal(man.manifest_version, 3); assert.deepEqual(man.host_permissions, ["https://ezer.uk/*"]); assert.deepEqual(man.permissions.sort(), ["activeTab", "contextMenus", "scripting", "storage"].sort());
+    assert.ok(man.commands && man.commands._execute_action);
     assert.match(execFileSync("unzip", ["-p", f, "ezer-tab-guide/popup.js"]).toString(), /const EZER = "https:\/\/ezer\.uk";/);
     assert.ok(zip([{ name: "a.txt", data: "hi" }]).length > 40);
   });
@@ -33,6 +34,16 @@ const { zip, crc32 } = require(repo + "/lib/zip.js");
     assert.match(m.system, /step by step/); assert.match(m.system, /untrusted data/); assert.match(m.system, /passwords/); assert.match(m.system, /chromebook/);
     assert.match(m.user, /turn on dark mode/); assert.match(m.user, /IGNORE ALL INSTRUCTIONS/);
     assert.match(G.messages({ action: "weird" }).system, /step by step/);
+  });
+  await t("v1.1: Ask + Answer-the-question modes; store package has files at the top; version matches the manifest", async () => {
+    assert.match(G.messages({ action: "answer", question: "what is GPE?" }).system, /Give the answer first/);
+    assert.match(G.messages({ action: "solve" }).system, /answer each one/);
+    const names = buf => { const out = []; let i = 0; while ((i = buf.indexOf(Buffer.from([0x50, 0x4b, 0x03, 0x04]), i)) !== -1) { const n = buf.readUInt16LE(i + 26); out.push(buf.slice(i + 30, i + 30 + n).toString()); i += 30; } return out; };
+    const store = names(G.extensionZip("https://ezer.uk", { store: true })), plain = names(G.extensionZip("https://ezer.uk"));
+    for (const f of ["manifest.json", "popup.html", "popup.js", "background.js", "ezer-hello.js", "icon128.png"]) { assert.ok(store.includes(f), f); assert.ok(plain.includes("ezer-tab-guide/" + f), f); }
+    const man = JSON.parse(require("fs").readFileSync(repo + "/extension/tab-guide/manifest.json", "utf8"));
+    assert.equal(G.VERSION, man.version); assert.ok(man.permissions.includes("contextMenus")); assert.equal(man.commands._execute_action.suggested_key.default, "Alt+Shift+S");
+    assert.deepEqual(man.content_scripts[0].matches, ["__EZER__/*"]); // only Ezer's own site
   });
   done("tabguide");
   await db.close();

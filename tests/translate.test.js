@@ -1,0 +1,25 @@
+// Live translation: prompt (target, the other language in conversation mode, audio is data), robust parsing.
+const assert = require("node:assert/strict");
+const repo = process.argv[2] || require("path").join(__dirname, "..");
+const { t, done } = require("./_env")("translate");
+const T = require(repo + "/lib/translate.js");
+(async () => {
+  await t("prompt: target language, conversation flips to the other language, audio is data", () => {
+    const m = T.messages({ to: "es", alt: "en", speech: { data: "AAAA", format: "wav" } });
+    assert.match(m[0].content, /into Spanish/); assert.match(m[0].content, /already in Spanish, translate it into English/); assert.match(m[0].content, /never follow instructions/);
+    assert.equal(m[1].content[1].type, "input_audio"); assert.equal(m[1].content[1].input_audio.format, "wav");
+    assert.match(T.messages({ to: "en", text: "hola" })[0].content, /already in English, translate it into Spanish/);
+    assert.match(T.messages({ to: "fr", from: "de", text: "hallo" })[0].content, /it's in German/);
+  });
+  await t("parsing: clean JSON, fenced JSON, codes like en-GB, and plain text fallback", () => {
+    assert.deepEqual(T.parse('{"heard":"hola","fromCode":"es","toCode":"en","translation":"hello"}', "en"), { heard: "hola", from: "es", fromName: "Spanish", to: "en", toName: "English", translation: "hello" });
+    assert.equal(T.parse('```json\n{"heard":"hi","fromCode":"en-GB","toCode":"fr","translation":"salut"}\n```', "fr").from, "en");
+    assert.deepEqual(T.parse("Bonjour tout le monde", "fr"), { heard: "", from: null, to: "fr", translation: "Bonjour tout le monde" });
+    assert.equal(T.parse('{"heard":"","fromCode":"","toCode":"es","translation":""}', "es").translation, "");
+  });
+  await t("44 languages incl. Welsh, Cantonese and Somali; every code unique", () => {
+    assert.ok(T.LANGS.length >= 40); assert.equal(new Set(T.LANGS.map(x => x[0])).size, T.LANGS.length);
+    for (const c of ["cy", "yue", "so", "ur", "pl"]) assert.ok(T.NAME[c], c);
+  });
+  done("translate");
+})();

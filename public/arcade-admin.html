@@ -1,0 +1,151 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Arcade Dashboard · Ezer</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0a0620">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--ink:#e8edf5;--muted:#9aa6bd;--card:#121a2b;--line:#223049;--accent:#4cc3e6;--good:#3ddc97;--warn:#e8c27a;--bad:#f39a9a;--pink:#23e3c6;--font:"Chakra Petch","Trebuchet MS","Segoe UI",system-ui,sans-serif;--disp:"Russo One",Impact,"Arial Black",sans-serif}
+body{min-height:100vh;background:radial-gradient(900px 600px at 85% -10%,rgba(76,195,230,.14),transparent),radial-gradient(700px 600px at -5% 110%,rgba(255,95,168,.12),transparent),#070a12;color:var(--ink);font:500 15px/1.5 var(--font);padding:max(16px,env(safe-area-inset-top)) 16px 60px}
+.wrap{max-width:1120px;margin:0 auto}
+a{color:var(--accent)}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font:800 clamp(26px,5vw,40px)/1 var(--disp);letter-spacing:.01em}
+.top .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#0e1524;color:var(--ink);border-radius:10px;padding:8px 13px;font:700 13px var(--font);cursor:pointer;text-decoration:none;display:inline-flex;gap:6px;align-items:center}
+.btn:hover{border-color:var(--accent)}.btn.on{background:var(--accent);color:#06202b;border-color:var(--accent)}
+.live{display:inline-flex;align-items:center;gap:7px;font:700 13px var(--font);color:var(--good)}.dot{width:9px;height:9px;border-radius:50%;background:var(--good);box-shadow:0 0 10px var(--good);animation:pulse 1.6s infinite}@keyframes pulse{50%{opacity:.35}}
+.grid{display:grid;gap:14px}
+.cards{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.stat .n{font:800 32px/1 var(--disp);color:#fff}.stat .l{color:var(--muted);font-size:12px;margin-top:6px;text-transform:uppercase;letter-spacing:.08em}.stat .s{font-size:12px;color:var(--good);margin-top:4px}
+.two{grid-template-columns:1.3fr 1fr}@media(max-width:820px){.two{grid-template-columns:1fr}}
+h2{font:800 15px var(--font);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:12px}
+.bars{display:flex;flex-direction:column;gap:9px}
+.bar{display:grid;grid-template-columns:120px 1fr auto;gap:10px;align-items:center;font-size:13px}
+.bar .t{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .track{height:16px;background:#0c1322;border-radius:8px;overflow:hidden}.bar .fill{height:100%;background:linear-gradient(90deg,#4cc3e6,#8b78ff);border-radius:8px}
+.bar .v{font-weight:800;color:#fff;min-width:34px;text-align:right}.bar .c{font-size:11px;font-weight:700}.up{color:var(--good)}.down{color:var(--bad)}
+.pick{background:linear-gradient(120deg,rgba(76,195,230,.18),rgba(255,95,168,.14));border:1px solid rgba(76,195,230,.4);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.pick b{color:#fff}
+.who{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:#0e1726;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px}.chip b{color:var(--accent)}.chip .g{color:var(--muted);font-size:11px}
+.guest{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 6px;border-top:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:700;border:0}td.r,th.r{text-align:right}
+.spark{display:flex;align-items:flex-end;gap:3px;height:70px}.spark .b{flex:1;background:linear-gradient(180deg,#4cc3e6,#2b7a96);border-radius:3px 3px 0 0;min-height:2px}
+.spark .b.today{background:linear-gradient(180deg,#23e3c6,#128f7d)}
+.hours{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}@media(min-width:600px){.hours{grid-template-columns:repeat(24,1fr)}}
+.hour{height:26px;border-radius:4px;background:#0c1322;position:relative}.hour span{position:absolute;inset:0;display:grid;place-items:center;font-size:9px;color:#6b7a99}
+.muted{color:var(--muted)}.empty{color:var(--muted);padding:14px 2px;font-size:13px}
+.gate{max-width:440px;margin:14vh auto 0;text-align:center}.gate .card{padding:28px}
+.warnpill{background:rgba(243,154,154,.14);border:1px solid rgba(243,154,154,.4);color:var(--bad);border-radius:10px;padding:8px 12px;font-weight:700;font-size:13px}
+.updated{color:var(--muted);font-size:12px}
+.giftrow{display:flex;gap:8px;flex-wrap:wrap}.giftrow input{flex:1;min-width:120px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0e1524;color:var(--ink);font:600 15px var(--font)}.giftrow #gAmt{flex:0 0 110px;min-width:90px}.giftrow .btn{width:auto;padding:10px 18px}.gifttab{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}.gifttab td{padding:5px 6px;border-top:1px solid var(--line)}.gifttab td:last-child{text-align:right;color:var(--muted)}.gpick{position:relative;flex:1;min-width:140px}.gpick #gUser{width:100%}.gdrop{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:#0e1524;border:1px solid var(--line);border-radius:10px;max-height:200px;overflow:auto;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}.gdrop.on{display:block}.gdrop button{display:block;width:100%;text-align:left;padding:9px 12px;background:none;border:0;color:var(--ink);font:600 14px var(--font);cursor:pointer}.gdrop button:hover,.gdrop button.sel{background:var(--soft)}.gdrop .role{color:var(--muted);font-size:11px;margin-left:6px}</style></head><body><div class="wrap">
+<div id="app"><div class="gate"><div class="card"><div class="muted">Checking your access…</div></div></div></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>Number(n).toLocaleString('en-GB'),app=$('#app');
+const NAMES={}; // game id → pretty name, filled from arcade.json
+let timer=null,paused=false,range='7d',viewOnly=false; // viewOnly: an Investor (looks, changes nothing)
+async function j(u,o){const r=await fetch(u,o);if(!r.ok)throw r;return r.json()};
+function gate(html){app.innerHTML='<div class="gate"><div class="card">'+html+'</div></div>'}
+async function boot(){
+  let me;try{me=await j('/api/status')}catch{me=null}
+  if(!me||!me.loggedIn){gate('<h1 style="font-size:24px;margin-bottom:10px">Admin only</h1><p class="muted">Log in to Ezer as the admin, then come back.</p><p style="margin-top:14px"><a class="btn" href="/">Go to Ezer</a></p>');return}
+  viewOnly=!(me.isAdmin||me.isOwner)&&!!me.isInvestor;
+  if(!(me.isAdmin||me.isOwner||me.isInvestor)){gate('<h1 style="font-size:24px;margin-bottom:10px">Admin only</h1><p class="muted">This page is for the Arcade admin. You\u2019re signed in as <b>'+esc(me.username||'')+'</b>, which isn\u2019t an admin account.</p><p style="margin-top:14px"><a class="btn" href="/games/">Back to the Arcade</a></p>');return}
+  try{const a=await j('/games/arcade.json');for(const g of a.games)NAMES[g.id]=g.title}catch{}
+  render();load();timer=setInterval(()=>{if(!paused)load()},8000);
+}
+function shell(){app.innerHTML=`
+  <div class="top"><h1>🏆 Arcade Dashboard${viewOnly?' <span style="font-size:12px;font-weight:700;vertical-align:middle;border:1px solid rgba(240,223,174,.5);color:#f0dfae;border-radius:8px;padding:3px 8px">Investor · view only</span>':''}</h1>
+   <div class="r"><span class="live"><span class="dot"></span><span id="liveN">—</span> playing now</span>
+    <button class="btn" id="pauseB">⏸ Pause</button><button class="btn" id="refreshB">↻ Refresh</button>
+    <a class="btn" href="/admin">Ezer admin →</a><a class="btn" href="/games/">Arcade →</a></div></div>
+  ${viewOnly?`<div class="card" style="margin-bottom:14px"><h2>🎁 Coin gifts</h2>
+    <p class="muted" style="font-size:13px;margin:-4px 0 10px">Investor view: you can see the coins admins have given out. Only admins can give coins.</p>
+    <div id="gRecent" style="margin-top:6px"></div></div>`:`<div class="card" style="margin-bottom:14px"><h2>🎁 Gift coins</h2>
+    <p class="muted" style="font-size:13px;margin:-4px 0 10px">Give coins to a player by username, or type <b>me</b> for yourself. They get them next time they open any game.</p>
+    <div class="giftrow"><div class="gpick"><input id="gUser" placeholder="search username (or type: me)" autocomplete="off"><div id="gList" class="gdrop"></div></div><input id="gAmt" type="number" min="1" placeholder="coins"><button class="btn on" id="gBtn">Send</button></div>
+    <input id="gNote" placeholder="optional message (shown to them)" autocomplete="off" maxlength="120" style="width:100%;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0e1524;color:var(--ink);font:600 14px var(--font)">
+    <p id="gMsg" class="muted" style="font-size:13px;margin-top:8px"></p>
+    <div id="gRecent" style="margin-top:6px"></div></div>`}
+  <div id="body"></div><p class="updated" id="upd"></p>`;
+  wireGift();
+  $('#pauseB').onclick=()=>{paused=!paused;$('#pauseB').textContent=paused?'▶ Resume':'⏸ Pause';$('#pauseB').classList.toggle('on',paused);if(!paused)load()};
+  $('#refreshB').onclick=load;
+}
+const render=shell;
+function bars(items,max,val,label,change){return `<div class="bars">${items.map(it=>{const v=val(it),pct=max?Math.round(v/max*100):0,ch=change?change(it):null;
+  return `<div class="bar"><div class="t">${esc(label(it))}</div><div class="track"><div class="fill" style="width:${pct}%"></div></div><div class="v">${fmt(v)}${ch!=null?` <span class="c ${ch>=0?'up':'down'}">${ch>=0?'▲':'▼'}${Math.abs(ch)}%</span>`:''}</div></div>`}).join('')}</div>`}
+function load(){
+  Promise.all([j('/api/arcade/dashboard')]).then(([d])=>{
+    if(!$('#body'))shell();
+    const A=d.arcade,S=d.site;$('#liveN').textContent=A.now.memberCount;
+    const name=g=>NAMES[g]||g;
+    const stat=(n,l,s)=>`<div class="card stat"><div class="n">${n}</div><div class="l">${l}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
+    const maxPlays=Math.max(1,...A.games.map(g=>g.plays7d));
+    const spark=A.byDay,maxDay=Math.max(1,...spark.map(d=>d.c));
+    const hour=A.busiestHour;
+    const pick=A.rising?`<div class="pick">📈 <b>${esc(name(A.rising.game))}</b> is rising fastest this week (${A.rising.change>=0?'+':''}${A.rising.change}%, ${fmt(A.rising.plays7d)} plays). A good one to upgrade next.</div>`
+      :(A.games[0]?`<div class="pick">⭐ <b>${esc(name(A.games[0].game))}</b> is your most-played game (${fmt(A.games[0].plays7d)} plays this week). A good one to upgrade next.</div>`:'');
+    $('#body').innerHTML=`
+    <div class="grid cards" style="margin-bottom:14px">
+      ${stat(fmt(A.totals.playsToday),'Plays today')}
+      ${stat(fmt(A.totals.playersToday),'Signed-in players today',A.now.memberCount+' playing now')}
+      ${stat(fmt(A.totals.plays7d),'Plays this week')}
+      ${stat(fmt(A.totals.scoresToday),'Scores posted today')}
+      ${stat(fmt(S.members),'Members',(S.newToday?'+'+S.newToday+' today':''))}
+      ${stat(fmt(S.active7d),'Active this week')}
+    </div>
+    ${pick}
+    <div class="grid two" style="margin-bottom:14px">
+      <div class="card"><h2>Most-played games · last 7 days</h2>${A.games.length?bars(A.games,maxPlays,g=>g.plays7d,g=>name(g.game),g=>g.change):'<div class="empty">No plays yet. Once people play, the games rank here.</div>'}</div>
+      <div class="card"><h2>Who\u2019s playing now</h2>${A.now.members.length?`<div class="who">${A.now.members.map(m=>`<span class="chip"><b>${esc(m.username)}</b> <span class="g">${esc(name(m.game))}</span></span>`).join('')}</div>`:'<div class="empty">Nobody signed in is playing right now. Guests aren\u2019t named, only counted.</div>'}
+        ${A.fading?`<p class="muted" style="margin-top:12px;font-size:12px">Fading: <b>${esc(name(A.fading.game))}</b> ${A.fading.change}% week on week.</p>`:''}</div>
+    </div>
+    <div class="grid two" style="margin-bottom:14px">
+      <div class="card"><h2>Plays per day · last 14 days</h2><div class="spark">${spark.map((d,i)=>`<div class="b ${i===spark.length-1?'today':''}" style="height:${Math.round(d.c/maxDay*100)}%" title="${d.day}: ${d.c}"></div>`).join('')||'<div class="empty">No data yet.</div>'}</div>
+        ${hour!=null?`<p class="muted" style="margin-top:12px;font-size:13px">🕒 Busiest around <b style="color:#fff">${String(hour).padStart(2,'0')}:00</b> — a good time to post on social.</p>`:''}</div>
+      <div class="card"><h2>Most active players · this week</h2>${A.topPlayers.length?`<table><tr><th>Player</th><th class="r">Plays</th></tr>${A.topPlayers.map(p=>`<tr><td>${esc(p.username)}</td><td class="r">${fmt(p.plays)}</td></tr>`).join('')}</table>`:'<div class="empty">No signed-in players yet this week.</div>'}</div>
+    </div>
+    <div class="grid two" style="margin-bottom:14px">
+      <div class="card"><h2>Top score per game</h2>${Object.keys(A.bestPerGame).length?`<table><tr><th>Game</th><th>Holder</th><th class="r">Score</th></tr>${Object.entries(A.bestPerGame).sort((a,b)=>a[0]<b[0]?-1:1).map(([g,v])=>`<tr><td>${esc(name(g))}</td><td>${esc(v.name)}</td><td class="r">${fmt(v.score)}</td></tr>`).join('')}</table>`:'<div class="empty">No scores posted yet.</div>'}</div>
+      <div class="card"><h2>Ezer this week</h2><table>
+        <tr><td>New members</td><td class="r">${fmt(S.new7d)}</td></tr>
+        <tr><td>Active members (30 days)</td><td class="r">${fmt(S.active30d)}</td></tr>
+        <tr><td>Chats started</td><td class="r">${fmt(S.chats7d)}</td></tr>
+        <tr><td>Messages sent</td><td class="r">${fmt(S.messages7d)}</td></tr>
+        <tr><td>Scores posted, all time</td><td class="r">${fmt(A.totals.scoresAll)}</td></tr>
+        <tr><td>Arcade plays, all time</td><td class="r">${fmt(A.totals.playsAll)}</td></tr>
+      </table>${S.errors24h?`<p style="margin-top:12px"><span class="warnpill">⚠ ${S.errors24h} server error${S.errors24h>1?'s':''} in the last 24h — check the Ezer admin page.</span></p>`:'<p class="muted" style="margin-top:12px;font-size:13px">✓ No server errors in the last 24 hours.</p>'}</div>
+    </div>`;
+    $('#upd').textContent='Updated '+new Date().toLocaleTimeString('en-GB')+(paused?' · paused':' · live, every 8s');
+  }).catch(e=>{if($('#body'))$('#upd').textContent='Could not refresh just now — retrying…';});
+}
+function esc2(x){return String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function loadGiftRecent(){try{const j=await j2('/api/arcade/gifts?limit=12');const el=document.getElementById('gRecent');if(!el)return;
+  el.innerHTML=j.length?`<table class="gifttab">${j.map(r=>`<tr><td><b>${esc2(r.to)}</b></td><td>+${Number(r.amount).toLocaleString('en-GB')}</td><td>${r.claimed?'claimed':'waiting'}</td></tr>`).join('')}</table>`:'<p class="muted" style="font-size:12px">No gifts yet.</p>';}catch(e){}}
+function j2(u,o){return fetch(u,o).then(r=>r.json())}
+function wireGift(){const btn=document.getElementById('gBtn');if(!btn){loadGiftRecent();return}loadGiftRecent();
+  btn.onclick=async()=>{const u=document.getElementById('gUser').value.trim(),a=document.getElementById('gAmt').value,msg=document.getElementById('gMsg');
+   if(!u||!a){msg.textContent='Enter a username and an amount.';return}btn.disabled=true;msg.textContent='Sending…';
+   try{const r=await fetch('/api/arcade/gift',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,amount:Number(a),note:(document.getElementById('gNote').value||'').trim()})});const j=await r.json();
+    if(!r.ok){msg.textContent=j.error||'Could not send.';msg.style.color='#f39a9a'}else{msg.style.color='var(--good)';msg.textContent=`Sent ${Number(j.amount).toLocaleString('en-GB')} coins to ${j.to}. They'll get them next time they open a game.`;document.getElementById('gAmt').value='';document.getElementById('gNote').value='';loadGiftRecent()}}
+   catch(e){msg.textContent='Could not send.'}finally{btn.disabled=false}};
+  const inp=document.getElementById('gUser'),list=document.getElementById('gList');let gTimer=null,items=[],sel=-1;
+  function hide(){list.classList.remove('on');list.innerHTML='';items=[];sel=-1}
+  function show(users){items=users;sel=-1;if(!users.length){hide();return}list.innerHTML=users.map((u,i)=>`<button data-i="${i}">${esc2(u.username)}${u.role&&u.role!=='user'?`<span class="role">${esc2(u.role)}</span>`:''}</button>`).join('');list.classList.add('on');
+    list.querySelectorAll('button').forEach(b=>b.onclick=()=>{inp.value=items[+b.dataset.i].username;hide();inp.focus()})}
+  async function search(){const q=inp.value.trim();if(q.length<1||q.toLowerCase()==='me'){hide();return}
+    try{const r=await fetch('/api/usernames?q='+encodeURIComponent(q));if(!r.ok){hide();return}const j=await r.json();show((j.users||[]).slice(0,20))}catch(e){hide()}}
+  inp.addEventListener('input',()=>{clearTimeout(gTimer);gTimer=setTimeout(search,160)});
+  inp.addEventListener('focus',()=>{if(inp.value.trim())search()});
+  inp.addEventListener('keydown',e=>{if(!list.classList.contains('on')){if(e.key==='Enter'){document.getElementById('gAmt').focus()}return}
+    if(e.key==='ArrowDown'){e.preventDefault();sel=Math.min(items.length-1,sel+1)}
+    else if(e.key==='ArrowUp'){e.preventDefault();sel=Math.max(0,sel-1)}
+    else if(e.key==='Enter'){e.preventDefault();if(sel>=0&&items[sel]){inp.value=items[sel].username;hide();document.getElementById('gAmt').focus()}else hide();return}
+    else if(e.key==='Escape'){hide();return}else return;
+    list.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('sel',i===sel))});
+  document.addEventListener('click',e=>{if(!e.target.closest('.gpick'))hide()});
+  document.getElementById('gAmt').addEventListener('keydown',e=>{if(e.key==='Enter')btn.click()})}
+boot();
+</script></body></html>
