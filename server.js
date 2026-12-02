@@ -502,6 +502,7 @@ app.get("/api/username/check", authLimiter, wrap(async (req, res) => res.json(aw
 
 // ---------------- Creator area (owner only) ----------------
 app.get("/api/creator", requireAuth, requireOwner, wrap(async (req, res) => res.json(await roles.creatorOverview(req.user))));
+app.get("/api/creator/upgrades/status", requireAuth, requireOwner, wrap(async (req, res) => res.json(await upgrades.activeStatusSummary())));
 app.post("/api/creator/vision/analyze", requireAuth, requireOwner, importUpload.single("screenshot"), wrap(async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "Please upload a screenshot for troubleshooting." });
   const dataUrl = await vision.processScreenshot(req.file.buffer, req.file.mimetype);
