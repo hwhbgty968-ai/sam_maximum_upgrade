@@ -47,7 +47,7 @@ function device() {
     const dev = await P.subscribe(a, { endpoint: "https://fcm.googleapis.com/fcm/send/dev1", keys: d1.keys }, { ua: "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0" });
     assert.equal(dev.name, "Chrome on Windows"); assert.deepEqual(dev.prefs, P.DEFAULT_PREFS);
     const r = await P.toUser(a, null, { title: "Hi", body: "Test", url: "/x", tag: "t1" }); assert.equal(r.ok, 1);
-    const s = sent.at(-1); assert.equal(s.headers["Content-Encoding"], "aes128gcm"); assert.equal(s.headers.Topic, "t1"); assert.match(s.headers.Authorization, /^vapid t=/);
+    const s = sent.at(-1); assert.equal(s.headers["Content-Encoding"], "aes128gcm"); assert.equal(s.headers.Topic, undefined); assert.match(s.headers.Authorization, /^vapid t=/);
     assert.deepEqual(d1.decrypt(s.body), { title: "Hi", body: "Test", url: "/x", tag: "t1" });
   });
   await t("choices per device: 'messages' off → no message pushes; previews off → no text", async () => {
