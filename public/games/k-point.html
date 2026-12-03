@@ -529,7 +529,7 @@ function build(){for(const k of['hill','glow','jump'])if(M[k]&&k!=='jump'){R.fre
  // the inrun tower and track
  for(let k=0;k<h.IN.length-2;k+=2){const a=h.IN[k],b=h.IN[k+2];g.quad([-1.4,a.y,-a.x],[1.4,a.y,-a.x],[1.4,b.y,-b.x],[-1.4,b.y,-b.x],[.95,.96,.99]);for(const s of[-.32,.32])g.quad([s-.09,a.y+.02,-a.x],[s+.09,a.y+.02,-a.x],[s+.09,b.y+.02,-b.x],[s-.09,b.y+.02,-b.x],[.6,.75,.9]);
   for(const s of[-1,1])g.quad([s*1.4,a.y,-a.x],[s*1.4,a.y+1,-a.x],[s*1.4,b.y+1,-b.x],[s*1.4,b.y,-b.x],[.2,.25,.35]);if(k%16===0&&a.u>4){const base=-h.h0-2+(-a.x)*.42;g.box(0,(a.y+base)/2-.5,-a.x,.9,Math.max(1,a.y-base),.9,[.3,.33,.4])}}
- {const t=h.IN[h.IN.length-1];g.box(0,t.y+2.2,-t.x-2,6,4.4,6,[.25,.28,.36]);gl.box(0,t.y+4.6,-t.x-2,5,.5,5,[1,.95,.8])}
+ {const t=h.IN[h.IN.length-1];g.box(0,t.y+2.2,-t.x+6,6,4.4,6,[.25,.28,.36]);gl.box(0,t.y+4.6,-t.x+6,5,.5,5,[1,.95,.8])}
  for(let x=-150;x<0;x+=6)g.quad([-70,-h.h0+(-x)*.42-1.5,-x],[70,-h.h0+(-x)*.42-1.5,-x],[70,-h.h0+(-x-6)*.42-1.5,-x-6],[-70,-h.h0+(-x-6)*.42-1.5,-x-6],[.82,.86,.94]);
  // the stadium at the bottom: stands, crowd, flags and floodlights
  const yb=h.at(h.xE+60).y;for(const s of[-1,1])for(let rw=0;rw<14;rw++)for(let z=h.xF+20;z<h.xE+70;z+=.9){const c=r()<.2?[.95,.95,.95]:r()<.5?[.85,.15,.15]:[.15+r()*.3,.2+r()*.3,.3+r()*.5],lat=s*(22+rw*.9),y=h.at(Math.min(z,h.xE+60)).y+1+rw*.65;g.quad([lat,y,-z],[lat,y,-z-.8],[lat+s*.3,y+.7,-z-.8],[lat+s*.3,y+.7,-z],c)}
@@ -548,7 +548,7 @@ function jumperGeo(g,sk,j){const su=sk.suit,pose=j.pose,sp=pose==='fly'?.33:0,sk
 function render(dt){if(!R||!HL)return;const W=Kit.canvas.width,H=Kit.canvas.height,j=J,h=HL;if(hillFor!==h.key)build();
  const jp=[0,j.y,-j.x],k=Math.min(1,dt*4);let tp,tg;
  if(Kit.state==='menu'){const a=tt*.12;tp=[Math.sin(a)*60,h.at(h.xK).y+30,-h.xK+Math.cos(a)*70];tg=[0,h.at(h.xK*.6).y,-h.xK*.6]}
- else if(S.ph==='gate'||S.ph==='inrun'){const f=sm(30,6,j.u);tp=[lerp(2.4,9,f),j.y+lerp(2.6,2.2,f),-j.x+lerp(7,4,f)];tg=[0,j.y+.6,-j.x-lerp(8,2,f)]}
+ else if(S.ph==='gate'||S.ph==='inrun'){const f=sm(30,6,j.u);tp=[lerp(4.6,10.5,f),j.y+lerp(8,4.5,f),-j.x+lerp(8,3,f)];tg=[0,j.y+lerp(0,.5,f),-j.x-lerp(5,3,f)]}
  else if(S.ph==='flight'){const kc=Kit.save.kcam??0;
    if(kc===1){// Behind: chase from up the hill, looking down at the jumper and the slope rushing up
     tp=[j.x*.04,j.y+2.6,-j.x+9];tg=[j.x*.04,j.y+.2,-j.x-6];}
