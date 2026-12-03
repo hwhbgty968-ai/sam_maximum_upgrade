@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090c26"><link rel="icon" href="/icons/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ezer"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="canonical" href="https://ezer.uk/"><meta property="og:type" content="website"><meta property="og:site_name" content="Ezer"><meta property="og:title" content="Ezer — AI assistant platform with Sam"><meta property="og:description" content="Chat, study, code and build apps with Sam, Ezer's AI assistant. Works with Gemini, Claude, ChatGPT, DeepSeek, Grok and Mistral."><meta property="og:url" content="https://ezer.uk/"><meta name="twitter:card" content="summary">
+<script src="/creator-confirm.js"></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Ezer","alternateName":["Ezer AI","Ezer Sam"],"url":"https://ezer.uk/","applicationCategory":"ProductivityApplication","operatingSystem":"Web","description":"Ezer is an AI platform with a built-in assistant called Sam: chat, research, study help, coding, an app builder and plugins.","offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"}}</script><title>Ezer — One platform. Endless possibilities.</title><meta name="description" content="Ezer: one platform, endless possibilities. Chat with Sam, your built-in AI assistant.">
 <style>
 :root{--bg:#0a0e1f;--side:#0d1226;--panel:#121833;--panel2:#1a2147;--line:#1e2649;--line2:#2f3a70;--text:#f2f4ff;--muted:#a6aed0;--dim:#7f88b2;--green:#3fd68f;--warnc:#f2c14e;--bad:#ff6b6b;--grad:linear-gradient(135deg,#62cdf2 0%,#a78bfa 100%);--accent:#9d7cff;--accent-ink:#0f0a26;--accent2:#5fd6f5;--radius:12px;--display:"Space Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
@@ -1010,7 +1011,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <button class="nav-item" data-tab="stocks"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>Stocks<span class="max-tag">MAX</span></button>
 </div>
 <div class="nav-group"><button type="button" class="nav-title" aria-expanded="true"><svg class="ic lead" aria-hidden="true"><use href="#i-sparkle"/></svg><span>Create</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
-<button class="nav-item" data-tab="images"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg>Image Studio</button>
+<button class="nav-item" data-tab="images"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg>Photo &amp; Video Studio</button>
 <button class="nav-item" data-tab="docs"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Docs Studio</button>
 <button class="nav-item" data-tab="translate"><svg class="ic" aria-hidden="true"><use href="#i-translate"/></svg>Translate</button>
 <button class="nav-item" data-tool="creative"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg>Creative studio</button>
@@ -1303,7 +1304,33 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 
 
 <section id="imagesSection" class="section page">
-<h2>Image Generation Studio</h2>
+<h2>Photo &amp; Video Studio</h2>
+<div class="vs-tabs" role="tablist"><button type="button" id="vsTabPhoto" class="primary" role="tab" aria-selected="true">Photos</button><button type="button" id="vsTabVideo" class="secondary" role="tab" aria-selected="false">Videos</button></div>
+<div id="videoPane" class="hidden">
+<p class="muted">Free video editing that runs on your own device: nothing is uploaded. AI video generation, automatic captions and AI enhancement are not available, because no free provider can do them.</p>
+<div class="studio-grid">
+<div class="studio-card"><h3>Your clips</h3><div class="studio-form">
+<label>Add video files (they play in the order listed)<input id="vsFiles" class="field" type="file" accept="video/*" multiple></label>
+<div id="vsClips" class="vs-list"></div></div></div>
+<div class="studio-card"><h3>Picture and sound</h3><div class="studio-form">
+<label>Shape<select id="vsShape" class="pick"><option value="source">Same as first clip</option><option value="16:9">Wide 16:9</option><option value="9:16">Tall 9:16</option><option value="1:1">Square</option><option value="4:5">Portrait 4:5</option></select></label>
+<label>Size<select id="vsRes" class="pick"><option value="480">480p</option><option value="720" selected>720p</option><option value="1080">1080p</option></select></label>
+<label>Framing<select id="vsFit" class="pick"><option value="cover">Fill the frame (crops edges)</option><option value="contain">Fit everything (adds bars)</option></select></label>
+<label>Crop position<input id="vsPos" type="range" min="0" max="100" value="50"></label>
+<label class="check"><input type="checkbox" id="vsMute"> Remove original sound</label>
+<label>Add music or a voice track (use only audio you have the right to use)<input id="vsMusic" class="field" type="file" accept="audio/*"></label>
+</div></div>
+</div>
+<div class="studio-card"><h3>Captions</h3><div id="vsCaps" class="vs-list"></div><button type="button" id="vsCapAdd" class="secondary" style="padding:8px 12px">Add caption</button></div>
+<div class="studio-card"><h3>Preview and export</h3>
+<canvas id="vsCanvas" width="640" height="360" aria-label="Video preview"></canvas>
+<div class="vs-actions"><button type="button" id="vsFrame" class="secondary">Save this frame as a picture</button><button type="button" id="vsExport" class="primary">Export video</button><button type="button" id="vsCancel" class="secondary hidden">Cancel</button></div>
+<progress id="vsProgress" class="hidden" max="100" value="0"></progress>
+<div id="vsMsg" class="studio-message" role="status"></div>
+<div id="vsResult" class="vs-actions"></div>
+</div>
+</div>
+<div id="photoPane">
 <p class="muted">Create and edit images with Sam, then keep your creations in your private Ezer gallery. Image generation requires a configured image provider and may use paid provider credits.</p>
 <div id="imageProviderStatus" class="notice">Checking image provider…</div>
 <div class="studio-grid">
@@ -1330,6 +1357,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div class="studio-card">
   <div class="row"><h3 style="margin:0">Your image gallery</h3><button id="imageRefresh" class="secondary" style="flex:0 0 auto">Refresh</button></div>
   <div id="imageGallery" class="studio-gallery"><p class="muted">Your generated images will appear here.</p></div>
+</div>
 </div>
 </section>
 
@@ -1431,6 +1459,12 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <h2>Sam Upgrades</h2>
 <p class="muted">Ask Sam to improve himself. He reads Ezer's own code (never secrets or the database), plus its recent errors and health tests, then writes the exact changes and explains them. Nothing changes until you approve: <b>Apply</b> opens a pull request on GitHub, where the automatic tests run, and <b>Merge &amp; deploy</b> puts it live once they pass. Only you can see this page.</p>
 <div id="upSetup" class="notice"></div>
+<div class="up-approve" id="upSafety">
+<h3 style="margin:0 0 6px">Safety controls</h3>
+<p class="muted" id="upStopState" style="margin:0 0 8px"></p>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="upStop" class="danger" style="padding:9px 16px">⛔ Emergency stop</button><button id="upResume" class="secondary hidden" style="padding:9px 16px">Resume Sam</button></div>
+<details style="margin-top:8px"><summary class="muted">Activity history</summary><div id="upActivity" class="muted" style="max-height:220px;overflow:auto;font-size:13px"></div></details>
+</div>
 <div class="up-approve" id="upSwitches" style="border-color:#b49bff66;background:linear-gradient(180deg,rgba(180,155,255,.10),transparent)">
 <h3 style="margin:0 0 6px">Sam's switches</h3>
 <label class="up-switch"><input type="checkbox" id="swProduce"> <b>Keep producing upgrades</b> <span class="muted">Sam keeps finding and writing upgrades, one after another, until you switch this off.</span></label>
@@ -1591,6 +1625,8 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <label class="check"><input type="checkbox" id="setSimple"> Explain things simply</label>
 <label class="check"><input type="checkbox" id="setAuto"> Auto-detect my task (switch to coding, search, research or tutor help automatically)</label>
 <label class="check"><input type="checkbox" id="setMemories"> Use my saved memories in chats</label>
+<label class="check"><input type="checkbox" id="setSearchHistory"> Save my search history</label>
+<details id="searchHistoryBox"><summary>Search history</summary><div id="searchHistoryList" class="muted" data-no-tr style="max-height:200px;overflow:auto;font-size:13px"></div><button type="button" id="searchHistoryClear" class="secondary" style="margin-top:6px;padding:7px 12px">Clear search history</button></details>
 <label class="muted" for="setCustom" style="display:block;margin-top:8px">Custom instructions for Sam (e.g. "I'm in Year 10, use British spelling")</label>
 <textarea id="setCustom" class="field" maxlength="1500"></textarea>
 <h3>Appearance</h3>
@@ -1799,7 +1835,7 @@ function authExpired(d={}){const m=d.code==='ACCOUNT_DISABLED'?'This account has
 let pvOpen=false;
 const PV_PATHS=['/api/conversations','/api/search','/api/messages/','/api/pins','/api/history','/api/memories'];
 function pvUrl(u){return pvOpen&&typeof u==='string'&&PV_PATHS.some(p=>u.startsWith(p))?'/api/private'+u.slice(4):u}
-async function api(url,opts={}){const space=pvOpen,scoped=typeof url==='string'&&PV_PATHS.some(p=>url.startsWith(p));url=pvUrl(url);let r;try{r=await fetch(url,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}})}catch(e){throw Error('Can\'t reach Ezer\'s server. Check your connection.')}const d=await r.json().catch(()=>({}));if(r.status===401&&SESSION_CODES.includes(d.code))throw authExpired(d);if(!r.ok){const e=Error(d.error||'Something went wrong');e.data=d;throw e}if(scoped&&space!==pvOpen)return new Promise(()=>{}); // answer from the other space after a switch: dropped silently, never shown
+async function api(url,opts={}){const space=pvOpen,scoped=typeof url==='string'&&PV_PATHS.some(p=>url.startsWith(p));url=pvUrl(url);let r;try{r=await fetch(url,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}})}catch(e){throw Error('Can\'t reach Ezer\'s server. Check your connection.')}const d=await r.json().catch(()=>({}));if(r.status===401&&SESSION_CODES.includes(d.code))throw authExpired(d);if(r.status===403&&d.code==='CONFIRM_PASSWORD'&&!opts._confirmed&&await ezAskPassword())return api(url,{...opts,_confirmed:true});if(!r.ok){const e=Error(d.error||'Something went wrong');e.data=d;throw e}if(scoped&&space!==pvOpen)return new Promise(()=>{}); // answer from the other space after a switch: dropped silently, never shown
 return d}
 let registering=false,guestMode=false,guestInfo=null,guestAvailable=false;
 function setAuthMode(mode){registering=mode;$('ageField').hidden=!mode;$('emailField').hidden=!mode;$('forgotBtn').classList.toggle('hidden',mode);$('forgotBox').classList.add('hidden');$('usernameLabel').textContent=mode?'Username':'Username or email';$('username').placeholder=mode?'3–24 letters, numbers, _ or -':'Your username or email';$('login').textContent=mode?'Back to log in':'Log in';$('register').textContent=mode?'Sign up':'Create account';$('authMessage').textContent=mode?'Choose a username, enter your email and age, and pick a password.':'Log in with your username (or confirmed email) and password.'}
@@ -2493,7 +2529,7 @@ async function loadSettings(){
     const fill=(sel,items,val)=>{sel.innerHTML='';items.forEach(i=>{const o=document.createElement('option');o.value=i.id;o.textContent=i.label;sel.append(o)});sel.value=val};
     fill($('setPersonality'),d.options.personalities,d.settings.personality);fill($('setStyle'),d.options.styles,d.settings.responseStyle);fill($('setLang'),d.options.languages,d.settings.language||'auto');
     fillModelSelect($('setModel'),d.settings.defaultModel);$('setSpeed').value=d.settings.defaultSpeed;
-    $('setSimple').checked=d.settings.explainSimply;$('setAuto').checked=d.settings.autoMode;$('setMemories').checked=d.settings.useMemories;$('setCustom').value=d.settings.customInstructions;
+    $('setSimple').checked=d.settings.explainSimply;$('setAuto').checked=d.settings.autoMode;$('setMemories').checked=d.settings.useMemories;$('setSearchHistory').checked=d.settings.saveSearchHistory!==false;$('setCustom').value=d.settings.customInstructions;
     const sw=$('swatches');sw.innerHTML='';d.options.accents.forEach(a=>{const b=document.createElement('button');b.className='swatch';b.dataset.accent=a;b.title=a==='cyan'?'Ezer (default)':a;b.style.background=ACCENT_COLORS[a];b.onclick=()=>{samSettings.accent=a;applyAppearance(samSettings)};sw.append(b)});
     applyAppearance(samSettings);ezAccountColors();if(samSettings.uiLanguage&&samSettings.uiLanguage!==currentLang)applyLanguage(samSettings.uiLanguage);
   }catch(e){}
@@ -2501,7 +2537,7 @@ async function loadSettings(){
 $('themeDark').onclick=()=>{samSettings.theme='dark';applyAppearance(samSettings)};
 $('themeLight').onclick=()=>{samSettings.theme='light';applyAppearance(samSettings)};
 $('saveSettings').onclick=async()=>{$('settingsMsg').textContent='';
-  try{const d=await api('/api/settings',{method:'PUT',body:JSON.stringify({personality:$('setPersonality').value,responseStyle:$('setStyle').value,language:$('setLang').value,defaultModel:$('setModel').value,defaultSpeed:$('setSpeed').value,explainSimply:$('setSimple').checked,autoMode:$('setAuto').checked,useMemories:$('setMemories').checked,customInstructions:$('setCustom').value,theme:samSettings.theme,accent:samSettings.accent})});
+  try{const d=await api('/api/settings',{method:'PUT',body:JSON.stringify({personality:$('setPersonality').value,responseStyle:$('setStyle').value,language:$('setLang').value,defaultModel:$('setModel').value,defaultSpeed:$('setSpeed').value,explainSimply:$('setSimple').checked,autoMode:$('setAuto').checked,useMemories:$('setMemories').checked,saveSearchHistory:$('setSearchHistory').checked,customInstructions:$('setCustom').value,theme:samSettings.theme,accent:samSettings.accent})});
     samSettings=d.settings;applyAppearance(samSettings);
     try{localStorage.removeItem('sam.model');localStorage.removeItem('sam.speed')}catch{}
     $('modelPick').value=[...$('modelPick').options].some(o=>o.value===samSettings.defaultModel&&!o.disabled)?samSettings.defaultModel:'auto';$('speedPick').value=samSettings.defaultSpeed;
@@ -2605,7 +2641,12 @@ let upTimer=null,upFilesLoaded=false,upDeploys=[];
 // After a merge: which Render deploy carries this upgrade, and is it live yet?
 function fillDeploy(el){const n=el.dataset.deployFor;const d=upDeploys.find(x=>x.message.includes('(#'+n+')'));el.textContent=d?`Render deploy: ${d.status==='live'?'✅ live':d.status}${d.finishedAt?' · '+new Date(d.finishedAt).toLocaleString():''}`:(upDeploys.length?'Render deploy: waiting for Render to start it…':'')}
 const UP_STATUS={on_staging:'🧪 On the test site (waiting for approval to go live)',retried:'Discarded — redone',working:'Working…',ready:'Ready for your approval',pr_open:'Pull request open',merged:'Merged & deploying',rejected:'Rejected',failed:'Failed',no_changes:'No changes',ideas:'Ideas',closed:'Closed'};
+const UP_ACTS={upgrade_requested:'Upgrade requested',upgrade_applied:'Pull request opened',upgrade_merged:'Merged',upgrade_full_auto:'Switches changed',upgrade_keep_working:'Keep working changed',upgrade_autopilot:'Autopilot changed',upgrade_rollback:'Rollback prepared',emergency_stop:'Emergency stop',emergency_resume:'Resumed',creator_confirm_failed:'Wrong password at a safety check',testing_settings:'Testing settings changed',testing_approved:'Approved for live',testing_discarded:'Test site reset'};
+async function loadSafety(){try{const d=await api('/api/upgrades/safety');$('upStopState').textContent=d.stopped?'Emergency stop is ON. Sam will not start, apply or merge anything until you resume.':'Sam is allowed to work. Emergency stop switches off all automatic work at once.';$('upStop').classList.toggle('hidden',!!d.stopped);$('upResume').classList.toggle('hidden',!d.stopped);const box=$('upActivity');box.replaceChildren(...d.activity.map(a=>mk('div',null,fmtTime(a.created_at)+' · '+(UP_ACTS[a.action]||a.action)+(a.detail?' · '+a.detail:''))));if(!d.activity.length)box.textContent='Nothing yet.'}catch(e){$('upStopState').textContent=e.message}}
+$('upStop').onclick=async()=>{try{await api('/api/upgrades/stop',{method:'POST'});loadUpgrades()}catch(e){$('upStopState').textContent=e.message}};
+$('upResume').onclick=async()=>{try{await api('/api/upgrades/resume',{method:'POST'});loadUpgrades()}catch(e){$('upStopState').textContent=e.message}};
 async function loadUpgrades(){
+  loadSafety();
   try{const st=await api('/api/upgrades/status');const box=$('upSetup');box.innerHTML='';box.append(mk('b',null,'Connections'));
     const row=(ok,name,txt,steps)=>{const d=mk('div');d.style.margin='6px 0';d.append(mk('span','up-pill '+(ok?'ready':'failed'),ok?'● Connected':'○ Not connected'),document.createTextNode(' '),mk('b',null,name),document.createTextNode(' — '+txt));if(!ok&&steps){const det=mk('details');det.append(mk('summary',null,'How to connect'),mk('div','muted',steps));d.append(det)}box.append(d)};
     row(st.github.connected,'GitHub',st.github.connected?`${st.github.repo} (${st.github.base}). Sam can read ${st.files} source files and apply upgrades as pull requests.`:'Sam can write upgrades but can\'t apply them yet.',
@@ -2676,6 +2717,7 @@ function upItem(u){const p=u.payload||{},el=mk('div','up-item');el.id='up-'+u.id
   if(u.status==='pr_open'){btn('Check tests','secondary',async()=>{const s=await api('/api/upgrades/'+u.id+'/pr');const c=s.pr?.checks;msg.textContent=c?(c.total?`Tests: ${c.passed} passed, ${c.failed} failed, ${c.pending} running`:'Tests haven\'t started yet'):'';if(s.proposal.status!=='pr_open')loadUpgrades()});
     btn('🚀 Merge & deploy','primary',async()=>{if(!confirm('Merge this upgrade into Ezer? Render will deploy it in a few minutes.'))return;await api('/api/upgrades/'+u.id+'/merge',{method:'POST'});loadUpgrades()})}
   if(['ready','failed','no_changes','pr_open','rejected'].includes(u.status))btn('✎ Ask for changes','secondary',async()=>{const fb=prompt('What should Sam change?');if(!fb)return;await api('/api/upgrades/'+u.id+'/revise',{method:'POST',body:JSON.stringify({feedback:fb})});loadUpgrades()});
+  if(u.status==='merged'||u.status==='on_staging')btn('↩ Roll back','secondary',async()=>{if(!confirm('Prepare a change that undoes this upgrade? You approve it like any other upgrade.'))return;await api('/api/upgrades/'+u.id+'/rollback',{method:'POST'});loadUpgrades()});
   acts.append(msg);el.append(acts);return el}
 async function startUpgrade(body){$('upMsg').textContent='';try{await api('/api/upgrades',{method:'POST',body:JSON.stringify(body)});$('upMsg').textContent='Sam is on it. You can leave this page; the result will be here.';loadUpgrades()}catch(e){$('upMsg').textContent=e.message}}
 $('upGo').onclick=()=>startUpgrade({request:$('upReq').value,instructions:$('upIns').value});
@@ -3130,6 +3172,9 @@ function showSection(name){
   if(name==='creator'){loadCreator();dcCreator()}if(name==='market')loadMarket();if(name==='upgrades')loadUpgrades();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();if(name==='productivity')designStudio.load();if(name==='quiz')quizStudio.load();if(name==='stocks')skOpen();else skLeave();if(name==='docs')docsStudio.load();if(name==='code')csLoad();if(name==='lessons')lsLoad();if(name==='translate')trLoad();
 }
 function showWelcome(on){$('welcome').hidden=!on;document.querySelector('.quick').classList.toggle('hidden',!on);if(on){renderChips();renderRecent()}try{placeComposer(on)}catch(e){}}
+async function loadSearchHistory(){const box=$('searchHistoryList');try{const d=await api('/api/search/history');box.replaceChildren(...d.searches.map(x=>{const r=document.createElement('div');r.textContent=new Date(x.at).toLocaleString()+' · '+x.engine+' · '+x.q;return r}));if(!d.searches.length)box.textContent='—'}catch(e){box.textContent=e.message}}
+$('searchHistoryBox').addEventListener('toggle',()=>{if($('searchHistoryBox').open)loadSearchHistory()});
+$('searchHistoryClear').onclick=async()=>{if(!confirm('Clear your search history?'))return;try{await api('/api/search/history',{method:'DELETE'});loadSearchHistory()}catch(e){$('searchHistoryList').textContent=e.message}};
 function renderChips(){$('chipMemory').textContent='Memory '+(samSettings.useMemories===false?'off':'on');$('chipWeb').textContent='Web '+(webOn?'on':'off');$('chipAuto').textContent=samSettings.autoMode===false?'Auto routing off':'Auto routing'}
 function renderRecent(){const box=$('recentList');if(!box)return;if(!guestMode&&typeof renderHomeRecent==='function'){renderHomeRecent();return}box.innerHTML='';
   const items=lastConvs.filter(c=>String(c.id)!==String(currentConversationId)&&c.title!=='New chat').slice(0,3);
@@ -4659,4 +4704,73 @@ function e44Quota(){const q=$('e44Quota'),x=samLimits?.tools?.find(t=>t.id==='ap
 e44Labels();
 
 boot();
-</script></body></html>
+</script><style>.vs-tabs,.vs-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.vs-tabs button,.vs-actions button,.vs-actions a{padding:9px 14px;flex:0 0 auto}.vs-list{display:grid;gap:8px;margin-bottom:8px}.vs-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.vs-row input[type=number]{width:90px}.vs-row .vs-name{flex:1 1 140px;overflow-wrap:anywhere}#vsCanvas{display:block;max-width:100%;max-height:60vh;margin:0 auto;background:#000;border-radius:10px}#vsProgress{width:100%}</style>
+<script>
+// Free video editor: trim, join, reshape, captions, sound and frame grabs, all in the browser.
+(()=>{
+const $v=id=>document.getElementById(id),canvas=$v('vsCanvas'),g=canvas.getContext('2d');
+let clips=[],captions=[],job=null,resultUrl='';
+const tab=video=>{$v('videoPane').classList.toggle('hidden',!video);$v('photoPane').classList.toggle('hidden',video);for(const[id,on]of[['vsTabPhoto',!video],['vsTabVideo',video]]){$v(id).className=on?'primary':'secondary';$v(id).setAttribute('aria-selected',on)}};
+$v('vsTabPhoto').onclick=()=>tab(false);$v('vsTabVideo').onclick=()=>tab(true);
+const say=t=>{$v('vsMsg').textContent=t};
+const once=(el,name)=>new Promise((ok,no)=>{const done=f=>e=>{el.removeEventListener(name,a);el.removeEventListener('error',b);f(e)};const a=done(ok),b=done(()=>no(Error('This browser can’t play that file.')));el.addEventListener(name,a);el.addEventListener('error',b)});
+async function openVideo(url){const v=document.createElement('video');v.preload='auto';v.playsInline=true;const ready=once(v,'loadeddata');v.src=url;v.load();await ready;return v}
+const node=(tag,props={})=>Object.assign(document.createElement(tag),props);
+function size(){const first=clips[0],short=Number($v('vsRes').value),shape=$v('vsShape').value;let r=first?first.w/first.h:16/9;if(shape!=='source'){const[a,b]=shape.split(':').map(Number);r=a/b}const even=n=>Math.round(n/2)*2;return r>=1?[even(short*r),short]:[short,even(short/r)]}
+function draw(v,t){const[w,h]=size();if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}g.fillStyle='#000';g.fillRect(0,0,w,h);
+  if(v&&v.videoWidth){const pick=$v('vsFit').value==='cover'?Math.max:Math.min,k=pick(w/v.videoWidth,h/v.videoHeight),dw=v.videoWidth*k,dh=v.videoHeight*k,p=Number($v('vsPos').value)/100;
+    g.drawImage(v,dw>w?(w-dw)*p:(w-dw)/2,dh>h?(h-dh)*p:(h-dh)/2,dw,dh)}
+  const text=captions.filter(c=>c.text.trim()&&t>=c.from&&t<c.to).map(c=>c.text.trim()).join(' ');if(!text)return;
+  const fs=Math.round(Math.min(w,h)*.065);g.font='700 '+fs+'px system-ui,sans-serif';g.textAlign='center';g.textBaseline='bottom';
+  const lines=[''];for(const word of text.split(/\s+/)){const next=(lines.at(-1)+' '+word).trim();if(g.measureText(next).width>w*.9&&lines.at(-1))lines.push(word);else lines[lines.length-1]=next}
+  g.lineWidth=fs/5;g.strokeStyle='#000';g.lineJoin='round';g.fillStyle='#fff';lines.slice(-4).forEach((l,i,all)=>{const y=h-h*.06-(all.length-1-i)*fs*1.2;g.strokeText(l,w/2,y,w*.95);g.fillText(l,w/2,y,w*.95)})}
+const preview=()=>{if(!job)draw(clips[0]&&clips[0].video,0)};
+function number(value,label,change){const l=node('label',{textContent:label+' '}),i=node('input',{type:'number',min:0,step:.1,value,className:'field'});i.onchange=()=>change(Math.max(0,Number(i.value)||0),i);l.append(i);return l}
+function renderClips(){const box=$v('vsClips');box.replaceChildren();clips.forEach((c,n)=>{const row=node('div',{className:'vs-row'}),name=node('span',{className:'vs-name',textContent:c.name+' ('+c.length.toFixed(1)+'s)'});name.setAttribute('data-no-tr','');
+  const up=node('button',{type:'button',className:'secondary',textContent:'↑',title:'Move up',disabled:!n}),del=node('button',{type:'button',className:'secondary',textContent:'✕',title:'Remove'});
+  up.onclick=()=>{[clips[n-1],clips[n]]=[clips[n],clips[n-1]];renderClips();preview()};del.onclick=()=>{URL.revokeObjectURL(c.url);clips.splice(n,1);renderClips();preview()};
+  row.append(name,number(c.from,'Start (s)',(x,i)=>{c.from=Math.min(x,c.to-.1);i.value=c.from;c.video.currentTime=c.from;c.video.onseeked=()=>draw(c.video,0)}),number(c.to,'End (s)',(x,i)=>{c.to=Math.max(c.from+.1,Math.min(x,c.length));i.value=c.to}),up,del);box.append(row)})}
+function renderCaps(){const box=$v('vsCaps');box.replaceChildren();captions.forEach((c,n)=>{const row=node('div',{className:'vs-row'}),text=node('input',{className:'field vs-name',value:c.text,maxLength:200,placeholder:'Caption text'});text.oninput=()=>{c.text=text.value;preview()};
+  const del=node('button',{type:'button',className:'secondary',textContent:'✕',title:'Remove'});del.onclick=()=>{captions.splice(n,1);renderCaps();preview()};
+  row.append(text,number(c.from,'From (s)',x=>{c.from=x;preview()}),number(c.to,'To (s)',x=>{c.to=x}),del);box.append(row)})}
+$v('vsCapAdd').onclick=()=>{const from=captions.length?captions.at(-1).to:0;captions.push({text:'',from,to:from+3});renderCaps()};
+$v('vsFiles').onchange=async e=>{const files=[...e.target.files];e.target.value='';for(const file of files){if(clips.length>=20){say('Up to 20 clips at a time.');break}
+  if(file.size>500*1024*1024){say('Each clip must be under 500 MB.');continue}
+  const url=URL.createObjectURL(file);try{say('Opening…');const v=await openVideo(url);if(!Number.isFinite(v.duration)){v.currentTime=1e9;await once(v,'seeked');v.currentTime=0;await once(v,'seeked')}
+    if(!v.videoWidth||!Number.isFinite(v.duration))throw Error('This browser can’t read that video.');
+    clips.push({name:file.name,url,video:v,w:v.videoWidth,h:v.videoHeight,length:v.duration,from:0,to:Math.floor(v.duration*10)/10||v.duration});say('')}
+  catch(err){URL.revokeObjectURL(url);say(err.message)}}renderClips();preview()};
+for(const id of['vsShape','vsRes','vsFit','vsPos'])$v(id).addEventListener('input',preview);
+function offer(blob,name,label){if(resultUrl)URL.revokeObjectURL(resultUrl);resultUrl=URL.createObjectURL(blob);const a=node('a',{className:'primary',href:resultUrl,download:name,textContent:label});const box=$v('vsResult');box.replaceChildren(a);if(blob.type.startsWith('video')){const v=node('video',{controls:true,src:resultUrl});v.style.cssText='width:100%;max-height:50vh';box.append(v)}}
+$v('vsFrame').onclick=()=>{if(!clips.length)return say('Add a video first.');canvas.toBlob(b=>offer(b,'ezer-frame.png','Download picture'),'image/png')};
+$v('vsCancel').onclick=()=>{if(job)job.cancelled=true};
+async function exportVideo(){if(!clips.length)return say('Add a video first.');
+  if(!window.MediaRecorder||!canvas.captureStream)return say('This browser can’t export video. Try Chrome, Edge, Firefox or Safari on a computer.');
+  const type=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  const run=job={cancelled:false},total=clips.reduce((s,c)=>s+c.to-c.from,0);let audio,music,recorder,current;
+  $v('vsExport').disabled=true;$v('vsCancel').classList.remove('hidden');$v('vsProgress').classList.remove('hidden');$v('vsProgress').value=0;$v('vsResult').replaceChildren();say('Exporting. This takes as long as the video lasts, so keep this tab open.');
+  try{audio=new AudioContext();await audio.resume();const out=audio.createMediaStreamDestination();
+    const quiet=audio.createGain();quiet.gain.value=0;quiet.connect(out);const hum=audio.createOscillator();hum.connect(quiet);hum.start();
+    const track=$v('vsMusic').files[0];if(track){music=new Audio(URL.createObjectURL(track));music.loop=true;audio.createMediaElementSource(music).connect(out)}
+    draw(null,0);const stream=canvas.captureStream(30);out.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+    const parts=[];recorder=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:Number($v('vsRes').value)*7000});recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+    let done=0;
+    for(const c of clips){if(run.cancelled)break;current=await openVideo(c.url);if(!$v('vsMute').checked)audio.createMediaElementSource(current).connect(out);else current.muted=true;
+      if(c.from>0){const there=once(current,'seeked');current.currentTime=c.from;await there}
+      draw(current,done);await current.play();if(recorder.state==='inactive')recorder.start(500);else recorder.resume();if(music)await music.play();
+      await new Promise((ok,no)=>{let waited=Date.now(),last=-1;const timer=setInterval(()=>{
+        if(run.cancelled){clearInterval(timer);return ok()}
+        if(document.hidden){if(!current.paused){current.pause();music&&music.pause();recorder.pause()}waited=Date.now();return}
+        if(current.paused&&!current.ended&&recorder.state==='paused'){current.play();music&&music.play();recorder.resume()}
+        const at=current.currentTime,t=done+Math.max(0,at-c.from);draw(current,t);$v('vsProgress').value=Math.min(100,100*t/total);
+        if(at!==last){last=at;waited=Date.now()}else if(Date.now()-waited>10000){clearInterval(timer);return no(Error('The video stopped playing, so the export was stopped.'))}
+        if(at>=c.to||current.ended){clearInterval(timer);ok()}},1000/30)});
+      current.pause();music&&music.pause();if(recorder.state==='recording')recorder.pause();done+=c.to-c.from}
+    if(recorder.state!=='inactive'){const stopped=new Promise(ok=>{recorder.onstop=ok});recorder.stop();await stopped}
+    if(run.cancelled)say('Export cancelled.');else{const mime=(recorder.mimeType||type||'video/webm').split(';')[0],ext=mime.includes('mp4')?'mp4':'webm';offer(new Blob(parts,{type:mime}),'ezer-video.'+ext,'Download video');say('Done.')}}
+  catch(err){say(err.message||'The export failed.');try{if(recorder&&recorder.state!=='inactive')recorder.stop()}catch{}}
+  finally{current&&current.pause();if(music){music.pause();URL.revokeObjectURL(music.src)}audio&&audio.close().catch(()=>{});job=null;$v('vsExport').disabled=false;$v('vsCancel').classList.add('hidden');$v('vsProgress').classList.add('hidden')}}
+$v('vsExport').onclick=exportVideo;
+})();
+</script>
+</body></html>
