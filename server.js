@@ -1528,7 +1528,7 @@ app.post("/api/chat/image-edit",requireAuth,imageLimiter,(req,res,next)=>upload.
     return {answer,conversationId,title:saved.title,userMessageId:saved.userMessageId,assistantMessageId:saved.assistantMessageId};
   });
 }));
-app.get("/api/images/:id/content",requireAuth,wrap(async(req,res)=>{const a=await imageStudio.get(req.user.id,idOf(req.params.id));if(!a)return res.status(404).json({error:"Image not found."});try{const data=await imageStudio.read(a);res.set({"Content-Type":a.mime_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});res.send(data)}catch(e){res.status(410).json({error:"The image file is no longer on the server. Configure persistent storage on the host to retain generated images."})}}));
+app.get("/api/images/:id/content",requireAuth,wrap(async(req,res)=>{const a=await imageStudio.get(req.user.id,idOf(req.params.id));if(!a)return res.status(404).json({error:"Image not found."});try{const data=await imageStudio.read(a);res.set({"Content-Type":a.mime_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});res.send(data)}catch(e){res.status(410).json({error:"This picture is no longer stored. It was made before pictures were saved permanently, or picture storage was full."})}}));
 app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageStudio.remove(req.user.id,idOf(req.params.id)))return res.status(404).json({error:"Image not found."});res.json({ok:true})}));
 
 // ---------------- Sam Upgrades (Creator only) ----------------
