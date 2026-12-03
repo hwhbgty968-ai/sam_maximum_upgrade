@@ -23,6 +23,17 @@ const { db } = require(repo + "/lib/db.js");
     assert.deepEqual(sent, ["New chat"]);
     await assert.rejects(U.strings("de", ["New chat"], async () => ({ text: "nonsense" })), /didn't come through/);
   });
+  await t("backend UI labels, dynamic count labels and fenced JSON replies are supported safely", async () => {
+    assert.ok(U.catalogue().has("Sam (classic mix)"));
+    assert.ok(U.catalogue().has("Google's Gemini models. Fast, multimodal (reads images)."));
+    assert.deepEqual(U.parse('```json\n["Hola"]\n```', 1), ["Hola"]);
+    const fake = async m => { const list = JSON.parse(m[1].content); return { text: '```json\n' + JSON.stringify(list.map(x => "es:" + x)) + '\n```' }; };
+    const r = await U.strings("es", ["10 of 10 free messages left today", "Your quizzes (1)…", "About 200 everyday answers", "super private note 9876"], fake);
+    assert.equal(r.translations["10 of 10 free messages left today"], "es:10 of 10 free messages left today");
+    assert.equal(r.translations["Your quizzes (1)…"], "es:Your quizzes (1)…");
+    assert.equal(r.translations["About 200 everyday answers"], "es:About 200 everyday answers");
+    assert.deepEqual(r.unknown, ["super private note 9876"]);
+  });
   await t("each account keeps its own app language", async () => {
     const id = await db.insert("INSERT INTO users(username,password_hash) VALUES(?,?)", "lang", "h");
     assert.equal((await L.saveSettings(id, { uiLanguage: "cy", language: "cy" })).uiLanguage, "cy");
