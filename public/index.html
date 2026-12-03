@@ -61,7 +61,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .app{display:flex;height:100vh;overflow:hidden;background:var(--bg)}
 /* Guest mode: plain chat only — account features are hidden, not faked */
 body.guest .sidebar,body.guest .scrim,body.guest #menuBtn,body.guest #autoPill,body.guest #modeLabel,body.guest #clearChat,body.guest #newConvTop,
-body.guest .recent-head,body.guest #recentList,body.guest #attachImage,body.guest #webToggle,body.guest .auto-wrap,body.guest #councilToggle,
+body.guest .recent-head,body.guest #recentList,body.guest #attachImage,body.guest #webToggle,body.guest #searchPower,body.guest .auto-wrap,body.guest #councilToggle,
 body.guest .share-wrap,body.guest #shareAI,body.guest #shareLink,body.guest #shareFriend,body.guest #cmdkBtn,body.guest #bellBtn,body.guest #ideaBtn,body.guest #councilPick,body.guest #chipMemory,body.guest #chipWeb,body.guest #chipAuto,body.guest .quick button[data-q*="attach"],body.guest .disclaimer .link-btn{display:none!important}
 
 /* Upgrade mode (Preview AI / pv-on): minimalist Claude-style layout and scoped hidden sidebar elements applying exclusively when active */
@@ -236,6 +236,13 @@ body.light .md pre{background:#f6f8fb}
 .auto-menu{position:absolute;bottom:52px;left:0;z-index:20;width:290px;background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:14px;display:grid;gap:10px;box-shadow:0 18px 50px #0007}
 .auto-menu label{font-size:11px;letter-spacing:.12em;color:var(--muted)}
 .auto-menu .pick{width:100%}
+.doc-chip{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text);padding:6px 4px}.doc-chip[hidden]{display:none}.doc-chip button{background:transparent;border:0;color:var(--muted);font-size:18px}
+.engine-opt{display:flex;justify-content:space-between;gap:10px;width:100%;background:transparent;border:1px solid transparent;border-radius:10px;padding:8px 10px;color:var(--text);text-align:left}
+.engine-opt:hover:not(:disabled),.engine-opt[aria-checked=true]{background:var(--panel2);border-color:var(--line2)}
+.engine-opt:disabled{opacity:.5;cursor:not-allowed}
+.engine-opt small{color:var(--muted)}
+#engineLabel{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#searchPower{white-space:nowrap}
 .disclaimer{text-align:center;font-size:12px;color:var(--dim);margin-top:10px}
 .image-preview{display:flex;align-items:center;gap:6px;margin:0 6px 8px}
 .image-preview[hidden]{display:none}
@@ -280,7 +287,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:24px auto}
   .welcome .logo{width:72px;height:72px;font-size:30px;margin-bottom:18px}
   .quick{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
   .quick button{white-space:nowrap}
-  .composer-bar{flex-wrap:nowrap;gap:4px}.cbtn{padding:8px 8px}.cbtn .lbl{display:none}#autoLabel{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.send{width:42px;height:42px}#prompt{font-size:16px}.auto-menu{width:min(290px,80vw)}
+  .composer-bar{flex-wrap:nowrap;gap:4px}.cbtn{padding:8px 8px}.cbtn .lbl{display:none}#autoLabel{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.send{width:42px;height:42px}#prompt{font-size:16px}.composer-bar{flex-wrap:wrap}#engineLabel{max-width:72px}#searchPower{font-size:13px}.auto-menu{width:min(290px,80vw)}
 }
 
 
@@ -829,7 +836,7 @@ body.easy .composer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;borde
 body.easy .composer .image-preview{flex-basis:100%}
 body.easy #prompt{flex:1;min-width:150px;font-size:20px;padding:10px 4px}
 body.easy .composer-bar{flex:none;flex-wrap:nowrap}
-body.easy #webToggle,body.easy .composer .auto-wrap,body.easy #councilToggle,body.easy .composer-bar .grow{display:none}
+body.easy #webToggle,body.easy #searchPower,body.easy .composer .auto-wrap,body.easy #councilToggle,body.easy .composer-bar .grow{display:none}
 body.easy .send{width:52px;height:52px;border-radius:50%}
 body.easy .composer-wrap{max-width:824px}
 body.easy .messages{max-width:760px}
@@ -1125,11 +1132,12 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div id="guestBar" class="guest-bar" role="status"><span>👋 <b>Guest mode</b> · <span id="guestLeft"></span> · chats aren't saved</span><span class="grow"></span><button id="guestSignup" class="primary">Create free account</button><button id="guestLogin" class="secondary">Log in</button><button id="guestLeave" class="secondary">Leave &amp; delete chat</button></div>
 <div id="editBanner" class="edit-banner hidden"><span>✏️ Editing your message — sending replaces it and everything after it.</span><button id="cancelEdit" class="secondary">Cancel</button></div>
 <div class="composer compose">
-<input type="file" id="imageUpload" accept="image/*" hidden>
+<input type="file" id="imageUpload" accept="image/*,.pdf,.docx,.txt,.md,.csv" hidden>
+<div id="docChip" class="doc-chip" hidden><span id="docName"></span><button type="button" id="removeDoc" title="Remove file" aria-label="Remove file">×</button></div>
 <div id="imagePreview" class="image-preview" hidden><img id="imagePreviewThumb" alt="Selected image"><button type="button" id="removeImage" title="Remove image">×</button></div>
 <textarea id="prompt" rows="1" placeholder="Ask Sam anything — studying, research, code, planning…" autocomplete="off"></textarea>
 <div class="composer-bar">
-<button id="attachImage" class="cbtn" title="Attach an image" aria-label="Attach an image"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg></button>
+<button id="attachImage" class="cbtn" title="Attach a picture or worksheet" aria-label="Attach a picture or worksheet"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg></button>
 <button id="webToggle" class="cbtn" title="Search the web for this message"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Web</span></button>
 <div class="auto-wrap"><button id="autoBtn" class="cbtn boxed" title="Assistant, model and speed"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span id="autoLabel">Auto</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <div id="autoMenu" class="auto-menu hidden">
@@ -1139,6 +1147,9 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <button id="autoDone" class="secondary" type="button">Done</button>
 </div></div>
 <button id="councilToggle" class="cbtn" title="Ask several AI models and combine their answers"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span class="lbl">Council</span></button>
+<div class="auto-wrap engine-wrap"><button id="engineBtn" class="cbtn boxed" type="button" title="Search engine" aria-haspopup="true" aria-expanded="false"><span id="engineLabel">Google</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+<div id="engineMenu" class="auto-menu hidden" role="menu" aria-label="Search engine"></div></div>
+<button id="searchPower" class="cbtn on" type="button" role="switch" aria-checked="true" title="Allow Sam to search the web">Search on</button>
 <span class="grow"></span>
 <button id="mic" class="cbtn" title="Speak" aria-label="Speak"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
 <button id="send" class="send" title="Send" aria-label="Send"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg></button>
@@ -2074,7 +2085,8 @@ $('imageUpload').addEventListener('change',showImagePreview);
 function showImagePreview(){
   const file=$('imageUpload').files[0];
   if(!file)return;
-  if(!file.type.startsWith('image/')){clearImagePreview();return}
+  if(!file.type.startsWith('image/')){$('imagePreview').hidden=true;$('docName').textContent='📄 '+file.name;$('docChip').hidden=false;return}
+  $('docChip').hidden=true;
   $('imagePreviewThumb').src=URL.createObjectURL(file);
   $('imagePreview').hidden=false;
 }
@@ -2084,15 +2096,23 @@ function clearImagePreview(){
   img.removeAttribute('src');
   $('imageUpload').value='';
   $('imagePreview').hidden=true;
+  $('docChip').hidden=true;
 }
 $('removeImage').onclick=clearImagePreview;
+$('removeDoc').onclick=clearImagePreview;
+// Is this an instruction to change a picture (not a question about it)?
+const EDIT_ASK=/^(please |sam,? |can you |could you )*(remove|replace|change|make|add|erase|delete|brighten|darken|enhance|sharpen|restore|crop|extend|turn|recolou?r|colou?r|edit|upscale|blur)\b/i;
+const wantsEdit=q=>EDIT_ASK.test(q)&&!/\b(quiz|notes|plan|list|essay|summary|answers?|questions?|timetable|table|flashcards|story|poem|caption|text|translat\w*|explanation|homework|worksheet)\b/i.test(q);
+// A follow-up only counts straight after an edited picture, and has to talk about the picture.
+function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)&&/\b(it|this|that|background|picture|photo|image|colou?r|version|bright\w*|dark\w*|realistic|object|left|right)\b/i.test(q)?id:null}
+function showEdited(el,id){if(!el||el.dataset.image)return;el.dataset.image=id;const img=document.createElement('img');img.src='/api/images/'+id+'/content';img.alt='Edited picture';img.style.cssText='display:block;max-width:100%;max-height:360px;border-radius:12px;margin-top:8px';const a=mk('a','link-btn','Download');a.href=img.src;a.download='ezer-edit-'+id+'.png';el.append(img,a)}
 const compose=document.querySelector('.compose');
 compose.addEventListener('dragover',e=>{e.preventDefault();compose.classList.add('dragover')});
 compose.addEventListener('dragleave',()=>compose.classList.remove('dragover'));
 compose.addEventListener('drop',e=>{
   e.preventDefault();
   compose.classList.remove('dragover');
-  const file=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));
+  const file=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/')||/\.(pdf|docx|txt|md|csv)$/i.test(f.name));
   if(file){
     const transfer=new DataTransfer();
     transfer.items.add(file);
@@ -2105,19 +2125,39 @@ compose.addEventListener('drop',e=>{
 async function send(q){
   if($('send').disabled)return;
   q=(q||$('prompt').value).trim();
-  const file=$('imageUpload').files[0];
+  let file=$('imageUpload').files[0];
   if(!q&&!file)return;
+  let doc=null;if(file&&!file.type.startsWith('image/')){doc=file;file=null}
+  const sourceId=!file&&!doc&&!pvOpen&&!guestMode?followUpImage(q):null;
+  const editing=!pvOpen&&!guestMode&&(sourceId||(file&&wantsEdit(q)));
   $('prompt').value='';
   let editId=null;
-  if(editingEl&&!file){editId=Number(editingEl.dataset.id);let n=editingEl;while(n){const next=n.nextElementSibling;n.remove();n=next}}
+  if(editingEl&&!file&&!doc&&!sourceId){editId=Number(editingEl.dataset.id);let n=editingEl;while(n){const next=n.nextElementSibling;n.remove();n=next}}
   stopEditing();
   const messageImageUrl=file?URL.createObjectURL(file):null;
-  const userEl=addMsg(file ? (q||'') : q,'user',messageImageUrl);
-  if(file)clearImagePreview();
+  const userEl=addMsg(doc?'📄 '+doc.name+(q?'\n'+q:''):q,'user',messageImageUrl);
+  if(file||doc)clearImagePreview();
   setBusy(true);
   try{
-    let d;
-    if(file){
+    let d,sendText=q;
+    if(doc){
+      const form=new FormData();form.append('file',doc);
+      const r=await fetch('/api/documents/text',{method:'POST',body:form});
+      const x=await r.json().catch(()=>({}));
+      if(r.status===401)throw authExpired(x);
+      if(!r.ok)throw Error(x.error||'That file could not be read.');
+      if(x.notes.length)userEl.append(mk('div','msg-note',x.notes.join(' ')));
+      sendText=(q||'Answer every question in this document, in order.').slice(0,2500)+'\n\n[Attached file: '+x.name+']\n'+(x.notes.length?'(Note: '+x.notes.join(' ')+')\n':'')+x.text;
+    }
+    if(editing){
+      const form=new FormData();
+      if(file)form.append('image',file);else form.append('sourceId',sourceId);
+      form.append('prompt',q);form.append('conversationId',currentConversationId||'');
+      const r=await fetch('/api/chat/image-edit',{method:'POST',body:form});
+      d=await r.json().catch(()=>({}));
+      if(r.status===401)throw authExpired(d);
+      if(!r.ok)throw Error(d.error||'Image editing failed.');
+    }else if(file){
       const form=new FormData();
       form.append('image',file);
       form.append('message',q||'Describe this image and explain what is important about it.');
@@ -2127,11 +2167,12 @@ async function send(q){
       if(r.status===401)throw authExpired(d);
       if(!r.ok)throw Error(d.error||'Image analysis failed.');
     }else{
-      d=await streamChat({message:q,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(editId?{editMessageId:editId}:{})});
+      d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(editId?{editMessageId:editId}:{})});
     }
     if(d.conversationId)currentConversationId=d.conversationId;if(d.mode)currentMode=d.mode;const samEl=d.streamed?d.el:addMsg(d.answer,'sam',null,d.model?d.model+creditNote(d.credits):null);
+    if(d.image&&samEl)showEdited(samEl,d.image.id);
     if(!d.streamed){afterCharge(d.credits);if(d.notice&&samEl)samEl.append(mk('div','msg-note',d.notice))}
-    if(d.userMessageId)decorate(userEl,{id:d.userMessageId,role:'user',content:file?'[Image] '+(q||''):q});
+    if(d.userMessageId)decorate(userEl,{id:d.userMessageId,role:'user',content:editing?'[Image edit] '+q:file?'[Image] '+(q||''):sendText});
     if(d.assistantMessageId&&samEl)decorate(samEl,{id:d.assistantMessageId,role:'assistant',content:d.answer,meta:d.council});
     if(!guestMode){refreshRegen();await loadConversations()}
     if(voiceOn&&d.answer&&!d.stopped)speak(d.answer);
@@ -2202,7 +2243,8 @@ async function runSearch(){
 $('chatSearch').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadConversations().catch(()=>{}),250)};
 
 // ---- message actions: copy, pin, regenerate, edit, council answers ----
-function decorate(el,m){
+function decorate(el,m){if(m&&m.meta&&m.meta.image)showEdited(el,m.meta.image);decorateMsg(el,m)}
+function decorateMsg(el,m){
   if(!el||!m||!m.id)return;
   el.dataset.id=m.id;el._raw=m.content||'';
   el.querySelectorAll('.msg-actions,.council-answers').forEach(x=>x.remove());
@@ -2452,7 +2494,7 @@ function fillModelSelect(sel,value){if(!sel||!samModels)return;sel.innerHTML='';
 function ensureGeminiPlusModels(){if(!window.samModels)window.samModels=[];}
 async function updateGeminiPlusManifest(){try{const res=await api('/api/models');if(res&&res.models){window.samModels=res.models;fillModelSelect($('modelPick'),currentModel);fillModelSelect($('setModel'),samSettings.defaultModel);}}catch{}}
 async function loadSettings(){
-  try{const d=await api('/api/settings');samSettings=d.settings;samOptions=d.options;
+  try{const d=await api('/api/settings');samSettings=d.settings;samOptions=d.options;loadSearch();
     const fill=(sel,items,val)=>{sel.innerHTML='';items.forEach(i=>{const o=document.createElement('option');o.value=i.id;o.textContent=i.label;sel.append(o)});sel.value=val};
     fill($('setPersonality'),d.options.personalities,d.settings.personality);fill($('setStyle'),d.options.styles,d.settings.responseStyle);fill($('setLang'),d.options.languages,d.settings.language||'auto');
     fillModelSelect($('setModel'),d.settings.defaultModel);$('setSpeed').value=d.settings.defaultSpeed;
@@ -3108,7 +3150,20 @@ async function loadHistoryView(){const box=$('historyList');box.textContent='Loa
 function messageMode(){return webOn&&!['research','web','council','vision'].includes(currentMode)?'web':currentMode}
 function councilOn(){return councilToggleOn||currentMode==='council'}
 function syncToggles(){$('webToggle').classList.toggle('on',webOn);$('councilToggle').classList.toggle('on',councilOn());renderChips();renderCouncilPick();updateCreditHint()}
-$('webToggle').onclick=()=>{webOn=!webOn;syncToggles()};
+$('webToggle').onclick=()=>{if(!searchState.enabled)return;webOn=!webOn;syncToggles()};
+// ---- Search engine picker and Search on/off ----
+let searchState={providers:[],selected:'google',enabled:true};
+function renderSearch(){const cur=searchState.providers.find(p=>p.id===searchState.selected);$('engineLabel').textContent=cur?cur.label:'Google';
+  const pw=$('searchPower');pw.textContent=searchState.enabled?'Search on':'Search off';pw.classList.toggle('on',searchState.enabled);pw.setAttribute('aria-checked',String(searchState.enabled));
+  $('webToggle').disabled=!searchState.enabled;if(!searchState.enabled&&webOn){webOn=false;syncToggles()}
+  const menu=$('engineMenu');menu.innerHTML='';searchState.providers.forEach(p=>{const b=mk('button','engine-opt');b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(p.id===searchState.selected));b.disabled=!p.available;b.append(mk('span',null,p.label),mk('small',null,p.available?(p.id===searchState.selected?'✓':''):'Not connected'));b.onclick=()=>{menu.classList.add('hidden');saveSearch({searchProvider:p.id})};menu.append(b)})}
+async function loadSearch(){if(guestMode)return;try{searchState=await api('/api/search/providers');renderSearch()}catch{}}
+async function saveSearch(change){try{const d=await api('/api/settings',{method:'PUT',body:JSON.stringify(change)});samSettings=d.settings;await loadSearch()}catch(e){alert(e.message)}}
+$('engineBtn').onclick=e=>{e.stopPropagation();$('autoMenu').classList.add('hidden');const open=!$('engineMenu').classList.toggle('hidden');$('engineBtn').setAttribute('aria-expanded',String(open));if(open)loadSearch()};
+$('engineMenu').onclick=e=>e.stopPropagation();
+$('searchPower').onclick=()=>saveSearch({searchEnabled:!searchState.enabled});
+document.addEventListener('click',()=>$('engineMenu').classList.add('hidden'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('engineMenu').classList.add('hidden')});
 $('councilToggle').onclick=()=>{if(currentMode==='council')return;councilToggleOn=!councilToggleOn;syncToggles();if(councilToggleOn)addMsg('🏛 **Council is on**: each question goes to several AI models, then Sam combines the best answer. It\'s slower and uses more AI credit, so turn it off for everyday chat.','sam')};
 function updateAutoLabel(){const m=$('modelPick'),sp=$('speedPick');const opt=m.options[m.selectedIndex];let t=m.value==='auto'?'Auto':(opt?opt.textContent.split('·').pop().trim():'Auto');if(sp.value&&sp.value!=='auto')t+=' · '+(sp.value==='best'?'Best available':sp.value[0].toUpperCase()+sp.value.slice(1));$('autoLabel').textContent=t}
 $('autoBtn').onclick=e=>{e.stopPropagation();$('autoMenu').classList.toggle('hidden')};
