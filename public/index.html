@@ -2203,7 +2203,7 @@ async function send(q){
       d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(editId?{editMessageId:editId}:{})});
     }
     if(d.conversationId)currentConversationId=d.conversationId;if(d.mode)currentMode=d.mode;const samEl=d.streamed?d.el:addMsg(d.answer,'sam',null,d.model?d.model+creditNote(d.credits):null);
-    if(d.image&&samEl)showEdited(samEl,d.image.id);
+    if(d.image&&samEl){showEdited(samEl,d.image.id);if(d.image.kept===false)samEl.append(mk('div','notice','Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.'))}
     if(!d.streamed){afterCharge(d.credits);if(d.notice&&samEl)samEl.append(mk('div','msg-note',d.notice))}
     if(d.userMessageId)decorate(userEl,{id:d.userMessageId,role:'user',content:editing?'[Image edit] '+q:file?'[Image] '+(q||''):sendText});
     if(d.assistantMessageId&&samEl)decorate(samEl,{id:d.assistantMessageId,role:'assistant',content:d.answer,meta:d.council});
@@ -3293,7 +3293,7 @@ $('imageGenerate').onclick=async()=>{
   const msg=$('imageGenerateMsg'),button=$('imageGenerate');msg.textContent='';
   if(!$('imagePrompt').value.trim()){msg.textContent='Describe the image first.';return}
   button.disabled=true;button.textContent='Generating…';
-  try{const d=await api('/api/images/generate',{method:'POST',body:JSON.stringify({prompt:$('imagePrompt').value,size:$('imageSize').value})});msg.textContent='Image generated and saved to your gallery.';afterCharge(d.credits);loadCredits();await loadImageStudio()}
+  try{const d=await api('/api/images/generate',{method:'POST',body:JSON.stringify({prompt:$('imagePrompt').value,size:$('imageSize').value})});msg.textContent=d.image&&d.image.kept===false?'Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.':'Image generated and saved to your gallery.';afterCharge(d.credits);loadCredits();await loadImageStudio()}
   catch(e){msg.textContent=e.message}
   finally{button.disabled=false;button.textContent='Generate image'}
 };
@@ -3309,7 +3309,7 @@ $('imageEdit').onclick=async()=>{
     const d=await r.json().catch(()=>({}));
     if(r.status===401)throw authExpired(d);
     if(!r.ok)throw Error(d.error||'Image editing failed.');
-    msg.textContent='Edited image saved to your gallery.';afterCharge(d.credits);loadCredits();await loadImageStudio();
+    msg.textContent=d.image&&d.image.kept===false?'Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.':'Edited image saved to your gallery.';afterCharge(d.credits);loadCredits();await loadImageStudio();
   }catch(e){msg.textContent=e.message}
   finally{button.disabled=false;button.textContent='Edit selected image'}
 };
