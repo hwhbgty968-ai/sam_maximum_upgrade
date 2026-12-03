@@ -201,6 +201,9 @@ function startSession(req, user) {
   });
 }
 
+// Creator-only providers (Gemini Plus) are invisible to everyone else, admins included.
+const hideOwnerOnly = (obj, req) => roles.isOwner(req.user) ? obj : Object.fromEntries(Object.entries(obj).filter(([k]) => !ai.isOwnerOnly(k)));
+
 // ---------------- Health & status ----------------
 app.get("/healthz", async (req, res) => {
   try { await db.get("SELECT 1 AS ok"); res.json({ ok: true, ai: ai.isConfigured(), database: engine }); }
@@ -212,7 +215,7 @@ app.get("/api/status", wrap(async (req, res) => {
   if (user && (user.disabled || (user.password_changed_at || null) !== (req.session.pwAt || null))) user = null;
   if (req.session.userId && !user) req.session.destroy(() => {});
   const isPrivileged = user ? (admin.isAdmin(user) || roles.isOwner(user)) : false;
-  const models = ai.listModels(isPrivileged);
+  const models = ai.listModels(roles.isOwner(user)); // Creator-only extra models (Gemini Plus) are listed for the Creator alone
   const guestId = !user && guests.enabled() ? req.session.guestId : null;
   res.json({
     loggedIn: !!user,
@@ -231,7 +234,7 @@ app.get("/api/status", wrap(async (req, res) => {
     age: user?.age ?? null,
     plan: user ? await planSummary(req.session.userId) : null,
     aiConfigured: ai.isConfigured(),
-    providers: Object.keys(ai.providerStatus()),
+    providers: Object.keys(ai.providerStatus()).filter(p => !ai.isOwnerOnly(p) || roles.isOwner(user)),
     model: models[1]?.id.split(":")[1] || null
   });
 }));
@@ -1586,7 +1589,7 @@ app.post("/api/plugins/:id/disconnect", requireAuth, api(async (req, res) => {
 }));
 
 // ---------------- Models & usage ----------------
-app.get("/api/models", requireAuth, (req, res) => res.json({ models: ai.listModels(), speeds: ["auto", "fast", "balanced", "deep", "best"] }));
+app.get("/api/models", requireAuth, (req, res) => res.json({ models: ai.listModels(roles.isOwner(req.user)), speeds: ["auto", "fast", "balanced", "deep", "best"] }));
 
 app.get("/api/usage", requireAuth, wrap(async (req, res) => {
   const q = since => db.get(
@@ -1631,7 +1634,7 @@ app.post("/api/admin/prompts/:ref/hide", requireAuth, requireAdmin, api(async (r
 app.delete("/api/prompts/:ref", requireAuth, api(async (req, res) => {
   (await library.deletePrompt(req.user.id, req.params.ref)) ? res.json({ ok: true }) : res.status(404).json({ error: "Prompt not found." });
 }));
-app.get("/api/models/catalog", requireAuth, (req, res) => res.json({ providers: ai.catalog(), isAdmin: admin.isAdmin(req.user) }));
+app.get("/api/models/catalog", requireAuth, (req, res) => res.json({ providers: ai.catalog().filter(p => !ai.isOwnerOnly(p.id) || roles.isOwner(req.user)), isAdmin: admin.isAdmin(req.user) }));
 
 // ---------------- Your account ----------------
 const pwOk = pw => typeof pw === "string" && pw.length >= 10 && pw.length <= 200;
@@ -1752,7 +1755,7 @@ app.post("/api/arcade/cosmetic", smallJson, api(async (req, res) => {
   }
   res.json(await arcadeShop.equip(req.body || {}, staff));
 }));
-app.get("/api/admin/overview", adminView, wrap(async (req, res) => res.json({ ...(await admin.overview()), providers: ai.providerStatus(), guests: await guests.stats(), credits: await credits.stats() })));
+app.get("/api/admin/overview", adminView, wrap(async (req, res) => res.json({ ...(await admin.overview()), providers: hideOwnerOnly(ai.providerStatus(), req), guests: await guests.stats(), credits: await credits.stats() })));
 app.get("/api/admin/credits/config", adminView, wrap(async (req, res) => res.json({ config: await credits.config(), defaults: credits.DEFAULTS, features: credits.FEATURES, limitTools: limits.TOOLS, stats: await credits.stats(), models: ai.listModels().filter(m => m.id !== "auto").map(m => ({ model: m.id.split(":")[1], tier: m.tier, provider: m.provider })) })));
 app.put("/api/admin/credits/config", adminOnly, api(async (req, res) => {
   const config = await credits.saveConfig(req.body?.config);
@@ -1762,7 +1765,7 @@ app.put("/api/admin/credits/config", adminOnly, api(async (req, res) => {
 // AI Provider Settings: switch providers off without deleting keys, and choose who goes first for each task.
 async function loadRouting() { try { const r = await db.get("SELECT value FROM app_settings WHERE key='routing_config'"); ai.setRouting(r ? JSON.parse(r.value) : {}); } catch (e) { logError({ route: "load routing", error: e }); } }
 app.get("/api/admin/routing", adminView, wrap(async (req, res) => res.json({ routing: ai.getRouting(), defaults: ai.ROUTING_DEFAULTS, tasks: ai.TASKS,
-  providers: Object.entries(ai.PROVIDERS).map(([id, p]) => ({ id, label: p.label, configured: !!ai.providerStatus()[id], key: ai.providerStatus()[id]?.key || "missing" })), order: (process.env.PROVIDER_ORDER || "gemini,anthropic,openai,deepseek,xai,mistral") })));
+  providers: Object.entries(ai.PROVIDERS).filter(([id]) => !ai.isOwnerOnly(id) || roles.isOwner(req.user)).map(([id, p]) => ({ id, label: p.label, configured: !!ai.providerStatus()[id], key: ai.providerStatus()[id]?.key || "missing" })), order: (process.env.PROVIDER_ORDER || "gemini,anthropic,openai,deepseek,xai,mistral") })));
 app.put("/api/admin/routing", adminOnly, api(async (req, res) => {
   const routing = ai.validateRouting(req.body?.routing);
   const working = Object.keys(ai.providerStatus()).filter(p => ai.providerStatus()[p].key !== "invalid" && !routing.disabled.includes(p));
@@ -1890,11 +1893,11 @@ app.post("/api/heartbeat", requireAuth, api(async (req, res) => res.json({ ok: a
 app.get("/api/admin/usage", adminView, wrap(async (req, res) => res.json(await admin.usageReport(req.query.days))));
 app.get("/api/admin/errors", adminView, wrap(async (req, res) => res.json({ errors: await admin.recentErrors(req.query.limit) })));
 app.post("/api/admin/providers/recheck", adminOnly, wrap(async (req, res) => {
-  await ai.verifyModels(); res.json({ providers: ai.providerStatus(), missing: ai.missingProviders() });
+  await ai.verifyModels(); res.json({ providers: hideOwnerOnly(ai.providerStatus(), req), missing: ai.missingProviders().filter(m => !ai.isOwnerOnly(m.id) || roles.isOwner(req.user)) });
 }));
 // Provider diagnostics: key status, models, last live test, recent failures by type. Never includes keys.
 app.get("/api/admin/providers", adminView, wrap(async (req, res) => {
-  res.json({ providers: ai.providerStatus(), missing: ai.missingProviders(), lastTest: (await loadProviderTests())?.at || null });
+  res.json({ providers: hideOwnerOnly(ai.providerStatus(), req), missing: ai.missingProviders().filter(m => !ai.isOwnerOnly(m.id) || roles.isOwner(req.user)), lastTest: (await loadProviderTests())?.at || null });
 }));
 // Live test: a tiny request to every configured model (costs a few tokens per model).
 app.post("/api/admin/providers/test", adminOnly, wrap(async (req, res) => {
@@ -1985,7 +1988,7 @@ function record(userId, mode, result, ok = true) {
 // ---------------- Sam Credits helpers ----------------
 // Works out which models will answer, applies the plan's published fair-use rule (Max: after N top-model
 // messages a day, standard models are used instead — no charge, no block), prices it and reserves credits.
-async function planRoute(userId, { feature, useCouncil = false, councilModels = null, candidates = null, limit = null }) {
+async function planRoute(userId, { feature, useCouncil = false, councilModels = null, candidates = null, limit = null, owner = false }) {
   const cfg = await credits.config();
   const plan = await credits.planOf(userId, cfg);
   // Daily limits (v6.11): reserve one use first; handed back if the credits check or the answer fails.
@@ -1998,7 +2001,7 @@ async function planRoute(userId, { feature, useCouncil = false, councilModels = 
   let members = null, chair = null, fairUseNote = null;
   const fairText = `You've used today's ${fair.limit} top-model message${fair.limit === 1 ? "" : "s"} included with ${plan.label} (fair use), so Sam answered with a standard model. No credits were used. Top models are back after midnight UTC.`;
   if (useCouncil) {
-    ({ members, chair } = ai.councilPlan(councilModels));
+    ({ members, chair } = ai.councilPlan(councilModels, owner));
     if (fair.limited && (members.some(m => m.tier === "deep") || chair[0]?.tier === "deep")) {
       members = members.filter(m => m.tier !== "deep");
       if (!members.length) members = ai.routeCandidates({ speed: "balanced" }).filter(c => c.tier !== "deep").slice(0, 1);
@@ -2055,7 +2058,7 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
     const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store);
     if (!conversationId) return res.status(404).json({ error: "Chat not found." });
 
-    const vision = ai.routeCandidates({ model: req.body.model, speed: req.body.speed || "balanced", mode, message: question, needVision: true });
+    const vision = ai.routeCandidates({ model: req.body.model, speed: req.body.speed || "balanced", mode, message: question, needVision: true, owner: roles.isOwner(req.user) });
     if (!vision.length) return res.status(503).json({ error: "None of your configured AI providers can read images." });
     const route = await planRoute(userId, { feature: "images", candidates: vision });
     if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
@@ -2097,6 +2100,8 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   const store = priv ? chats.privateChats : chats;
   // Only the database-verified Creator can activate Owner Mode for this request.
   const ownerMode = roles.isOwner(req.user) && req.body.ownerMode === true;
+  // Gemini Plus (the Creator's own key) can only be picked by the Creator: refuse it for everyone else, on every route.
+  if (!roles.isOwner(req.user) && [req.body.model, ...(Array.isArray(req.body.councilModels) ? req.body.councilModels : [])].some(m => ai.isOwnerOnly(String(m || "").split(":")[0]))) return res.status(403).json({ error: "That model isn't available to your account." });
   const mode = MODES.includes(req.body.mode) ? req.body.mode : "chat";
   const useCouncil = mode === "council" || req.body.council === true;
   const regenerate = req.body.regenerate === true;
@@ -2144,9 +2149,9 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   // (Nothing is kept if the answer fails. Max: nothing is deducted for included features.)
   const feature = useCouncil ? "council" : effMode === "research" ? "research" : wantsSearch ? "web" : effMode === "coding" ? "coding" : "chat";
   const route = await planRoute(userId, {
-    feature, useCouncil, councilModels: req.body.councilModels,
+    feature, useCouncil, councilModels: req.body.councilModels, owner: roles.isOwner(req.user),
     limit: useCouncil ? { tool: "council" } : mode === "research" ? { tool: "research" } : null,
-    candidates: useCouncil ? null : ai.routeCandidates({ model: req.body.model ?? settings.defaultModel, speed: req.body.speed ?? settings.defaultSpeed, mode: effMode, message })
+    candidates: useCouncil ? null : ai.routeCandidates({ model: req.body.model ?? settings.defaultModel, speed: req.body.speed ?? settings.defaultSpeed, mode: effMode, message, owner: roles.isOwner(req.user) })
   });
   if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
   const charge = route.charge;
