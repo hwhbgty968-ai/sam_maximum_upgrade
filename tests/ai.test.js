@@ -439,5 +439,20 @@ const quiet = { warn: () => {} };
     ai.init({ ANTHROPIC_API_KEY: "sk-ant-aaaaaaaaaaaaaaaa" }, o => ({ __o: o })); assert.equal(ai.providerStatus().anthropic.failureRate, null);
   });
 
+  await t("routing v2: a provider that mostly fails (10+ tries in 24h) goes last; recovery and 'everyone bad' keep normal order; kill switch", async () => {
+    ai.init({ GEMINI_API_KEY: "aaaaaaaaaaaaaaaa", ANTHROPIC_API_KEY: "sk-ant-aaaaaaaaaaaaaaaa", OPENAI_API_KEY: "sk-bbbbbbbbbbbbbbbbbbbb" }, () => ({}));
+    ai.setRouting({}); ai.setLearned([]);
+    const first = () => ai.routeCandidates({ speed: "fast", message: "hello", model: "auto" }).map(c => c.provider);
+    const normal = first();
+    ai.setLearned([{ provider: normal[0], n: 12, f: 9 }]);
+    const after = first(); assert.notEqual(after[0], normal[0], "failing provider is demoted"); assert.equal(after[after.length - 1], normal[0]);
+    assert.equal(ai.providerStatus()[normal[0]].learned.demoted, true);
+    ai.setLearned([{ provider: normal[0], n: 5, f: 5 }]); assert.deepEqual(first(), normal, "too few attempts: no judgement");
+    ai.setLearned([{ provider: normal[0], n: 40, f: 10 }]); assert.deepEqual(first(), normal, "25% failures is fine");
+    ai.setLearned(normal.map(p => ({ provider: p, n: 20, f: 20 }))); assert.deepEqual(first(), normal, "everyone failing: order unchanged");
+    ai.setLearned([{ provider: normal[0], n: 12, f: 9 }]); process.env.ROUTING_LEARN = "off"; assert.deepEqual(first(), normal, "kill switch"); delete process.env.ROUTING_LEARN;
+    ai.setLearned([]);
+  });
+
   console.log(`\nai.js: ${pass} passed`);
 })();
