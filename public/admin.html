@@ -226,7 +226,8 @@ body.view-only #app input:disabled,body.view-only #app select:disabled,body.view
         <h3>Continuous Loop Monitoring</h3>
         <p class="muted">Real-time execution telemetry and status for background automation loops.</p>
         <div class="bar"><button id="refreshLoopHooks">Check Loop Hooks</button><span class="muted" id="loopHookStatus">Hooks idle</span></div>
-        <script>
+        <script src="/creator-confirm.js"></script>
+<script>
           document.addEventListener("DOMContentLoaded", () => {
             const btn = document.getElementById("refreshLoopHooks");
             const status = document.getElementById("loopHookStatus");
@@ -276,6 +277,7 @@ async function api(url, opts = {}) {
   const r = await fetch(url, { ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
   const d = await r.json().catch(() => ({}));
   if (r.status === 401) { location.href = "/"; throw Error("Not logged in"); }
+  if (r.status === 403 && d.code === "CONFIRM_PASSWORD" && !opts._confirmed && await ezAskPassword()) return api(url, { ...opts, _confirmed: true });
   if (!r.ok) throw Error(d.error || "Request failed");
   return d;
 }

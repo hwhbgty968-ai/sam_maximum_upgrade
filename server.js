@@ -37,6 +37,8 @@ const context = require("./lib/context"), appCheck = require("./lib/app-check");
 const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
 const upgrades = require("./lib/self-upgrade");
+const creatorConfirm = require("./lib/creator-confirm");
+const searchHistory = require("./lib/search-history");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
 const creations = require("./lib/creations");
@@ -200,6 +202,7 @@ function startSession(req, user) {
       req.session.userId = user.id;
       req.session.username = user.username;
       req.session.pwAt = user.password_changed_at || null;
+      req.session.confirmedAt = Date.now(); // a fresh login counts as a password check for Creator actions
       req.session.save(e => (e ? reject(e) : resolve()));
     });
   });
@@ -742,7 +745,7 @@ app.put("/api/testing", requireAuth, requireOwner, api(async (req, res) => {
   const r = await upgrades.setTesting(req.body || {});
   await roles.audit(db, { actorId: req.user.id, action: "testing_settings", detail: `admin testing ${r.enabled ? "on" : "off"}` }).catch(() => {}); res.json(r);
 }));
-app.post("/api/testing/approve", requireAuth, requireAdmin, api(async (req, res) => {
+app.post("/api/testing/approve", requireAuth, requireAdmin, requireFreshIf(() => true), api(async (req, res) => {
   const r = await upgrades.approveTesting(req.user.id, req.user.username);
   await roles.audit(db, { actorId: req.user.id, action: "testing_approved", detail: r.status }).catch(() => {}); res.json(r);
 }));
@@ -1546,6 +1549,30 @@ app.post("/api/advice/:id/build", requireAuth, requireOwner, api(async (req, res
   res.json({ upgrade: u });
 }));
 const ownerOnly = [requireAuth, requireOwner];
+const { requireFresh, requireFreshIf } = creatorConfirm;
+app.post("/api/creator/confirm", requireAuth, requireAdmin, authLimiter, api(async (req, res) => {
+  const row = await db.get("SELECT password_hash FROM users WHERE id=?", req.user.id);
+  if (!(await bcrypt.compare(String(req.body?.password || ""), row.password_hash))) { await roles.audit(db, { actorId: req.user.id, action: "creator_confirm_failed" }).catch(() => {}); return res.status(400).json({ error: "That password isn't right." }); }
+  req.session.confirmedAt = Date.now();
+  res.json({ ok: true, hours: creatorConfirm.HOURS() });
+}));
+app.get("/api/upgrades/safety", ownerOnly, api(async (req, res) => res.json({ stopped: await upgrades.stopped(), confirmed: creatorConfirm.fresh(req.session), hours: creatorConfirm.HOURS(), activity: (await roles.auditList(200)).filter(a => /^(upgrade|testing|creator_confirm|emergency)/.test(a.action)).slice(0, 25) })));
+app.post("/api/upgrades/stop", ownerOnly, api(async (req, res) => {
+  const stopped = await upgrades.emergencyStop(req.user.username); // never asks for a password: stopping must always work
+  await roles.audit(db, { actorId: req.user.id, action: "emergency_stop" });
+  res.json({ stopped });
+}));
+app.post("/api/upgrades/resume", ownerOnly, requireFresh, api(async (req, res) => {
+  await upgrades.resume();
+  await roles.audit(db, { actorId: req.user.id, action: "emergency_resume" });
+  res.json({ stopped: null });
+}));
+app.post("/api/upgrades/:id/rollback", ownerOnly, requireFresh, api(async (req, res) => {
+  const u = await upgrades.rollback(req.user.id, Number(req.params.id));
+  if (!u) return res.status(404).json({ error: "Proposal not found." });
+  await roles.audit(db, { actorId: req.user.id, action: "upgrade_rollback", detail: `#${req.params.id} → #${u.id}` });
+  res.json({ upgrade: u });
+}));
 app.get("/api/upgrades/status", ownerOnly, wrap(async (req, res) => {
   const g = upgrades.ghConfig();
   res.json({ github: { connected: upgrades.ghReady(), repo: g.repo, base: g.base }, render: { connected: upgrades.renderReady(), service: process.env.RENDER_SERVICE_ID ? true : false }, neon: { connected: upgrades.neonReady() }, files: upgrades.listFiles().length, reviewers: upgrades.REVIEWERS.map(([id, name]) => ({ id, name, connected: ai.providerStatus()[id] ? ai.providerStatus()[id].key !== "invalid" : false, keyState: ai.providerStatus()[id]?.key || "missing" })),
@@ -1585,7 +1612,7 @@ app.post("/api/upgrades/:id/reject", ownerOnly, api(async (req, res) => {
   if (!u) return res.status(404).json({ error: "Upgrade not found." });
   res.json({ upgrade: u });
 }));
-app.post("/api/upgrades/:id/apply", ownerOnly, api(async (req, res) => {
+app.post("/api/upgrades/:id/apply", ownerOnly, requireFresh, api(async (req, res) => {
   const u = await upgrades.apply(req.user.id, idOf(req.params.id));
   if (!u) return res.status(404).json({ error: "Upgrade not found." });
   await roles.audit(db, { actorId: req.user.id, action: "upgrade_applied", detail: `#${u.id} → ${u.pr_url}` });
@@ -1596,13 +1623,13 @@ app.get("/api/upgrades/:id/pr", ownerOnly, api(async (req, res) => {
   if (!s) return res.status(404).json({ error: "Upgrade not found." });
   res.json(s);
 }));
-app.post("/api/upgrades/:id/merge", ownerOnly, api(async (req, res) => {
+app.post("/api/upgrades/:id/merge", ownerOnly, requireFresh, api(async (req, res) => {
   const u = await upgrades.merge(req.user.id, idOf(req.params.id), { skipBackup: req.body?.skipBackup === true });
   if (!u) return res.status(404).json({ error: "Upgrade not found." });
   await roles.audit(db, { actorId: req.user.id, action: "upgrade_merged", detail: `#${u.id} ${u.pr_url}` });
   res.json({ upgrade: u });
 }));
-app.put("/api/upgrades/full-auto", ownerOnly, api(async (req, res) => {
+app.put("/api/upgrades/full-auto", ownerOnly, requireFreshIf(b => b.apply === true), api(async (req, res) => {
   const r = await upgrades.setFullAuto({ produce: req.body?.produce === true, apply: req.body?.apply === true, merge: req.body?.merge !== false, deleteFailed: req.body?.deleteFailed === true, dailyLimit: parseInt(req.body?.dailyLimit, 10) || null });
   await roles.audit(db, { actorId: req.user.id, action: "upgrade_full_auto", detail: JSON.stringify({ produce: r.keepWorking.enabled, apply: r.autopilot.enabled, deleteFailed: r.autopilot.deleteFailed }) });
   if (r.keepWorking.enabled) upgrades.keepWorkingTick(req.user.id, m => log("info", m)).catch(e => logError({ route: "keep working", error: e }));
@@ -1615,7 +1642,7 @@ app.put("/api/upgrades/keep-working", ownerOnly, api(async (req, res) => {
   if (k.enabled) upgrades.keepWorkingTick(req.user.id, m => log("info", m)).catch(e => logError({ route: "keep working", error: e }));
   res.json({ keepWorking: k });
 }));
-app.put("/api/upgrades/autopilot", ownerOnly, api(async (req, res) => {
+app.put("/api/upgrades/autopilot", ownerOnly, requireFreshIf(b => b.enabled === true), api(async (req, res) => {
   const a = await upgrades.setAutopilot(req.body || {});
   await roles.audit(db, { actorId: req.user.id, action: "upgrade_autopilot", detail: JSON.stringify(a) });
   res.json({ autopilot: a });
@@ -1649,6 +1676,8 @@ app.get("/api/usage", requireAuth, wrap(async (req, res) => {
 // Errors with a status (validation, not found…) go back to the user; anything else is a real server error.
 app.get("/api/settings", requireAuth, api(async (req, res) => res.json({ settings: await library.getSettings(req.user.id), options: library.options() })));
 app.put("/api/settings", requireAuth, api(async (req, res) => res.json({ settings: await library.saveSettings(req.user.id, req.body || {}) })));
+app.get("/api/search/history", requireAuth, api(async (req, res) => res.json({ searches: await searchHistory.list(req.user.id), saving: (await library.getSettings(req.user.id)).saveSearchHistory !== false })));
+app.delete("/api/search/history", requireAuth, api(async (req, res) => { await searchHistory.clear(req.user.id); await db.run("UPDATE plugin_activity SET detail='' WHERE user_id=? AND plugin_id='web-search'", req.user.id); res.json({ ok: true }); }));
 app.get("/api/search/providers", requireAuth, api(async (req, res) => {
   const s = await library.getSettings(req.user.id);
   res.json({ providers: search.listProviders(), selected: search.resolveProvider(s.searchProvider), enabled: s.searchEnabled !== false });
@@ -1741,6 +1770,7 @@ app.post("/api/reset-password", authLimiter, async (req, res, next) => {
 
 app.get("/api/account/export", requireAuth, wrap(async (req, res) => {
   const data = await accounts.exportUserData(req.user.id);
+  data.searchHistory = await searchHistory.list(req.user.id);
   res.set("Content-Disposition", `attachment; filename="sam-export-${req.user.username}.json"`);
   res.json(data);
 }));
@@ -2252,7 +2282,9 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
       const found = await search.buildWebContext(asked, { provider: settings.searchProvider || engineId !== "news" ? engineId : undefined });
       webContext = found.text;
       send({ status: found.failed ? `${engine} search didn't return results.` : `Searched with ${engine}`, plugin: "web-search" });
-      plugins.logWebSearch(userId, asked).catch(() => {});
+      const keep = !priv && settings.saveSearchHistory !== false; // never in Private Mode, never when switched off
+      if (!priv) plugins.logWebSearch(userId, keep ? asked : "").catch(() => {});
+      if (keep) searchHistory.add(userId, asked, engine).catch(() => {});
     } else if (asksSearch) {
       send({ status: webAllowed.reason === "switched_off" ? "Search is off, so Sam answered without searching." : webAllowed.reason === "not_connected" ? "Web search is turned off for your account. Connect it in Marketplace to search." : webAllowed.reason === "plan" ? "Web search isn't included in your plan." : "Web search is switched off right now." });
     }
