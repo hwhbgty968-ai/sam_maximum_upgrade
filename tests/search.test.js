@@ -92,5 +92,22 @@ const search = require(repo + "/lib/search.js");
     }
   });
 
+  await t("each engine calls its own service; unconnected ones are refused, never swapped", async () => {
+    const keys = ["SERPAPI_API_KEY", "SERPER_API_KEY", "BRAVE_SEARCH_API_KEY", "BRAVE_API_KEY", "TAVILY_API_KEY"], saved = keys.map(k => process.env[k]);
+    keys.forEach(k => delete process.env[k]);
+    const origFetch = global.fetch, urls = [];
+    try {
+      assert.equal(search.defaultProvider(), "news");
+      await assert.rejects(search.searchWith("bing", "cats"), /isn't connected/);
+      process.env.SERPAPI_API_KEY = "k";
+      assert.equal(search.defaultProvider(), "google");
+      global.fetch = async url => { urls.push(String(url)); return { ok: true, json: async () => ({ organic_results: [{ title: "A", link: "https://a.example" }, { title: "dup", link: "https://a.example" }, { title: "bad", link: "javascript:x" }] }) }; };
+      for (const id of ["google", "bing", "duckduckgo"]) assert.equal((await search.searchWith(id, "cats")).length, 1);
+      assert.deepEqual(urls.map(u => new URL(u).searchParams.get("engine")), ["google", "bing", "duckduckgo"]);
+      global.fetch = async () => ({ ok: false, status: 429 });
+      const c = await search.buildWebContext("cats", { provider: "bing" });
+      assert.ok(c.failed); assert.match(c.text, /rate limit/);
+    } finally { global.fetch = origFetch; keys.forEach((k, i) => saved[i] === undefined ? delete process.env[k] : process.env[k] = saved[i]); }
+  });
   done("search.js");
 })();
