@@ -37,6 +37,16 @@ const chats = require(repo + "/lib/chats.js"), cx = require(repo + "/lib/context
     const priv = await chats.privateChats.recall(A, ["lisbon"], null); assert.equal(priv.length, 1); assert.match(priv[0].text, /private/);
     assert.deepEqual(await chats.recall(A, [], c2), []);
   });
+  await t("language: Sam answers in the chosen language, or follows the user's (auto); unknown languages refused", async () => {
+    const lib = require(repo + "/lib/library.js");
+    const U = await db.insert("INSERT INTO users(username,password_hash) VALUES('cl','h')");
+    assert.equal((await lib.getSettings(U)).language, "auto");
+    assert.match(lib.personaPrompt(await lib.getSettings(U), null), /reply in the language the user writes in/);
+    await lib.saveSettings(U, { language: "es" });
+    assert.match(lib.personaPrompt(await lib.getSettings(U), null), /always reply in Spanish/);
+    await assert.rejects(() => lib.saveSettings(U, { language: "klingon" }), /Unknown language/);
+    assert.ok(lib.options().languages.length > 40 && lib.options().languages[0].id === "auto");
+  });
   await db.close();
   done("context.js");
 })();

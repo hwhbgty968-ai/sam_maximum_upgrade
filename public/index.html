@@ -203,6 +203,7 @@ body.light .md pre{background:#f6f8fb}
 .md th,.md td{border:1px solid var(--line2);padding:6px 10px;text-align:left;vertical-align:top}
 .md th{background:var(--panel2)}
 .copy{position:absolute;top:8px;right:8px;font-size:11px;padding:3px 9px;border-radius:7px;border:1px solid var(--line2);background:var(--panel);color:var(--muted)}
+.trans{margin-top:8px;padding:8px 10px;border-left:3px solid var(--accent,#22d3ee);background:rgba(127,127,127,.12);border-radius:6px;font-size:.92em;white-space:pre-wrap}.trans-l{opacity:.7;font-size:.85em}
 .msg-actions{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap}
 .msg-actions button{font-size:12px;padding:4px 9px;border-radius:8px;background:transparent;border:1px solid var(--line2);color:var(--muted)}
 .msg-actions button:hover{color:var(--text);border-color:var(--dim)}
@@ -1571,6 +1572,7 @@ body.easy #easyColorBtn{padding:0;width:44px;justify-content:center}
 <div class="settings-grid">
 <div><label for="setPersonality">Sam's personality</label><select id="setPersonality" class="pick"></select></div>
 <div><label for="setStyle">Response style</label><select id="setStyle" class="pick"></select></div>
+<div><label for="setLang">Sam answers in</label><select id="setLang" class="pick"></select></div>
 <div><label for="setModel">Default AI model</label><select id="setModel" class="pick"></select></div>
 <div><label for="setSpeed">Default speed</label><select id="setSpeed" class="pick"><option value="auto">Auto</option><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="deep">Deep</option><option value="best" title="The strongest working model for the task (priced like Deep)">Best available</option></select></div>
 </div>
@@ -2212,6 +2214,7 @@ function decorate(el,m){
     if(r.left<8)bar.style.left='8px';
   },10);
   btn('Copy','Copy this message',e=>{navigator.clipboard.writeText(el._raw);e.target.textContent='Copied!';setTimeout(()=>e.target.textContent='Copy',1200)});
+  btn('🌐 Translate','Translate this message into your language',()=>trInline(el._raw,el));
   const pin=btn(m.pinned?'📌 Pinned':'📌 Pin','Pin this message',async()=>{const on=!pin.classList.contains('on');try{await api('/api/messages/'+el.dataset.id,{method:'PATCH',body:JSON.stringify({pinned:on})});pin.classList.toggle('on',on);pin.textContent=on?'📌 Pinned':'📌 Pin'}catch(err){alert(err.message)}},m.pinned?'on':'');
   if(m.role==='user'&&!String(m.content).startsWith('[Image]'))btn('✏️ Edit','Edit and resend',()=>startEdit(el));
   if(m.role!=='user')btn('↻ Regenerate','Ask again for a new answer',()=>regenerate(),'regen');
@@ -2443,7 +2446,7 @@ async function updateGeminiPlusManifest(){try{const res=await api('/api/models')
 async function loadSettings(){
   try{const d=await api('/api/settings');samSettings=d.settings;samOptions=d.options;loadSearch();
     const fill=(sel,items,val)=>{sel.innerHTML='';items.forEach(i=>{const o=document.createElement('option');o.value=i.id;o.textContent=i.label;sel.append(o)});sel.value=val};
-    fill($('setPersonality'),d.options.personalities,d.settings.personality);fill($('setStyle'),d.options.styles,d.settings.responseStyle);
+    fill($('setPersonality'),d.options.personalities,d.settings.personality);fill($('setStyle'),d.options.styles,d.settings.responseStyle);fill($('setLang'),d.options.languages,d.settings.language||'auto');
     fillModelSelect($('setModel'),d.settings.defaultModel);$('setSpeed').value=d.settings.defaultSpeed;
     $('setSimple').checked=d.settings.explainSimply;$('setAuto').checked=d.settings.autoMode;$('setMemories').checked=d.settings.useMemories;$('setCustom').value=d.settings.customInstructions;
     const sw=$('swatches');sw.innerHTML='';d.options.accents.forEach(a=>{const b=document.createElement('button');b.className='swatch';b.dataset.accent=a;b.title=a==='cyan'?'Ezer (default)':a;b.style.background=ACCENT_COLORS[a];b.onclick=()=>{samSettings.accent=a;applyAppearance(samSettings)};sw.append(b)});
@@ -2453,7 +2456,7 @@ async function loadSettings(){
 $('themeDark').onclick=()=>{samSettings.theme='dark';applyAppearance(samSettings)};
 $('themeLight').onclick=()=>{samSettings.theme='light';applyAppearance(samSettings)};
 $('saveSettings').onclick=async()=>{$('settingsMsg').textContent='';
-  try{const d=await api('/api/settings',{method:'PUT',body:JSON.stringify({personality:$('setPersonality').value,responseStyle:$('setStyle').value,defaultModel:$('setModel').value,defaultSpeed:$('setSpeed').value,explainSimply:$('setSimple').checked,autoMode:$('setAuto').checked,useMemories:$('setMemories').checked,customInstructions:$('setCustom').value,theme:samSettings.theme,accent:samSettings.accent})});
+  try{const d=await api('/api/settings',{method:'PUT',body:JSON.stringify({personality:$('setPersonality').value,responseStyle:$('setStyle').value,language:$('setLang').value,defaultModel:$('setModel').value,defaultSpeed:$('setSpeed').value,explainSimply:$('setSimple').checked,autoMode:$('setAuto').checked,useMemories:$('setMemories').checked,customInstructions:$('setCustom').value,theme:samSettings.theme,accent:samSettings.accent})});
     samSettings=d.settings;applyAppearance(samSettings);
     try{localStorage.removeItem('sam.model');localStorage.removeItem('sam.speed')}catch{}
     $('modelPick').value=[...$('modelPick').options].some(o=>o.value===samSettings.defaultModel&&!o.disabled)?samSettings.defaultModel:'auto';$('speedPick').value=samSettings.defaultSpeed;
@@ -4010,6 +4013,13 @@ async function dcCreator(){const box=$('crDcBody');if(!box)return;try{const d=aw
  catch(e){box.textContent=e.message}}
 // ---------------- Translate: speak or type, hear it in another language ----------------
 const TRL={langs:[],rec:null,busy:false};
+// 🌐 Translate any message into the member's language (their Sam language setting, else their browser's, else English).
+function trTarget(){const s=(typeof samSettings!=='undefined'&&samSettings&&samSettings.language)||'auto';if(s!=='auto')return s;return((navigator.language||'en').split('-')[0]||'en').toLowerCase()}
+async function trText(text){const d=await api('/api/translate',{method:'POST',body:JSON.stringify({text:String(text||'').slice(0,4000),to:trTarget()})});return d}
+async function trInline(text,host){let box=host.querySelector(':scope > .trans');if(box){box.remove();return}
+  box=document.createElement('div');box.className='trans';box.textContent='Translating…';host.append(box);
+  try{const d=await trText(text);box.textContent='';const l=document.createElement('span');l.className='trans-l';l.textContent='🌐 '+(d.fromName?d.fromName+' → ':'')+(d.toName||'')+'  ';box.append(l,document.createTextNode(d.translation||'(nothing to translate)'))}
+  catch(e){box.textContent='Couldn\'t translate that: '+(e.message||'try again')}}
 const TTS_LANG={zh:'zh-CN',yue:'zh-HK',en:'en-GB',pt:'pt-PT',es:'es-ES',fr:'fr-FR',de:'de-DE',ar:'ar-SA',no:'nb-NO',tl:'fil-PH'};
 async function trLoad(){if(TRL.langs.length)return;try{const d=await api('/api/translate/languages');TRL.langs=d.languages;
   const opt=(sel,first)=>{sel.innerHTML='';if(first)sel.append(new Option(first,''));d.languages.forEach(([c,n])=>sel.append(new Option(n,c)))};opt($('trFrom'),'🔎 Detect the language');opt($('trTo'));
@@ -4140,7 +4150,7 @@ function wbRender(){const body=$('wbBody'),k=WB.kind;if(!k)return;const keep=bod
 
 // ---------------- Messages (texting) ----------------
 // Polls for new messages every few seconds while a chat is open; the server checks membership on every call.
-const DM={threads:[],cur:null,lastId:0,firstId:0,since:null,timer:null,listTimer:null,reply:null,editing:null,emoji:['👍','❤️','😂','😮','😢','🔥','🎉','👏','🙏','💯'],typingAt:0,group:[],mode:'direct',msgs:new Map(),seen:[]};
+const DM={tr:new Map(),threads:[],cur:null,lastId:0,firstId:0,since:null,timer:null,listTimer:null,reply:null,editing:null,emoji:['👍','❤️','😂','😮','😢','🔥','🎉','👏','🙏','💯'],typingAt:0,group:[],mode:'direct',msgs:new Map(),seen:[]};
 const DM_PICK='😀😃😄😁😆😅🤣😂🙂😉😊😇🥰😍🤩😘😋😛😜🤪😎🤓🧐🤔🤗🤭😶😏😬🙄😴🥳🤯😱😭😤😡🥺👍👎👏🙌🙏💪👋✌️🤞👌❤️🧡💛💚💙💜🖤💯🔥✨🎉🎂⚽🏀🎮🎧📚✏️💡✅❌⭐🌈☀️🌙🍕🍔🍟🍩☕🚀✈️🏔️⛷️🐶🐱'.match(/\p{Extended_Pictographic}(️|‍\p{Extended_Pictographic})*/gu);
 function dmColor(n){let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))%360;return`hsl(${h} 62% 45%)`}
 // Profile pictures: AV maps username → picture version; letters are shown when someone has no picture.
@@ -4288,12 +4298,12 @@ function dmRender(scroll){const list=$('dmList'),nearBottom=list.scrollHeight-li
       else{const o=mk('button','snap-open','📸 Tap to view snap');o.onclick=()=>snapOpen(m);b.classList.add('snap-b');b.append(o,mk('div','snap-st','Opens once, for 10 seconds'))}}
     else if(m.kind==='image'&&m.image){const img=document.createElement('img');img.className='photo';img.src=m.image;img.alt='Photo from @'+m.who;img.onclick=()=>{$('dmPhotoBig').src=m.image;$('dmPhotoModal').classList.remove('hidden')};b.append(img);if(m.text)b.append(mk('div',null,m.text))}
     else if(m.kind==='chat'&&m.chat){const c=mk('button','dm-chatcard');c.append(mk('div',null,'🤖 Sam chat'),mk('b',null,m.chat.title),mk('div',null,m.chat.messages+' messages · tap to open'));c.lastChild.style.cssText='font-size:12px;opacity:.8';c.onclick=()=>dmViewChat(m.chat.id);b.append(c)}
-    else{const md=mk('div','md');md.innerHTML=renderMarkdown(String(m.text||'').replace(/(^|\s)@(\w[\w.-]*)/g,'$1**@$2**'));md.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer'});b.append(md)}
+    else{const md=mk('div','md');md.innerHTML=renderMarkdown(String(m.text||'').replace(/(^|\s)@(\w[\w.-]*)/g,'$1**@$2**'));md.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer'});b.append(md);if(DM.tr.has(m.id))b.append(mk('div','trans',DM.tr.get(m.id)))}
     const rk=Object.entries(m.reactions||{});if(rk.length){const r=mk('div','dm-reacts');rk.forEach(([e,who])=>{const x=mk('button',who.includes(myName())?'mine':null,e+' '+who.length);x.title=who.map(w=>'@'+w).join(', ');x.onclick=()=>dmReact(m.id,e);r.append(x)});b.append(r)}
     b.append(mk('div','dm-meta',dmTime(m.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+(m.edited&&!m.deleted?' · edited':'')));row.append(b);
     if(!m.deleted){const acts=mk('div','dm-acts');const add=(t,label,f)=>{const x=mk('button',null,t);x.title=label;x.setAttribute('aria-label',label);x.onclick=f;acts.append(x)};
       DM.emoji.slice(0,4).forEach(e=>add(e,'React '+e,()=>dmReact(m.id,e)));add('➕','More reactions',ev=>dmReactPick(ev,m.id));add('↩️','Reply',()=>{DM.reply=m;DM.editing=null;dmBars();$('dmText').focus()});
-      if(m.kind==='text')add('📋','Copy',()=>navigator.clipboard.writeText(m.text).catch(()=>{}));if(m.mine&&m.kind==='text')add('✏️','Edit',()=>{DM.editing=m;DM.reply=null;$('dmText').value=m.text;dmBars();$('dmText').focus()});
+      if(m.kind==='text')add('📋','Copy',()=>navigator.clipboard.writeText(m.text).catch(()=>{}));if(m.kind==='text')add('🌐','Translate',async()=>{if(DM.tr.has(m.id)){DM.tr.delete(m.id);dmRender(false);return}DM.tr.set(m.id,'Translating…');dmRender(false);try{const d=await trText(m.text);DM.tr.set(m.id,'🌐 '+(d.fromName?d.fromName+' → ':'')+(d.toName||'')+': '+(d.translation||''))}catch(e){DM.tr.set(m.id,'Couldn\'t translate that.')}dmRender(false)});if(m.mine&&m.kind==='text')add('✏️','Edit',()=>{DM.editing=m;DM.reply=null;$('dmText').value=m.text;dmBars();$('dmText').focus()});
       if(!m.mine&&!m.sam)add('🚩','Report this message',()=>safetyOpen('report',{who:m.who,messageId:m.id}));
       if(m.mine)add('🗑️','Delete for everyone',async()=>{if(!confirm('Delete this message for everyone?'))return;try{await api('/api/dm/messages/'+m.id,{method:'DELETE'});DM.msgs.set(m.id,{...m,deleted:true,text:'',image:null,chat:null});dmRender()}catch(e){alert(e.message)}});row.append(acts)}
     list.append(row);
