@@ -2288,6 +2288,20 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   send({ start: true, conversationId, mode, private: priv || undefined });
   if (auto) send({ auto: auto.label, status: `Auto-selected: ${auto.label}` });
   if (route.fairUseNote) send({ status: route.fairUseNote, fairUse: true });
+  // "Remember that…": keep it straight away (no AI call), once per note, up to 500 notes.
+  if (settings.useMemories && !regenerate) {
+    const note = context.extractRemember(asked);
+    if (note) {
+      try {
+        const tbl = priv ? "private_memories" : "memories";
+        const dup = await db.get(`SELECT id FROM ${tbl} WHERE user_id=? AND LOWER(content)=LOWER(?)`, userId, note);
+        const count = (await db.get(`SELECT COUNT(*) AS n FROM ${tbl} WHERE user_id=?`, userId))?.n || 0;
+        if (dup) send({ status: "Already in your notes." });
+        else if (count >= 500) send({ status: "Your notes are full (500). Delete some in Memory to add more." });
+        else { await db.run(`INSERT INTO ${tbl}(user_id, content) VALUES(?,?)`, userId, note); send({ status: "Saved to your notes: " + note.slice(0, 80), memorySaved: true }); }
+      } catch (e) { logError({ requestId: req.id, userId, route: "/api/chat (remember)", error: e }); }
+    }
+  }
   const TASK_SAYS = { coding: "a coding task", writing: "a writing task", reasoning: "a maths/reasoning task", longdoc: "a long document", research: "research" };
   const pickedSpeed = req.body.speed ?? settings.defaultSpeed;
   if (!useCouncil && route.candidates?.task && TASK_SAYS[route.candidates.task] && ((req.body.model ?? settings.defaultModel) || "auto") === "auto")
