@@ -1151,6 +1151,11 @@ app.post("/api/creator/eval", requireAuth, requireOwner, authLimiter, api(async 
 }));
 app.get("/api/creator/eval", requireAuth, requireOwner, api(async (req, res) => res.json({ job: evalJob ? { state: evalJob.state, startedAt: evalJob.startedAt, report: evalJob.report, rows: evalJob.rows, error: evalJob.error } : null })));
 app.get("/api/admin/csp", requireAuth, requireAdminView, (req, res) => res.json({ mode: "report-only (full policy), enforced: object-src, base-uri", violations: [...cspSeen].map(([what, count]) => ({ what, count })).sort((a, b) => b.count - a.count) }));
+// Routing v2: every few minutes, look at the last 24 hours of real attempts and demote providers that mostly fail.
+async function learnRouting() {
+  try { ai.setLearned(await db.all("SELECT provider, COUNT(*) AS n, SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS f FROM usage_log WHERE provider IS NOT NULL AND mode NOT LIKE 'image-%' AND created_at >= datetime('now', '-1 day') GROUP BY provider")); } catch (e) { logError({ route: "learnRouting", error: e }); }
+}
+setTimeout(learnRouting, 20 * 1000).unref(); setInterval(learnRouting, 5 * 60 * 1000).unref();
 app.get("/api/admin/push", requireAuth, requireAdminView, wrap(async (req, res) => res.json(await push.stats())));
 // Bell notifications (friend requests, invites, the Creator's messages) also go to devices that want "alerts".
 notifications.onSend = (userId, n) => push.toUser(userId, "alerts", { title: n.title, body: n.body, url: "/?tab=notifications", tag: "ezer-alert" });
