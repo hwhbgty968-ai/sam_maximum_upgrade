@@ -373,7 +373,7 @@ function heat(n){if(!S.wanted){S.wanted=true;S.peak=1}S.heat=clamp(S.heat+n,0,49
 const stars=()=>S.wanted?Math.min(5,1+Math.floor(S.heat/100)):0;
 function roadPoint(minD,maxD){for(let k=0;k<30;k++){const a=Math.random()*TAU,d=minD+Math.random()*(maxD-minD),x=P.x+Math.cos(a)*d,y=P.y+Math.sin(a)*d;if(Math.random()<.5)return{x,y:Math.round(y/BS)*BS,ax:'x'};return{x:Math.round(x/BS)*BS,y,ax:'y'}}return{x:P.x+minD,y:Math.round(P.y/BS)*BS,ax:'x'}}
 function newJob(){const i=Math.round(P.x/BS)+(Math.random()<.5?-1:1)*(2+Math.floor(Math.random()*2)),j=Math.round(P.y/BS)+(Math.random()<.5?-1:1)*(1+Math.floor(Math.random()*3));S.job={x:i*BS,y:j*BS,pay:300+S.jobs*150}}
-function newRun(m){const ls=window.EzerLive&&EzerLive.seed();seed=ls!=null?ls:m==='daily'?dayKey()%977:Math.floor(Math.random()*900);cache.clear();P=mkCar(0,RW/4,0,'me');cops=[];traffic=[];skids=[];picks=[];parts=[];heli=null;
+function newRun(m){const ls=window.EzerLive&&EzerLive.seed();seed=ls!=null?ls:m==='daily'?dayKey()%977:321;cache.clear();P=mkCar(0,RW/4,0,'me');cops=[];traffic=[];skids=[];picks=[];parts=[];heli=null;
  S={mode:m,cash:0,heat:0,wanted:false,peak:0,evade:0,unseen:0,seen:false,jobs:0,wrecked:0,busted:0,time:m==='smash'?90:m==='daily'?180:0,nitro:1,shake:0,blockT:8,job:null,over:false,escapes:0,spawnT:0,msg:'',lastX:0,lastY:RW/4,spot:false};
  if(m==='smash'){S.wanted=true;S.heat=420;S.peak=5}else newJob();cam.x=P.x;cam.y=P.y;for(let k=0;k<5;k++)dropPick()}
 function dropPick(){const p=roadPoint(40,170),r=Math.random();picks.push({x:p.x,y:p.y,k:r<.72?'cash':r<.87?'nitro':'fix'})}
