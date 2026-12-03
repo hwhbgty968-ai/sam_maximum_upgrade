@@ -3222,7 +3222,15 @@ async function loadImageStudio(){
   try{
     const [s,g]=await Promise.all([api('/api/images/status'),api('/api/images')]);
     imageStudioData=g.images||[];
-    status.textContent=s.configured?'Connected: '+s.model+' · Images are stored in Ezer’s server storage.':'Image generation is not connected. The Ezer Creator needs to add EZER_IMAGE_API_KEY or a working OPENAI_API_KEY in the server environment.';
+    status.textContent=s.configured?'Connected: '+s.model+' · Images are stored in Ezer’s server storage.':'Image generation is not connected. The Ezer Creator needs to add EZER_IMAGE_API_KEY, a working OPENAI_API_KEY or GEMINI_API_KEY in the server environment.';
+    // Plan rules: what this member's plan includes (enforced on the server too).
+    const R=s.rules||{},sz=R.sizes||[];
+    [...$('imageSize').options].forEach(o=>{o.disabled=!sz.includes(o.value);if(o.disabled&&!/Max/.test(o.textContent))o.textContent=o.textContent.replace(/ \(.*\)$/,'')+' (Max)'});
+    if(sz.length&&!sz.includes($('imageSize').value))$('imageSize').value=sz[0];
+    $('imageGenerate').disabled=!R.generate;$('imageEdit').disabled=!R.edit;$('imageEditFile').disabled=!R.edit;$('imageEditPrompt').disabled=!R.edit;
+    const lim=s.limit==null?'no daily limit':s.limit+' a day ('+Math.max(0,s.limit-(s.usedToday||0))+' left today)';
+    const note=!R.generate?'Making pictures is part of Premium and Max. Upgrade to use Image Studio.':(s.plan?s.plan.label+': ':'')+(R.edit?'every size and photo edits':'square pictures; photo edits and other sizes are Max')+' · '+lim+(s.creditsEach?' · '+s.creditsEach+' credits each, from your plan':'');
+    let n=$('imagePlanNote');if(!n){n=document.createElement('div');n.id='imagePlanNote';n.className='muted';n.style.cssText='margin:6px 0 10px';status.after(n)}n.textContent=note;
     renderImageGallery(imageStudioData);
   }catch(e){if(status)status.textContent=e.message;if(gallery)gallery.textContent='Could not load your image gallery.'}
 }

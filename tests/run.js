@@ -2,7 +2,7 @@
 const { execFileSync } = require("child_process");
 const path = require("path");
 const repo = path.join(__dirname, "..");
-const files = ["ai", "db", "chats", "context", "library", "admin", "insights", "backup", "guests", "credits", "roles", "investors", "plugins", "plugins-extra", "connected", "creations", "appdata", "messages", "friends", "stocks", "sam-max", "shares", "limits", "lessons", "push", "notify-centre", "discord", "snaps", "translate", "prompts", "shop", "tab-guide", "workspaces", "private", "upgrades", "import", "search", "homework", "documents", "arcade", "arcade-admin", "arcade-gifts", "arcade-shop", "arcade-save", "arcade-streak", "arcade-tournament", "backup_name", "ui-rendering", "admin-page", "billing"];
+const files = ["ai", "db", "chats", "context", "images-plan", "library", "admin", "insights", "backup", "guests", "credits", "roles", "investors", "plugins", "plugins-extra", "connected", "creations", "appdata", "messages", "friends", "stocks", "sam-max", "shares", "limits", "lessons", "push", "notify-centre", "discord", "snaps", "translate", "prompts", "shop", "tab-guide", "workspaces", "private", "upgrades", "import", "search", "homework", "documents", "arcade", "arcade-admin", "arcade-gifts", "arcade-shop", "arcade-save", "arcade-streak", "arcade-tournament", "backup_name", "ui-rendering", "admin-page", "billing"];
 const engines = ["sqlite", ...(process.env.TEST_PG_URL ? ["postgres"] : [])];
 let failed = 0;
 for (const engine of engines) for (const f of files) {
