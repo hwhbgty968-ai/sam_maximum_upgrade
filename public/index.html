@@ -1761,7 +1761,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('click', () => menu.classList.add('hidden'));
     document.querySelectorAll('.lang-opt').forEach(opt => {
       opt.onclick = () => {
-        applyLanguage(opt.dataset.lang);
+        const newLang = opt.dataset.lang;
+        applyLanguage(newLang);
+        api('/api/settings/language', { method: 'POST', body: JSON.stringify({ lang: newLang }) }).catch(() => {});
         menu.classList.add('hidden');
       };
     });
@@ -1783,8 +1785,8 @@ async function boot(){try{const s=await api('/api/status');if(s.testSite&&!docum
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
 function showSuggestions(box,list,onPick){box.innerHTML='';(list||[]).forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>onPick(n);box.append(b)})}
-if ($('authLangSelect')) { $('authLangSelect').value = currentLang; $('authLangSelect').onchange = e => applyLanguage(e.target.value); }
-if ($('setLang')) { $('setLang').value = currentLang; $('setLang').onchange = e => applyLanguage(e.target.value); }
+if ($('authLangSelect')) { $('authLangSelect').value = currentLang; $('authLangSelect').onchange = e => { const newLang = e.target.value; applyLanguage(newLang); api('/api/settings/language', { method: 'POST', body: JSON.stringify({ lang: newLang }) }).catch(() => {}); }; }
+if ($('setLang')) { $('setLang').value = currentLang; $('setLang').onchange = e => { const newLang = e.target.value; applyLanguage(newLang); api('/api/settings/language', { method: 'POST', body: JSON.stringify({ lang: newLang }) }).catch(() => {}); }; }
 $('register').onclick=async()=>{if(!registering){setAuthMode(true);return}$('nameSugg').innerHTML='';try{const d=await api('/api/register',{method:'POST',body:JSON.stringify({username:$('username').value,email:$('regEmail').value,password:$('password').value,age:$('age').value,keepGuestChat:keepGuestChoice()})});afterAuth(d);if(d.emailSent)setTimeout(()=>openCodeModal(d.email),700)}catch(e){$('authMessage').textContent=e.message;if(e.data?.suggestions?.length)showSuggestions($('nameSugg'),e.data.suggestions,n=>{$('username').value=n;$('nameSugg').innerHTML='';$('authMessage').textContent=`"${n}" is free. Press Sign up to take it.`})}};
 $('login').onclick=async()=>{if(registering){setAuthMode(false);return}try{const d=await api('/api/login',{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value,keepGuestChat:keepGuestChoice()})});afterAuth(d)}catch(e){$('authMessage').textContent=e.message}};
 // ---- Plan & Sam Credits: everything here comes from the server, so members see exactly the rules Sam applies ----
