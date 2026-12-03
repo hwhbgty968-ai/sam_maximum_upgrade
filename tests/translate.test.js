@@ -17,9 +17,9 @@ const T = require(repo + "/lib/translate.js");
     assert.deepEqual(T.parse("Bonjour tout le monde", "fr"), { heard: "", from: null, to: "fr", translation: "Bonjour tout le monde" });
     assert.equal(T.parse('{"heard":"","fromCode":"","toCode":"es","translation":""}', "es").translation, "");
   });
-  await t("44 languages incl. Welsh, Cantonese and Somali; every code unique", () => {
+  await t("Expanded languages incl. Japanese, Korean, German, French, Spanish, etc.; every code unique", () => {
     assert.ok(T.LANGS.length >= 40); assert.equal(new Set(T.LANGS.map(x => x[0])).size, T.LANGS.length);
-    for (const c of ["cy", "yue", "so", "ur", "pl"]) assert.ok(T.NAME[c], c);
+    for (const c of ["cy", "yue", "so", "ur", "pl", "ja", "ko", "hi", "ar", "ru", "de", "fr", "es", "pt", "it", "tr", "nl", "sv"]) assert.ok(T.NAME[c], c);
   });
   done("translate");
 })();
