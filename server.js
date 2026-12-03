@@ -1151,6 +1151,11 @@ app.post("/api/creator/eval", requireAuth, requireOwner, authLimiter, api(async 
 }));
 app.get("/api/creator/eval", requireAuth, requireOwner, api(async (req, res) => res.json({ job: evalJob ? { state: evalJob.state, startedAt: evalJob.startedAt, report: evalJob.report, rows: evalJob.rows, error: evalJob.error } : null })));
 app.get("/api/admin/csp", requireAuth, requireAdminView, (req, res) => res.json({ mode: "report-only (full policy), enforced: object-src, base-uri", violations: [...cspSeen].map(([what, count]) => ({ what, count })).sort((a, b) => b.count - a.count) }));
+// Routing v2: every few minutes, look at the last 24 hours of real attempts and demote providers that mostly fail.
+async function learnRouting() {
+  try { ai.setLearned(await db.all("SELECT provider, COUNT(*) AS n, SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS f FROM usage_log WHERE provider IS NOT NULL AND mode NOT LIKE 'image-%' AND created_at >= datetime('now', '-1 day') GROUP BY provider")); } catch (e) { logError({ route: "learnRouting", error: e }); }
+}
+setTimeout(learnRouting, 20 * 1000).unref(); setInterval(learnRouting, 5 * 60 * 1000).unref();
 app.get("/api/admin/push", requireAuth, requireAdminView, wrap(async (req, res) => res.json(await push.stats())));
 // Bell notifications (friend requests, invites, the Creator's messages) also go to devices that want "alerts".
 notifications.onSend = (userId, n) => push.toUser(userId, "alerts", { title: n.title, body: n.body, url: "/?tab=notifications", tag: "ezer-alert" });
@@ -2283,6 +2288,20 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   send({ start: true, conversationId, mode, private: priv || undefined });
   if (auto) send({ auto: auto.label, status: `Auto-selected: ${auto.label}` });
   if (route.fairUseNote) send({ status: route.fairUseNote, fairUse: true });
+  // "Remember that…": keep it straight away (no AI call), once per note, up to 500 notes.
+  if (settings.useMemories && !regenerate) {
+    const note = context.extractRemember(asked);
+    if (note) {
+      try {
+        const tbl = priv ? "private_memories" : "memories";
+        const dup = await db.get(`SELECT id FROM ${tbl} WHERE user_id=? AND LOWER(content)=LOWER(?)`, userId, note);
+        const count = (await db.get(`SELECT COUNT(*) AS n FROM ${tbl} WHERE user_id=?`, userId))?.n || 0;
+        if (dup) send({ status: "Already in your notes." });
+        else if (count >= 500) send({ status: "Your notes are full (500). Delete some in Memory to add more." });
+        else { await db.run(`INSERT INTO ${tbl}(user_id, content) VALUES(?,?)`, userId, note); send({ status: "Saved to your notes: " + note.slice(0, 80), memorySaved: true }); }
+      } catch (e) { logError({ requestId: req.id, userId, route: "/api/chat (remember)", error: e }); }
+    }
+  }
   const TASK_SAYS = { coding: "a coding task", writing: "a writing task", reasoning: "a maths/reasoning task", longdoc: "a long document", research: "research" };
   const pickedSpeed = req.body.speed ?? settings.defaultSpeed;
   if (!useCouncil && route.candidates?.task && TASK_SAYS[route.candidates.task] && ((req.body.model ?? settings.defaultModel) || "auto") === "auto")

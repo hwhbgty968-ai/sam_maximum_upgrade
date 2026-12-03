@@ -48,5 +48,13 @@ const chats = require(repo + "/lib/chats.js"), cx = require(repo + "/lib/context
     assert.ok(lib.options().languages.length > 40 && lib.options().languages[0].id === "auto");
   });
   await db.close();
+  await t("'remember that…' is picked up locally; questions, card numbers and chatter are not", () => {
+    const R = cx.extractRemember;
+    assert.equal(R("Remember that I'm vegetarian."), "I'm vegetarian");
+    assert.equal(R("Sam, please remember my sister's birthday is 3 May"), "My sister's birthday is 3 May");
+    assert.equal(R("don't forget: the exam is on Friday!"), "The exam is on Friday");
+    assert.equal(R("Remember that I like tea\nand also write me a poem"), "I like tea");
+    for (const no of ["Do you remember when we talked?", "remember that card 4111 1111 1111 1111", "remember what?", "I remember that day", "note", "Please note that how does this work?"]) assert.equal(R(no), null, no);
+  });
   done("context.js");
 })();
