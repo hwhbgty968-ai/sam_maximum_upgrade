@@ -33,7 +33,7 @@ const admin = require("./lib/admin");
 const accounts = require("./lib/accounts");
 const chats = require("./lib/chats");
 const library = require("./lib/library");
-const context = require("./lib/context"), appCheck = require("./lib/app-check");
+const context = require("./lib/context"), appCheck = require("./lib/app-check"), verify = require("./lib/verify");
 const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
 const upgrades = require("./lib/self-upgrade");
@@ -2351,6 +2351,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
       }
       send({ final: answer });
     }
+    { const v = verify.check({ answer, webContext, searched: wantsSearch }); if (v) meta = { ...(meta || {}), verification: v }; }
     const modelLabel = useCouncil ? `council → ${result.model}` : result.model + (auto ? ` · auto: ${auto.label}` : "") + (assistant?.id && assistant.id !== "sam" ? ` · ${assistant.name}` : "");
     const saved = await save(answer, modelLabel, meta);
     const bill = await settle(charge, route, { feature, result, req });
