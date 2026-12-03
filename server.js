@@ -1433,25 +1433,28 @@ app.post("/api/creations/:kind/generate", requireAuth, chatLimiter, wrap(async (
 
 // ---------------- Ezer Image Generation Studio ----------------
 const imageLimiter=rateLimit({windowMs:15*60*1000,limit:10,keyGenerator:req=>"image:"+req.session.userId,standardHeaders:true,legacyHeaders:false,message:{error:"You have made several image requests recently. Try again later."}});
-app.get("/api/images/status",requireAuth,(req,res)=>res.json({configured:!!imageStudio.getClient(),model:imageStudio.model()}));
+app.get("/api/images/status",requireAuth,wrap(async(req,res)=>{const cfg=await credits.config(),plan=await credits.planOf(req.user.id,cfg),r=limits.imageRules(plan);
+  res.json({configured:imageStudio.configured(),model:imageStudio.activeModel(),plan:{id:plan.id,label:plan.label},rules:{generate:r.generate,edit:r.edit,sizes:r.sizes},limit:limits.limitFor(cfg,plan,"images"),usedToday:await limits.usedToday(req.user.id,"images"),creditsEach:plan.unlimited?0:cfg.costs.imageGeneration})}));
 app.get("/api/images",requireAuth,wrap(async(req,res)=>res.json({images:await imageStudio.list(req.user.id)})));
 async function imageRequest(req,res,operation){
   const prompt=String((req.body&&req.body.prompt)||"").trim().slice(0,2000);
   if(prompt.length<5)return res.status(400).json({error:"Describe the image you want (at least 5 characters)."});
-  const api=imageStudio.getClient();
-  if(!api)return res.status(503).json({error:"Image generation isn't connected yet or the API key is invalid. Check EZER_IMAGE_API_KEY or OPENAI_API_KEY on the server."});
-  const cfg=await credits.config();
-  const use=await limits.take(req.user.id,"images",{cfg,plan:await credits.planOf(req.user.id,cfg)});
+  if(!imageStudio.configured())return res.status(503).json({error:"Image generation isn't connected yet or the API key is invalid. Check EZER_IMAGE_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY on the server."});
+  const cfg=await credits.config(),plan=await credits.planOf(req.user.id,cfg);
+  // Plan rules (backend-enforced): Free can't make pictures, Premium makes square ones and can't edit photos, Max gets every size and edits.
+  const sz=limits.IMAGE_SIZES.includes(req.body&&req.body.size)?req.body.size:null,deny=limits.imageCheck(plan,operation,sz);
+  if(deny)return res.status(deny.status).json({error:deny.message,code:deny.code});
+  const use=await limits.take(req.user.id,"images",{cfg,plan});
   if(!use.ok)return res.status(use.status).json({error:use.message,code:use.code,limit:use});
   const charge=await credits.begin(req.user.id,{feature:"image_generation",quoteCredits:cfg.costs.imageGeneration,description:operation==="edit"?"Image edit":"Image generation"});
   if(!charge.ok){await use.release();return res.status(charge.status).json({error:charge.message,code:charge.code,balance:charge.balance,quote:charge.quote})}
   {const c0=charge.cancel;charge.cancel=async()=>{await use.release();return c0()}}
   try{
     const asset=operation==="edit"?await imageStudio.edit({userId:req.user.id,prompt,size:req.body.size,file:req.file}):await imageStudio.generate({userId:req.user.id,prompt,size:req.body.size});
-    const bill=await charge.finish({charged:cfg.costs.imageGeneration,model:imageStudio.model(),tier:"image",description:operation==="edit"?"Edited image":"Generated image"});
-    logUsage({userId:req.user.id,provider:"openai",model:imageStudio.model(),mode:"image-"+operation,estimated:true,ok:true});
+    const bill=await charge.finish({charged:cfg.costs.imageGeneration,model:asset.via_model||imageStudio.model(),tier:"image",description:operation==="edit"?"Edited image":"Generated image"});
+    logUsage({userId:req.user.id,provider:asset.provider||"openai",model:asset.via_model||imageStudio.model(),mode:"image-"+operation,estimated:true,ok:true});
     res.status(201).json({image:asset,credits:bill});
-  }catch(e){await charge.cancel().catch(()=>{});logUsage({userId:req.user.id,provider:"openai",model:imageStudio.model(),mode:"image-"+operation,estimated:true,ok:false});logError({requestId:req.id,userId:req.user.id,route:"/api/images/"+operation,error:e});res.status(e.status||502).json({error:e.status?e.message:"Image generation failed. Check the image provider key, billing and availability."})}
+  }catch(e){await charge.cancel().catch(()=>{});logUsage({userId:req.user.id,provider:imageStudio.providers().openai?"openai":"gemini",model:imageStudio.activeModel(),mode:"image-"+operation,estimated:true,ok:false});logError({requestId:req.id,userId:req.user.id,route:"/api/images/"+operation,error:e});res.status(e.status||502).json({error:e.status?e.message:"Image generation failed. Check the image provider key, billing and availability."})}
 }
 app.post("/api/images/generate",requireAuth,imageLimiter,wrap(async(req,res)=>imageRequest(req,res,"generate")));
 app.post("/api/images/edit",requireAuth,imageLimiter,(req,res,next)=>upload.single("image")(req,res,e=>e?res.status(400).json({error:e.message}):next()),wrap(async(req,res)=>{if(!req.file)return res.status(400).json({error:"Choose an image to edit."});return imageRequest(req,res,"edit")}));
