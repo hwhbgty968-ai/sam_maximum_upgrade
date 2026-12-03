@@ -29,6 +29,11 @@ const Sc = require(repo + "/lib/arcade-scores.js"), T = require(repo + "/lib/arc
     await put("Early", 99999, d.id, "2026-11-29"); await put("Late", 99999, d.id, "2026-12-07");
     assert.equal((await T.standings(wk)).find(r => r.score === 99999), undefined);
   });
+  await t("a guest who types their name in different capitals is one entry with their best score", async () => {
+    await put("GuestPro", 4500, null, "2026-12-03");
+    const mine = (await T.standings(wk)).filter(r => r.name.toLowerCase() === "guestpro");
+    assert.equal(mine.length, 1); assert.equal(mine[0].score, 5000);
+  });
   await t("an unfinished week pays nothing", async () => { assert.equal(await T.settle(wk, MON), null); assert.equal((await G.claim(a)).amount, 0); });
   const end = wk.endsAt + 1000;
   await t("a finished week pays the top three signed-in players, skipping the guest", async () => {
