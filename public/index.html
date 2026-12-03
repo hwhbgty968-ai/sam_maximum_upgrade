@@ -2085,7 +2085,7 @@ $('removeImage').onclick=clearImagePreview;
 $('removeDoc').onclick=clearImagePreview;
 // Is this an instruction to change a picture (not a question about it)?
 const EDIT_ASK=/^(please |sam,? |can you |could you )*(remove|replace|change|make|add|erase|delete|brighten|darken|enhance|sharpen|restore|crop|extend|turn|recolou?r|colou?r|edit|upscale|blur)\b/i;
-const wantsEdit=q=>EDIT_ASK.test(q)&&!/\b(quiz|notes|plan|list|essay|summary|answers?|questions?)\b/i.test(q);
+const wantsEdit=q=>EDIT_ASK.test(q)&&!/\b(quiz|notes|plan|list|essay|summary|answers?|questions?|timetable|table|flashcards|story|poem|caption|text|translat\w*|explanation|homework|worksheet)\b/i.test(q);
 // A follow-up only counts straight after an edited picture, and has to talk about the picture.
 function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)&&/\b(it|this|that|background|picture|photo|image|colou?r|version|bright\w*|dark\w*|realistic|object|left|right)\b/i.test(q)?id:null}
 function showEdited(el,id){if(!el||el.dataset.image)return;el.dataset.image=id;const img=document.createElement('img');img.src='/api/images/'+id+'/content';img.alt='Edited picture';img.style.cssText='display:block;max-width:100%;max-height:360px;border-radius:12px;margin-top:8px';const a=mk('a','link-btn','Download');a.href=img.src;a.download='ezer-edit-'+id+'.png';el.append(img,a)}
