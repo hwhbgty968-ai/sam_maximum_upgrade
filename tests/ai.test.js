@@ -427,5 +427,17 @@ const quiet = { warn: () => {} };
     ai.setRouting({});
   });
 
+  await t("Claude workspace header is sent only to Anthropic; failure rate + Retry-After cool-down", async () => {
+    const seen = {};
+    ai.init({ ANTHROPIC_API_KEY: "sk-ant-aaaaaaaaaaaaaaaa", OPENAI_API_KEY: "sk-bbbbbbbbbbbbbbbbbbbb", ANTHROPIC_WORKSPACE_ID: "wrkspc_123" }, o => { seen[o.baseURL || "openai"] = o; return { chat: { completions: { create: async () => { throw Object.assign(new Error("slow down"), { status: 429, headers: { "retry-after": "120" } }); } } } }; });
+    assert.equal(seen["https://api.anthropic.com/v1/"].defaultHeaders["anthropic-workspace-id"], "wrkspc_123");
+    assert.equal(seen.openai.defaultHeaders, undefined);
+    await assert.rejects(() => ai.complete({ messages: [{ role: "user", content: "hi" }], candidates: [{ provider: "anthropic", model: "claude-haiku-5-5", tier: "fast" }] }));
+    const st = ai.providerStatus().anthropic;
+    assert.equal(st.failureRate, 100); assert.equal(st.successes, 0);
+    const cool = Object.values(st.cooling)[0]; assert.ok(cool && cool.secondsLeft > 60, "honours Retry-After (120s) not the 30s default");
+    ai.init({ ANTHROPIC_API_KEY: "sk-ant-aaaaaaaaaaaaaaaa" }, o => ({ __o: o })); assert.equal(ai.providerStatus().anthropic.failureRate, null);
+  });
+
   console.log(`\nai.js: ${pass} passed`);
 })();

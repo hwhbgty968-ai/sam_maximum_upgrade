@@ -485,7 +485,7 @@ function renderProviders(p, missing = [], lastTest = null) {
         s.switched?.[tier] ? el("span", { class: "warn", title: s.switched[tier].reason }, `switched from ${s.switched[tier].from} (${s.switched[tier].reason.toLowerCase()} with this key)`) : s.replaced?.[tier] ? `replaced "${s.replaced[tier]}"` : ""]);
     }
     const counts = Object.entries(s.failures || {}).map(([k, n]) => `${n}× ${k.replace(/_/g, " ")}`).join(", ");
-    if (counts || s.lastError) notes.push(`${s.label}: failures since restart: ${counts || "none"}` + (s.lastError ? ` · last: ${s.lastError.model}, ${s.lastError.kind.replace(/_/g, " ")}${s.lastError.status ? " " + s.lastError.status : ""} ${ago(s.lastError.at)} — "${s.lastError.message}"` : ""));
+    if (counts || s.lastError) notes.push(`${s.label}: ${s.failureRate==null?"no calls yet":s.failureRate+"% of calls failed ("+(s.successes||0)+" ok)"} since restart · failures: ${counts || "none"}` + (s.lastError ? ` · last: ${s.lastError.model}, ${s.lastError.kind.replace(/_/g, " ")}${s.lastError.status ? " " + s.lastError.status : ""} ${ago(s.lastError.at)} — "${s.lastError.message}"` : ""));
     if (s.error && s.key !== "invalid") notes.push(`${s.label}: couldn't read the provider's model list ("${s.error}"). Ezer still uses the models above.`);
     if (s.key === "invalid") notes.push(`${s.label}: the API key was rejected${s.keyError ? ` ("${s.keyError}")` : ""}. Fix or remove it in the server's environment; until then Ezer routes around ${s.label}.`);
   }
