@@ -1631,6 +1631,16 @@ app.post("/api/account/password", requireAuth, authLimiter, async (req, res, nex
 
 // ---------------- Member email: confirm, change, remove; forgot password ----------------
 app.get("/api/account/email", requireAuth, wrap(async (req, res) => res.json(await emailAccounts.status(req.user.id))));
+app.post("/api/settings/language", requireAuth, smallJson, wrap(async (req, res) => {
+  const lang = String(req.body?.lang || "en").trim().slice(0, 10);
+  const row = await db.get("SELECT settings FROM users WHERE id=?", req.user.id);
+  let st = {};
+  try { st = JSON.parse(row?.settings || "{}") || {}; } catch {}
+  st.lang = lang;
+  await db.run("UPDATE users SET settings=? WHERE id=?", JSON.stringify(st), req.user.id);
+  req.session.lang = lang;
+  res.json({ ok: true, lang });
+}));
 app.post("/api/account/email", requireAuth, authLimiter, api(async (req, res) => res.json(await emailAccounts.requestConfirm(req.user.id, req.body?.email, inviteBase(req)))));
 app.delete("/api/account/email", requireAuth, wrap(async (req, res) => {
   if (roles.isOwner(req.user) || admin.isAdmin(req.user)) return res.status(400).json({ error: "Admins keep their email: it's how their invitation and account recovery work." });
