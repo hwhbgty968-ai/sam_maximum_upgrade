@@ -1763,6 +1763,7 @@ app.post("/api/arcade/redeem", smallJson, api(async (req, res) => {
   }
   const CODES = {
     GX20: { type: "gx20", name: "the GX20 skin" },
+       JAMAICANMASTER: { type: "jetblack", name: "the Jet Black character" },
     "GALAXY-CKZ98V": { type: "galaxy", name: "the Galaxy character", adminOnly: true }
   };
   const hit = CODES[code];

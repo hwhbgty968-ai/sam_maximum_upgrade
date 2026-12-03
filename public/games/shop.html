@@ -182,6 +182,20 @@ function human(g,skin,out,anim){
  g.sph([0,1.78,0],.26,s); // head
  return{headY:1.78,headR:.26};
 }
+function jetblack(g,skin,out,anim){
+ // Jet Black: the human, every part pure black, with a square head. Ignores skin and outfit colours on purpose.
+ const k=[.02,.02,.025];
+ g.seg([-.18,.1,0],[-.16,.95,0],.22,k,.26);g.seg([.18,.1,0],[.16,.95,0],.22,k,.26); // legs
+ g.box(-.17,.06,.03,.26,.12,.34,k);g.box(.17,.06,.03,.26,.12,.34,k); // shoes
+ g.seg([0,.9,0],[0,1.5,0],.5,k,.44); // torso
+ g.seg([-.26,1.42,0],[-.42,1.0,0],.17,k,.14); // left arm
+ const R=armPose([.26,1.42,0],[.42,1.0,0],anim);g.seg(R.sh,R.hand,.17,k,.14); // right arm (waves)
+ g.box(-.44,.96,0,.2,.2,.2,k);g.box(R.hand[0],R.hand[1],R.hand[2],.2,.2,.2,k); // square hands
+ g.box(0,1.78,0,.5,.5,.5,k); // square head
+ g.box(-.11,1.83,.255,.1,.08,.02,[1.6,1.6,1.6]);g.box(.11,1.83,.255,.1,.08,.02,[1.6,1.6,1.6]); // white eyes
+ g.box(0,1.68,.255,.2,.025,.02,[1.6,1.6,1.6]); // thin white mouth line
+ return{headY:1.78,headR:.26};
+}
 function robot(g,skin,out){
  const m=col(out),j=[.3,.32,.38];
  g.box(-.16,.5,0,.2,.9,.24,j);g.box(.16,.5,0,.2,.9,.24,j); // legs
@@ -436,7 +450,7 @@ function penguin(g,skin,out){const k=col(out),w=[.96,.96,.98],or=[.98,.62,.12];g
 function chef(g,skin,out){const s=col(SKINS[skin]||SKINS.tan),w=[.97,.97,.98];base(g,w,s,[.25,.25,.3],[.1,.1,.12]);g.box(0,1.28,.24,.5,.3,.04,w);for(const y of[1.34,1.2,1.06])g.sph([-.1,y,.27],.035,[.2,.2,.25]),g.sph([.1,y,.27],.035,[.2,.2,.25]);
  g.box(0,1.2,.02,.54,.05,.46,col(out));g.sph([0,1.78,0],.26,s);g.cyl([0,1.98,0],'y',.27,.12,w,12);g.sph([0,2.18,0],.32,w,1.15);g.sph([-.17,2.12,0],.2,w);g.sph([.17,2.12,0],.2,w);
  g.box(0,1.7,.24,.3,.06,.08,[.2,.12,.08]);g.sph([-.1,1.8,.23],.03,[.1,.1,.1]);g.sph([.1,1.8,.23],.03,[.1,.1,.1]);g.sph([.4,.92,.1],.09,s);g.cyl([.5,1.0,.1],'y',.12,.06,[.7,.7,.75],10);return{headY:1.78,headR:.28}}
-const BUILDERS={gx20:gx20char,galaxy,viking,samurai,cowboy,superhero,vampire,panda,frog,dinosaur,penguin,chef,human,robot,alien,skeleton,ninja,astronaut,zombie,knight,wizard,pirate,mummy,devil,cyborg,ghost,cat,clown,king,diver};
+const BUILDERS={jetblack,gx20:gx20char,galaxy,viking,samurai,cowboy,superhero,vampire,panda,frog,dinosaur,penguin,chef,human,robot,alien,skeleton,ninja,astronaut,zombie,knight,wizard,pirate,mummy,devil,cyborg,ghost,cat,clown,king,diver};
 
 // ---- accessories, placed using the head info the builder returns ----
 function accessory(g,acc,head){
@@ -602,7 +616,7 @@ function startPreview(){let gl=false;try{gl=!!document.createElement('canvas').g
  try{if(gl)TT=Avatar.Turntable(document.getElementById('av'),avatar());}catch(e){}galaxyPane(avatar().type==='galaxy');}
 
 // ---- catalogue ----
-const TYPES=[['human','Newcomer','🧑',0],['robot','Clank','🤖',800],['alien','Visitor','👽',1000],['skeleton','Bones','💀',1200],['ninja','Shadow Step','🥷',1500],['astronaut','Moonwalker','🧑‍🚀',2000],['zombie','Shambler','🧟',1200],['knight','Ironclad','🛡️',1800],['wizard','Spellweaver','🧙',2200],['pirate','Saltbeard','🏴‍☠️',2000],['mummy','Wraps','🧻',1600],['devil','Imp','😈',2500],['cyborg','Circuit','🦾',2800],['ghost','Wisp','👻',1400],['cat','Whiskers','🐱',1500],['clown','Giggles','🤡',1800],['king','Sovereign','👑',3000],['diver','Deep End','🤿',1700],['galaxy','Galaxy','🌌',0,'admin'],['viking','Raider','🪓',1800],['samurai','Ronin','🗡️',2200],['cowboy','Drifter','🤠',1600],['superhero','Skyline','🦸',2600],['vampire','Nightshade','🧛',2000],['panda','Bamboo','🐼',1500],['frog','Lily Pad','🐸',1200],['dinosaur','Chomp','🦖',2400],['penguin','Waddles','🐧',1400],['chef','Sous Chef','👨‍🍳',1300],['gx20','GX20','🏆',0,'code']];
+const TYPES=[['human','Newcomer','🧑',0],['robot','Clank','🤖',800],['alien','Visitor','👽',1000],['skeleton','Bones','💀',1200],['ninja','Shadow Step','🥷',1500],['astronaut','Moonwalker','🧑‍🚀',2000],['zombie','Shambler','🧟',1200],['knight','Ironclad','🛡️',1800],['wizard','Spellweaver','🧙',2200],['pirate','Saltbeard','🏴‍☠️',2000],['mummy','Wraps','🧻',1600],['devil','Imp','😈',2500],['cyborg','Circuit','🦾',2800],['ghost','Wisp','👻',1400],['cat','Whiskers','🐱',1500],['clown','Giggles','🤡',1800],['king','Sovereign','👑',3000],['diver','Deep End','🤿',1700],['galaxy','Galaxy','🌌',0,'admin'],['viking','Raider','🪓',1800],['samurai','Ronin','🗡️',2200],['cowboy','Drifter','🤠',1600],['superhero','Skyline','🦸',2600],['vampire','Nightshade','🧛',2000],['panda','Bamboo','🐼',1500],['frog','Lily Pad','🐸',1200],['dinosaur','Chomp','🦖',2400],['penguin','Waddles','🐧',1400],['chef','Sous Chef','👨‍🍳',1300],['gx20','GX20','🏆',0,'code'],['jetblack','Jet Black','⬛',0,'code']];
 const SKINS=[['light','Light','#f2c79e'],['tan','Tan','#d19e75'],['brown','Brown','#8c6242'],['dark','Dark','#5c3e2e'],['pale','Pale','#fae1cc']];
 const OUTFITS=[['blue','Blue','#3372e6'],['red','Red','#d93340'],['green','Green','#33b366'],['purple','Purple','#9a4dd9'],['black','Black','#1f2029'],['white','White','#eaeeff'],['cyan','Cyan','#2ed9cc'],['orange','Orange','#f28026'],['pink','Pink','#ff66b3'],['gold','Gold','#f2c740']];
 const ACCS=[['none','None','—',0],['cap','Snapback','🧢',300],['glasses','Specs','🕶️',300],['headphones','Cans','🎧',500],['crown','Regalia','👑',1000],['tophat','Gent\'s Topper','🎩',700],['partyhat','Confetti Cone','🥳',400],['bowtie','Dapper Tie','🎀',300],['scarf','Winter Wrap','🧣',400],['backpack','Trail Pack','🎒',500],['jetpack','Rocket Rig','🚀',1500],['antlers','Stag Crown','🦌',800],['flower','Bloom','🌸',300],['bandana','Outlaw Rag','🟥',350],['shades','Cool Cats','😎',600],['gx20','GX20 (glow)','✨',0,'code'],['halo','Aura','😇',0,'admin'],['glowcrown','Neon Regalia','👑',0,'admin'],['wings','Featherfall','🪽',0,'admin'],['cape','Hero Drape','🦸',0,'admin']];
