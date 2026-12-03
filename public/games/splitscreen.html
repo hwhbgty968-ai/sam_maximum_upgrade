@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Split screen · Ezer Arcade</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#0b0b0f;color:#f2f2f5;font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column}
+#bar{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#14141a;border-bottom:1px solid #2a2a33}
+#bar a,#bar button{font-weight:700;font-size:13px;font-family:inherit;color:#f2f2f5;background:#1f1f27;border:1px solid #3a3a46;border-radius:10px;padding:7px 12px;text-decoration:none;cursor:pointer}
+#bar a:hover,#bar button:hover,#bar a:focus-visible,#bar button:focus-visible{border-color:#c9cad0;outline:none}
+#bar .ttl{font-weight:800;font-size:15px;margin-right:4px}
+#bar .sp{flex:1}
+#bar .key{font-weight:600;font-size:12px;color:#b9bac4}
+#bar .key b{color:#fff}
+#bar .p1b{border-color:#2de6ff}#bar .p2b{border-color:#ffb067}
+#stage{flex:1;min-height:0;display:grid;gap:6px;padding:6px;grid-template-columns:1fr 1fr;grid-template-rows:1fr}
+#stage.stack{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+.pane{position:relative;min-width:0;min-height:0;border-radius:12px;overflow:hidden;border:3px solid #2de6ff;background:#000}
+.pane.p2{border-color:#ffb067}
+.pane iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.chip{position:absolute;left:8px;bottom:8px;z-index:3;padding:3px 10px;border-radius:999px;font:800 12px system-ui,sans-serif;color:#0b0b0f;background:#2de6ff;pointer-events:none}
+.p2 .chip{background:#ffb067}
+#msg{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:#0b0b0f;z-index:10}
+#msg.on{display:grid}
+#msg a{color:#2de6ff}
+</style>
+</head>
+<body>
+<div id="bar" role="toolbar" aria-label="Split screen controls">
+ <a href="index.html" id="exit">◀ Arcade</a>
+ <span class="ttl" id="ttl">Split screen</span>
+ <span class="key p1b" style="padding:3px 9px;border-radius:999px;border:1px solid #2de6ff"><b>P1</b> W A S D · Space · Shift · Q E F</span>
+ <span class="key p2b" style="padding:3px 9px;border-radius:999px;border:1px solid #ffb067"><b>P2</b> Arrows · Enter · Right Shift · , . /</span>
+ <span class="sp"></span>
+ <button id="r1" type="button">Restart P1</button>
+ <button id="r2" type="button">Restart P2</button>
+ <button id="snd" type="button" aria-pressed="false">P2 sound: off</button>
+ <button id="lay" type="button">Stack</button>
+ <button id="fs" type="button">Full screen</button>
+</div>
+<div id="stage">
+ <div class="pane p1"><iframe id="f1" title="Player 1" allow="autoplay; fullscreen"></iframe><span class="chip">P1</span></div>
+ <div class="pane p2"><iframe id="f2" title="Player 2" allow="autoplay; fullscreen"></iframe><span class="chip">P2</span></div>
+</div>
+<div id="msg"><div><h2>That game isn't here</h2><p style="margin-top:8px"><a href="index.html">Back to the Arcade</a></p></div></div>
+<script>
+(function(){
+'use strict';
+var NOT_GAMES={index:1,shop:1,blog:1,leaderboard:1,splitscreen:1};
+var id=(new URLSearchParams(location.search).get('game')||'').toLowerCase();
+function fail(){document.getElementById('msg').classList.add('on')}
+if(!/^[a-z0-9-]{1,40}$/.test(id)||NOT_GAMES[id]){fail();return}
+var f1=document.getElementById('f1'),f2=document.getElementById('f2'),stage=document.getElementById('stage');
+
+// P1 keys go to the left/top game exactly as typed. P2 keys are translated into the keys every game already understands.
+var P1=new Set(['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','KeyQ','KeyE','KeyF','KeyZ','KeyX','KeyN','KeyR','KeyH','KeyU']);
+var P2={ArrowUp:'KeyW',ArrowLeft:'KeyA',ArrowDown:'KeyS',ArrowRight:'KeyD',Enter:'Space',NumpadEnter:'Space',ShiftRight:'ShiftLeft',Comma:'KeyQ',Period:'KeyE',Slash:'KeyF',Numpad0:'Space'};
+var BOTH=new Set(['Escape','KeyP']);
+var KEYNAME={Space:' ',ShiftLeft:'Shift',ShiftRight:'Shift',Enter:'Enter',Escape:'Escape',ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight'};
+var KEYCODE={Space:32,ShiftLeft:16,Enter:13,Escape:27,KeyW:87,KeyA:65,KeyS:83,KeyD:68,KeyQ:81,KeyE:69,KeyF:70,KeyZ:90,KeyX:88,KeyN:78,KeyR:82,KeyH:72,KeyU:85,KeyP:80};
+var held=[{},{}];
+
+function typing(t){return t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)}
+function send(i,type,code,repeat){
+ var fr=i?f2:f1,w;try{w=fr.contentWindow;if(!w||!w.KeyboardEvent)return}catch(e){return}
+ var key=KEYNAME[code]||(/^Key/.test(code)?code.slice(3).toLowerCase():code);
+ var ev;try{ev=new w.KeyboardEvent(type,{code:code,key:key,keyCode:KEYCODE[code]||0,which:KEYCODE[code]||0,bubbles:true,cancelable:true,repeat:!!repeat})}catch(e){return}
+ var user=(code==='Escape'||code==='KeyP');if(user)w.__splitUser=1;
+ try{w.document.dispatchEvent(ev)}catch(e){}
+ if(user)w.__splitUser=0;
+ if(type==='keydown')held[i][code]=1;else delete held[i][code]}
+function route(e){
+ var type=e.type,code=e.code,rep=e.repeat,hit=false;
+ if(P1.has(code)){send(0,type,code,rep);hit=true}
+ if(P2[code]){send(1,type,P2[code],rep);hit=true}
+ if(BOTH.has(code)){send(0,type,code,rep);send(1,type,code,rep);hit=true}
+ return hit}
+function onKey(e){
+ if(!e.isTrusted||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(typing(e.target))return;
+ if(route(e)){e.preventDefault();e.stopImmediatePropagation()}}
+addEventListener('keydown',onKey,true);addEventListener('keyup',onKey,true);
+function releaseAll(){[0,1].forEach(function(i){Object.keys(held[i]).forEach(function(c){send(i,'keyup',c,false)})})}
+addEventListener('blur',releaseAll);
+
+var p2sound=false,p2ctx=[];
+function prepare(fr,i){
+ var w,d;try{w=fr.contentWindow;d=w.document;if(w.eval('typeof Kit')!=='object')return}catch(e){return}
+ // keys typed while a game has focus (after a click inside it) still go through the same router
+ w.addEventListener('keydown',onKey,true);w.addEventListener('keyup',onKey,true);
+  // (a game pauses itself when its window loses focus; here the other half has focus on purpose, so that pause is ignored.
+ // A real pause from the P key, Escape or the pause button still works.)
+ try{w.eval("(function(){var o=Kit.pause;Kit.pause=function(v){if(v===true&&!window.__splitUser&&!document.hidden&&!document.hasFocus())return;return o.apply(this,arguments)}})()")}catch(e){}
+ var st=d.createElement('style');st.textContent='#arcade-back{display:none!important}';d.head.appendChild(st);
+ if(i===1){
+  // player 2 is a guest: nothing from this half touches your saved coins, skins or the online boards
+  try{w.eval('Kit.persist=function(){};Kit.online=function(){}')}catch(e){}
+  var AC=w.AudioContext||w.webkitAudioContext;
+  if(AC&&!w.__splitAC){w.__splitAC=1;
+   var Wrap=function(){var c=new AC();var res=c.resume.bind(c);c.__res=res;c.resume=function(){return p2sound?res():Promise.resolve()};if(!p2sound)try{c.suspend()}catch(e){}p2ctx.push(c);return c};
+   Wrap.prototype=AC.prototype;w.AudioContext=Wrap;w.webkitAudioContext=Wrap}}}
+f1.addEventListener('load',function(){prepare(f1,0)});
+f2.addEventListener('load',function(){prepare(f2,1)});
+f1.src=id+'.html';f2.src=id+'.html';
+fetch('arcade.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+ if(!j||!Array.isArray(j.games))return;var g=j.games.filter(function(x){return x.id===id||x.file===id+'.html'})[0];
+ if(g){document.getElementById('ttl').textContent=(g.title||id)+' · split screen';document.title=(g.title||id)+' · split screen'}
+ else if(j.games.length){fail()}}).catch(function(){});
+
+document.getElementById('r1').onclick=function(){releaseAll();try{f1.contentWindow.location.reload()}catch(e){f1.src=f1.src}};
+document.getElementById('r2').onclick=function(){releaseAll();try{f2.contentWindow.location.reload()}catch(e){f2.src=f2.src}};
+document.getElementById('snd').onclick=function(){
+ p2sound=!p2sound;this.textContent='P2 sound: '+(p2sound?'on':'off');this.setAttribute('aria-pressed',p2sound);
+ p2ctx.forEach(function(c){try{p2sound?c.__res():c.suspend()}catch(e){}})};
+var lay=document.getElementById('lay');
+function setLayout(stack){stage.classList.toggle('stack',stack);lay.textContent=stack?'Side by side':'Stack'}
+lay.onclick=function(){setLayout(!stage.classList.contains('stack'))};
+if(innerWidth<innerHeight*0.9)setLayout(true);
+document.getElementById('fs').onclick=function(){var el=document.documentElement;try{if(document.fullscreenElement)document.exitFullscreen();else if(el.requestFullscreen)el.requestFullscreen()}catch(e){}};
+})();
+</script>
+</body>
+</html>
