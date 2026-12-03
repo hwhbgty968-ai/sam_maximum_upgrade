@@ -876,6 +876,8 @@ body:not(.light):not([data-accent]) :is(.primary,.new-chat,.send),body[data-acce
 /* The logo follows the account's colours (ezLogo); a Sam look from the shop keeps showing on the home screen */
 .logo{background-image:var(--logo-img,url(/icons/logo-256.png));box-shadow:0 8px 28px color-mix(in srgb,var(--fill) 33%,transparent)}
 body[data-samlook]:not([data-samlook=""]) #welcome .logo{background:var(--grad);font-size:44px!important;color:inherit}
+/* Right-to-left languages: each piece of text reads the right way; the layout (and the Arcade button) stays put */
+body.rtl-text :is(p,span,button,label,h1,h2,h3,h4,li,small,b){unicode-bidi:plaintext}
 /* Narrow phones: language and Arcade buttons drop to their own line so nothing pokes out of the login card */
 @media (max-width:480px){.auth-card .brand-row{flex-wrap:wrap}.auth-card .brand-row>.logo+div{flex:1 1 calc(100% - 58px);min-width:0}.auth-card .brand-row>div:last-child{margin-left:auto}}
 body:not(.light) .auth-card{border-color:var(--line2);box-shadow:0 24px 70px #02041088,0 0 0 1px #7fdcff14}
@@ -952,22 +954,13 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
     <span id="currentLangLabel">🇺🇸 EN</span>
   </button>
-  <div id="globeLangMenu" class="hidden" style="position:absolute;right:0;top:100%;margin-top:4px;background:var(--panel,#121833);border:1px solid var(--line,#232c55);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.4);z-index:999;min-width:150px;overflow:hidden;">
-    <button type="button" class="lang-opt" data-lang="en" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font-size:13px;">🇺🇸 English (EN)</button>
-    <button type="button" class="lang-opt" data-lang="es" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font-size:13px;">🇪🇸 Español (ES)</button>
-    <button type="button" class="lang-opt" data-lang="fr" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font-size:13px;">🇫🇷 Français (FR)</button>
-    <button type="button" class="lang-opt" data-lang="de" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font-size:13px;">🇩🇪 Deutsch (DE)</button>
-    <button type="button" class="lang-opt" data-lang="zh" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font-size:13px;">🇨🇳 中文 (ZH)</button>
-    <button type="button" class="lang-opt" data-lang="ja" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font-size:13px;">🇯🇵 日本語 (JA)</button>
-    <button type="button" class="lang-opt" data-lang="ar" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font-size:13px;">🇸🇦 العربية (AR)</button>
-    <button type="button" class="lang-opt" data-lang="pt" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font-size:13px;">🇧🇷 Português (PT)</button>
-    <button type="button" class="lang-opt" data-lang="ru" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font-size:13px;">🇷🇺 Русский (RU)</button>
+  <div id="globeLangMenu" class="hidden" data-no-tr style="max-height:260px;overflow:auto;position:absolute;right:0;top:100%;margin-top:4px;background:var(--panel,#121833);border:1px solid var(--line,#232c55);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.4);z-index:999;min-width:150px;overflow:hidden;">
   </div>
 </div>
 <a class="arcade-btn arcade-pill" href="/games/" title="Play the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a>
 </div></div>
 <h2>Welcome to Ezer</h2><p class="tagline">One platform. Endless possibilities.</p><p class="muted">Log in, or create an account to keep your chats, memories and settings. Sam, your AI assistant, is ready when you are.</p>
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><label for="username" id="usernameLabel" style="margin:0">Username or email</label><select id="authLangSelect" class="pick" style="display:none"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select></div><input id="username" class="field" maxlength="254" autocomplete="username" placeholder="Your username or email"><div id="nameSugg" class="sugg"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><label for="username" id="usernameLabel" style="margin:0">Username or email</label><select id="authLangSelect" class="pick" style="display:none" data-no-tr></select></div><input id="username" class="field" maxlength="254" autocomplete="username" placeholder="Your username or email"><div id="nameSugg" class="sugg"></div>
 <div id="emailField" hidden><label for="regEmail">Email</label><input id="regEmail" class="field" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com (we'll send a link to confirm it)"></div>
 <div id="ageField" hidden><label for="age">Age</label><input id="age" class="field" type="number" min="13" max="120" placeholder="Your age (Ezer is for ages 13 and up)"></div>
 <label for="password">Password</label><input id="password" class="field" type="password" autocomplete="current-password" placeholder="At least 10 characters">
@@ -1585,7 +1578,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 
 <h3>Language &amp; Localization</h3>
 <div class="settings-grid" style="margin-bottom:14px">
-<div><label for="setLang">Display Language</label><select id="setLang" class="pick"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select></div>
+<div><label for="setUiLang">App language</label><select id="setUiLang" class="pick" data-no-tr></select><p class="muted" style="margin:6px 0 0;font-size:12.5px">Changes the wording across Ezer, and Sam answers in it too. The first time a language is used it takes a few seconds to appear.</p></div>
 </div>
 <h3>Personalisation</h3>
 <div class="settings-grid">
@@ -1758,46 +1751,50 @@ const $=id=>document.getElementById(id);let voiceOn=false,recognition=null;
 const IN_DESKTOP=/EzerDesktop\//.test(navigator.userAgent),DESKTOP=window.ezerDesktop||null,IS_MAC=DESKTOP?.platform?DESKTOP.platform==='darwin':/Mac/.test(navigator.platform||navigator.userAgent);
 if(IN_DESKTOP)document.documentElement.classList.add('in-desktop');
 const SESSION_CODES=['AUTH_REQUIRED','PASSWORD_CHANGED','ACCOUNT_DISABLED'];
+// ---------------- Languages: the whole app's wording is translated as it appears; chats and names are left alone ----------------
 let currentLang = localStorage.getItem('sam.lang') || 'en';
-const I18N = {
-  en: { login: 'Log in', register: 'Create account', userPlaceholder: 'Your username or email', welcome: 'Welcome to Ezer', hero: 'Sam, your AI assistant, plus the tools to learn, create and play, all in one account.' },
-  es: { login: 'Iniciar sesión', register: 'Crear cuenta', userPlaceholder: 'Tu usuario o correo', welcome: 'Bienvenido a Ezer', hero: 'Sam, tu asistente de IA, más herramientas para aprender, crear y jugar, todo en una sola cuenta.' },
-  fr: { login: 'Se connecter', register: 'Créer un compte', userPlaceholder: 'Votre nom d\'utilisateur ou e-mail', welcome: 'Bienvenue sur Ezer', hero: 'Sam, votre assistant IA, ainsi que les outils pour apprendre, créer et jouer, le tout dans un seul compte.' },
-  de: { login: 'Anmelden', register: 'Konto erstellen', userPlaceholder: 'Benutzername oder E-Mail', welcome: 'Willkommen bei Ezer', hero: 'Sam, Ihr KI-Assistent, sowie Tools zum Lernen, Erstellen und Spielen, alles in einem Konto.' }
-};
-function applyLanguage(lang) {
-  currentLang = I18N[lang] ? lang : 'en';
-  try { localStorage.setItem('sam.lang', currentLang); } catch {}
-  const flagMap = { en: '🇺🇸 EN', es: '🇪🇸 ES', fr: '🇫🇷 FR', de: '🇩🇪 DE', zh: '🇨🇳 ZH', ja: '🇯🇵 JA', ar: '🇸🇦 AR', pt: '🇧🇷 PT', ru: '🇷🇺 RU' };
-  const lbl = document.getElementById('currentLangLabel');
-  if (lbl) lbl.textContent = flagMap[currentLang] || '🇺🇸 EN';
-  const t = I18N[currentLang];
-  if ($('login')) $('login').textContent = registering ? $('register').textContent : t.login;
-  if ($('register')) $('register').textContent = registering ? t.register : (registering ? t.register : $('register').textContent);
-  if ($('username')) $('username').placeholder = t.userPlaceholder;
-  const wlHead = document.querySelector('.auth-card h2');
-  if (wlHead) wlHead.textContent = t.welcome;
-  const wlTag = document.querySelector('.auth-card .tagline');
-  if (wlTag) wlTag.textContent = t.welcome;
-  if ($('authLangSelect')) $('authLangSelect').value = currentLang;
-  if ($('setLang')) $('setLang').value = currentLang;
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  const btn = document.getElementById('globeLangBtn');
-  const menu = document.getElementById('globeLangMenu');
-  if (btn && menu) {
-    btn.onclick = e => { e.stopPropagation(); menu.classList.toggle('hidden'); };
-    document.addEventListener('click', () => menu.classList.add('hidden'));
-    document.querySelectorAll('.lang-opt').forEach(opt => {
-      opt.onclick = () => {
-        applyLanguage(opt.dataset.lang);
-        menu.classList.add('hidden');
-      };
-    });
-    applyLanguage(currentLang);
-  }
-});
+let UI_LANGS=[['en','English']];
+const RTL_LANGS=['ar','he','fa','ur','ps'];
+const TR_SKIP='script,style,svg,code,pre,textarea,[contenteditable],[data-no-tr],#messages,#conversationList,.msg,.brand-name,.pname,#welcomeUser,#helloName,#accountName,#easyName,#avatarInitial,.arcade-btn,.nav-arcade,.home-tool.arcade,.home-act.arcade,.easy-act.arcade';
+const TR_ATTRS=['placeholder','title','aria-label'];
+const trSeen=new WeakMap();let trDict={},trAsk=new Set(),trNever=new Set(),trBusy=false,trTimer=null,trWait=0;
+const trNorm=s=>s.replace(/\s+/g,' ').trim();
+function trLoadDict(){try{trDict=JSON.parse(localStorage.getItem('ezer.tr.'+currentLang)||'{}')||{}}catch(e){trDict={}}}
+// One piece of text: remember the English, show the translation if we have it, otherwise queue it.
+function trOne(node,slot,value,write){let rec=trSeen.get(node);if(!rec)trSeen.set(node,rec={});let r=rec[slot];
+  if(!r||(value!==r.shown&&value!==r.text))r=rec[slot]={text:value,shown:value};
+  let out=r.text;const k=trNorm(r.text);
+  if(currentLang!=='en'&&k.length>1&&k.length<=400&&/\p{L}{2}/u.test(k)){const t=trDict[k];if(t)out=r.text.match(/^\s*/)[0]+t+r.text.match(/\s*$/)[0];else if(!trNever.has(k))trAsk.add(k)}
+  r.shown=out;if(out!==value)write(out)}
+function trWalk(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeType===1&&n.matches(TR_SKIP)&&!n.matches('textarea')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  let n;while((n=w.nextNode())){if(n.nodeType===3){if(n.parentElement&&n.parentElement.tagName!=='TEXTAREA')trOne(n,'text',n.nodeValue,v=>{const p=n.parentElement;if(p&&p.tagName==='OPTION'&&!p.hasAttribute('value'))p.setAttribute('value',p.value);n.nodeValue=v})}
+    else for(const a of TR_ATTRS){const v=n.getAttribute(a);if(v)trOne(n,a,v,x=>n.setAttribute(a,x))}}
+  trFetch()}
+function trSoon(){clearTimeout(trTimer);trTimer=setTimeout(trWalk,200)}
+async function trFetch(){if(trBusy||currentLang==='en'||!trAsk.size||Date.now()<trWait)return;trBusy=true;const lang=currentLang,batch=[];let size=0;
+  for(const k of trAsk){if(batch.length>=50||size+k.length>9000)break;batch.push(k);size+=k.length}
+  try{const r=await fetch('/api/ui/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lang,strings:batch})});if(!r.ok)throw Error();const d=await r.json();
+    if(lang===currentLang){Object.assign(trDict,d.translations);(d.unknown||[]).forEach(k=>trNever.add(k));batch.forEach(k=>{trAsk.delete(k);if(!trDict[k])trNever.add(k)});try{localStorage.setItem('ezer.tr.'+lang,JSON.stringify(trDict))}catch(e){}}
+  }catch(e){trWait=Date.now()+30000;setTimeout(trSoon,31000)}
+  trBusy=false;if(currentLang!=='en')trSoon()}
+function langName(code,english){try{const n=new Intl.DisplayNames([code],{type:'language'}).of(code);if(n&&n.toLowerCase()!==code.toLowerCase())return n.charAt(0).toLocaleUpperCase(code)+n.slice(1)}catch(e){}return english}
+function langLabel(){const l=document.getElementById('currentLangLabel');if(l)l.textContent=currentLang.toUpperCase();['authLangSelect','setUiLang'].forEach(i=>{const s=document.getElementById(i);if(s)s.value=currentLang})}
+function applyLanguage(lang,save){currentLang=UI_LANGS.some(l=>l[0]===lang)||UI_LANGS.length<2?lang||'en':'en';
+  try{localStorage.setItem('sam.lang',currentLang)}catch(e){}
+  document.documentElement.lang=currentLang;document.body.classList.toggle('rtl-text',RTL_LANGS.includes(currentLang));
+  trAsk=new Set();trNever=new Set();trWait=0;trLoadDict();langLabel();trWalk();
+  if(save&&!guestMode&&myUsername){const patch={uiLanguage:currentLang,language:currentLang==='en'?'auto':currentLang};api('/api/settings',{method:'PUT',body:JSON.stringify(patch)}).then(d=>{samSettings=d.settings;const s=$('setLang');if(s)s.value=d.settings.language||'auto'}).catch(e=>{const m=$('settingsMsg');if(m)m.textContent='Your language could not be saved: '+e.message})}}
+async function loadLanguages(){try{const r=await fetch('/api/translate/languages');const d=await r.json();if(d.languages)UI_LANGS=d.languages}catch(e){}
+  const named=UI_LANGS.map(([c,n])=>[c,langName(c,n),n]).sort((a,b)=>a[0]==='en'?-1:b[0]==='en'?1:a[2].localeCompare(b[2]));
+  ['authLangSelect','setUiLang'].forEach(i=>{const s=document.getElementById(i);if(!s)return;s.innerHTML='';named.forEach(([c,n,en])=>{const o=document.createElement('option');o.value=c;o.textContent=n===en?n:n+' ('+en+')';s.append(o)});s.onchange=e=>applyLanguage(e.target.value,true)});
+  const m=document.getElementById('globeLangMenu');if(m){m.innerHTML='';named.forEach(([c,n])=>{const x=document.createElement('button');x.type='button';x.className='lang-opt';x.dataset.lang=c;x.textContent=n;x.style.cssText='display:block;width:100%;padding:8px 12px;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font-size:13px';x.onclick=()=>{m.classList.add('hidden');applyLanguage(c,true)};m.append(x)})}
+  langLabel()}
+document.addEventListener('DOMContentLoaded',()=>{
+  const btn=document.getElementById('globeLangBtn'),menu=document.getElementById('globeLangMenu');
+  if(btn&&menu){btn.onclick=e=>{e.stopPropagation();menu.classList.toggle('hidden')};document.addEventListener('click',()=>menu.classList.add('hidden'))}
+  document.documentElement.lang=currentLang;document.body.classList.toggle('rtl-text',RTL_LANGS.includes(currentLang));trLoadDict();
+  new MutationObserver(list=>{if(currentLang==='en')return;if(list.every(m=>{const e=m.target.nodeType===1?m.target:m.target.parentElement;return e&&e.closest('#messages')}))return;trSoon()}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:TR_ATTRS});
+  loadLanguages().then(()=>{if(currentLang!=='en')trWalk()})});
 function authExpired(d={}){const m=d.code==='ACCOUNT_DISABLED'?'This account has been disabled.':d.code==='PASSWORD_CHANGED'?'Your password was changed — please log in again.':'Your session ended — please log in again.';showAuth(m);return Error(m)}
 let pvOpen=false;
 const PV_PATHS=['/api/conversations','/api/search','/api/messages/','/api/pins','/api/history','/api/memories'];
@@ -1813,8 +1810,6 @@ async function boot(){try{const s=await api('/api/status');if(s.testSite&&!docum
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
 function showSuggestions(box,list,onPick){box.innerHTML='';(list||[]).forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>onPick(n);box.append(b)})}
-if ($('authLangSelect')) { $('authLangSelect').value = currentLang; $('authLangSelect').onchange = e => applyLanguage(e.target.value); }
-if ($('setLang')) { $('setLang').value = currentLang; $('setLang').onchange = e => applyLanguage(e.target.value); }
 $('register').onclick=async()=>{if(!registering){setAuthMode(true);return}$('nameSugg').innerHTML='';try{const d=await api('/api/register',{method:'POST',body:JSON.stringify({username:$('username').value,email:$('regEmail').value,password:$('password').value,age:$('age').value,keepGuestChat:keepGuestChoice()})});afterAuth(d);if(d.emailSent)setTimeout(()=>openCodeModal(d.email),700)}catch(e){$('authMessage').textContent=e.message;if(e.data?.suggestions?.length)showSuggestions($('nameSugg'),e.data.suggestions,n=>{$('username').value=n;$('nameSugg').innerHTML='';$('authMessage').textContent=`"${n}" is free. Press Sign up to take it.`})}};
 $('login').onclick=async()=>{if(registering){setAuthMode(false);return}try{const d=await api('/api/login',{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value,keepGuestChat:keepGuestChoice()})});afterAuth(d)}catch(e){$('authMessage').textContent=e.message}};
 // ---- Plan & Sam Credits: everything here comes from the server, so members see exactly the rules Sam applies ----
@@ -2500,7 +2495,7 @@ async function loadSettings(){
     fillModelSelect($('setModel'),d.settings.defaultModel);$('setSpeed').value=d.settings.defaultSpeed;
     $('setSimple').checked=d.settings.explainSimply;$('setAuto').checked=d.settings.autoMode;$('setMemories').checked=d.settings.useMemories;$('setCustom').value=d.settings.customInstructions;
     const sw=$('swatches');sw.innerHTML='';d.options.accents.forEach(a=>{const b=document.createElement('button');b.className='swatch';b.dataset.accent=a;b.title=a==='cyan'?'Ezer (default)':a;b.style.background=ACCENT_COLORS[a];b.onclick=()=>{samSettings.accent=a;applyAppearance(samSettings)};sw.append(b)});
-    applyAppearance(samSettings);ezAccountColors();
+    applyAppearance(samSettings);ezAccountColors();if(samSettings.uiLanguage&&samSettings.uiLanguage!==currentLang)applyLanguage(samSettings.uiLanguage);
   }catch(e){}
 }
 $('themeDark').onclick=()=>{samSettings.theme='dark';applyAppearance(samSettings)};

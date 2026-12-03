@@ -18,6 +18,7 @@ const push = require("./lib/push");
 const whatsNew = require("./lib/whats-new");
 const discord = require("./lib/discord");
 const translate = require("./lib/translate");
+const uiTranslate = require("./lib/ui-translate");
 const shop = require("./lib/shop");
 const roles = require("./lib/roles");
 const mailer = require("./lib/mailer");
@@ -1245,6 +1246,17 @@ app.post("/api/lessons/:id/notes", requireAuth, chatLimiter, api(async (req, res
 }));
 // ---------------- Live translation: speak or type in any language → another, read out loud ----------------
 app.get("/api/translate/languages", (req, res) => res.json({ languages: translate.LANGS, speech: audioModels().length > 0 }));
+// The app's own wording in another language. Open to the login screen; only phrases from Ezer's page are accepted.
+const uiTranslateLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 150, standardHeaders: true, legacyHeaders: false, message: { error: "Too many translation requests. Try again shortly." } });
+app.post("/api/ui/translate", uiTranslateLimiter, api(async (req, res) => {
+  const lang = String(req.body?.lang || "");
+  if (lang === "en" || !translate.NAME[lang]) return res.status(400).json({ error: "Unknown language." });
+  res.json(await uiTranslate.strings(lang, req.body.strings, async messages => {
+    const candidates = ai.routeCandidates({ model: "auto", speed: "fast", mode: "chat", message: "translate", task: "writing" });
+    if (!candidates.length) throw Object.assign(new Error("No AI model is available to translate right now."), { status: 503 });
+    return ai.complete({ candidates, extra: { maxTokens: 6000 }, messages });
+  }));
+}));
 app.post("/api/translate", requireAuth, chatLimiter, api(async (req, res) => {
   const b = req.body || {}, to = translate.NAME[b.to] ? b.to : "en", from = translate.NAME[b.from] ? b.from : null, alt = translate.NAME[b.alt] ? b.alt : null;
   let speech = null;
