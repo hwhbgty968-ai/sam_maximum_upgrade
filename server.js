@@ -53,6 +53,8 @@ const arcadeGifts = require("./lib/arcade-gifts");
 const arcadeShop = require("./lib/arcade-shop");
 const arcadeSave = require("./lib/arcade-save");
 const arcadeStreak = require("./lib/arcade-streak");
+const arcadeParty = require("./lib/arcade-party");
+const arcadeTrivia = require("./lib/arcade-trivia");
 const arcadeTournament = require("./lib/arcade-tournament");
 const { log, logError } = require("./lib/log");
 
@@ -625,6 +627,20 @@ const arcadeBeatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHe
 // A signed-in member tells us which game they're in (every ~20s). Guests send nothing and are only ever a count.
 app.post("/api/arcade/heartbeat", requireAuth, arcadeBeatLimiter, smallJson, api(async (req, res) => { await arcadeAdmin.heartbeat(req.user, req.body && req.body.game); try { await admin.arcadeBeat(req.user.id, req.body && req.body.game); } catch (e) {} let streak = null; try { streak = await arcadeStreak.touch(req.user); } catch (e) {} res.json({ ok: true, streak }); }));
 // Daily streak: how many days in a row this member has played, and what the next day pays.
+// Arcade parties (lib/arcade-party.js): up to 6 players; the leader's plan sets the size (Max 6, Premium 4, Free 2).
+app.get("/api/arcade/party", requireAuth, api(async (req, res) => res.json(await arcadeParty.view(req.user.id))));
+app.post("/api/arcade/party/create", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.create(req.user))));
+app.post("/api/arcade/party/invite", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.invite(req.user, req.body && req.body.username))));
+app.post("/api/arcade/party/uninvite", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.cancelInvite(req.user, req.body && req.body.username))));
+app.post("/api/arcade/party/accept", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.accept(req.user, req.body && req.body.id))));
+app.post("/api/arcade/party/decline", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.decline(req.user, req.body && req.body.id))));
+app.post("/api/arcade/party/leave", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.leave(req.user))));
+app.post("/api/arcade/party/kick", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.kick(req.user, req.body && req.body.username))));
+app.post("/api/arcade/party/disband", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.disband(req.user))));
+// Fathom learns from its players: per-question stats (how many get it right, the popular wrong answer) and the topics a member said they like.
+const arcadeTriviaLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: "Slow down." } });
+app.get("/api/arcade/trivia", wrap(async (req, res) => res.json({ stats: await arcadeTrivia.stats(), cats: await arcadeTrivia.topicsFor(req.session && req.session.userId) })));
+app.post("/api/arcade/trivia/report", arcadeTriviaLimiter, smallJson, api(async (req, res) => res.json(await arcadeTrivia.report((req.body || {}).answers))));
 app.get("/api/arcade/streak", requireAuth, wrap(async (req, res) => res.json(await arcadeStreak.state(req.user))));
 // A run finished (counts toward popularity). Login optional: a guest's play is counted without a name.
 app.post("/api/arcade/played", arcadeBeatLimiter, smallJson, api(async (req, res) => { await arcadeAdmin.played(req.user, req.body && req.body.game); res.json({ ok: true }); }));
@@ -1695,7 +1711,7 @@ const adminOnly = [requireAuth, requireAdmin];
 const adminView = [requireAuth, requireAdminView]; // GET pages an Investor may look at too (see requireAdminView)
 app.get("/api/arcade/dashboard", adminView, wrap(async (req, res) => res.json({ arcade: await arcadeAdmin.dashboard(), site: await arcadeAdmin.site() })));
 app.get("/api/arcade/access", wrap(async (req, res) => res.json(await arcadeAccess.status(req))));
-app.get("/api/arcade/can-play", wrap(async (req, res) => res.json({ game: String(req.query.game || ""), allowed: await arcadeAccess.canPlay(req, req.query.game) })));
+app.get("/api/arcade/can-play", wrap(async (req, res) => res.json({ game: String(req.query.game || ""), ...(await arcadeAccess.check(req, req.query.game)) })));
 // Coin gifts: admins/owner grant to a username (module enforces staff); any logged-in player claims their own pending gifts on game load.
 app.post("/api/arcade/gift", requireAuth, smallJson, api(async (req, res) => {
   const amount = Math.floor(Number(req.body?.amount));
