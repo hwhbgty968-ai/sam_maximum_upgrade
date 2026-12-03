@@ -140,8 +140,8 @@ body.guest .guest-bar{display:flex}
 .search-hit b{display:block;font-size:12px;color:var(--accent);margin-bottom:3px;font-weight:600}
 .scrim{display:none}
 /* main */
-.main{flex:1;min-width:0;display:flex;flex-direction:column;background:radial-gradient(1000px 600px at 85% -10%,#a78bfa12,transparent 60%),radial-gradient(800px 500px at 20% 0%,#5ad1ee0c,transparent 60%),var(--bg)}
-.topbar{display:flex;align-items:center;gap:10px;padding:14px 22px;border-bottom:1px solid var(--line)}
+.main{flex:1;min-width:0;overflow-x:hidden;display:flex;flex-direction:column;background:radial-gradient(1000px 600px at 85% -10%,#a78bfa12,transparent 60%),radial-gradient(800px 500px at 20% 0%,#5ad1ee0c,transparent 60%),var(--bg)}
+.topbar{display:flex;flex-shrink:0;align-items:center;gap:10px;padding:14px 22px;border-bottom:1px solid var(--line)}
 .status{color:var(--green);border-color:color-mix(in srgb,var(--green) 35%,transparent);background:color-mix(in srgb,var(--green) 8%,transparent)}
 .status::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .status.warn{color:var(--warnc);border-color:#6b5a2f;background:#e8c27a12}
@@ -151,15 +151,15 @@ body.guest .guest-bar{display:flex}
 .ghost-btn{display:inline-flex;align-items:center;gap:8px;background:none;border:0;color:var(--muted);padding:6px 8px;border-radius:10px;font-size:14px}
 .ghost-btn:hover{color:var(--text);background:var(--panel)}
 .icon-btn{background:none;border:1px solid var(--line2);border-radius:10px;padding:7px;color:var(--text);display:none}
-.section{display:none;flex:1;min-height:0}
+.section{display:none;flex:1;min-height:0;min-width:0}
 .section.active{display:flex;flex-direction:column}
-.page{overflow-y:auto;padding:28px clamp(18px,4vw,48px) 60px}
+.page{overflow-y:auto;overflow-x:hidden;padding:28px clamp(18px,4vw,48px) 60px}
 .page>*{max-width:980px;width:100%;margin-left:auto;margin-right:auto}
 .page h2{font-size:26px;margin:0 0 6px}
 .page h3{font-size:17px;margin:26px auto 8px}
 .page h4{margin:18px auto 8px;font-size:14px;color:var(--muted)}
 /* chat view */
-.chat-view .scroll{flex:1;overflow-y:auto;padding:0 clamp(16px,3vw,32px)}
+.chat-view .scroll{flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;padding:0 clamp(16px,3vw,32px)}
 .welcome{max-width:1040px;margin:0 auto;padding:34px 0 10px;text-align:center}
 .welcome .logo{width:96px;height:96px;font-size:40px;border-radius:24px;margin:0 auto 26px}
 .welcome h1{font-size:clamp(32px,5vw,52px);margin:0 0 10px;letter-spacing:-.02em;font-weight:700}
@@ -215,7 +215,7 @@ body.light .md pre{background:#f6f8fb}
 .council-answer{margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
 .council-answer .who{font-size:10px;letter-spacing:.12em;color:var(--accent);margin-bottom:4px}
 /* composer */
-.composer-wrap{padding:8px clamp(16px,3vw,32px) 12px;max-width:1100px;width:100%;margin:0 auto}
+.composer-wrap{padding:8px clamp(16px,3vw,32px) 12px;max-width:1100px;width:100%;min-width:0;margin:0 auto}
 .quick{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .quick button{border:1px solid var(--line2);background:color-mix(in srgb,var(--panel) 70%,transparent);border-radius:999px;padding:9px 16px;font-size:14px;color:var(--text)}
 .quick button:hover{border-color:var(--accent)}
@@ -251,8 +251,8 @@ body.light .md pre{background:#f6f8fb}
 .image-preview button{width:24px;height:24px;border-radius:50%;border:0;background:var(--panel2);color:var(--text)}
 .edit-banner{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--warnc);background:#e8c27a12;border:1px solid #6b5a2f;border-radius:12px;padding:8px 12px;margin-bottom:8px}
 .edit-banner button{padding:4px 10px}
-.council-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;font-size:12px;color:var(--muted)}
-.council-pick label{border:1px solid var(--line2);border-radius:999px;padding:5px 10px;cursor:pointer;color:var(--text)}
+.council-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;font-size:12px;color:var(--muted);max-width:100%}
+.council-pick label{border:1px solid var(--line2);border-radius:999px;padding:5px 10px;cursor:pointer;color:var(--text);max-width:100%;overflow-wrap:anywhere}
 .council-pick input{margin-right:5px;vertical-align:-1px;accent-color:var(--accent)}
 /* pages */
 .memory{padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin:8px auto;font-size:14px;display:flex;justify-content:space-between;gap:10px;background:var(--panel)}
@@ -357,7 +357,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .ezer-action{border:1px solid var(--line2);border-radius:14px;padding:12px;margin:.6em 0;background:rgba(127,127,127,.06)}.ezer-action .ea-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}.ezer-action .ea-kind{font-size:11px;font-weight:600;opacity:.65;text-transform:uppercase;letter-spacing:.04em}.ezer-action .ea-prev{font-size:13px;white-space:pre-wrap;max-height:9.5em;overflow:auto;margin:8px 0;opacity:.9}.ezer-action .ea-btns{display:flex;flex-wrap:wrap;gap:6px}.ezer-action .ea-btns button{font-size:13px;padding:6px 11px;border-radius:9px;border:1px solid var(--line2);background:transparent;color:inherit;cursor:pointer}.ezer-action .ea-btns button.main{background:var(--accent,#4cc3e6);color:var(--accent-ink,#06202b);border-color:transparent;font-weight:700}.ezer-action .ea-note{font-size:12px;opacity:.7;margin-top:6px;min-height:1em}
 .acc-setup{margin-top:6px;font-size:13px}.acc-setup summary{cursor:pointer;font-weight:600;color:var(--accent,#7ad3f5)}.acc-setup ol{padding-left:18px;margin:8px 0 0;display:grid;gap:8px}.acc-cp{display:flex;gap:6px;align-items:center;margin-top:4px}.acc-cp code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:12px;background:rgba(127,127,127,.12);padding:4px 6px;border-radius:6px}.acc-cp button{padding:4px 10px;font-size:12px}
 .acc-box{border:1px solid var(--line2);border-radius:16px;padding:14px;margin:12px 0 16px;background:rgba(127,127,127,.05)}.acc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.acc-card{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.acc-card .t{display:flex;align-items:center;gap:8px;font-weight:700}.acc-card ul{margin:0;padding-left:18px;font-size:12px;opacity:.8}.acc-card .st{font-size:12px}.acc-card .st.on{color:var(--green,#3ddc97)}.acc-card .row{display:flex;gap:6px;flex-wrap:wrap}.acc-card button{font-size:13px;padding:6px 11px}
-.cs-headrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cs-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}@media(max-width:1000px){.cs-grid{grid-template-columns:1fr}}
+.cs-headrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cs-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:10px}@media(max-width:1100px){.cs-grid{grid-template-columns:minmax(0,1fr)}}
 .cs-left,.cs-right{border:1px solid var(--line2);border-radius:16px;padding:12px;background:var(--panel,#111826);display:flex;flex-direction:column;gap:8px;min-width:0}
 .cs-bar,.cs-acts,.cs-ask,.cs-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.cs-acts button,.cs-bar button{font-size:13px;padding:7px 11px}
 .cs-editor{display:flex;border:1px solid var(--line2);border-radius:12px;background:#070b1a;overflow:hidden;height:38vh;min-height:220px}.cs-nums{margin:0;padding:12px 8px;color:#56606e;text-align:right;user-select:none;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;overflow:hidden;min-width:34px}
@@ -367,7 +367,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .cs-feed{flex:1;min-height:52vh;max-height:68vh;overflow:auto;border:1px solid var(--line2);border-radius:12px;padding:12px}.cs-empty{display:grid;place-items:center;height:100%;min-height:40vh;text-align:center}
 .cs-turn{margin-bottom:14px}.cs-turn .who{font-size:11px;font-weight:700;opacity:.6;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}.cs-turn.me{background:rgba(76,195,230,.08);border-radius:10px;padding:8px 10px}.cs-turn .md h3{font-size:15px;margin:14px 0 6px;padding-top:8px;border-top:1px dashed var(--line2)}.cs-turn .md h3:first-child{border-top:0;padding-top:0}.cs-apply{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .cs-ask textarea{flex:1;min-width:200px}
-.studio-app{margin-top:10px}.st-grid{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:16px}@media(max-width:900px){.st-grid{grid-template-columns:1fr}}
+.studio-app{margin-top:10px}.st-grid{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px}@media(max-width:1024px){.st-grid{grid-template-columns:minmax(0,1fr)}}
 .st-left,.st-right{border:1px solid var(--line2);border-radius:16px;padding:12px;background:var(--panel,#111826);display:flex;flex-direction:column;gap:8px;min-width:0}
 .st-top,.st-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.st-list{flex:1;min-width:0}.st-fmtl{font-size:13px;display:flex;gap:8px;align-items:center}.st-fmt{flex:1}
 .st-chat{display:flex;flex-direction:column;gap:8px;min-height:160px;max-height:44vh;overflow:auto}.st-chips{display:flex;flex-wrap:wrap;gap:6px}.st-chips button{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer}
@@ -385,8 +385,8 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .e44-data{height:min(68vh,720px);overflow:auto;border:1px solid var(--line2);border-radius:14px;padding:12px;font-size:13px}.e44-data table{border-collapse:collapse;width:100%;font-size:12.5px}.e44-data th,.e44-data td{border-bottom:1px solid var(--line2);padding:5px 6px;text-align:left;vertical-align:top;max-width:240px;overflow-wrap:anywhere}.e44-data .cols{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.e44-data .cols button.on{background:#3ab0e6;color:#fff}
 .e44-publish{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;display:grid;gap:8px}.e44-publish .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.e44-publish code{overflow-wrap:anywhere}
 /* ---- Workbench: split screen for Research, Study, File analysis, Creative ---- */
-#chatSection.split.active{display:grid;grid-template-columns:minmax(0,1fr) min(38vw,480px);grid-template-rows:minmax(0,1fr) auto auto;grid-auto-rows:auto}#chatSection.split>*:not(.workbench):not(.wb-open){grid-column:1}#chatSection.split>.workbench{grid-column:2;grid-row:1/-1}
-.workbench{border-left:1px solid var(--line2);display:flex;flex-direction:column;min-height:0;background:linear-gradient(180deg,rgba(58,176,230,.04),transparent 40%)}.wb-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line2)}.wb-head b{font-size:15px}.wb-head .muted{font-size:12px}.wb-x{border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}
+#chatSection.split.active{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,34%,420px);grid-template-rows:minmax(0,1fr) auto auto;grid-auto-rows:auto}#chatSection.split>*:not(.workbench):not(.wb-open){grid-column:1;min-width:0}#chatSection.split>.workbench{grid-column:2;grid-row:1/-1;min-width:0}
+.workbench{border-left:1px solid var(--line2);display:flex;flex-direction:column;min-height:0;min-width:0;background:linear-gradient(180deg,rgba(58,176,230,.04),transparent 40%)}.wb-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line2);min-width:0}.wb-head b{font-size:15px;white-space:nowrap}.wb-head .muted{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wb-x{border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer;flex:none}
 .wb-body{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:14px;font-size:13.5px}.wb-card{border:1px solid var(--line2);border-radius:14px;padding:10px 12px;background:var(--panel)}.wb-card h4{margin:0 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .wb-src{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--line2)}.wb-src:last-child{border:0}.wb-src .fav{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;flex:none}.wb-src a{color:var(--text);text-decoration:none;font-weight:600}.wb-src a:hover{text-decoration:underline}.wb-src small{display:block;color:var(--muted)}
 .wb-outline button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--text);padding:4px 6px;border-radius:6px;cursor:pointer}.wb-outline button:hover{background:rgba(127,127,127,.12)}.wb-outline .l3{padding-left:20px;color:var(--muted)}
@@ -394,7 +394,10 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .wb-notes li{margin:3px 0}.wb-notes ul{margin:4px 0;padding-left:18px}.wb-file{border-radius:12px;overflow:hidden;background:#000;display:grid;place-items:center;min-height:180px;cursor:zoom-in}.wb-file img{max-width:100%;max-height:52vh;display:block}.wb-file.zoom{cursor:zoom-out;overflow:auto;place-items:start}.wb-file.zoom img{max-width:none;max-height:none}.wb-thumbs{display:flex;gap:6px;flex-wrap:wrap}.wb-thumbs img{width:54px;height:54px;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid transparent}.wb-thumbs img.on{border-color:var(--accent)}
 .wb-paper{background:#fbf8f1;color:#1d1a16;border-radius:10px;padding:22px 24px;font-family:Georgia,"Iowan Old Style",serif;font-size:15px;line-height:1.7;box-shadow:0 6px 24px rgba(0,0,0,.25)}.wb-paper h1,.wb-paper h2,.wb-paper h3{font-family:inherit;color:#1d1a16}.wb-paper a{color:#1d4ed8}.wb-stats{display:flex;gap:12px;color:var(--muted);font-size:12px}
 .wb-open{position:absolute;right:14px;top:70px;z-index:15;border:1px solid var(--line2);background:var(--panel);color:var(--text);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}#chatSection{position:relative}
-@media(max-width:900px){#chatSection.split.active{display:flex}.workbench{position:fixed;inset:auto 0 0 0;height:72vh;z-index:60;border-left:0;border-top:1px solid var(--line2);border-radius:18px 18px 0 0;background:var(--bg,#0b0f17);box-shadow:0 -12px 40px rgba(0,0,0,.45)}.wb-open{top:auto;bottom:150px}}
+@media(max-width:900px){#chatSection.split.active{display:flex}.workbench{position:fixed;inset:auto 0 0 0;height:68vh;z-index:60;border-left:0;border-top:1px solid var(--line2);border-radius:18px 18px 0 0;background:var(--bg,#0b0f17);box-shadow:0 -12px 40px rgba(0,0,0,.45)}.wb-open{top:auto;bottom:164px}}
+/* ---- Settings feature cards ---- */
+.tg-card{border:1px solid var(--line2);border-radius:16px;padding:14px 16px;margin:10px 0 16px;background:linear-gradient(135deg,rgba(90,209,238,.08),rgba(167,139,250,.08));display:grid;gap:10px}.tg-l{display:flex;gap:12px;align-items:flex-start}.tg-ic{font-size:30px;line-height:1}
+.tg-r{display:grid;gap:8px}
 
 /* ---- Guide: top-bar button, welcome questions, tour ---- */
 .guide-btn{border:1px solid var(--accent);background:rgba(90,209,238,.10);color:var(--text);border-radius:999px;padding:6px 14px;font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap}.guide-btn:hover{background:rgba(90,209,238,.22)}
@@ -508,7 +511,7 @@ html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #insta
 .pin-in{text-align:center;font-size:24px;letter-spacing:.5em;margin-top:6px}.dm-lockrow{border:1px dashed var(--line2)!important}.dm-th.staff .r1 b::after{content:" 👑";font-size:12px}
 /* ---- Messages ---- */
 .dm-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent,#ef4444);color:var(--accent-ink,#fff);box-shadow:var(--badge-glow,0 0 10px rgba(0,0,0,.35));font-size:11.5px;font-weight:700;display:inline-grid;place-items:center}
-.dm-wrap{padding:0!important}.dm-app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(260px,340px) 1fr;height:100%}
+.dm-wrap{padding:0!important}.dm-app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);height:100%}
 .dm-side{border-right:1px solid var(--line2);display:flex;flex-direction:column;gap:10px;padding:16px 12px;min-height:0}.dm-side-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.dm-side-head h2{margin:0;font-size:20px}.dm-new{display:flex;gap:6px}.dm-new button{padding:6px 10px;font-size:13px}
 .dm-threads{flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px;margin:0 -4px}.dm-th{display:flex;gap:10px;align-items:center;padding:9px 8px;border-radius:12px;border:0;background:none;color:inherit;text-align:left;cursor:pointer;width:100%}.dm-th:hover{background:var(--panel)}.dm-th.on{background:var(--panel);box-shadow:inset 3px 0 0 var(--accent)}
 .dm-th .tx{flex:1;min-width:0}.dm-th .r1{display:flex;gap:6px;align-items:baseline}.dm-th .r1 b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dm-th .r1 small{color:var(--muted);font-size:11px}.dm-th .r2{display:flex;gap:6px;align-items:center}.dm-th .r2 span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:13px}.dm-th.unread .r2 span{color:var(--text);font-weight:600}.dm-th .n{background:var(--accent);color:#06121b;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px}
@@ -651,8 +654,9 @@ body.pv-on .nav-group.collapsed .nav-item{display:flex}
 .welcome{max-width:1036px;text-align:left;padding-top:26px}
 .home-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:14px 20px;flex-wrap:wrap}
 .home-hello{display:flex;gap:16px;align-items:center;min-width:0}
+.home-hello>div{min-width:0}
 .welcome .home-hello .logo{width:52px;height:52px;font-size:24px;border-radius:15px;margin:0;flex:none}
-.welcome .home-hero h1{font-size:clamp(28px,3.4vw,40px);margin:0 0 4px;letter-spacing:-.02em}
+.welcome .home-hero h1{font-size:clamp(26px,3.4vw,40px);line-height:1.12;margin:0 0 4px;letter-spacing:-.02em;overflow-wrap:anywhere}
 .welcome .home-hero .lead{margin:0;font-size:16px;max-width:none}
 .welcome .chips{justify-content:flex-start;margin:0}
 .home-ask{margin-top:20px}
@@ -668,7 +672,7 @@ body.home-on .composer-wrap{padding-top:0}
 .welcome .task b{font-size:13.5px;font-weight:500;margin:0;color:var(--muted)}
 .welcome .task:hover b{color:var(--text)}
 .welcome .task>span:last-child>span{display:none}
-.home-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:22px}
+.home-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
 .home-act{display:flex;flex-direction:column;align-items:flex-start;gap:8px;position:relative;padding:16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--panel2) 45%,var(--panel)),var(--panel));color:var(--text);text-align:left;text-decoration:none;box-shadow:inset 0 1px 0 #ffffff0a;transition:transform .15s,border-color .15s}
 .home-act:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
 .home-act .ic{width:36px;height:36px;padding:8px;border-radius:10px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
@@ -718,10 +722,11 @@ body.guest .home-month,body.guest .home-actions,body.pv-on .home-actions,body.pv
 .pl-foot{border-top:0;padding-top:16px}
 .pl-foot button{width:100%}
 /* login */
-.auth{grid-template-columns:minmax(0,1fr);gap:44px;background:radial-gradient(900px 560px at 86% -6%,#7c4dff2e,transparent 60%),radial-gradient(720px 480px at 4% 104%,#5fd6f51a,transparent 60%),var(--bg)}
-.auth-hero{display:none}
-.auth-card{box-shadow:0 30px 80px #02041099}
-@media (min-width:980px){.auth{grid-template-columns:minmax(0,500px) minmax(0,440px);justify-content:center}.auth-hero{display:block}}
+.auth{grid-template-columns:minmax(0,1fr);gap:28px;align-content:center;background:radial-gradient(900px 560px at 86% -6%,#7c4dff2e,transparent 60%),radial-gradient(720px 480px at 4% 104%,#5fd6f51a,transparent 60%),var(--bg)}
+.auth-hero{display:block;width:min(440px,100%);order:2}
+.auth-card{order:1;box-shadow:0 30px 80px #02041099}
+@media (max-width:979px){.auth-hero::before{display:none}.auth-hero h1{font-size:clamp(26px,6.5vw,34px);margin:6px 0 10px}.auth-hero>p{font-size:15px;margin:0 0 16px}.auth-points{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}}
+@media (min-width:980px){.auth{grid-template-columns:minmax(0,500px) minmax(0,440px);gap:44px;justify-content:center}.auth-hero{width:auto;order:0}.auth-card{order:0}}
 .auth-kicker{font-family:var(--display);font-weight:700;letter-spacing:.2em;font-size:13px;color:var(--accent2)}
 .auth-hero h1{font-family:var(--display);font-size:clamp(36px,4.2vw,54px);line-height:1.05;letter-spacing:-.02em;margin:10px 0 14px}
 .auth-hero>p{color:var(--muted);font-size:17px;line-height:1.5;max-width:430px;margin:0 0 26px}
@@ -1577,7 +1582,8 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
   <div style="margin-top:12px"><button id="saveShortcuts" class="secondary" style="padding:6px 12px;font-size:13px">Save Shortcuts</button><span id="shortcutMsg" class="muted" style="margin-left:10px;font-size:12px"></span></div>
 </div>
 <div class="c-card" style="margin-bottom:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
- <img id="pfpPreview" alt="Your profile picture" style="width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--panel2);border:2px solid var(--line)">
+ <div id="pfpFallback" aria-hidden="true" style="width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--panel2);border:2px solid var(--line);font-weight:700;font-size:26px;color:var(--accent);flex:none">S</div>
+ <img id="pfpPreview" alt="Your profile picture" class="hidden" style="width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--panel2);border:2px solid var(--line);flex:none">
  <div style="flex:1;min-width:180px">
   <h3 style="margin:0 0 2px">Profile picture</h3>
   <p class="muted" style="margin:0 0 8px;font-size:13px">A picture for your Ezer account. PNG, JPG or WebP.</p>
@@ -1596,9 +1602,6 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <h4 style="margin:6px 0 4px">Themes</h4><div id="shopThemes" class="shop-grid"></div><h4 style="margin:10px 0 4px">Sam's look</h4><div id="shopLooks" class="shop-grid looks"></div><div id="shopMsg" class="muted" style="font-size:13px;margin-top:6px"></div></div>
 <div id="discordCard" class="tg-card hidden"><div class="tg-l"><div class="tg-ic">🎮</div><div><h3 style="margin:0">Sam in Discord</h3><p class="muted" style="margin:4px 0 0">Add Sam to your Discord server: <b>/ask</b> him anything, <b>/arcade</b> for the games and <b>/leaderboard</b> for the top scores. Or add him just for yourself and use him anywhere on Discord.</p></div></div><div class="tg-r"><div class="row" style="gap:8px;flex-wrap:wrap"><a id="dcServer" class="primary" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;padding:9px 16px;border-radius:10px">➕ Add to a server</a><a id="dcUser" class="secondary" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;padding:9px 14px;border-radius:10px">Add just for me</a></div></div></div>
 <div id="desktopCard" class="tg-card"><div class="tg-l"><div class="tg-ic">💻</div><div><h3 style="margin:0">Ezer for Windows &amp; Linux</h3><p class="muted" style="margin:4px 0 0">A real app for your HP or any Windows laptop: Quick ask from anywhere (Ctrl + Shift + Space), unread badge on the taskbar, right-click → Ask Sam, tray icon. On a Mac or Chromebook, use Install Ezer instead.</p></div></div><div class="tg-r"><a class="primary btn-link" href="/download" target="_blank" rel="noopener" style="justify-self:start;text-decoration:none;display:inline-block;padding:9px 16px;border-radius:10px">⬇ Download the app</a></div></div>
-<div id="tabguide"><div class="tg-card" data-tg><div class="tg-l"><div class="tg-ic">🧭</div><div><h3 style="margin:0">Ezer Tab Guide <span class="muted" style="font-size:12px;font-weight:500">Chrome extension</span></h3><p class="muted" style="margin:4px 0 0">Ask Sam about any website: he answers your questions, answers the question on screen, guides you step by step, summarises or checks your work. Right-click any text → Ask Sam, or press Alt+Shift+S. It only looks when you ask.</p></div></div>
-<div class="tg-r"><div class="tg-inst muted">Checking this browser…</div><div class="row" style="gap:8px;flex-wrap:wrap"><a class="primary tg-store hidden" href="#" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;padding:9px 16px;border-radius:10px">➕ Add to Chrome</a><a class="primary tg-steps" href="/tab-guide" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;padding:9px 16px;border-radius:10px">🧭 Install it step by step</a><a class="secondary tg-dl" href="/downloads/ezer-tab-guide.zip" download style="text-decoration:none;display:inline-block;padding:9px 14px;border-radius:10px">⬇ Just the zip</a></div>
-<div class="tg-key"><span class="muted tg-st">If the extension says it can't see your login:</span> <button class="secondary tg-new" type="button">Get a connect key</button> <button class="secondary danger tg-rev hidden" type="button">Turn off key</button><div class="tg-out hidden"><code class="tg-k"></code> <button class="secondary tg-copy" type="button">Copy</button><div class="muted" style="font-size:12px">Paste it into the extension. It's shown once; it only lets the extension ask Sam about tabs. Don't share it.</div></div></div></div></div></div>
 
 <h3>Plan &amp; credits</h3>
 <div id="planBox" class="plan-box"><p class="muted">Loading your plan…</p></div>
@@ -1833,15 +1836,16 @@ document.addEventListener('DOMContentLoaded',()=>{
   loadLanguages().then(()=>{if(currentLang!=='en')trWalk()})});
 function authExpired(d={}){const m=d.code==='ACCOUNT_DISABLED'?'This account has been disabled.':d.code==='PASSWORD_CHANGED'?'Your password was changed — please log in again.':'Your session ended — please log in again.';showAuth(m);return Error(m)}
 let pvOpen=false;
-const PV_PATHS=['/api/conversations','/api/search','/api/messages/','/api/pins','/api/history','/api/memories'];
-function pvUrl(u){return pvOpen&&typeof u==='string'&&PV_PATHS.some(p=>u.startsWith(p))?'/api/private'+u.slice(4):u}
-async function api(url,opts={}){const space=pvOpen,scoped=typeof url==='string'&&PV_PATHS.some(p=>url.startsWith(p));url=pvUrl(url);let r;try{r=await fetch(url,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}})}catch(e){throw Error('Can\'t reach Ezer\'s server. Check your connection.')}const d=await r.json().catch(()=>({}));if(r.status===401&&SESSION_CODES.includes(d.code))throw authExpired(d);if(r.status===403&&d.code==='CONFIRM_PASSWORD'&&!opts._confirmed&&await ezAskPassword())return api(url,{...opts,_confirmed:true});if(!r.ok){const e=Error(d.error||'Something went wrong');e.data=d;throw e}if(scoped&&space!==pvOpen)return new Promise(()=>{}); // answer from the other space after a switch: dropped silently, never shown
+const PV_PATHS=['/api/conversations','/api/search','/api/pins','/api/history','/api/memories'];
+function isPvPath(u){return typeof u==='string'&&(PV_PATHS.some(p=>u.startsWith(p))||/^\/api\/messages\/\d+(\/|$)/.test(u))}
+function pvUrl(u){return pvOpen&&isPvPath(u)?'/api/private'+u.slice(4):u}
+async function api(url,opts={}){const space=pvOpen,scoped=isPvPath(url);url=pvUrl(url);let r;try{r=await fetch(url,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}})}catch(e){throw Error('Can\'t reach Ezer\'s server. Check your connection.')}const d=await r.json().catch(()=>({}));if(r.status===401&&SESSION_CODES.includes(d.code))throw authExpired(d);if(r.status===403&&d.code==='CONFIRM_PASSWORD'&&!opts._confirmed&&await ezAskPassword())return api(url,{...opts,_confirmed:true});if(!r.ok){const e=Error(d.error||'Something went wrong');e.data=d;throw e}if(scoped&&space!==pvOpen)return new Promise(()=>{}); // answer from the other space after a switch: dropped silently, never shown
 return d}
 let registering=false,guestMode=false,guestInfo=null,guestAvailable=false;
 function setAuthMode(mode){registering=mode;$('ageField').hidden=!mode;$('emailField').hidden=!mode;$('forgotBtn').classList.toggle('hidden',mode);$('forgotBox').classList.add('hidden');$('usernameLabel').textContent=mode?'Username':'Username or email';$('username').placeholder=mode?'3–24 letters, numbers, _ or -':'Your username or email';$('login').textContent=mode?'Back to log in':'Log in';$('register').textContent=mode?'Sign up':'Create account';$('authMessage').textContent=mode?'Choose a username, enter your email and age, and pick a password.':'Log in with your username (or confirmed email) and password.'}
 function showAuth(msg='',mode=false){try{ezForgetColors()}catch(e){}if(typeof pvOpen!=='undefined'&&pvOpen){pvOpen=false;document.body.classList.remove('pv-on','owner-private');$('pvBanner').classList.add('hidden');document.title='Ezer'}guestMode=false;document.body.classList.remove('guest');setAuthMode(mode);$('guestBtn').classList.toggle('hidden',!guestAvailable);$('guestBtn').textContent=guestInfo?'← Back to my guest chat':'Try Ezer without an account →';$('keepGuestRow').classList.toggle('hidden',!(guestInfo&&guestInfo.hasChat));$('keepGuest').checked=false;$('adminLink').classList.add('hidden');document.body.classList.remove('drawer-open');$('authView').classList.remove('hidden');$('appView').classList.add('hidden');$('logout').classList.add('hidden');if(msg)$('authMessage').textContent=msg}
 let BILLING={enabled:false},billingPolls=0;function loadBilling(){return api('/api/billing/status').then(b=>{BILLING=b||{enabled:false};return BILLING}).catch(()=>BILLING)}
-let myUsername='';function showApp(username){myUsername=username||'';try{loadBilling()}catch{}setTimeout(()=>{try{pushAskMaybe()}catch{}},9000);setTimeout(()=>{try{pushCheckIn()}catch{}},4000);guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(()=>{applySidebar();setTimeout(guideAfterSettings,600)}).then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();loadAccounts();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!(s.isAdmin||s.isInvestor));$('adminSidebarLink').classList.toggle('hidden',!s.isAdmin);if(s.isInvestor&&!s.isAdmin)$('adminLink').lastChild.textContent='Admin dashboard (view only)';samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;const isPrivilegedUser = samIsAdmin || samIsOwner;samPlan=s.plan||null;if(samIsAdmin||samIsOwner)testingCheck();ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);$('appbuilderNav').classList.toggle('hidden',!s.isOwner);if($('homeApp'))$('homeApp').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':s.isInvestor?'Investor · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
+let myUsername='';function showApp(username){myUsername=username||'';setGreeting();try{loadBilling()}catch{}setTimeout(()=>{try{pushAskMaybe()}catch{}},9000);setTimeout(()=>{try{pushCheckIn()}catch{}},4000);guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadSettings().then(()=>{applySidebar();setTimeout(guideAfterSettings,600)}).then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();loadAccounts();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!(s.isAdmin||s.isInvestor));$('adminSidebarLink').classList.toggle('hidden',!s.isAdmin);if(s.isInvestor&&!s.isAdmin)$('adminLink').lastChild.textContent='Admin dashboard (view only)';samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;const isPrivilegedUser = samIsAdmin || samIsOwner;samPlan=s.plan||null;if(samIsAdmin||samIsOwner)testingCheck();ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);$('appbuilderNav').classList.toggle('hidden',!s.isOwner);if($('homeApp'))$('homeApp').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':s.isInvestor?'Investor · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
 async function boot(){try{const s=await api('/api/status');if(s.testSite&&!document.getElementById('testSiteBar')){const b=document.createElement('div');b.id='testSiteBar';b.textContent='🧪 TEST SITE: changes here are waiting for approval. This is not the real ezer.uk and uses test data.';b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:repeating-linear-gradient(45deg,#f59e0b,#f59e0b 14px,#d97706 14px,#d97706 28px);color:#1c1002;font-weight:800;text-align:center;padding:6px 10px;font-size:13px';document.body.append(b)}guestAvailable=!!s.guestMode;guestInfo=s.guest;if(s.loggedIn)showApp(s.username);else if(s.guest)showGuest();else showAuth();const n=(s.providers||[]).length;if($('aiState'))$('aiState').textContent=s.aiConfigured?n+' AI provider'+(n===1?'':'s'):'No AI key configured';if($('systemStatus')){$('systemStatus').textContent=s.aiConfigured?'Sam · Online & Learning':'Sam · Setup needed';$('systemStatus').classList.toggle('warn',!s.aiConfigured)}$('chipOnline').textContent=s.aiConfigured?'Online':'AI offline';$('chipOnline').classList.toggle('on',!!s.aiConfigured)}catch(e){showAuth('Could not reach the Ezer server. Start it using npm start.')}} 
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
@@ -1988,11 +1992,13 @@ $('crNotifySend').onclick=async()=>{$('crNotifyMsg').textContent='';$('crNotifyS
 $('crInviteSend').onclick=async()=>{const email=$('crInviteEmail').value.trim();$('crInviteMsg').textContent='';$('crInviteSend').disabled=true;
   try{const d=await api('/api/creator/invites',{method:'POST',body:JSON.stringify({email})});$('crInviteMsg').textContent=`✅ Invitation emailed to ${d.invite.email}. It expires ${fmtTime(d.invite.expiresAt)}.`;$('crInviteEmail').value='';loadCreator()}
   catch(e){$('crInviteMsg').textContent=e.message}finally{$('crInviteSend').disabled=false}};
+function setGreeting(){const g=$('helloGreet');if(g){const h=new Date().getHours();g.textContent=h<12?'Good morning':h<18?'Good afternoon':'Good evening'}}
 // ---- Guest mode: plain chat, Fast models, a daily allowance, nothing saved ----
-function renderGuestBar(){const g=guestInfo||{};const left=g.remaining??0;$('guestLeft').textContent=left>0?`${left} of ${g.limit} free messages left today`:'no free messages left today';$('guestBar').classList.toggle('out',left<=0)}
+function renderGuestBar(){const g=guestInfo||{};const left=g.remaining??0;const lim=g.limit??10;$('guestLeft').textContent=left>0?`${left} of ${lim} free messages left today`:'no free messages left today';$('guestBar').classList.toggle('out',left<=0)}
 async function showGuest(){
-  guestMode=true;document.body.classList.add('guest');document.body.classList.remove('drawer-open');
-  $('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('helloName').textContent='Guest';
+  guestMode=true;myUsername='';document.body.classList.add('guest');document.body.classList.remove('drawer-open');
+  setGreeting();$('helloName').textContent='Guest';renderGuestBar();
+  $('authView').classList.add('hidden');$('appView').classList.remove('hidden');
   currentConversationId=null;$('messages').innerHTML='';showSection('chat');
   try{const d=await api('/api/guest/chat');guestInfo={...guestInfo,...d,hasChat:d.messages.length>0};d.messages.forEach(m=>addMsg(m.content,m.role==='user'?'user':'sam',null,m.model));showWelcome(!d.messages.length)}
   catch(e){showWelcome(true)}
@@ -2483,10 +2489,17 @@ document.querySelectorAll('[data-tab="settings"]').forEach(b=>b.addEventListener
 
 // ---- profile picture (uses the existing /api/profile/avatar endpoint) ----
 (function(){
- const pick=document.getElementById('pfpPick'),file=document.getElementById('pfpFile'),rm=document.getElementById('pfpRemove'),prev=document.getElementById('pfpPreview'),msg=document.getElementById('pfpMsg');
+ const pick=document.getElementById('pfpPick'),file=document.getElementById('pfpFile'),rm=document.getElementById('pfpRemove'),prev=document.getElementById('pfpPreview'),fb=document.getElementById('pfpFallback'),msg=document.getElementById('pfpMsg');
  if(!pick||!file)return;
+ let blobUrl=null;
  function showMsg(t,ok){msg.textContent=t;msg.style.color=ok?'var(--good,#2dd4a0)':'var(--muted)';}
- async function loadCurrent(){try{const u=(window.__me&&window.__me.username)||(document.getElementById('profileName')&&document.getElementById('profileName').textContent);if(!u)return;const r=await fetch('/api/avatars/'+encodeURIComponent(u));if(r.ok){const b=await r.blob();prev.src=URL.createObjectURL(b);}else{prev.removeAttribute('src');}}catch(e){}}
+ function setPreview(src){
+  if(blobUrl&&blobUrl!==src){URL.revokeObjectURL(blobUrl);blobUrl=null;}
+  if(src){prev.src=src;prev.classList.remove('hidden');if(fb)fb.classList.add('hidden');}
+  else{prev.removeAttribute('src');prev.classList.add('hidden');if(fb){fb.textContent=((myUsername||'S')[0]||'S').toUpperCase();fb.classList.remove('hidden');}}
+ }
+ prev.onerror=()=>setPreview(null);
+ async function loadCurrent(){try{const u=myUsername||(document.getElementById('accountName')&&document.getElementById('accountName').textContent)||'';if(fb)fb.textContent=((u||'S')[0]||'S').toUpperCase();if(!u){setPreview(null);return;}const r=await fetch('/api/avatars/'+encodeURIComponent(u));if(r.ok){const b=await r.blob();blobUrl=URL.createObjectURL(b);setPreview(blobUrl);}else{setPreview(null);}}catch(e){setPreview(null);}}
  loadCurrent();
  pick.onclick=()=>file.click();
  file.onchange=()=>{const f=file.files&&file.files[0];if(!f)return;
@@ -2497,13 +2510,13 @@ document.querySelectorAll('[data-tab="settings"]').forEach(b=>b.addEventListener
     const side=Math.min(img.width,img.height),sx=(img.width-side)/2,sy=(img.height-side)/2;
     g.drawImage(img,sx,sy,side,side,0,0,S,S);
     const data=c.toDataURL('image/jpeg',0.85);
-    prev.src=data;showMsg('Saving…');
+    setPreview(data);showMsg('Saving…');
     fetch('/api/profile/avatar',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:data})})
      .then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{showMsg(ok?'Saved! Your picture is updated.':(j.error||'Could not save.'),ok);})
      .catch(()=>showMsg('Could not save.'));
    };img.src=rd.result;};
   rd.readAsDataURL(f);file.value='';};
- rm.onclick=()=>{showMsg('Removing…');fetch('/api/profile/avatar',{method:'DELETE'}).then(r=>{if(r.ok){prev.removeAttribute('src');showMsg('Removed.',true);}else showMsg('Could not remove.');}).catch(()=>showMsg('Could not remove.'));};
+ rm.onclick=()=>{showMsg('Removing…');fetch('/api/profile/avatar',{method:'DELETE'}).then(r=>{if(r.ok){setPreview(null);showMsg('Removed.',true);}else showMsg('Could not remove.');}).catch(()=>showMsg('Could not remove.'));};
  document.querySelectorAll('[data-tab="settings"]').forEach(b=>b.addEventListener('click',loadCurrent));
 })();
 
@@ -2561,7 +2574,7 @@ async function loadLibrary(){
   const mm=$('modelMarket');mm.innerHTML='';
   try{const d=await api('/api/models/catalog');d.providers.forEach(p=>{
     const c=document.createElement('div');c.className='lib-card';const h=document.createElement('h5');h.textContent=p.label;const badge=document.createElement('span');const broken=p.connected&&p.keyStatus==='invalid';badge.className='badge '+(p.connected&&!broken?'on':'off');badge.textContent=broken?'Key not working':p.connected?'Connected':'Not connected';h.append(badge);
-    const d2=document.createElement('div');d2.className='d';d2.textContent=p.blurb+(broken?(d.isAdmin?` Its API key was rejected, so Ezer isn't using it. Fix ${p.envKey} in the server's environment, or remove it.`:' Temporarily unavailable.'):p.connected?'':(d.isAdmin?` To connect: add ${p.envKey} to the server's environment (get a key at ${p.signup}) and restart Sam.`:' Ask the site admin to connect it.'));c.append(h,d2);
+    const d2=document.createElement('div');d2.className='d';d2.textContent=(p.blurb||'')+(broken?(d.isAdmin?` Its API key was rejected, so Ezer isn't using it. Fix ${p.envKey} in the server's environment, or remove it.`:' Temporarily unavailable.'):p.connected?'':(d.isAdmin?` To connect: add ${p.envKey} to the server's environment (get a key at ${p.signup}) and restart Sam.`:' Ask the site admin to connect it.'));c.append(h,d2);
     p.models.forEach(m=>{const r=document.createElement('div');r.className='model-row';const l=document.createElement('span');l.textContent=`${m.tier[0].toUpperCase()+m.tier.slice(1)} · ${m.model}`+(m.verified===true?' ✓':m.verified===false?' (not found)':'');r.append(l);
       if(m.pick){const b=document.createElement('button');b.className='secondary';b.style.padding='4px 9px';b.textContent='Use';b.onclick=()=>{const sel=$('modelPick');if(![...sel.options].some(o=>o.value===m.pick)){const o=document.createElement('option');o.value=m.pick;o.textContent=p.label+' · '+m.model;sel.append(o)}sel.value=m.pick;savePick('model',m.pick);showSection('chat')};r.append(b)}c.append(r)});
     mm.append(c)})}catch(e){mm.textContent=e.message}
@@ -2978,8 +2991,9 @@ function stPresent(html,w,h){const d=new DOMParser().parseFromString(stSanitize(
 
 function makeStudio(root,cfg){
   let cur=null,ctl=null,busy=false,formats={},lastRender=0;
+  const plural=cfg.plural||(cfg.noun+'s');
   root.innerHTML=`<div class="st-grid"><div class="st-left">
-    <div class="st-top"><select class="pick st-list" aria-label="Your ${cfg.noun}s"></select><button class="secondary st-new">+ New</button></div>
+    <div class="st-top"><select class="pick st-list" aria-label="Your ${plural}"></select><button class="secondary st-new">+ New</button></div>
     ${cfg.kind==='design'?'<label class="st-fmtl">Format <select class="pick st-fmt"></select></label>':''}
     <div class="st-chat" aria-live="polite"></div>
     <div class="st-chips"></div>
@@ -3042,7 +3056,7 @@ function makeStudio(root,cfg){
     tools.append(note)}
   // --- list / open / new ---
   async function loadList(){try{const d=await api(`/api/creations/${cfg.kind}`);if(d.formats){formats=cfg.kind==='design'?Object.fromEntries(Object.entries(d.formats).filter(([,v])=>!!v.doc===!!cfg.docs)):d.formats;if(cfg.kind==='design')d.items=d.items.filter(x=>!x.format||!d.formats[x.format]||!!d.formats[x.format].doc===!!cfg.docs)}const fs=q('.st-fmt');if(fs&&!fs.options.length)Object.entries(formats).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v.label;fs.append(o)});
-    const sel=q('.st-list');sel.innerHTML='';const o0=document.createElement('option');o0.value='';o0.textContent=d.items.length?`Your ${cfg.noun}s (${d.items.length})…`:`No ${cfg.noun}s yet`;sel.append(o0);d.items.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.title+(x.format&&formats[x.format]?' · '+formats[x.format].label:'');sel.append(o)});if(cur)sel.value=cur.id}catch(e){q('.st-msg').textContent=e.message}}
+    const sel=q('.st-list');sel.innerHTML='';const o0=document.createElement('option');o0.value='';o0.textContent=d.items.length?`Your ${plural} (${d.items.length})…`:`No ${plural} yet`;sel.append(o0);d.items.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.title+(x.format&&formats[x.format]?' · '+formats[x.format].label:'');sel.append(o)});if(cur)sel.value=cur.id}catch(e){q('.st-msg').textContent=e.message}}
   async function open(item){cur=item;q('.st-title').textContent=item.title;if(q('.st-fmt')&&item.format){q('.st-fmt').value=item.format;q('.st-fmt').disabled=true}code.textContent=item.content;tab('p');drawTools();
     const v=await api(`/api/creations/${cfg.kind}/${item.id}/versions`).catch(()=>({versions:[]}));intro();chat.firstChild.lastChild.textContent=`Opened "${item.title}". Tell me what to change.`;
     v.versions.forEach((x,k)=>{if(x.prompt){bubble('me',x.prompt);bubble('sam','✓ Saved as version '+(k+1)+'.')}});loadList()}
@@ -3084,7 +3098,7 @@ const docsStudio=makeStudio($('docsStudio'),{kind:'design',docs:true,noun:'docum
   intro:"Tell me what to write: an essay, report, CV, letter, revision notes or a worksheet. Pick the type below, describe it, and watch it appear on the page. Then keep chatting to change anything, and download it as Word or PDF.",
   empty:'Your document appears here as Sam writes it.',
   chips:[['✍️ Improve the writing','Improve the writing: clearer, more precise, better flow, stronger vocabulary. Keep the meaning.'],['➕ Longer','Make it longer and more detailed, adding substance (not filler).'],['✂️ Shorter','Make it about 30% shorter, keeping the strongest points.'],['🎓 More formal','Make the tone more formal and academic.'],['📚 Add sources','Add a references section with real, well-known sources (Harvard style) and cite them in the text.'],['✅ Check & fix','Proofread: fix spelling, grammar and punctuation (UK English) and anything unclear.']]});
-const quizStudio=makeStudio($('quizStudio'),{kind:'quiz',noun:'quiz',needsItem:true,placeholder:'e.g. 10 questions on the water cycle for Year 8, mostly multiple choice… (Enter to send)',
+const quizStudio=makeStudio($('quizStudio'),{kind:'quiz',noun:'quiz',plural:'quizzes',needsItem:true,placeholder:'e.g. 10 questions on the water cycle for Year 8, mostly multiple choice… (Enter to send)',
   intro:"What should the quiz be about? Tell me the topic, level and how many questions. I'll write it, then you can play it, use flashcards or print a worksheet.",
   empty:'Your quiz appears here as Sam writes it.',
   chips:[['📈 Harder','Make the questions harder.'],['📉 Easier','Make the questions easier.'],['➕ 5 more','Add 5 more questions on the same topic.'],['✍️ Add written answers','Change some questions to short written answers.'],['🎯 Exam style','Rewrite it in the style of a real exam paper for this level.'],['🧠 Better explanations','Make every explanation clearer and more helpful.']]});
@@ -3168,7 +3182,7 @@ function showSection(name){
   $('profileMenu').classList.add('hidden');closeDrawer();
   if(name==='messages')dmOpenSection();else dmLeave();
   if(name==='memory')loadMemories();if(name==='pinned')loadPins();if(name==='library'||name==='models')loadLibrary();
-  if(name==='settings'){loadSettings().then(sbRender);loadCredits();loadEmail();tgRefresh();pushLoad();dcCard();shopLoad()}if(name==='market')tgRefresh();
+  if(name==='settings'){loadSettings().then(sbRender);loadCredits();loadEmail();pushLoad();dcCard();shopLoad()}
   if(name==='creator'){loadCreator();dcCreator()}if(name==='market')loadMarket();if(name==='upgrades')loadUpgrades();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();if(name==='productivity')designStudio.load();if(name==='quiz')quizStudio.load();if(name==='stocks')skOpen();else skLeave();if(name==='docs')docsStudio.load();if(name==='code')csLoad();if(name==='lessons')lsLoad();if(name==='translate')trLoad();
 }
 function showWelcome(on){$('welcome').hidden=!on;document.querySelector('.quick').classList.toggle('hidden',!on);if(on){renderChips();renderRecent()}try{placeComposer(on)}catch(e){}}
@@ -3431,7 +3445,6 @@ const TOUR=[
   ['.nav-item[data-tab="messages"]','🔒 Locked chats','On Max you can lock any chat behind your own PIN: open it, press ⋯ → Lock this chat. Locked chats hide their previews and need your PIN.',null,'max'],
   ['.nav-item[data-tab="market"]','🧩 Marketplace','Plugins and your own accounts (Gmail, Outlook, Canva, Spotify, WhatsApp…) so Sam can actually do things for you.'],
   ['.nav-item[data-tab="memory"]','🧠 Memory','What Sam remembers about you. You can edit or delete anything.'],
-  ['#tabguide','🧭 Ezer Tab Guide','A Chrome extension: press it on any website and Sam sees that tab and guides you through it step by step.',()=>showSection('settings')],
   ['#arcadeBtn','🕹️ Arcade','Games made for Ezer. Your coins carry across all of them.'],
   ['#cmdkBtn','⌘K Jump anywhere','Press Ctrl+K (⌘K on Mac) to jump to any tool, chat or friend in a second.'],
   ['#ideaBtn','💡 Ideas','Suggest a feature for Ezer. The best ones get built.'],
@@ -3472,22 +3485,9 @@ document.addEventListener('keydown',e=>{if(e.key==='?'&&!/INPUT|TEXTAREA|SELECT/
 function guideAfterSettings(){if(guestMode||!samSettings)return;if(samSettings.onboarded===false)wlOpen();else if(samSettings.tourDone===false)tourStart(false)}
 
 
-// ---------------- Ezer Tab Guide cards (Settings + Marketplace) ----------------
-// Tab Guide installed in THIS browser? (The extension marks Ezer's own pages with its version; it reads nothing.)
-let tgInfo=null;
-async function tgInstallState(){try{tgInfo=tgInfo||await api('/api/tab-guide/info')}catch{}const v=document.documentElement.getAttribute('data-ezer-tab-guide'),cur=tgInfo?.version;
-  const old=v&&cur&&v.split('.').map(Number).some((x,i,a)=>{const c=cur.split('.').map(Number);for(let j=0;j<3;j++){if((a[j]||0)!==(c[j]||0))return (a[j]||0)<(c[j]||0)}return false});
-  document.querySelectorAll('[data-tg]').forEach(c=>{const st=c.querySelector('.tg-inst');if(st){st.textContent=!v?'Not installed in this browser yet.':old?`Installed (v${v}): a newer version (v${cur}) is ready, see the steps.`:`✅ Installed in this browser (v${v}). Press Alt+Shift+S on any website.`;st.style.color=v&&!old?'#22c55e':''}
-    const sb=c.querySelector('.tg-store');if(sb&&tgInfo?.storeUrl){sb.href=tgInfo.storeUrl;sb.classList.toggle('hidden',!!v&&!old)}
-    c.querySelector('.tg-steps')?.classList.toggle('hidden',!!v&&!old&&!!tgInfo)})}
-async function tgRefresh(){tgInstallState();try{const d=await api('/api/extension/key');document.querySelectorAll('[data-tg]').forEach(c=>{c.querySelector('.tg-rev').classList.toggle('hidden',!d.hasKey);c.querySelector('.tg-st').textContent=d.hasKey?('Connect key is on'+(d.lastUsedAt?' (last used '+dmShort(d.lastUsedAt)+')':'')+'.'):'If the extension says it can\'t see your login:';c.querySelector('.tg-new').textContent=d.hasKey?'Make a new key':'Get a connect key'})}catch{}}
-document.querySelectorAll('[data-tg]').forEach(c=>{
-  c.querySelector('.tg-new').onclick=async()=>{try{const d=await api('/api/extension/key',{method:'POST'});c.querySelector('.tg-k').textContent=d.key;c.querySelector('.tg-out').classList.remove('hidden');tgRefresh()}catch(e){alert(e.message)}};
-  c.querySelector('.tg-copy').onclick=async()=>{try{await navigator.clipboard.writeText(c.querySelector('.tg-k').textContent);c.querySelector('.tg-copy').textContent='Copied'}catch{}};
-  c.querySelector('.tg-rev').onclick=async()=>{if(!confirm('Turn off the connect key? The extension will then only work while you\'re logged in to Ezer in that browser.'))return;try{await api('/api/extension/key',{method:'DELETE'});document.querySelectorAll('.tg-out').forEach(x=>x.classList.add('hidden'));tgRefresh()}catch(e){alert(e.message)}}});
-// Links from the extension: ?chat=<id> opens that chat; ?settings=tabguide opens the Tab Guide card.
-(function(){const q=new URLSearchParams(location.search),chat=q.get('chat'),st=q.get('settings');if(!chat&&!st)return;history.replaceState(null,'',location.pathname+location.hash);
-  const go=()=>{if($('appView').classList.contains('hidden')){setTimeout(go,500);return}if(chat&&/^\d+$/.test(chat))openConversation(Number(chat)).catch(()=>{});if(st==='tabguide'){showSection('settings');setTimeout(()=>{$('tabguide').scrollIntoView({behavior:'smooth'});tgRefresh()},300)}};setTimeout(go,900)})();
+// Deep link: ?chat=<id> opens that chat directly.
+(function(){const q=new URLSearchParams(location.search),chat=q.get('chat');if(!chat)return;history.replaceState(null,'',location.pathname+location.hash);
+  const go=()=>{if($('appView').classList.contains('hidden')){setTimeout(go,500);return}if(/^\d+$/.test(chat))openConversation(Number(chat)).catch(()=>{})};setTimeout(go,900)})();
 
 
 // ---------------- Stocks (Max) ----------------
@@ -3725,10 +3725,10 @@ async function renderPlans(){const cards=$('plansCards'),table=$('plansTable'),n
       d.append(mk('p','muted',tag[p.id]||''));
       if(PLAN_PRICES[p.id]){const pr=mk('div','pl-price',PLAN_PRICES[p.id]);pr.append(mk('small',null,'a month'));d.append(pr)}
       const ul=mk('ul');
-      ul.append(mk('li',null,p.unlimited?'No monthly cap on '+name+' for the included features':fmtN(p.monthlyCredits)+' '+name+' every month'));
-      if(!p.unlimited)ul.append(mk('li',null,'About '+fmtN(Math.floor(p.monthlyCredits/Math.max(1,c.costs.balanced)))+' everyday answers, or '+fmtN(Math.floor(p.monthlyCredits/Math.max(1,c.costs.imageGeneration)))+' images'));
-      if(p.unlimited&&p.topModelDailyMessages)ul.append(mk('li',null,'Top models: up to '+fmtN(p.topModelDailyMessages)+' messages a day, then standard models'));
       const L=l.plans&&l.plans[p.id]&&l.plans[p.id].limits;
+      ul.append(mk('li',null,p.unlimited?'No monthly cap on '+name+' for the included features':fmtN(p.monthlyCredits)+' '+name+' every month'));
+      if(!p.unlimited)ul.append(mk('li',null,'About '+fmtN(Math.floor(p.monthlyCredits/Math.max(1,c.costs.balanced)))+' everyday answers'+(L&&L.images===0?'':', or '+fmtN(Math.floor(p.monthlyCredits/Math.max(1,c.costs.imageGeneration)))+' images')));
+      if(p.unlimited&&p.topModelDailyMessages)ul.append(mk('li',null,'Top models: up to '+fmtN(p.topModelDailyMessages)+' messages a day, then standard models'));
       if(L)ul.append(mk('li',null,lim(L.images,'image','images')+' and '+lim(L.studio,'studio creation','studio creations')+' a day'));
       if(a)ul.append(mk('li',null,p.id==='free'?'The free Arcade games':'Every Arcade game'));
       if(p.id==='max')ul.append(mk('li',null,'Stocks'));
@@ -3796,9 +3796,9 @@ function placeComposer(home){if(!ezComposer){ezComposer=document.querySelector('
   document.body.classList.toggle('home-on',on);
   if(on){if(ezComposer.parentElement!==slot)slot.append(ezComposer)}else if(ezComposer.parentElement!==ezComposerWrap){const d=ezComposerWrap.querySelector('.disclaimer');ezComposerWrap.insertBefore(ezComposer,d||null)}
   if(had)$('prompt').focus();
-  const g=$('helloGreet');if(g){const h=new Date().getHours();g.textContent=h<12?'Good morning':h<18?'Good afternoon':'Good evening'}try{ezApplyMode()}catch(e){}}
+  setGreeting();try{ezApplyMode()}catch(e){}}
 $('homeChat').addEventListener('click',()=>$('prompt').focus());
-$('helpNav').addEventListener('click',()=>tourStart(true));
+$('helpNav').addEventListener('click',()=>{showSection('chat');tourStart(true)});
 
 // ---------------- Custom colours (saved on this device) ----------------
 var ezColors={accent:null,bg:null},ezColorTimer=null;
@@ -3880,7 +3880,7 @@ try{ezApplyMode()}catch(e){}
 
 // ---------------- Time on Ezer: counts seconds while the tab is visible and the member is active (for the owners' private founders' numbers; no content is sent) ----------------
 (function(){let last=Date.now(),sent=Date.now();const poke=()=>{last=Date.now()};['pointerdown','keydown','scroll','touchstart','mousemove'].forEach(e=>addEventListener(e,poke,{passive:true}));
-  setInterval(()=>{if(guestMode||document.visibilityState!=='visible'||Date.now()-last>90000){sent=Date.now();return}
+  setInterval(()=>{if(!myUsername||guestMode||document.visibilityState!=='visible'||Date.now()-last>90000){sent=Date.now();return}
     const s=Math.min(60,Math.round((Date.now()-sent)/1000));sent=Date.now();if(s<20)return;fetch('/api/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:s}),credentials:'same-origin',keepalive:true}).catch(()=>{})},30000)})();
 
 // ---------------- Sidebar sections fold away; the choice is remembered on this device ----------------
@@ -4071,7 +4071,7 @@ async function pushAskMaybe(){try{
   const reg=await navigator.serviceWorker.ready;if(await reg.pushManager.getSubscription()){localStorage.setItem('ezer.pushAsk','done');return}
   // Only on the home screen, never on top of a tool you're using (or the welcome questions / tour).
   const home=$('chatSection').classList.contains('active')&&!$('welcome').hidden;
-  if(home&&!document.querySelector('.modal:not(.hidden),.tour-pop:not(.hidden),#welcomeModal:not(.hidden)'))$('pushAsk').classList.remove('hidden');else setTimeout(pushAskMaybe,20000)}catch{}}
+  if(home&&!document.querySelector('.modal:not(.hidden),.tour-pop:not(.hidden),#welcomeModal:not(.hidden)')){$('pushAsk').querySelectorAll('button').forEach(x=>x.disabled=false);$('pushAsk').classList.remove('hidden')}else setTimeout(pushAskMaybe,20000)}catch{}}
 // Leaving the home screen hides it for now (it comes back next time you're home).
 document.querySelectorAll('.nav-item[data-tab],#newChat').forEach(b=>b.addEventListener('click',()=>{const a=$('pushAsk');if(a&&!a.classList.contains('hidden')&&!a.querySelector('[data-pa]:disabled')){a.classList.add('hidden');setTimeout(pushAskMaybe,20000)}}));
 document.querySelectorAll('[data-pa]').forEach(b=>b.onclick=async()=>{const pick=b.dataset.pa,box=$('pushAsk');
@@ -4081,7 +4081,7 @@ document.querySelectorAll('[data-pa]').forEach(b=>b.onclick=async()=>{const pick
     box.innerHTML='';box.append(mk('div','pa-top',''));box.firstChild.append(mk('span','pa-ic',r==='on'?'✅':'🔕'),mk('div',null,''));
     box.firstChild.lastChild.append(mk('b',null,r==='on'?`Notifications on: ${{messages:'messages',updates:'Ezer updates',both:'messages and updates'}[pick]}`:'No problem'),mk('p',null,r==='on'?'Change it any time in Settings → Notifications.':r==='denied'?'Your browser blocked them. You can allow them later in the browser and in Settings.':'You can turn them on any time in Settings.'));
     setTimeout(()=>box.classList.add('hidden'),4500)}
-  catch(e){box.classList.add('hidden');alert('Couldn\'t turn on notifications: '+e.message)}});
+  catch(e){box.querySelectorAll('button').forEach(x=>x.disabled=false);box.classList.add('hidden');alert('Couldn\'t turn on notifications: '+e.message)}});
 $('pushOff').onclick=async()=>{try{if(PUSH.sub){await api('/api/push/subscribe',{method:'DELETE',body:JSON.stringify({endpoint:PUSH.sub.endpoint})}).catch(()=>{});await PUSH.sub.unsubscribe().catch(()=>{})}PUSH.sub=null;PUSH.dev=null;pushRender('off')}catch(e){alert(e.message)}};
 $('pushTest').onclick=async()=>{$('pushTest').disabled=true;$('pushMsg').textContent='Sending…';try{let r=await api('/api/push/test',{method:'POST'});
     // This device's sign-up expired or was cancelled by the browser: renew it and try once more.
@@ -4185,8 +4185,8 @@ async function shopLoad(){if(guestMode)return;try{const [d,c]=await Promise.all(
 const CMDK={items:[],sel:0};
 function cmdkBase(){const go=(t)=>()=>showSection(t),tool=t=>()=>document.querySelector(`.nav-item[data-tool="${t}"]`)?.click();
   return[['Go to','💬','Messages',go('messages')],['Go to','✏️','New Sam chat',()=>$('newChat').click()],['Go to','🗂️','Chat history',go('history')],['Tools','🔬','Research',tool('research')],['Tools','🎓','Study & learning',tool('study')],['Tools','🧠','Quiz Maker',go('quiz')],['Tools','💻','Code Studio',go('code')],
-  ['Tools','📄','File analysis',tool('vision')],['Tools','✍️','Creative studio',tool('creative')],['Tools','🖼️','Image Studio',go('images')],['Tools','📈','Stocks (Max)',go('stocks')],['Tools','📄','Docs Studio (essays, CVs, letters)',go('docs')],['Tools','📄','Docs Studio (essays, CVs, letters)',go('docs')],['Tools','🎨','Design Studio',go('productivity')],['Tools','🧱','Ezer 44 App Builder',go('appbuilder')],['Go to','🧩','Marketplace & accounts',go('market')],
-  ['Go to','🧠','Memory',go('memory')],['Go to','📌','Pinned',go('pinned')],['Go to','⚙️','Settings & themes',go('settings')],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Tools','🧭','Ezer Tab Guide (Chrome extension)',()=>{showSection('settings');setTimeout(()=>$('tabguide').scrollIntoView({behavior:'smooth'}),300)}],['Do','💡','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
+  ['Tools','📄','File analysis',tool('vision')],['Tools','✍️','Creative studio',tool('creative')],['Tools','🖼️','Image Studio',go('images')],['Tools','📈','Stocks (Max)',go('stocks')],['Tools','📄','Docs Studio (essays, CVs, letters)',go('docs')],['Tools','🎨','Design Studio',go('productivity')],['Tools','🧱','Ezer 44 App Builder',go('appbuilder')],['Go to','🧩','Marketplace & accounts',go('market')],
+  ['Go to','🧠','Memory',go('memory')],['Go to','📌','Pinned',go('pinned')],['Go to','⚙️','Settings & themes',go('settings')],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Do','💡','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
   ...(!$('creatorNav').classList.contains('hidden')?[['Creator','👑','Creator area',go('creator')],['Creator','⚙️','Sam Upgrades',go('upgrades')]]:[])]}
 async function cmdkOpen(){$('cmdk').classList.remove('hidden');$('cmdkIn').value='';CMDK.items=cmdkBase().map(([g,i,t,f])=>({g,i,t,f})).sort((a,b)=>['Go to','Tools','Do','Creator'].indexOf(a.g)-['Go to','Tools','Do','Creator'].indexOf(b.g));cmdkRender();$('cmdkIn').focus();
   const extra=[];try{(lastConvs||[]).slice(0,30).forEach(c=>extra.push({g:'Sam chats',i:'🤖',t:c.title||'Untitled chat',f:()=>openConversation(c.id)}))}catch{}
@@ -4214,7 +4214,7 @@ document.addEventListener('keydown',e=>{if($('appView').classList.contains('hidd
 const WB={kind:null,hidden:{},img:0,draft:-1,t:null};
 const WB_INFO={research:['🔬 Research desk','Sources and outline, built as Sam researches'],study:['📝 Study notes','Key points and terms from this lesson'],vision:['📄 File viewer','Your file next to Sam\'s findings'],creative:['✍️ Draft desk','Your latest draft, clean and ready to use']};
 function wbKind(){if(currentMode==='research')return'research';if(currentMode==='vision')return'vision';const a=$('assistantPick')?.value;if(a==='tutor')return'study';if(a==='creative')return'creative';return null}
-function wbSync(){const k=wbKind();WB.kind=k;const show=!!k&&!WB.hidden[k];$('chatSection').classList.toggle('split',show&&innerWidth>900);$('workbench').classList.toggle('hidden',!show);$('wbOpen').classList.toggle('hidden',!k||show);
+function wbSync(){const k=wbKind();WB.kind=k;if(k&&innerWidth<=900&&WB.hidden[k]===undefined)WB.hidden[k]=true;const show=!!k&&!WB.hidden[k];$('chatSection').classList.toggle('split',show&&innerWidth>900);$('workbench').classList.toggle('hidden',!show);$('wbOpen').classList.toggle('hidden',!k||show);
   if(k){$('wbTitle').textContent=WB_INFO[k][0];$('wbSub').textContent=WB_INFO[k][1];$('wbOpenLbl').textContent=WB_INFO[k][0].replace(/^\S+\s/,'')}if(show)wbRender()}
 $('wbClose').onclick=()=>{if(WB.kind)WB.hidden[WB.kind]=true;wbSync()};$('wbOpen').onclick=()=>{if(WB.kind)WB.hidden[WB.kind]=false;wbSync()};
 addEventListener('resize',()=>{clearTimeout(WB.rt);WB.rt=setTimeout(wbSync,200)});
