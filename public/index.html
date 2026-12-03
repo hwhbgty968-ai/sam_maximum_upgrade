@@ -2001,7 +2001,7 @@ function savePick(id,v){try{localStorage.setItem('sam.'+id,v)}catch{}}
 async function loadModels(){
   try{
     const d=await api('/api/models');samModels=d.models.filter(m=>m.id!=='auto'&&m.available!==false);renderCouncilPick();const sel=$('modelPick');sel.innerHTML='';
-    d.models.forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.label+(m.available===false?' — unavailable ('+(m.unavailableReason||'not working')+')':m.verified===false?' (unverified)':'');o.disabled=m.available===false;sel.append(o)});
+    let xg=null;d.models.forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.label+(m.available===false?' — unavailable ('+(m.unavailableReason||'not working')+')':m.verified===false?' (unverified)':'');if(m.note)o.title=m.note;o.disabled=m.available===false;if(m.extra){if(!xg){xg=document.createElement('optgroup');xg.label='⭐ Extra models — only you can see these';sel.append(xg)}xg.append(o)}else sel.append(o)});
     const saved=getPick('model',samSettings.defaultModel||'auto');sel.value=[...sel.options].some(o=>o.value===saved&&!o.disabled)?saved:'auto';
     $('speedPick').value=getPick('speed',samSettings.defaultSpeed||'auto');updateAutoLabel();fillModelSelect($('setModel'),samSettings.defaultModel);
   }catch(e){}
@@ -2430,7 +2430,7 @@ function applyAppearance(st){document.body.dataset.skin=st.skin||'midnight';cons
   document.body.classList.toggle('light',st.theme==='light'&&(!st.skin||st.skin==='midnight'));document.body.dataset.accent=st.accent||'cyan';renderChips();
   $('themeDark').classList.toggle('active',st.theme!=='light');$('themeLight').classList.toggle('active',st.theme==='light');
   document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('on',x.dataset.accent===(st.accent||'cyan')));$('autoPill').classList.toggle('off',st.autoMode===false)}
-function fillModelSelect(sel,value){if(!sel||!samModels)return;sel.innerHTML='';[{id:'auto',label:'Auto (Sam picks)'},...samModels].forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.label;if(m.unavailableReason){o.disabled=true;o.textContent+=' ('+m.unavailableReason+')'}sel.append(o)});sel.value=[...sel.options].some(o=>o.value===value&&!o.disabled)?value:'auto'}
+function fillModelSelect(sel,value){if(!sel||!samModels)return;sel.innerHTML='';[{id:'auto',label:'Auto (Sam picks)'},...samModels].forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.label;if(m.note)o.title=m.note;if(m.unavailableReason){o.disabled=true;o.textContent+=' ('+m.unavailableReason+')'}if(m.extra){if(!fillModelSelect._g||fillModelSelect._s!==sel){fillModelSelect._s=sel;fillModelSelect._g=document.createElement('optgroup');fillModelSelect._g.label='⭐ Extra models — only you can see these';sel.append(fillModelSelect._g)}fillModelSelect._g.append(o)}else sel.append(o)});fillModelSelect._g=null;sel.value=[...sel.options].some(o=>o.value===value&&!o.disabled)?value:'auto'}
 // Explicit Gemini Plus models support check for dropdown selection
 function ensureGeminiPlusModels(){if(!window.samModels)window.samModels=[];}
 async function updateGeminiPlusManifest(){try{const res=await api('/api/models');if(res&&res.models){window.samModels=res.models;fillModelSelect($('modelPick'),currentModel);fillModelSelect($('setModel'),samSettings.defaultModel);}}catch{}}
