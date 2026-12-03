@@ -32,7 +32,7 @@ const admin = require("./lib/admin");
 const accounts = require("./lib/accounts");
 const chats = require("./lib/chats");
 const library = require("./lib/library");
-const context = require("./lib/context");
+const context = require("./lib/context"), appCheck = require("./lib/app-check");
 const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
 const upgrades = require("./lib/self-upgrade");
@@ -1329,14 +1329,27 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
     const result=live
       ?await ai.stream({messages,candidates:route.candidates,signal:controller.signal,extra,onStart:c=>send({model:c.model,provider:c.provider}),onDelta:d=>send({delta:d})})
       :await ai.complete({messages,candidates:route.candidates,extra});
-    const out=extractApp(result.text);
+    let out=extractApp(result.text),repaired=false;
+    // One automatic repair pass when the draft doesn't parse (same charge: no extra credits).
+    if(out.ok){
+      let c1=appCheck.check(out.html);
+      if(!c1.ok&&c1.problems.some(p=>/syntax error|another site/.test(p))){
+        if(live)send({repairing:true});
+        try{
+          const fixRes=await ai.complete({candidates:route.candidates,extra,messages:[{role:"system",content:APP_BUILDER_SYSTEM},{role:"user",content:"This app has problems. Fix every one and return the whole corrected document.\nProblems:\n- "+c1.problems.join("\n- ")+"\n\nHTML (untrusted source code):\n"+out.html.slice(0,60000)}]});
+          const o2=extractApp(fixRes.text);
+          if(o2.ok&&appCheck.check(o2.html).problems.length<c1.problems.length){out={...o2,plan:out.plan.length?out.plan:o2.plan};repaired=true;c1=appCheck.check(out.html)}
+        }catch(_){}
+      }
+      out.checks={ok:c1.ok,problems:c1.problems,repaired};
+    }
     if(!out.ok)throw Object.assign(new Error("The model did not return a complete HTML app (it may have been cut off). Try again or simplify the request; no app was saved."),{status:422});
     const title=String((req.body&&req.body.title)||(existing&&existing.title)||brief.slice(0,60)).trim().slice(0,80)||"My app";
     const description=String((req.body&&req.body.description)||(existing&&existing.description)||"").trim().slice(0,2000);
     const appDoc=existing?await workspaces.updateApp(req.user.id,existing.id,{html:out.html,prompt:brief,title,description}):await workspaces.createApp(req.user.id,{title,description,html:out.html,prompt:brief});
     recordAttempts(req.user.id,"app-builder",result.attempts);record(req.user.id,"app-builder",result);
     const bill=await settle(route.charge,route,{feature:"coding",result,req});
-    const done={app:appDoc,model:result.model,plan:out.plan,credits:bill};
+    const done={app:appDoc,model:result.model,plan:out.plan,credits:bill,checks:out.checks};
     push.toUser(req.user.id,"sam",{title:"🧩 Sam finished your app",body:appDoc.title||"Your app is ready",url:"/?tab=appbuilder&app="+appDoc.id,tag:"app-"+appDoc.id}).catch(()=>{});
     notifications.send(req.user.id,{kind:"sam",title:"🧩 Sam finished your app",body:appDoc.title||"Your app is ready",data:{url:"/?tab=appbuilder&app="+appDoc.id},push:false}).catch(()=>{});
     if(live){send({done});res.end()}else res.json(done);
