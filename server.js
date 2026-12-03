@@ -2337,6 +2337,32 @@ app.get("/download", (req, res) => res.sendFile(path.join(__dirname, "public", "
 app.get("/invite", (req, res) => res.sendFile(path.join(__dirname, "public", "invite.html")));
 // The app's service worker must always be fresh, and may control the whole site.
 app.get("/sw.js", (req, res) => { res.set({ "Cache-Control": "no-cache", "Service-Worker-Allowed": "/", "Content-Type": "text/javascript; charset=utf-8" }); res.sendFile(path.join(__dirname, "public", "sw.js")); });
+// Universal Arcade character: put the shared avatar script into every game page (no per-game edits).
+// Paste into server.js just ABOVE the line `app.use(express.static(path.join(__dirname, "public")));`
+{
+  const _fs = require("fs");
+  const _skip = new Set(["index", "shop", "blog", "leaderboard", "splitscreen"]);
+  const _cache = new Map(); // file -> { m: mtimeMs, html }
+  app.get(/^\/games\/([a-z0-9-]+)\.html$/i, (req, res, next) => {
+    try {
+      const name = req.params[0].toLowerCase();
+      if (_skip.has(name)) return next();
+      const file = path.join(__dirname, "public", "games", name + ".html");
+      const st = _fs.statSync(file);
+      let c = _cache.get(file);
+      if (!c || c.m !== st.mtimeMs) {
+        let html = _fs.readFileSync(file, "utf8");
+        if (!html.includes("avatar-hud.js")) {
+          const tag = '<script src="/games/avatar-hud.js" defer></script>';
+          html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, tag + "</body>") : html + tag;
+        }
+        c = { m: st.mtimeMs, html };
+        _cache.set(file, c);
+      }
+      res.set("Content-Type", "text/html; charset=utf-8").send(c.html);
+    } catch (e) { next(); }
+  });
+}
 app.use(express.static(path.join(__dirname, "public")));
 app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 
