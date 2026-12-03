@@ -4549,6 +4549,7 @@ async function builderRun(body,said){
           // Render the app as it grows (about once a second) once the page body has started.
           const now=Date.now();if(now-lastRender>1200&&/<body/i.test(text)){lastRender=now;previewBuilderHtml(text.slice(Math.max(0,text.search(/<!doctype|<html/i))));if(!shownPreview&&/<script/i.test(text)){shownPreview=true}}
         }
+        if(ev.repairing)builderStatus('Checking the code… Sam found a problem and is fixing it…');
         if(ev.done)done=ev.done;if(ev.error)err=ev.error;
       }
     }
@@ -4557,7 +4558,7 @@ async function builderRun(body,said){
   if(!done){msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';bStat.textContent='✗ '+msg.textContent;bcScroll();if(currentBuilderApp)previewBuilderHtml(currentBuilderApp.html);return false}
   currentBuilderApp=done.app;builderTab(false);previewBuilderHtml(done.app.html);if(done.plan&&done.plan.length)builderShowPlan(done.plan);
   $('builderPreviewTitle').textContent=done.app.title;$('builderTitle').value=done.app.title;$('builderDownload').disabled=false;$('builderVersions').disabled=false;$('builderDelete').disabled=false;builderPublishUI();
-  msg.textContent='Built with '+(done.model||'Sam')+' and saved. Play it on the right, or ask for changes. Earlier versions are kept.';if(done.plan&&done.plan.length)bPlan(done.plan);else bText.textContent='Done.';bStat.textContent='✓ Done with '+(done.model||'Sam')+' and saved. Try it on the right, then tell me what to change.';bcScroll();loadCredits();loadBuilderList();
+  msg.textContent='Built with '+(done.model||'Sam')+' and saved. Play it on the right, or ask for changes. Earlier versions are kept.';if(done.checks){if(done.checks.repaired)msg.textContent+=' Sam spotted and fixed a code problem before saving.';if(done.checks.problems&&done.checks.problems.length)msg.textContent+=' Heads-up: '+done.checks.problems.slice(0,2).join(' ')}if(done.plan&&done.plan.length)bPlan(done.plan);else bText.textContent='Done.';bStat.textContent='✓ Done with '+(done.model||'Sam')+' and saved. Try it on the right, then tell me what to change.';bcScroll();loadCredits();loadBuilderList();
   // Let the app run for a few seconds; if it throws errors, Sam fixes them once on his own (if switched on).
   setTimeout(()=>{if(builderErrs.length&&$('builderAutoFix').checked&&!builderAutoFixed&&!builderBuilding){builderAutoFixed=true;msg.textContent='The app showed errors, so Sam is fixing them automatically…';builderFixNow()}},3500);
   return true;
