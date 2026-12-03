@@ -636,6 +636,7 @@ app.post("/api/arcade/party/uninvite", requireAuth, smallJson, api(async (req, r
 app.post("/api/arcade/party/accept", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.accept(req.user, req.body && req.body.id))));
 app.post("/api/arcade/party/decline", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.decline(req.user, req.body && req.body.id))));
 app.post("/api/arcade/party/leave", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.leave(req.user))));
+app.post("/api/arcade/party/game", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.setGame(req.user, req.body && req.body.game))));
 app.post("/api/arcade/party/kick", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.kick(req.user, req.body && req.body.username))));
 app.post("/api/arcade/party/disband", requireAuth, smallJson, api(async (req, res) => res.json(await arcadeParty.disband(req.user))));
 // Fathom learns from its players: per-question stats (how many get it right, the popular wrong answer) and the topics a member said they like.
