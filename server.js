@@ -89,6 +89,16 @@ if (IS_PROD || process.env.TRUST_PROXY) app.set("trust proxy", Number(process.en
 
 // Pop-ups (Connect, logins) need to talk back to the Ezer window, so pop-ups keep their link to it.
 app.use(helmet({ contentSecurityPolicy: false, crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" } }));
+// Content Security Policy, introduced safely: two directives are enforced now (no plug-in objects, no <base> hijack);
+// framing rules stay report-only because other sites may legitimately embed Ezer. The full policy is only REPORTED until it has run clean on real traffic.
+const CSP_REPORT_ONLY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' blob: data:; worker-src 'self' blob:; form-action 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; report-uri /api/csp-report";
+const cspSeen = new Map();
+app.use((req, res, next) => { res.setHeader("Content-Security-Policy", "object-src 'none'; base-uri 'self'"); res.setHeader("Content-Security-Policy-Report-Only", CSP_REPORT_ONLY); next(); });
+app.post("/api/csp-report", express.json({ type: ["application/csp-report", "application/reports+json", "application/json"], limit: "20kb" }), (req, res) => {
+  const r = req.body?.["csp-report"] || req.body || {}, key = `${String(r["violated-directive"] || r.effectiveDirective || "?").split(" ")[0]} ${String(r["blocked-uri"] || r.blockedURL || "?").slice(0, 60)}`.slice(0, 120);
+  if (cspSeen.size < 200 || cspSeen.has(key)) cspSeen.set(key, (cspSeen.get(key) || 0) + 1);
+  res.status(204).end();
+});
 // Custom domain: send visitors from the old onrender.com address (and www) to the main domain, so search
 // engines index one address. Only page loads (GET, not /api) are redirected. Set CANONICAL_HOST=ezer.uk.
 app.use((req, res, next) => {
@@ -1140,6 +1150,7 @@ app.post("/api/creator/eval", requireAuth, requireOwner, authLimiter, api(async 
   res.status(202).json({ job: { state: job.state, startedAt: job.startedAt } });
 }));
 app.get("/api/creator/eval", requireAuth, requireOwner, api(async (req, res) => res.json({ job: evalJob ? { state: evalJob.state, startedAt: evalJob.startedAt, report: evalJob.report, rows: evalJob.rows, error: evalJob.error } : null })));
+app.get("/api/admin/csp", requireAuth, requireAdminView, (req, res) => res.json({ mode: "report-only (full policy), enforced: object-src, base-uri", violations: [...cspSeen].map(([what, count]) => ({ what, count })).sort((a, b) => b.count - a.count) }));
 app.get("/api/admin/push", requireAuth, requireAdminView, wrap(async (req, res) => res.json(await push.stats())));
 // Bell notifications (friend requests, invites, the Creator's messages) also go to devices that want "alerts".
 notifications.onSend = (userId, n) => push.toUser(userId, "alerts", { title: n.title, body: n.body, url: "/?tab=notifications", tag: "ezer-alert" });
