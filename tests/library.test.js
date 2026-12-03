@@ -23,6 +23,12 @@ const ai = require(repo + "/lib/ai.js");
     assert.equal((await L.getSettings(B)).theme, "dark", "bob unaffected");
     assert.equal((await L.getSettings(A)).theme, "light", "saved setting persists");
   });
+  await t("custom colours are saved per account and validated", async () => {
+    await L.saveSettings(A, { customColors: { accent: "#C95A24", bg: null } });
+    assert.deepEqual((await L.getSettings(A)).customColors, { accent: "#c95a24", bg: null });
+    assert.equal((await L.getSettings(B)).customColors, undefined, "bob unaffected");
+    await assert.rejects(L.saveSettings(A, { customColors: { accent: "url(x)" } }), /Unknown colour/);
+  });
   await t("assistants: built-ins + custom, scoped to owner", async () => {
     const a = await L.createAssistant(A, { name: " Physics Pro ", icon: "⚛️", instructions: "Explain physics with diagrams in words." });
     assert.ok(a.id.startsWith("custom:")); assert.equal(a.name, "Physics Pro");
