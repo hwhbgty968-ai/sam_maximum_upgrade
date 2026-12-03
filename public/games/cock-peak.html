@@ -162,6 +162,12 @@ kbd{font:800 13px var(--body);background:var(--slate);color:#fff;border-radius:6
 }
 @media (prefers-reduced-motion:reduce){.pop{animation:fade 1.5s linear forwards}@keyframes fade{0%,80%{opacity:1}100%{opacity:0}}.btn{transition:none}}
 
+
+.lvl{display:grid;grid-template-columns:1fr;gap:4px;margin:8px 0 4px;font:800 14px var(--body);color:var(--slate)}.lvl small{font:700 12px var(--body);opacity:.7}
+.lvl .bar{display:block;height:8px;border-radius:6px;background:#dbe8f5;overflow:hidden}.lvl .bar i{display:block;height:100%;background:linear-gradient(90deg,#25d0ff,#ffb020);border-radius:6px}
+.bdgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:10px 0;max-height:46vh;overflow:auto}
+.bdg{display:grid;gap:2px;padding:9px 11px;border-radius:12px;background:#eef4fb;border:2px solid #dbe8f5;font:700 13px var(--body);color:var(--slate);opacity:.62}
+.bdg.on{opacity:1;border-color:#25d0ff;background:#e6f9ff}.bdg b{font:800 14px var(--body)}.bdg em{font-style:normal;display:flex;gap:5px;align-items:center;font-weight:800}
 #photoUI{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;text-align:center;width:min(520px,94vw)}
 #photoUI[hidden]{display:none}#photoUI .ph-hint{display:inline-block;font:800 12px var(--body);color:#fff;background:rgba(16,40,60,.6);padding:5px 12px;border-radius:99px;margin-bottom:8px}
 #photoUI .ph-row{display:flex;gap:8px;justify-content:center}#photoUI .btn{margin:0;width:auto;padding:10px 16px}
@@ -197,6 +203,7 @@ body.photo #hud,body.photo #touch,body.photo #pops{display:none!important}
   <div class="card">
     <h1 id="logo">Cock Peak</h1>
     <p class="sub">Endless freeski park. Kickers, cocks, rails, combos. And a Yeti.</p>
+    <div class="lvl" id="mLevel"></div>
     <button class="btn primary mode" data-go="park">Park Run <small>2 minutes, high score</small></button>
     <button class="btn mode" data-go="bigair">Big Air <small>three jumps off the MEGA kicker, best two count</small></button>
     <button class="btn mode" data-go="slope">Slopestyle <small>a set course of rails and jumps, judged</small></button>
@@ -208,6 +215,7 @@ body.photo #hud,body.photo #touch,body.photo #pops{display:none!important}
     <div class="row2" style="margin-top:8px">
       <button class="btn ghost mode" data-open="shop" style="margin-top:0">Skin shop</button>
       <button class="btn ghost mode" data-open="records" style="margin-top:0">Records</button>
+      <button class="btn ghost mode" data-open="badges" style="margin-top:0">Badges</button>
       <button class="btn ghost mode" data-open="help" style="margin-top:0">How to play</button>
       <button class="btn ghost mode" id="todBtn" style="margin-top:0">Time: Day</button>
       <button class="btn ghost mode" id="wxBtn" style="margin-top:0">Weather: Clear</button>
@@ -281,6 +289,15 @@ body.photo #hud,body.photo #touch,body.photo #pops{display:none!important}
     <div class="mhead">Leaderboard</div>
     <div class="lbtabs" id="lbTabs"></div>
     <div class="lb" id="lb"></div>
+    <button class="btn primary" data-back>Back</button>
+  </div>
+</section>
+
+<section class="screen" id="badges">
+  <div class="card">
+    <h2 id="bTitle">Badges</h2>
+    <div class="lvl" id="bLevel"></div>
+    <div class="bdgs" id="bList"></div>
     <button class="btn primary" data-back>Back</button>
   </div>
 </section>
@@ -584,11 +601,11 @@ function place(n,x,y,d,q,s){n.p=[x,y,-d];if(q)n.q=q;if(s)n.s=s;upd(n);return n}
 
 // ================= save data
 const SAVE='corkpeak-save-v1';
-const freshSave=()=>({coins:0,owned:['rookie','h_none','t_none'],skin:'rookie',best:{park:0,free:0,yeti:0,daily:0,ava:0,vs:0},tod:'day',wx:'clear',missions:[],rec:{},up:{},gear:{helmet:'h_none',trail:'t_none'},daily:{},music:true,board:false,lb:{}});
+const freshSave=()=>({coins:0,owned:['rookie','h_none','t_none'],skin:'rookie',best:{park:0,free:0,yeti:0,daily:0,ava:0,vs:0},tod:'day',wx:'clear',missions:[],rec:{},up:{},gear:{helmet:'h_none',trail:'t_none'},daily:{},music:true,board:false,lb:{},xp:0,badges:{}});
 const REC0={air:0,airT:0,grind:0,combo:0,comboLen:0,trick:null,tricks:0,runs:0,dist:0,coins:0,yeti:0,ava:0,stomps:0,ppops:0};
 let save=freshSave();
 try{const s=JSON.parse(localStorage.getItem(SAVE)||'null');if(s)save=Object.assign(save,s)}catch(e){}
-function normSave(){save.best=Object.assign({park:0,free:0,yeti:0,daily:0,ava:0,vs:0},save.best);save.rec=Object.assign({},REC0,save.rec);
+function normSave(){if(typeof save.xp!=='number'||!(save.xp>=0))save.xp=0;if(!save.badges||typeof save.badges!=='object'||Array.isArray(save.badges))save.badges={};save.best=Object.assign({park:0,free:0,yeti:0,daily:0,ava:0,vs:0},save.best);save.rec=Object.assign({},REC0,save.rec);
  if(!Array.isArray(save.missions))save.missions=[];if(!Array.isArray(save.owned))save.owned=['rookie'];
  for(const id of['h_none','t_none'])if(!save.owned.includes(id))save.owned.push(id);
  save.up=Object.assign({pop:0,spin:0,bal:0,speed:0},save.up);save.gear=Object.assign({helmet:'h_none',trail:'t_none'},save.gear);
@@ -614,6 +631,74 @@ const SKINS=[
  {id:'lava',name:'Lava',price:6500,j:'#2a1410',p:'#1a0d0a',h:'#ff5a1f',s:'#ff5a1f',g:'#ffcf3a',lava:true,trail:'#ff6a1f'},
  {id:'rainbow',name:'Rainbow',price:9000,j:'#ff3b3b',p:'#ffffff',h:'#ffffff',s:'#ffffff',g:'#111111',rainbow:true,trail:'rainbow'}];
 const skinById=id=>SKINS.find(s=>s.id===id)||SKINS[0];
+(function(){
+ // Universal skins: one skin list for every game. What you own and wear is stored once (arcade.shop.v1 -> u) and follows you across games and devices.
+ var SK="arcade.shop.v1";
+ var U=[
+  {id:"std",name:"Standard Issue",price:0},
+  {id:"ember",name:"Ember",price:150,p:["#ff5a36","#2b1d2e","#ffb703","#fff1d6","#1a1220"]},
+  {id:"glacier",name:"Glacier",price:150,p:["#5ec8f2","#12304f","#e8fbff","#ffffff","#0b1a2b"]},
+  {id:"voltage",name:"Voltage",price:250,p:["#f6ff00","#1d1d26","#00e5ff","#ffffff","#101015"]},
+  {id:"mintcond",name:"Mint Condition",price:250,p:["#34d399","#0f3d36","#d1fae5","#f0fff8","#08201c"]},
+  {id:"sunstrip",name:"Sunset Strip",price:400,p:["#ff7a59","#7b2cbf","#ffd166","#fff0e0","#2a1040"]},
+  {id:"bubblegum",name:"Bubblegum Riot",price:400,p:["#ff5fa2","#5b2a86","#7df9ff","#fff0f7","#2a0f3d"]},
+  {id:"gravel",name:"Gravel Pit",price:600,p:["#8a8f98","#3d4048","#d9a441","#e9e6df","#191a1e"]},
+  {id:"midnight",name:"Midnight Oil",price:600,p:["#1f2a5a","#0a0f24","#6c8cff","#d7e0ff","#05070f"]},
+  {id:"goldrush",name:"Gold Rush",price:1000,p:["#ffd23f","#b8860b","#fff3b0","#ffffff","#3a2a00"]},
+  {id:"phantom",name:"Phantom",price:1000,p:["#e8e8f0","#2a2a33","#9b5cff","#ffffff","#0a0a0f"]},
+  {id:"nebula",name:"Nebula",price:1500,p:["#7b2ff7","#1b0f3d","#ff5fd2","#c9f1ff","#0a0620"]}];
+ var KEEP={skin:1,head:1,hair:1}, DARK={grip:1,seam:1,boot:1};
+ function rd(){try{return JSON.parse(localStorage.getItem(SK))||{}}catch(e){return {}}}
+ function wr(o){try{localStorage.setItem(SK,JSON.stringify(o))}catch(e){}}
+ function st(){var s=rd();if(!s.owned||typeof s.owned!=="object")s.owned={};var u=s.u;if(!u||typeof u!=="object")u={};if(!u.owned||typeof u.owned!=="object")u.owned={};if(!u.mig||typeof u.mig!=="object")u.mig={};u.owned.std=1;s.u=u;return s}
+ function hx(c){c=c.replace("#","");if(c.length===3)c=c[0]+c[0]+c[1]+c[1]+c[2]+c[2];return[parseInt(c.slice(0,2),16)/255,parseInt(c.slice(2,4),16)/255,parseInt(c.slice(4,6),16)/255]}
+ var HEX=/^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
+ function isF3(v){return Array.isArray(v)&&v.length===3&&v.every(function(x){return typeof x==="number"})}
+ function isHexArr(v){return Array.isArray(v)&&v.length>0&&v.every(function(x){return typeof x==="string"&&HEX.test(x)})}
+ // build one game's version of a universal skin from that game's default skin (same fields, new colours)
+ function make(t,u){
+  var o={};for(var k in t)o[k]=t[k];o.id=u.id;o.name=u.name;o.price=u.price;
+  if(!u.p)return o;
+  var i=0;
+  for(var k2 in t){if(k2==="id"||k2==="name"||k2==="price"||KEEP[k2])continue;var v=t[k2];
+   var pick=DARK[k2]?4:i%5,c=u.p[pick];
+   if(typeof v==="string"&&HEX.test(v)){o[k2]=c;i++}
+   else if(isF3(v)){o[k2]=hx(c);i++}
+   else if(isHexArr(v)){o[k2]=v.map(function(_,j){return u.p[(pick+j)%5]});i++}}
+  return o}
+
+ var MAP={j:0,p:1,h:3,s:4,g:2};
+ function makeCP(t,u){var o={};for(var k in t)o[k]=t[k];o.id=u.id;o.name=u.name;o.price=u.price;
+  ["alpha","rainbow","lava"].forEach(function(f){delete o[f]});
+  if(u.p){for(var m in MAP)o[m]=u.p[MAP[m]];o.em=u.id==="goldrush"||u.id==="voltage"||u.id==="nebula"?.3:undefined;if(!o.em)delete o.em;o.trail=u.p[2]}else{delete o.trail;delete o.em}
+  return o}
+ function go(){
+  if(typeof SKINS==="undefined"||typeof save==="undefined"||typeof persist!=="function")return setTimeout(go,40);
+  if(window.__uskin)return;window.__uskin=1;
+  var old=SKINS.slice(),tpl=old[0],oldIds={};old.forEach(function(k){oldIds[k.id]=1});
+  var oldOwned=(save.owned||[]).slice();
+  var isU={};U.forEach(function(u){isU[u.id]=1});
+  SKINS.splice(0,SKINS.length);U.forEach(function(u){SKINS.push(makeCP(tpl,u))});
+  function applyU(){var s=st(),keep=(save.owned||[]).filter(function(id){return !oldIds[id]&&!isU[id]}),o=[];
+   for(var k in s.u.owned)if(isU[k])o.push(k);save.owned=keep.concat(o);
+   save.skin=isU[s.u.cur]&&s.u.owned[s.u.cur]?s.u.cur:"std";}
+  function store(){var s=st(),ch=false;
+   (save.owned||[]).forEach(function(id){if(isU[id]&&!s.u.owned[id]){s.u.owned[id]=1;ch=true}});
+   if(isU[save.skin]&&s.u.cur!==save.skin){s.u.cur=save.skin;ch=true}
+   if(ch)wr(s)}
+  var s0=st();
+  if(!s0.u.mig["cock-peak"]){
+   var refund=0;old.forEach(function(k){if(k.price>0&&oldOwned.indexOf(k.id)>=0)refund+=k.price});refund=Math.min(refund,6000);
+   s0.u.mig["cock-peak"]=1;wr(s0);if(refund>0)save.coins=(save.coins||0)+refund}
+  applyU();persist();
+  try{if(typeof renderShop==="function")renderShop()}catch(e){}
+  setInterval(function(){store()},700);
+  addEventListener("pagehide",store);
+  document.addEventListener("visibilitychange",function(){if(document.hidden)store();else{applyU();try{typeof renderShop==="function"&&renderShop()}catch(e){}}});
+ }
+ go();
+})();
+
 const GEAR=[
  {id:'h_none',type:'helmet',name:'Plain helmet',price:0},
  {id:'h_pom',type:'helmet',name:'Bobble hat',price:400,c:'#ff4a24'},
@@ -692,6 +777,40 @@ function renderMissions(el){el.innerHTML=save.missions.map(m=>{const t=MISSIONS.
  return`<div class="mis"><span>${esc(t.t)}${t.g>1?` (${fmt(Math.floor(m.p))}/${fmt(t.g)})`:''}</span><span class="rw"><i class="coin"></i>${fmt(t.r)}</span><span class="bar"><i style="width:${(pr*100).toFixed(0)}%"></i></span></div>`}).join('')}
 function renderRecords(){const R=save.rec,tiles=[['Highest air',`${R.air.toFixed(1)} m`],['Longest hang time',`${R.airT.toFixed(1)} s`],['Longest rail slide',`${Math.round(R.grind)} m`],['Biggest combo',R.combo?`${fmt(R.combo)} (x${R.comboLen})`:'0'],['Biggest trick',R.trick?R.trick.name:'None yet'],['Tricks landed',fmt(R.tricks)],['Stomped landings',fmt(R.stomps||0)],['Perfect pops',fmt(R.ppops||0)],['Distance skied',`${(R.dist/1000).toFixed(1)} km`],['Runs',fmt(R.runs)],['Yeti record',`${fmt(R.yeti)} m`],['Avalanche record',`${fmt(R.ava||0)} m`],['Coins from pickups',fmt(R.coins)],['Best Park Run',fmt(save.best.park)],['Best Yeti Chase',fmt(save.best.yeti)],['Best Avalanche',fmt(save.best.ava||0)]];
  $('#recs').innerHTML=tiles.map(t=>`<div><small>${esc(t[0])}</small><b>${esc(t[1])}</b></div>`).join('')}
+
+// ================= career: rider level (XP) and badges
+const XPL=l=>75*l*(l-1);                                   // total XP needed to reach level l
+const levelOf=xp=>Math.max(1,Math.floor((1+Math.sqrt(1+4*Math.max(0,xp)/75))/2));
+const TITLES=[[1,'Rookie'],[5,'Local'],[10,'Park Regular'],[15,'Park Rat'],[20,'Shredder'],[30,'Pro'],[40,'Legend'],[60,'Peak Royalty']];
+const titleOf=l=>{let t=TITLES[0][1];for(const[a,n]of TITLES)if(l>=a)t=n;return t};
+const BDG=[
+ {id:'first',n:'First tracks',d:'Finish your first run',r:50,f:()=>save.rec.runs>=1},
+ {id:'runs25',n:'Regular',d:'Finish 25 runs',r:200,f:()=>save.rec.runs>=25},
+ {id:'runs100',n:'Lifer',d:'Finish 100 runs',r:800,f:()=>save.rec.runs>=100},
+ {id:'air8',n:'Skyward',d:'Get 8 m of air',r:150,f:()=>save.rec.air>=8},
+ {id:'air20',n:'Orbit',d:'Get 20 m of air',r:500,f:()=>save.rec.air>=20},
+ {id:'hang4',n:'Hang time',d:'Stay airborne for 4 seconds',r:250,f:()=>save.rec.airT>=4},
+ {id:'rail20',n:'Rail rat',d:'Slide 20 m of rail in one go',r:250,f:()=>save.rec.grind>=20},
+ {id:'combo8',n:'Combo boss',d:'Bank a x8 combo',r:400,f:()=>save.rec.comboLen>=8},
+ {id:'combo10k',n:'Five figures',d:'Bank a 10,000 point combo',r:500,f:()=>save.rec.combo>=10000},
+ {id:'tricks100',n:'Trick collector',d:'Land 100 tricks',r:400,f:()=>save.rec.tricks>=100},
+ {id:'stomp25',n:'Stomper',d:'Stomp 25 landings',r:300,f:()=>save.rec.stomps>=25},
+ {id:'dist10k',n:'Long way down',d:'Ski 10,000 m in total',r:400,f:()=>save.rec.dist>=10000},
+ {id:'yeti1k',n:'Yeti bait',d:'Survive 1,000 m of Yeti Chase',r:400,f:()=>save.rec.yeti>=1000},
+ {id:'ava1k',n:'Snow day',d:'Outrun the avalanche for 1,000 m',r:400,f:()=>(save.rec.ava||0)>=1000},
+ {id:'coins1k',n:'Coin hoarder',d:'Pick up 1,000 coins on the slope',r:300,f:()=>save.rec.coins>=1000},
+ {id:'daily7',n:'Daily driver',d:'Play 7 different Daily Challenges',r:350,f:()=>Object.keys(save.daily||{}).length>=7},
+ {id:'style4',n:'Wardrobe',d:'Own 4 skins',r:200,f:()=>SKINS.filter(k=>save.owned.includes(k.id)).length>=4},
+ {id:'lvl10',n:'Double digits',d:'Reach rider level 10',r:600,f:()=>levelOf(save.xp)>=10}];
+// XP for a finished run, then level-up coins (50 x the new level) and any badges that just came true
+function careerEnd(e){const before=levelOf(save.xp),gain=Math.max(5,Math.round(e.score/120+e.dist/12+e.tricks*6+(run.stomps||0)*4+(e.mode==='daily'?40:0)));
+ save.xp+=gain;const after=levelOf(save.xp);let coins=0;for(let l=before+1;l<=after;l++)coins+=50*l;
+ const got=[];for(const b of BDG)if(!save.badges[b.id]&&b.f()){save.badges[b.id]=1;got.push(b);coins+=b.r}
+ save.coins+=coins;return{gain,before,after,coins,got}}
+function renderLevel(el){if(!el)return;const l=levelOf(save.xp),a=XPL(l),b=XPL(l+1),pr=Math.min(1,(save.xp-a)/(b-a));
+ el.innerHTML=`<span><b>Level ${l}</b> · ${esc(titleOf(l))}</span><span class="bar"><i style="width:${(pr*100).toFixed(0)}%"></i></span><small>${fmt(save.xp-a)} / ${fmt(b-a)} XP</small>`}
+function renderBadges(){const n=BDG.filter(b=>save.badges[b.id]).length;$('#bTitle').textContent=`Badges ${n}/${BDG.length}`;renderLevel($('#bLevel'));
+ $('#bList').innerHTML=BDG.map(b=>{const on=!!save.badges[b.id];return`<div class="bdg${on?' on':''}"><b>${on?'✓ ':''}${esc(b.n)}</b><span>${esc(b.d)}</span><em><i class="coin"></i>${fmt(b.r)}</em></div>`}).join('')}
 
 // ================= skier
 function taper(wb,wt,h,db,dt,c){const g=new Geo(),xb=wb/2,xt=wt/2,zb=db/2,zt=dt/2,y0=-h/2,y1=h/2;
@@ -1550,7 +1669,6 @@ function postOnline(){const box=$('#olb');if(!box)return;box.innerHTML='';if(loc
    shell(`<p class="olr">#${j.rank} all time · #${j.rankToday} today <small>as ${esc(j.name)} · <a href="#" class="olc">change name</a></small></p>`);const c=box.querySelector('.olc');if(c)c.onclick=e=>{e.preventDefault();ask()};top()}).catch(()=>{box.innerHTML=''})};
  const ask=err=>{shell(`<form class="olf"><input maxlength="16" placeholder="Your name" value="${esc(name)}" aria-label="Name for the leaderboard"><button class="btn primary" type="submit">Post</button></form><p class="olm${err?' bad':''}">${esc(err||'Post this score to the online board. Use a nickname, not your real name.')}</p>`);
   const f=box.querySelector('form');f.onsubmit=e=>{e.preventDefault();e.stopPropagation();const n=f.querySelector('input').value.trim();if(n.length<2)return;name=n;try{localStorage.setItem('arcade.name',n)}catch(e){}post(n)};top()};
- if(used){shell('<p class="olm">Cheats were on, so this run stays off the online board.</p>');top();return}
  if(!(score>0)){shell('');top();return}name?post(name):ask()}
 function popup(html){const d=document.createElement('div');d.className='pop';d.innerHTML=html;H.pops.prepend(d);while(H.pops.children.length>3)H.pops.lastChild.remove();setTimeout(()=>d.remove(),1500)}
 const TAGS={stomp:'Stomped',flat:'Flat landing'};
@@ -1574,9 +1692,9 @@ function updHUD(){if(state!=='play')return;
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
  $('#hud').classList.toggle('hidden',!(state==='play'||state==='pause'));
  $('#touch').classList.toggle('on',state==='play'&&(touchSeen||matchMedia('(pointer:coarse)').matches));
- if(id==='menu'){$('#mCoins').textContent=fmt(save.coins);$('#mBest').textContent=fmt(Math.max(save.best.park||0,save.best.free||0,save.best.yeti||0,save.best.daily||0,save.best.ava||0,save.best.vs||0));
+ if(id==='menu'){renderLevel($('#mLevel'));$('#mCoins').textContent=fmt(save.coins);$('#mBest').textContent=fmt(Math.max(save.best.park||0,save.best.free||0,save.best.yeti||0,save.best.daily||0,save.best.ava||0,save.best.vs||0));
   const dt_=save.daily[todayKey()];$('#dailyBtn').querySelector('small').textContent=dt_?`today's best: ${fmt(dt_)}`:'same course for everyone today';renderMissions($('#mList'))}
- if(id==='pause')renderMissions($('#pList'));if(id==='records'){renderRecords();renderLB()}
+ if(id==='pause')renderMissions($('#pList'));if(id==='records'){renderRecords();renderLB()}if(id==='badges')renderBadges();
  if(id==='shop')renderShop();if(id==='cheats')renderCheats()}
 let touchSeen=false;addEventListener('touchstart',()=>{touchSeen=true;if(state==='play')$('#touch').classList.add('on')},{passive:true});
 const VS={seed:1,p1:0};
@@ -1590,6 +1708,7 @@ function resume(){state='play';if(document.activeElement)document.activeElement.
 function endRun(){if(P.grind)endGrind();bankCombo();state='results';run.score=Math.round(run.score);
  const dist=Math.max(0,Math.round(P.d)),R=save.rec;R.runs++;R.dist+=dist;if(mode==='yeti')R.yeti=Math.max(R.yeti,dist);if(mode==='ava')R.ava=Math.max(R.ava||0,dist);
  mission('end',{mode,score:run.score,bails:run.bails,tricks:run.tricks,dist});
+ const cr=careerEnd({mode,score:run.score,tricks:run.tricks,dist});
  const bonus=Math.floor(run.score/50);save.coins+=bonus;
  const lbk=mode;save.lb[lbk]=(save.lb[lbk]||[]).concat([{s:run.score,d:todayKey()}]).sort((a,b)=>b.s-a.s).slice(0,10);
  const key=mode,nb=run.score>(save.best[key]||0);if(nb)save.best[key]=run.score;
@@ -1597,7 +1716,7 @@ function endRun(){if(P.grind)endGrind();bankCombo();state='results';run.score=Ma
  $('#rTitle').innerHTML=esc(mode==='vs'?'Run complete':mode==='daily'?'Daily Challenge complete':mode==='park'?'Park Run complete':mode==='yeti'?(run.caught?'The Yeti got you':'Yeti Chase over'):mode==='ava'?(run.caught?'Buried':'Avalanche survived'):'Freeride over')+(nb&&run.score>0?'<span class="tag">New best</span>':'');
  if(mode==='bigair')$('#rTitle').innerHTML='Big Air complete';if(mode==='slope')$('#rTitle').innerHTML='Slopestyle run complete';
  $('#rScore').textContent=fmt(run.score);
- const rows=[['Best trick',run.best?`${run.best.name} (${fmt(run.best.pts)})`:'None yet'],['Distance',`${fmt(dist)} m`],['Tricks landed',run.tricks],['Stomped landings',run.stomps],['Bails',run.bails],['Coins from pickups',`+${fmt(run.coins)}`],['Score bonus',`+${fmt(bonus)} coins`],['Missions done',run.mdone.length?run.mdone.join(', '):'None'],['Personal best',fmt(save.best[key])]];
+ const rows=[['Best trick',run.best?`${run.best.name} (${fmt(run.best.pts)})`:'None yet'],['Distance',`${fmt(dist)} m`],['Tricks landed',run.tricks],['Stomped landings',run.stomps],['Bails',run.bails],['Coins from pickups',`+${fmt(run.coins)}`],['Score bonus',`+${fmt(bonus)} coins`],['Missions done',run.mdone.length?run.mdone.join(', '):'None'],['Rider XP',`+${fmt(cr.gain)}`+(cr.after>cr.before?` · LEVEL UP to ${cr.after}! +${fmt(cr.coins-cr.got.reduce((a,b)=>a+b.r,0))} coins`:` (level ${cr.after})`)],...(cr.got.length?[['New badges',cr.got.map(b=>`${b.n} +${fmt(b.r)}`).join(', ')]]:[]),['Personal best',fmt(save.best[key])]];
  if(mode==='bigair')rows.unshift(...BA.scores.map((v,i)=>[`Jump ${i+1}`,v?fmt(v):'bailed']),['Best two combined',fmt(run.score)]);
  $('#rStats').innerHTML=rows.map(r=>`<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('');postOnline();
  const hasRep=!!(REP.clip||REP.cap);$('#rReplay').hidden=!hasRep;
@@ -1724,7 +1843,7 @@ for(const b of document.querySelectorAll('#touch [data-k]')){const k=b.dataset.k
 
 // ================= go
 // handy for poking at the game from the browser console
-window.CP={P,K,run,feats,cheat,cam,get state(){return state},get mode(){return mode},start,step,heightAt,spawnKicker,SZ,save};
+window.CP={get save(){return save},SKINS,P,K,run,feats,cheat,cam,get state(){return state},get mode(){return mode},start,step,endRun,heightAt,spawnKicker,SZ,save};
 ensureMissions();setTheme();setWx();resetWorld();show('menu');requestAnimationFrame(frame);
 })();
 </script>
@@ -1736,7 +1855,7 @@ ensureMissions();setTheme();setWx();resetWorld();show('menu');requestAnimationFr
 ["pointerdown","mousedown","touchstart","click"].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation()},{passive:true})});
 b.addEventListener("touchend",function(e){e.preventDefault();e.stopPropagation();location.href=b.href});
 b.addEventListener("keydown",function(e){e.stopPropagation()});})();</script>
-<div id="arcadeLock" style="position:fixed;inset:0;z-index:99999;display:none;place-items:center;background:rgba(4,4,10,.86);padding:20px;font-family:system-ui,sans-serif"><div style="max-width:420px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:26px;text-align:center;color:#e8edf5"><div style="font-size:46px">🔒</div><h2 style="font-size:24px;margin:8px 0">Premium game</h2><p style="color:#9aa6bd;margin:0 0 16px">This game is part of Ezer Premium. Upgrade your plan to play it, and every other premium game.</p><a href="/#upgrade" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b">Upgrade on Ezer</a><a href="/games/" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;border:1px solid #34343c;background:#0e1524;color:#e8edf5">← Back to the Arcade</a></div></div><script>(function(){if(location.protocol==="file:")return;var id=location.pathname.replace(/.*\//,"").replace(".html","");window.__ARCADE_LOCKED=["rooftop-rush", "getaway", "top-bins", "ten-pin", "buzzer-beater", "sideways", "gate-runner", "wingsuit", "kerb", "swing-shift"].indexOf(id)>=0;function show(){var e=document.getElementById("arcadeLock");if(e)e.style.display="grid"}function hb(){if(window.__ARCADE_LOCKED)return;fetch("/api/arcade/heartbeat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:id})}).catch(function(){})}if(window.__ARCADE_LOCKED)addEventListener("DOMContentLoaded",show);fetch("/api/arcade/can-play?game="+id).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.allowed===true){window.__ARCADE_LOCKED=false;var e=document.getElementById("arcadeLock");if(e)e.style.display="none"}else if(j&&j.allowed===false){window.__ARCADE_LOCKED=true;show()}}).catch(function(){});window.__arcadeHB=hb;setInterval(function(){if(window.__arcadeHB&&!window.__ARCADE_LOCKED)window.__arcadeHB();},20000);})();</script><script>(function(){if(location.protocol==="file:")return;fetch("/api/arcade/claim-gifts",{method:"POST"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.amount)return;try{if(typeof Kit!=="undefined"&&Kit.save&&Kit.persist){Kit.save.coins=(Kit.save.coins||0)+j.amount;Kit.persist();Kit.paintMenu&&Kit.paintMenu();Kit.paintHud&&Kit.paintHud();}else{var K="arcade.wallet.v1",o=JSON.parse(localStorage.getItem(K))||{coins:0};o.coins=(o.coins||0)+j.amount;localStorage.setItem(K,JSON.stringify(o));}}catch(e){}function esc(x){return String(x).replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c]})}var gifts=j.gifts||[];var rows=gifts.map(function(g){return "<div style=\"margin:8px 0;padding:10px 12px;background:#0e1524;border:1px solid #28324c;border-radius:12px;text-align:left\">"+"<div style=\"font:800 17px sans-serif;color:#ffd23f\">+"+Number(g.amount).toLocaleString("en-GB")+" coins</div>"+"<div style=\"font-size:13px;color:#9aa6bd;margin-top:2px\">from <b style=\"color:#e8edf5\">"+esc(g.by||"an admin")+"</b></div>"+(g.note?"<div style=\"font-size:14px;color:#e8edf5;margin-top:6px;font-style:italic\">\u201C"+esc(g.note)+"\u201D</div>":"")+"</div>"}).join("");var ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(4,4,10,.78);padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif";ov.innerHTML="<div style=\"max-width:380px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:22px;text-align:center;color:#e8edf5;box-shadow:0 20px 60px rgba(0,0,0,.6)\">"+"<div style=\"font-size:46px\">\uD83C\uDF81</div><h2 style=\"font-size:22px;margin:6px 0\">You got a gift!</h2>"+rows+"<button id=\"giftOk\" style=\"margin-top:12px;width:100%;padding:12px;border:0;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b\">Thanks!</button></div>";function show(){document.body.appendChild(ov);var ok=document.getElementById("giftOk");if(ok)ok.onclick=function(){ov.remove()}}if(document.body)setTimeout(show,700);else addEventListener("DOMContentLoaded",function(){setTimeout(show,700)});}).catch(function(){});})();</script><script>(function(){if(location.protocol==="file:")return;function shop(){try{return JSON.parse(localStorage.getItem("arcade.shop.v1"))||{}}catch(e){return{}}}function setShop(s){try{localStorage.setItem("arcade.shop.v1",JSON.stringify(s))}catch(e){}}function tryInit(){if(typeof Kit==="undefined"||!Kit.cfg){return setTimeout(tryInit,80)}var s=shop();if(s.pendingSkin>0&&Kit.cfg.skins&&Kit.save){var locked=Kit.cfg.skins.filter(function(k){return !Kit.save.owned.includes(k.id)});if(locked.length){var k=locked[Math.floor(Math.random()*locked.length)];Kit.save.owned.push(k.id);s.pendingSkin--;setShop(s);Kit.persist&&Kit.persist();setTimeout(function(){Kit.toast&&Kit.toast("🎁 Unlocked skin: "+k.name)},1200)}else{s.pendingSkin=0;setShop(s)}}if(Kit.gameOver&&!Kit.gameOver.__boost){var og=Kit.gameOver.bind(Kit);var w=function(o){var ss=shop();if(ss.boost>0&&o&&o.coins){o=Object.assign({},o,{coins:o.coins*2});ss.boost--;setShop(ss);try{Kit.toast&&setTimeout(function(){Kit.toast("✖️2 coins! "+ss.boost+" boosted runs left")},300)}catch(e){}}return og(o)};w.__boost=1;Kit.gameOver=w}}tryInit();})();</script><script>(function(){if(location.protocol==="file:")return;
+<div id="arcadeLock" style="position:fixed;inset:0;z-index:99999;display:none;place-items:center;background:rgba(4,4,10,.86);padding:20px;font-family:system-ui,sans-serif"><div style="max-width:420px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:26px;text-align:center;color:#e8edf5"><div style="font-size:46px">🔒</div><h2 style="font-size:24px;margin:8px 0">Premium game</h2><p style="color:#9aa6bd;margin:0 0 16px">This game is part of Ezer Premium. Upgrade your plan to play it, and every other premium game.</p><a href="/#upgrade" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b">Upgrade on Ezer</a><a href="/games/" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;border:1px solid #34343c;background:#0e1524;color:#e8edf5">← Back to the Arcade</a></div></div><script>(function(){if(location.protocol==="file:")return;var id=location.pathname.replace(/.*\//,"").replace(".html","");window.__ARCADE_LOCKED=["rooftop-rush", "getaway", "top-bins", "ten-pin", "buzzer-beater", "sideways", "gate-runner", "wingsuit", "kerb", "swing-shift"].indexOf(id)>=0;function show(){var e=document.getElementById("arcadeLock");if(e)e.style.display="grid"}function hb(){if(window.__ARCADE_LOCKED)return;fetch("/api/arcade/heartbeat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:id})}).catch(function(){})}if(window.__ARCADE_LOCKED)addEventListener("DOMContentLoaded",show);fetch("/api/arcade/can-play?game="+id).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.allowed===true){window.__ARCADE_LOCKED=false;var e=document.getElementById("arcadeLock");if(e)e.style.display="none"}else if(j&&j.allowed===false){window.__ARCADE_LOCKED=true;if(j.reason==="party"){var L=document.getElementById("arcadeLock");if(L){var h=L.querySelector("h2"),q=L.querySelector("p"),u=L.querySelector("a[href=\"/#upgrade\"]");if(h)h.textContent="Your party has a Free player";if(q)q.textContent=(j.free||[]).map(function(n){return"@"+n}).join(", ")+" is on the Free plan, so your party can only play free games. Kick them from the party (or leave it) to play this one.";if(u)u.style.display="none"}}show()}}).catch(function(){});window.__arcadeHB=hb;setInterval(function(){if(window.__arcadeHB&&!window.__ARCADE_LOCKED)window.__arcadeHB();},20000);})();</script><script>(function(){if(location.protocol==="file:")return;fetch("/api/arcade/claim-gifts",{method:"POST"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.amount)return;try{if(typeof Kit!=="undefined"&&Kit.save&&Kit.persist){Kit.save.coins=(Kit.save.coins||0)+j.amount;Kit.persist();Kit.paintMenu&&Kit.paintMenu();Kit.paintHud&&Kit.paintHud();}else{var K="arcade.wallet.v1",o=JSON.parse(localStorage.getItem(K))||{coins:0};o.coins=(o.coins||0)+j.amount;localStorage.setItem(K,JSON.stringify(o));}}catch(e){}function esc(x){return String(x).replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c]})}var gifts=j.gifts||[];var rows=gifts.map(function(g){return "<div style=\"margin:8px 0;padding:10px 12px;background:#0e1524;border:1px solid #28324c;border-radius:12px;text-align:left\">"+"<div style=\"font:800 17px sans-serif;color:#ffd23f\">+"+Number(g.amount).toLocaleString("en-GB")+" coins</div>"+"<div style=\"font-size:13px;color:#9aa6bd;margin-top:2px\">from <b style=\"color:#e8edf5\">"+esc(g.by||"an admin")+"</b></div>"+(g.note?"<div style=\"font-size:14px;color:#e8edf5;margin-top:6px;font-style:italic\">\u201C"+esc(g.note)+"\u201D</div>":"")+"</div>"}).join("");var ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(4,4,10,.78);padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif";ov.innerHTML="<div style=\"max-width:380px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:22px;text-align:center;color:#e8edf5;box-shadow:0 20px 60px rgba(0,0,0,.6)\">"+"<div style=\"font-size:46px\">\uD83C\uDF81</div><h2 style=\"font-size:22px;margin:6px 0\">You got a gift!</h2>"+rows+"<button id=\"giftOk\" style=\"margin-top:12px;width:100%;padding:12px;border:0;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b\">Thanks!</button></div>";function show(){document.body.appendChild(ov);var ok=document.getElementById("giftOk");if(ok)ok.onclick=function(){ov.remove()}}if(document.body)setTimeout(show,700);else addEventListener("DOMContentLoaded",function(){setTimeout(show,700)});}).catch(function(){});})();</script><script>(function(){if(location.protocol==="file:")return;function shop(){try{return JSON.parse(localStorage.getItem("arcade.shop.v1"))||{}}catch(e){return{}}}function setShop(s){try{localStorage.setItem("arcade.shop.v1",JSON.stringify(s))}catch(e){}}function tryInit(){if(typeof Kit==="undefined"||!Kit.cfg){return setTimeout(tryInit,80)}var s=shop();if(s.pendingSkin>0&&Kit.cfg.skins&&Kit.save){var locked=Kit.cfg.skins.filter(function(k){return !Kit.save.owned.includes(k.id)});if(locked.length){var k=locked[Math.floor(Math.random()*locked.length)];Kit.save.owned.push(k.id);s.pendingSkin--;setShop(s);Kit.persist&&Kit.persist();setTimeout(function(){Kit.toast&&Kit.toast("🎁 Unlocked skin: "+k.name)},1200)}else{s.pendingSkin=0;setShop(s)}}if(Kit.gameOver&&!Kit.gameOver.__boost){var og=Kit.gameOver.bind(Kit);var w=function(o){var ss=shop();if(ss.boost>0&&o&&o.coins){o=Object.assign({},o,{coins:o.coins*2});ss.boost--;setShop(ss);try{Kit.toast&&setTimeout(function(){Kit.toast("✖️2 coins! "+ss.boost+" boosted runs left")},300)}catch(e){}}return og(o)};w.__boost=1;Kit.gameOver=w}}tryInit();})();</script><script>(function(){if(location.protocol==="file:")return;
 var WK="arcade.wallet.v1",SK="arcade.shop.v1",AK="arcade.avatar.v1";
 function rd(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 function wr(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}

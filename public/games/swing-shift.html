@@ -215,11 +215,11 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
  gameOver(o){if(Kit.state!=='play')return;Kit.last=o;Kit.state='over';const m=Kit.cfg.modes.find(x=>x.id===Kit.mode)||{},s=Kit.save;
   s.runs++;s.coins+=o.coins||0;s.earned+=o.coins||0;let nb=false;
   if(location.protocol!=='file:'&&Kit._arcadeId)fetch('/api/arcade/played',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:Kit._arcadeId})}).catch(()=>{});
-  if(!Kit.cheated&&o.score!=null&&!o.noBest){const b=s.best[Kit.mode];if(b==null||(m.low?o.score<b:o.score>b)){s.best[Kit.mode]=o.score;nb=true}
+  if(o.score!=null&&!o.noBest){const b=s.best[Kit.mode];if(b==null||(m.low?o.score<b:o.score>b)){s.best[Kit.mode]=o.score;nb=true}
    const t=s.top[Kit.mode]||(s.top[Kit.mode]=[]);t.push({s:o.score,d:Date.now()});t.sort((a,b)=>m.low?a.s-b.s:b.s-a.s);if(t.length>10)t.length=10}
-  if(!Kit.cheated&&Kit.cfg.onRecord)Kit.cfg.onRecord(o);Kit.persist();
+  if(Kit.cfg.onRecord)Kit.cfg.onRecord(o);Kit.persist();
   $('#oT').textContent=o.title||'Run over';$('#oS').textContent=o.scoreText||fmt(o.score||0);Kit.online(o,m);
-  $('#oB').textContent=Kit.cheated?'Cheats were on, so this one is off the books':nb&&!o.noBest?'New best!':'';
+  $('#oB').textContent=nb&&!o.noBest?'New best!':'';
   $('#oL').innerHTML=(o.lines||[]).concat([['Coins earned',fmt(o.coins||0)]]).map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('');
   setTimeout(()=>{if(Kit.state==='over')Kit.panel('over')},o.delay??800);Kit.paintPad()},
  shareCard(){const o=Kit.last;if(!o)return;const c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d'),cs=getComputedStyle(document.documentElement),v=n=>cs.getPropertyValue(n).trim()||'#222';
@@ -313,7 +313,6 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
     shell(`<p class="olr">#${j.rank} all time · #${j.rankToday} today <small>as ${esc_(j.name)} · <a href="#" class="olc">change name</a></small></p>`);const c=box.querySelector('.olc');if(c)c.onclick=e=>{e.preventDefault();ask()};top(n)}).catch(()=>{box.innerHTML=''})};
   const ask=err=>{shell(`<form class="olf"><input maxlength="16" placeholder="Your name" value="${esc_(name)}" aria-label="Name for the leaderboard"><button class="btn p">Post</button></form>${err?`<p class="olm bad">${esc_(err)}</p>`:'<p class="olm">Post this score to the online board. Use a nickname, not your real name.</p>'}`);
    const f=box.querySelector('form'),inp=f.querySelector('input');f.onsubmit=e=>{e.preventDefault();const n=inp.value.trim();if(n.length<2)return;name=n;try{localStorage.setItem('arcade.name',n)}catch(e){}post(n)};top(name)};
-  if(Kit.cheated){shell('<p class="olm">Cheats were on, so this run stays off the online board.</p>');top(name);return}
   if(!ok){shell('');top(name);return}
   name?post(name):ask()},
  confetti(n){const cv=$('#fxc');if(!cv)return;const W=innerWidth,H=innerHeight;Kit._cf=Kit._cf||[];for(let i=0;i<n;i++)Kit._cf.push({x:W/2+(Math.random()-.5)*W*.3,y:H*.3,vx:(Math.random()-.5)*900,vy:-300-Math.random()*700,r:Math.random()*TAU,vr:(Math.random()-.5)*14,c:['#1cff8c','#ff2bd6','#00e5ff','#ffd23f','#ff5a36'][i%5],l:2+Math.random()})},
@@ -370,17 +369,19 @@ function drawSkin(g,sk,w,h){const gr=g.createLinearGradient(0,0,0,h);gr.addColor
  g.fillStyle='#ffc857';g.fillRect(w*.5-1,0,2,h*.2);g.save();g.translate(w/2,h*.62);g.scale(1.5,1.5);figure(g,sk,'hang',0);g.restore()}
 
 const ST=600; // the street
-let drone,awnings=[],slowUntil=0,rng=Math.random,Pl,anchors,roofs,coins,parts,trail,camX=0,camY=0,nextX=0,run,g=null;
+let MODE='endless',pows=[],birds=[],PU={mag:0,shield:0,x2:0,slo:0,_slo:0},dIdx=0,drone,awnings=[],slowUntil=0,rng=Math.random,Pl,anchors,roofs,coins,parts,trail,camX=0,camY=0,nextX=0,run,g=null;
 const hsh=i=>{const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s)};
-function reset(seed){rng=seed?mulberry(seed):Math.random;drone={x:-600,y:200,heat:0,on:false,lit:false};awnings=[];slowUntil=0;Kit.timeScale=Kit.cheat.slow?.5:1;
+function reset(seed,mode){MODE=mode||'endless';pows=[];birds=[];PU={mag:0,shield:0,x2:0,slo:0,_slo:0};dIdx=0;rng=seed?mulberry(seed):Math.random;drone={x:-600,y:200,heat:0,on:false,lit:false};awnings=[];slowUntil=0;Kit.timeScale=Kit.cheat.slow?.5:1;
  Pl={x:120,y:470,vx:330,vy:0,rot:0,av:0,spin:0,att:null,len:0,attT:0,roof:null,ph:0,dead:false};
  anchors=[];roofs=[{x:-260,w:1000,y:470}];Pl.roof=roofs[0];coins=[];parts=[];trail=[];nextX=880;camX=-40;camY=0;
  run={t:0,dist:0,bonus:0,score:0,coins:0,flips:0,perfect:0,combo:0,best:0,grabs:0};gen(1800)}
 function gen(toX){while(nextX<toX){const d=nextX/10;
  if(d>70&&rng()<.11){const w=260+rng()*260,y=430+rng()*100;roofs.push({x:nextX,w,y});for(let i=0;i<4;i++)coins.push({x:nextX+50+i*50,y:y-44,got:false});nextX+=w+140+rng()*80;continue}
- const y=110+rng()*210,type=d>160&&rng()<.18?'move':d>70&&rng()<.17?'rust':'hook';
+ const y=110+rng()*210,type=d>160&&rng()<.18?'move':d>110&&rng()<.14?'spring':d>70&&rng()<(MODE==='night'?.3:.17)?'rust':'hook';
  anchors.push({x:nextX,x0:nextX,y,type,ph:rng()*TAU,amp:type==='move'?75:0,jib:y-70-rng()*90,broke:false});
- const gap=210+Math.min(170,d/5)+rng()*90;if(d>25&&rng()<.3)awnings.push({x:nextX+gap*.35,w:110,y:515+rng()*35,hit:0});
+ const gap=210+Math.min(170,d/5)+rng()*90;if(d>40&&rng()<.2)pows.push({x:nextX+gap*.5,y:Math.min(430,y+140+rng()*70),type:['mag','shield','x2','slo'][rng()*4|0],got:false});
+ if(d>90&&rng()<.16)birds.push({x:nextX+gap*.45,y:150+rng()*230,vx:-(70+rng()*70),ph:rng()*TAU,hit:false});
+ if(MODE!=='night'&&d>25&&rng()<.3)awnings.push({x:nextX+gap*.35,w:110,y:515+rng()*35,hit:0});
  if(rng()<.75){const n=3+(rng()*3|0);for(let i=0;i<n;i++){const t=(i+1)/(n+1);coins.push({x:nextX+gap*t,y:y+190-Math.sin(t*Math.PI)*150,got:false})}}
  nextX+=gap}}
 function findAnchor(){const R=Kit.cheat.rope?950:340;let best=null,bs=1e9;
@@ -388,26 +389,37 @@ function findAnchor(){const R=Kit.cheat.rope?950:340;let best=null,bs=1e9;
   const sc=Math.abs(dx-120)+Math.abs(dy+190)*.3;if(sc<bs){bs=sc;best=a}}return best}
 function scoreFlips(){const n=Math.floor(Math.abs(Pl.spin)/TAU+.12);Pl.spin=0;if(n<1)return;
  const nm=(['','Flip','Double Flip','Triple Flip','Quad Flip'][Math.min(n,4)])+(n>4?' +'+(n-4):''),pts=Math.round(100*n*n*(1+run.combo*.25));
- run.bonus+=pts;run.flips+=n;Kit.pop(`${nm}<small>+${fmt(pts)}</small>`);Kit.sfx(660,.14,'triangle',.07,1200)}
+ run.bonus+=pts*(PU.x2>0?2:1);run.flips+=n;Kit.pop(`${nm}<small>+${fmt(pts)}</small>`);Kit.sfx(660,.14,'triangle',.07,1200)}
 function attach(a){if(!Pl.roof){scoreFlips();run.combo++;run.best=Math.max(run.best,run.combo)}
  Pl.att=a;Pl.len=clamp(Math.hypot(Pl.x-a.x,Pl.y-a.y),80,380);Pl.attT=0;Pl.roof=null;Pl.av=0;run.grabs++;Kit.sfx(620,.05,'square',.05)}
-function release(){if(!Pl.att)return;const sp=Math.hypot(Pl.vx,Pl.vy),ang=Math.atan2(-Pl.vy,Pl.vx)*180/Math.PI;Pl.att=null;Pl.spin=0;Pl.av=clamp(sp/160,2.5,10);
- if(sp>480&&ang>22&&ang<60){Pl.vx*=1.1;Pl.vy*=1.1;run.perfect++;slowUntil=performance.now()+420;Kit.timeScale=.35;const pts=Math.round(60*(1+run.combo*.25));run.bonus+=pts;Kit.pop(`Perfect fling<small>+${pts}</small>`);Kit.sfx(880,.1,'triangle',.06)}}
+function release(){if(!Pl.att)return;const spring=Pl.att.type==='spring';const sp=Math.hypot(Pl.vx,Pl.vy),ang=Math.atan2(-Pl.vy,Pl.vx)*180/Math.PI;Pl.att=null;Pl.spin=0;Pl.av=clamp(sp/160,2.5,10);
+ if(sp>480&&ang>22&&ang<60){Pl.vx*=1.1;Pl.vy*=1.1;run.perfect++;slowUntil=performance.now()+420;Kit.timeScale=.35;const pts=Math.round(60*(1+run.combo*.25));run.bonus+=pts*(PU.x2>0?2:1);Kit.pop(`Perfect fling<small>+${pts}</small>`);Kit.sfx(880,.1,'triangle',.06)}
+ if(spring){Pl.vx*=1.3;Pl.vy=Pl.vy*1.3-140;run.bonus+=80*(PU.x2>0?2:1);Kit.pop('Springboard<small>+80</small>');Kit.sfx(520,.14,'triangle',.07,1400)}}
 function land(r){scoreFlips();Pl.roof=r;Pl.y=r.y;Pl.vy=0;Pl.av=0;Pl.rot=0;run.combo=0;burst(Pl.x,r.y,8,'#c9c3b5',220);Kit.noise(.12,.08,500)}
 function burst(x,y,n,col,sp){for(let i=0;i<n;i++){const a=rng()*TAU,v=sp*(.3+Math.random()*.7);parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-sp*.4,life:.6+Math.random()*.5,col})}}
-function die(why){if(Pl.dead)return;Pl.dead=true;Pl.att=null;burst(Pl.x,Pl.y,26,Kit.skinObj().body,420);Kit.noise(.5,.2,700);Kit.sfx(220,.45,'sawtooth',.07,50);
+function die(why){if(Pl.dead)return;
+ if(PU.shield>0){PU.shield=0;Kit.pop('Shield used<small>saved you</small>');Kit.sfx(700,.2,'triangle',.08,200);burst(Pl.x,Pl.y,18,'#7fe3ff',360);
+  if(why==='Hit the street'){Pl.y=ST-10;Pl.vy=-1000;Pl.att=null;Pl.av=5}else if(why==='Ran into a wall'){Pl.vx=240;Pl.vy=-950;Pl.y-=14;Pl.att=null;Pl.av=4}else{drone.heat=0;drone.x=Math.min(drone.x,Pl.x-420)}
+  return}
+Pl.dead=true;Pl.att=null;burst(Pl.x,Pl.y,26,Kit.skinObj().body,420);Kit.noise(.5,.2,700);Kit.sfx(220,.45,'sawtooth',.07,50);
  const bonusCoins=Math.floor(run.dist/50);
  Kit.gameOver({title:why,score:Math.round(run.score),coins:run.coins+bonusCoins,delay:1000,
-  lines:[['Distance',fmt(run.dist)+' m'],['Flips',fmt(run.flips)],['Perfect flings',fmt(run.perfect)],['Best combo','x'+run.best],['Distance coins',fmt(bonusCoins)]]})}
+  lines:[['Medal',run.dist>=3000?'Gold':run.dist>=1500?'Silver':run.dist>=500?'Bronze':'None yet (500 m)'],['District',DIST[dIdx][0]],['Distance',fmt(run.dist)+' m'],['Flips',fmt(run.flips)],['Perfect flings',fmt(run.perfect)],['Best combo','x'+run.best],['Distance coins',fmt(bonusCoins)]]})}
 
 function update(dt){const ch=Kit.cheat,gr=1500*(ch.lowg?.55:1);run.t+=dt;
  if(slowUntil&&performance.now()>slowUntil){slowUntil=0;Kit.timeScale=ch.slow?.5:1}
  // the police drone turns up after 25 seconds and hunts you; stay in its light and you're caught
- const dr=drone;if(!dr.on&&run.t>25){dr.on=true;dr.x=camX-120;dr.y=Pl.y-240;Kit.pop('Police drone<small>stay out of the light</small>');Kit.sfx(420,.35,'sawtooth',.05,300)}
+ const dr=drone;if(!dr.on&&run.t>(MODE==='night'?6:25)){dr.on=true;dr.x=camX-120;dr.y=Pl.y-240;Kit.pop('Police drone<small>stay out of the light</small>');Kit.sfx(420,.35,'sawtooth',.05,300)}
  if(dr.on&&!Pl.dead){const spd=Math.min(980,340+run.t*4.5);dr.x=Math.min(Math.max(dr.x+spd*dt,camX-160),Pl.x-90);dr.y=lerp(dr.y,Math.min(Pl.y-210,ST-280),Math.min(1,dt*2));
   const dist=Math.hypot(Pl.x-dr.x,Pl.y-dr.y);dr.lit=dist<380;dr.heat=clamp(dr.heat+(dr.lit?dt*(1.25-dist/520):-dt*.55),0,1.05);
   if(dr.lit&&((run.t*4)|0)!==dr.beep){dr.beep=(run.t*4)|0;Kit.sfx(950,.05,'square',.035)}
   if(dr.heat>=1&&!ch.inv)return die('Spotted by the police drone')}
+ // power-ups, pigeons and districts
+ for(const k of['mag','x2','slo'])if(PU[k]>0)PU[k]=Math.max(0,PU[k]-dt);
+ if(PU.slo>0){PU._slo=1;if(!slowUntil)Kit.timeScale=Math.min(Kit.timeScale,.6)}else if(PU._slo){PU._slo=0;if(!slowUntil)Kit.timeScale=ch.slow?.5:1}
+ if(!Pl.dead){for(const p of pows){if(p.got||Math.abs(p.x-Pl.x)>40||Math.abs(p.y-(Pl.y-22))>44)continue;p.got=true;const nm={mag:'Magnet',shield:'Shield',x2:'Double points',slo:'Slow-mo'}[p.type];if(p.type==='mag')PU.mag=9;else if(p.type==='shield')PU.shield=1;else if(p.type==='x2')PU.x2=10;else PU.slo=6;Kit.pop(`${nm}<small>power-up</small>`);Kit.sfx(940,.1,'sine',.07,1500);burst(p.x,p.y,10,'#ffffff',240)}
+  for(const b of birds){b.x+=b.vx*dt;b.y+=Math.sin(run.t*3+b.ph)*30*dt;if(!b.hit&&Math.hypot(b.x-Pl.x,b.y-(Pl.y-20))<32){b.hit=true;if(run.combo>1)Kit.pop('Pigeons!<small>combo lost</small>');run.combo=0;run.bonus=Math.max(0,run.bonus-100);Pl.vy+=260;Kit.noise(.15,.1,1400);burst(b.x,b.y,8,'#b9bdc9',200)}}
+  const di=run.dist>=3000?3:run.dist>=1500?2:run.dist>=600?1:0;if(di!==dIdx){dIdx=di;run.bonus+=200;Kit.pop(`${DIST[di][0]}<small>new district +200</small>`);Kit.sfx(600,.2,'triangle',.07,1200)}}
  for(const a of anchors)if(a.type==='move')a.x=a.x0+Math.sin(run.t*1.4+a.ph)*a.amp;
  const want=Kit.K.grab;
  if(Pl.att&&(!want||Pl.att.broke))release();
@@ -419,19 +431,24 @@ function update(dt){const ch=Kit.cheat,gr=1500*(ch.lowg?.55:1);run.t+=dt;
   Pl.rot=Math.atan2(a.x-Pl.x,-(a.y-Pl.y))}
  else if(Pl.roof){const r=Pl.roof;Pl.vx=Math.max(330,Pl.vx-160*dt);Pl.x+=Pl.vx*dt;Pl.y=r.y;Pl.rot=0;Pl.ph+=dt*Pl.vx/26;if(Pl.x>r.x+r.w){Pl.roof=null;Pl.vy=0;Pl.av=1.5}}
  else{Pl.vy+=gr*dt;Pl.vx*=1-.04*dt;Pl.x+=Pl.vx*dt;Pl.y+=Pl.vy*dt;Pl.rot+=Pl.av*dt;Pl.spin+=Pl.av*dt;
-  for(const aw of awnings){const py=Pl.y-Pl.vy*dt;if(Pl.vy>0&&Pl.x>aw.x&&Pl.x<aw.x+aw.w&&py<=aw.y&&Pl.y>=aw.y){Pl.y=aw.y;Pl.vy=-Math.max(1000,Pl.vy*1.05);Pl.av=5;aw.hit=.35;run.bonus+=50;Kit.pop('Awning bounce<small>+50</small>');Kit.sfx(260,.16,'triangle',.08,560)}}   // market-stall awnings are trampolines
+  for(const aw of awnings){const py=Pl.y-Pl.vy*dt;if(Pl.vy>0&&Pl.x>aw.x&&Pl.x<aw.x+aw.w&&py<=aw.y&&Pl.y>=aw.y){Pl.y=aw.y;Pl.vy=-Math.max(1000,Pl.vy*1.05);Pl.av=5;aw.hit=.35;run.bonus+=50*(PU.x2>0?2:1);Kit.pop('Awning bounce<small>+50</small>');Kit.sfx(260,.16,'triangle',.08,560)}}   // market-stall awnings are trampolines
   for(const r of roofs){if(Pl.x<r.x-4||Pl.x>r.x+r.w)continue;const py=Pl.y-Pl.vy*dt,px=Pl.x-Pl.vx*dt;
    if(Pl.vy>=0&&py<=r.y+1&&Pl.y>=r.y){land(r);break}
    if(Pl.y>r.y+8&&px<=r.x+2){if(ch.inv){Pl.y=r.y;land(r)}else die('Ran into a wall');break}}}
  const sp=Math.hypot(Pl.vx,Pl.vy);if(sp>1500){Pl.vx*=1500/sp;Pl.vy*=1500/sp}
  if(Pl.y>ST-8&&!Pl.dead){if(ch.inv){Pl.y=ST-8;Pl.vy=-Math.max(760,Math.abs(Pl.vy));Pl.att=null}else die('Hit the street')}
+ if(PU.mag>0)for(const c of coins)if(!c.got){const dx=Pl.x-c.x,dy=Pl.y-22-c.y,dd=Math.hypot(dx,dy);if(dd<240&&dd>1){c.x+=dx/dd*900*dt;c.y+=dy/dd*900*dt}}
  for(const c of coins)if(!c.got&&Math.abs(c.x-Pl.x)<30&&Math.abs(c.y-(Pl.y-22))<36){c.got=true;run.coins++;Kit.sfx(1250,.06,'square',.04,1700)}
- run.dist=Math.max(run.dist,(Pl.x-120)/10);run.score=run.dist+run.bonus;
+ run.dist=Math.max(run.dist,(Pl.x-120)/10);run.score=(run.dist+run.bonus)*(MODE==='night'?1.5:1);
  {const sp=Math.hypot(Pl.vx,Pl.vy);Kit.amb.lvl=clamp((sp-250)/1200,0,1)*.3;Kit.amb.f=380+sp*.7;Kit.amb.q=.7}   // wind
  trail.push(Pl.x,Pl.y-14);if(trail.length>28)trail.splice(0,2);
- if(anchors.length>40){anchors=anchors.filter(a=>a.x>camX-600);awnings=awnings.filter(a=>a.x>camX-300);coins=coins.filter(c=>c.x>camX-300);roofs=roofs.filter(r=>r.x+r.w>camX-300)}
- Kit.hud(fmt(run.score),run.combo>1?`combo x${run.combo}`:`${fmt(run.dist)} m`,run.t<4?'Hold to grab a hook':drone.on?'DRONE '+'■'.repeat(Math.round(drone.heat*5))+'□'.repeat(5-Math.round(Math.min(1,drone.heat)*5)):'',fmt(run.coins))}
+ if(anchors.length>40){anchors=anchors.filter(a=>a.x>camX-600);awnings=awnings.filter(a=>a.x>camX-300);coins=coins.filter(c=>c.x>camX-300);pows=pows.filter(p=>p.x>camX-300);birds=birds.filter(b=>b.x>camX-600);roofs=roofs.filter(r=>r.x+r.w>camX-300)}
+ Kit.hud(fmt(run.score),run.combo>1?`combo x${run.combo}`:`${fmt(run.dist)} m`,run.t<4?'Hold to grab a hook':(PU.shield||PU.mag>0||PU.x2>0||PU.slo>0)?[PU.shield?'SHIELD':'',PU.mag>0?'MAGNET '+Math.ceil(PU.mag):'',PU.x2>0?'x2 '+Math.ceil(PU.x2):'',PU.slo>0?'SLOW '+Math.ceil(PU.slo):''].filter(Boolean).join(' · '):drone.on?'DRONE '+'■'.repeat(Math.round(drone.heat*5))+'□'.repeat(5-Math.round(Math.min(1,drone.heat)*5)):'',fmt(run.coins))}
 
+const DIST=[['Southwark',['#090b26','#2b2163','#d65a7c']],['The City',['#06142a','#14405c','#5fb3c9']],['Canary Wharf',['#04121a','#0d4a4a','#34d6a3']],['Soho Neon',['#10031f','#4a0f5c','#ff4fa3']]];
+const DSTART=[0,600,1500,3000];
+function hexA(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+function skyStop(i,distM){const d0=DSTART.findIndex((v,k)=>k===DSTART.length-1||distM<DSTART[k+1]),nx=Math.min(3,d0+1),t=d0===nx?0:clamp((distM-(DSTART[nx]-180))/180,0,1),A=hexA(DIST[d0][1][i]),B=hexA(DIST[nx][1][i]);return`rgb(${A.map((v,k)=>Math.round(v+(B[k]-v)*t)).join(',')})`}
 function layer(f,col,top,hR,bw,win,s,W,H){const off=camX*f*s,i0=Math.floor(off/bw)-1,n=Math.ceil(W/bw)+3;
  for(let k=0;k<n;k++){const i=i0+k,h=(top+hsh(i*3.1+f*99)*hR)*s,x=i*bw-off;g.fillStyle=col;g.fillRect(x,H-h,bw-3,h);
   if(win){g.fillStyle='rgba(255,206,120,.55)';for(let yy=H-h+10*s;yy<H-8*s;yy+=15*s)for(let xx=6*s;xx<bw-10*s;xx+=13*s)if(hsh(i*7.3+yy*.11+xx*.37)>.74)g.fillRect(x+xx,yy,5*s,7*s)}}}
@@ -439,7 +456,7 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,d=Kit
  if(Kit.state==='menu'){camX+=70*dt;camY=baseY;gen(camX+vw+800)}
  else{camX=lerp(camX,Pl.x-vw*.32,Math.min(1,dt*8));camY=lerp(camY,Math.min(baseY,Pl.y-170),Math.min(1,dt*5));gen(camX+vw+800)}
  g.setTransform(d,0,0,d,0,0);
- const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#090b26');sky.addColorStop(.6,'#2b2163');sky.addColorStop(1,'#d65a7c');g.fillStyle=sky;g.fillRect(0,0,W,H);
+ const sky=g.createLinearGradient(0,0,0,H);{const dm=Math.max(0,(camX-120)/10);sky.addColorStop(0,skyStop(0,dm));sky.addColorStop(.6,skyStop(1,dm));sky.addColorStop(1,skyStop(2,dm))}g.fillStyle=sky;g.fillRect(0,0,W,H);
  g.fillStyle='rgba(255,255,255,.75)';for(let i=0;i<70;i++){const x=(hsh(i)*W*1.3-camX*.02*s)%W,y=hsh(i+50)*H*.55;g.fillRect((x+W)%W,y,1.5,1.5)}
  g.fillStyle='#fff3cf';g.shadowColor='#fff3cf';g.shadowBlur=30;g.beginPath();g.arc(W*.82,H*.17,Math.min(W,H)*.06,0,TAU);g.fill();g.shadowBlur=0;
  const gy=(ST-camY)*s;
@@ -453,7 +470,7 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,d=Kit
  g.setTransform(d*s,0,0,d*s,-camX*d*s,-camY*d*s);
  const x0=camX-200,x1=camX+vw+200;
  // cranes, back to front
- for(const a of anchors){if(a.x0<x0-200||a.x0>x1+200)continue;const tx=a.x0-95,col=a.type==='rust'?'#9a5b2c':a.type==='move'?'#3fc6d6':'#ffc857';
+ for(const a of anchors){if(a.x0<x0-200||a.x0>x1+200)continue;const tx=a.x0-95,col=a.type==='rust'?'#9a5b2c':a.type==='move'?'#3fc6d6':a.type==='spring'?'#5ee06a':'#ffc857';
   g.strokeStyle=col;g.lineWidth=3;g.globalAlpha=.9;g.beginPath();g.moveTo(tx-8,ST);g.lineTo(tx-8,a.jib);g.moveTo(tx+8,ST);g.lineTo(tx+8,a.jib);
   for(let y=ST;y>a.jib+16;y-=32){g.moveTo(tx-8,y);g.lineTo(tx+8,y-16);g.lineTo(tx-8,y-32)}g.stroke();
   g.lineWidth=5;g.beginPath();g.moveTo(tx-40,a.jib);g.lineTo(a.x0+(a.amp||0)+60,a.jib);g.stroke();g.globalAlpha=1;
@@ -472,7 +489,10 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,d=Kit
  for(const aw of awnings){if(aw.x>x1||aw.x+aw.w<x0)continue;aw.hit=Math.max(0,aw.hit-dt);const sq=aw.hit*18;g.fillStyle='#3a3f55';g.fillRect(aw.x+4,aw.y,4,ST-aw.y);g.fillRect(aw.x+aw.w-8,aw.y,4,ST-aw.y);g.fillStyle='#6b4a2f';g.fillRect(aw.x+2,ST-34,aw.w-4,8);
   for(let k=0;k<8;k++){g.fillStyle=k%2?'#f4efe4':'#2a9d8f';g.beginPath();g.moveTo(aw.x+k*aw.w/8,aw.y+sq*.3);g.lineTo(aw.x+(k+1)*aw.w/8,aw.y+sq*.3);g.lineTo(aw.x+(k+1)*aw.w/8+3,aw.y+16-sq*.2);g.lineTo(aw.x+k*aw.w/8+3,aw.y+16-sq*.2);g.fill()}}
  const t=performance.now()/1000;for(const c of coins){if(c.got||c.x<x0||c.x>x1)continue;const w=Math.abs(Math.cos(t*4+c.x*.01))*9+2;g.fillStyle='#ffc31f';g.beginPath();g.ellipse(c.x,c.y,w,11,0,0,TAU);g.fill();g.strokeStyle='#a36b00';g.lineWidth=2;g.stroke()}
+ for(const p of pows){if(p.got||p.x<x0||p.x>x1)continue;const col={mag:'#ff5a5a',shield:'#7fe3ff',x2:'#ffd23f',slo:'#c79bff'}[p.type],lb={mag:'M',shield:'S',x2:'x2',slo:'~'}[p.type],bob=Math.sin(performance.now()/300+p.x)*5;g.shadowColor=col;g.shadowBlur=16;g.fillStyle=col;g.beginPath();g.arc(p.x,p.y+bob,15,0,TAU);g.fill();g.shadowBlur=0;g.fillStyle='#0d1030';g.font='800 13px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(lb,p.x,p.y+bob+1)}
+ for(const b of birds){if(b.x<x0-60||b.x>x1+60)continue;const fl=Math.sin(performance.now()/90+b.ph)*7;g.fillStyle=b.hit?'#6b6f80':'#aeb3c4';g.beginPath();g.ellipse(b.x,b.y,11,6,0,0,TAU);g.fill();g.beginPath();g.moveTo(b.x-2,b.y);g.lineTo(b.x+6,b.y-14-fl);g.lineTo(b.x+10,b.y);g.fill();g.beginPath();g.moveTo(b.x-12,b.y-1);g.lineTo(b.x-20,b.y-5);g.lineTo(b.x-12,b.y+3);g.fill();g.fillStyle='#ffb347';g.fillRect(b.x-15,b.y-1,4,2)}
  if(!Pl)return;const sk=Kit.skinObj();
+ if(PU.shield>0&&!Pl.dead){g.strokeStyle='rgba(127,227,255,.85)';g.lineWidth=3;g.shadowColor='#7fe3ff';g.shadowBlur=14;g.beginPath();g.arc(Pl.x,Pl.y-20,34+Math.sin(performance.now()/160)*2,0,TAU);g.stroke();g.shadowBlur=0}
  // trail
  g.strokeStyle=sk.body;g.lineCap='round';for(let i=2;i<trail.length;i+=2){g.globalAlpha=i/trail.length*.35;g.lineWidth=i/trail.length*10;g.beginPath();g.moveTo(trail[i-2],trail[i-1]);g.lineTo(trail[i],trail[i+1]);g.stroke()}g.globalAlpha=1;
  if(Pl.att){const a=Pl.att,hx=Pl.x+Math.sin(Pl.rot)*42,hy=Pl.y-Math.cos(Pl.rot)*42,slack=Math.max(0,Pl.len-Math.hypot(Pl.x-a.x,Pl.y-a.y));   // a slack rope sags
@@ -490,18 +510,19 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,d=Kit
  const vg=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,12,.45)');g.fillStyle=vg;g.fillRect(0,0,W,H);if(slowUntil){g.fillStyle='rgba(120,160,255,.12)';g.fillRect(0,0,W,H)}}
 
 Kit.setup({id:'swing-shift.v1',title:'Swing Shift',tagline:'Fling yourself across London’s building sites by crane hook.',code:'hooks',skins:SKINS,drawSkin,
- modes:[{id:'endless',label:'Swing',sub:'endless'},{id:'daily',label:'Daily Challenge',sub:'same cranes for everyone today'}],
+ modes:[{id:'endless',label:'Swing',sub:'endless'},{id:'daily',label:'Daily Challenge',sub:'same cranes for everyone today'},{id:'night',label:'Night Shift',sub:'drone from the start, rusty hooks, 1.5x score'}],
  keys:{Space:'grab',ArrowUp:'grab',KeyW:'grab',Enter:'grab'},pad:{r:[{k:'grab',label:'HOLD TO GRAB',wide:true}]},
  cheats:[{id:'inv',label:'Invincible (bounce off the street)'},{id:'rope',label:'Super-long rope'},{id:'lowg',label:'Low gravity'}],
  help:`<p><kbd>Space</kbd>, a click or a touch anywhere: <b>hold</b> to grab the nearest hook ahead (it gets a dashed ring), <b>let go</b> to fling yourself forward.</p>
 <p>Let go on the upswing for a <b>Perfect fling</b> and a burst of speed. You spin while flying, and every full turn is a flip, scored when you grab the next hook or land.</p>
 <p>Chain grabs without touching a roof to build your combo. On a rooftop you run, and a tap jumps.</p>
 <p>After 25 seconds a <b>police drone</b> starts hunting you. Stay in its searchlight too long and you're caught, so keep your speed up. Striped <b>market-stall awnings</b> are trampolines if you're falling too low.</p>
+<p><b>Power-ups</b> float between the cranes: <b>M</b> magnet pulls coins in, <b>S</b> shield saves you once (street, wall or drone), <b>x2</b> doubles bonus points, <b>~</b> slows time. <b>Pigeons</b> break your combo. <b>Green</b> springboard hooks give an extra kick when you let go. The sky changes as you pass new districts, and gold, silver and bronze medals wait at 3000, 1500 and 500 m. <b>Night Shift</b> sends the drone at 6 seconds.</p>
 <p><b>Yellow</b> hooks are solid, <b>cyan</b> ones slide along the jib, and <b>rusty</b> ones snap after a second. Don't hit the street, and don't run into the side of a building.</p>`,
  saveDefaults:{rec:{dist:0,flips:0,combo:0}},
  records:()=>{const r=Kit.save.rec;return[['Longest swing',fmt(r.dist)+' m'],['Most flips in a run',fmt(r.flips)],['Best combo','x'+r.combo]]},
  onRecord:()=>{const r=Kit.save.rec;r.dist=Math.max(r.dist,Math.round(run.dist));r.flips=Math.max(r.flips,run.flips);r.combo=Math.max(r.combo,run.best)},
- onStart:m=>{reset(m==='daily'?dayKey():0);g=null},onMenu:()=>{reset(4242);camX=0}});
+ onStart:m=>{reset(m==='daily'?dayKey():0,m);g=null},onMenu:()=>{reset(4242,'endless');camX=0}});
 const cvs=Kit.canvas;
 cvs.addEventListener('pointerdown',e=>{if(Kit.state!=='play')return;e.preventDefault();if(!Kit.K.grab)Kit.P.grab=true;Kit.K.grab=true});
 for(const t of['pointerup','pointercancel'])cvs.addEventListener(t,()=>{if(Kit.K.grab)Kit.R.grab=true;Kit.K.grab=false});
@@ -516,7 +537,7 @@ Kit.loop(update,render);
 ["pointerdown","mousedown","touchstart","click"].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation()},{passive:true})});
 b.addEventListener("touchend",function(e){e.preventDefault();e.stopPropagation();location.href=b.href});
 b.addEventListener("keydown",function(e){e.stopPropagation()});})();</script>
-<div id="arcadeLock" style="position:fixed;inset:0;z-index:99999;display:none;place-items:center;background:rgba(4,4,10,.86);padding:20px;font-family:system-ui,sans-serif"><div style="max-width:420px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:26px;text-align:center;color:#e8edf5"><div style="font-size:46px">🔒</div><h2 style="font-size:24px;margin:8px 0">Premium game</h2><p style="color:#9aa6bd;margin:0 0 16px">This game is part of Ezer Premium. Upgrade your plan to play it, and every other premium game.</p><a href="/#upgrade" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b">Upgrade on Ezer</a><a href="/games/" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;border:1px solid #34343c;background:#0e1524;color:#e8edf5">← Back to the Arcade</a></div></div><script>(function(){if(location.protocol==="file:")return;var id=location.pathname.replace(/.*\//,"").replace(".html","");window.__ARCADE_LOCKED=["rooftop-rush", "getaway", "top-bins", "ten-pin", "buzzer-beater", "sideways", "gate-runner", "wingsuit", "kerb", "swing-shift"].indexOf(id)>=0;function show(){var e=document.getElementById("arcadeLock");if(e)e.style.display="grid"}function hb(){if(window.__ARCADE_LOCKED)return;fetch("/api/arcade/heartbeat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:id})}).catch(function(){})}if(window.__ARCADE_LOCKED)addEventListener("DOMContentLoaded",show);fetch("/api/arcade/can-play?game="+id).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.allowed===true){window.__ARCADE_LOCKED=false;var e=document.getElementById("arcadeLock");if(e)e.style.display="none"}else if(j&&j.allowed===false){window.__ARCADE_LOCKED=true;show()}}).catch(function(){});window.__arcadeHB=hb;function wrap(){if(typeof Kit==="undefined"||typeof Kit.start!=="function")return setTimeout(wrap,40);if(Kit.start.__g)return;var o=Kit.start;Kit.start=function(m){if(window.__ARCADE_LOCKED){show();return}return o.call(Kit,m)};Kit.start.__g=1;}wrap();})();</script><script>(function(){if(location.protocol==="file:")return;fetch("/api/arcade/claim-gifts",{method:"POST"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.amount)return;try{if(typeof Kit!=="undefined"&&Kit.save&&Kit.persist){Kit.save.coins=(Kit.save.coins||0)+j.amount;Kit.persist();Kit.paintMenu&&Kit.paintMenu();Kit.paintHud&&Kit.paintHud();}else{var K="arcade.wallet.v1",o=JSON.parse(localStorage.getItem(K))||{coins:0};o.coins=(o.coins||0)+j.amount;localStorage.setItem(K,JSON.stringify(o));}}catch(e){}function esc(x){return String(x).replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c]})}var gifts=j.gifts||[];var rows=gifts.map(function(g){return "<div style=\"margin:8px 0;padding:10px 12px;background:#0e1524;border:1px solid #28324c;border-radius:12px;text-align:left\">"+"<div style=\"font:800 17px sans-serif;color:#ffd23f\">+"+Number(g.amount).toLocaleString("en-GB")+" coins</div>"+"<div style=\"font-size:13px;color:#9aa6bd;margin-top:2px\">from <b style=\"color:#e8edf5\">"+esc(g.by||"an admin")+"</b></div>"+(g.note?"<div style=\"font-size:14px;color:#e8edf5;margin-top:6px;font-style:italic\">\u201C"+esc(g.note)+"\u201D</div>":"")+"</div>"}).join("");var ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(4,4,10,.78);padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif";ov.innerHTML="<div style=\"max-width:380px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:22px;text-align:center;color:#e8edf5;box-shadow:0 20px 60px rgba(0,0,0,.6)\">"+"<div style=\"font-size:46px\">\uD83C\uDF81</div><h2 style=\"font-size:22px;margin:6px 0\">You got a gift!</h2>"+rows+"<button id=\"giftOk\" style=\"margin-top:12px;width:100%;padding:12px;border:0;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b\">Thanks!</button></div>";function show(){document.body.appendChild(ov);var ok=document.getElementById("giftOk");if(ok)ok.onclick=function(){ov.remove()}}if(document.body)setTimeout(show,700);else addEventListener("DOMContentLoaded",function(){setTimeout(show,700)});}).catch(function(){});})();</script><script>(function(){if(location.protocol==="file:")return;function shop(){try{return JSON.parse(localStorage.getItem("arcade.shop.v1"))||{}}catch(e){return{}}}function setShop(s){try{localStorage.setItem("arcade.shop.v1",JSON.stringify(s))}catch(e){}}function tryInit(){if(typeof Kit==="undefined"||!Kit.cfg){return setTimeout(tryInit,80)}var s=shop();if(s.pendingSkin>0&&Kit.cfg.skins&&Kit.save){var locked=Kit.cfg.skins.filter(function(k){return !Kit.save.owned.includes(k.id)});if(locked.length){var k=locked[Math.floor(Math.random()*locked.length)];Kit.save.owned.push(k.id);s.pendingSkin--;setShop(s);Kit.persist&&Kit.persist();setTimeout(function(){Kit.toast&&Kit.toast("🎁 Unlocked skin: "+k.name)},1200)}else{s.pendingSkin=0;setShop(s)}}if(Kit.gameOver&&!Kit.gameOver.__boost){var og=Kit.gameOver.bind(Kit);var w=function(o){var ss=shop();if(ss.boost>0&&o&&o.coins){o=Object.assign({},o,{coins:o.coins*2});ss.boost--;setShop(ss);try{Kit.toast&&setTimeout(function(){Kit.toast("✖️2 coins! "+ss.boost+" boosted runs left")},300)}catch(e){}}return og(o)};w.__boost=1;Kit.gameOver=w}}tryInit();})();</script><script>(function(){if(location.protocol==="file:")return;
+<div id="arcadeLock" style="position:fixed;inset:0;z-index:99999;display:none;place-items:center;background:rgba(4,4,10,.86);padding:20px;font-family:system-ui,sans-serif"><div style="max-width:420px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:26px;text-align:center;color:#e8edf5"><div style="font-size:46px">🔒</div><h2 style="font-size:24px;margin:8px 0">Premium game</h2><p style="color:#9aa6bd;margin:0 0 16px">This game is part of Ezer Premium. Upgrade your plan to play it, and every other premium game.</p><a href="/#upgrade" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b">Upgrade on Ezer</a><a href="/games/" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;border:1px solid #34343c;background:#0e1524;color:#e8edf5">← Back to the Arcade</a></div></div><script>(function(){if(location.protocol==="file:")return;var id=location.pathname.replace(/.*\//,"").replace(".html","");window.__ARCADE_LOCKED=["rooftop-rush", "getaway", "top-bins", "ten-pin", "buzzer-beater", "sideways", "gate-runner", "wingsuit", "kerb", "swing-shift"].indexOf(id)>=0;function show(){var e=document.getElementById("arcadeLock");if(e)e.style.display="grid"}function hb(){if(window.__ARCADE_LOCKED)return;fetch("/api/arcade/heartbeat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:id})}).catch(function(){})}if(window.__ARCADE_LOCKED)addEventListener("DOMContentLoaded",show);fetch("/api/arcade/can-play?game="+id).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.allowed===true){window.__ARCADE_LOCKED=false;var e=document.getElementById("arcadeLock");if(e)e.style.display="none"}else if(j&&j.allowed===false){window.__ARCADE_LOCKED=true;if(j.reason==="party"){var L=document.getElementById("arcadeLock");if(L){var h=L.querySelector("h2"),q=L.querySelector("p"),u=L.querySelector("a[href=\"/#upgrade\"]");if(h)h.textContent="Your party has a Free player";if(q)q.textContent=(j.free||[]).map(function(n){return"@"+n}).join(", ")+" is on the Free plan, so your party can only play free games. Kick them from the party (or leave it) to play this one.";if(u)u.style.display="none"}}show()}}).catch(function(){});window.__arcadeHB=hb;function wrap(){if(typeof Kit==="undefined"||typeof Kit.start!=="function")return setTimeout(wrap,40);if(Kit.start.__g)return;var o=Kit.start;Kit.start=function(m){if(window.__ARCADE_LOCKED){show();return}return o.call(Kit,m)};Kit.start.__g=1;}wrap();})();</script><script>(function(){if(location.protocol==="file:")return;fetch("/api/arcade/claim-gifts",{method:"POST"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.amount)return;try{if(typeof Kit!=="undefined"&&Kit.save&&Kit.persist){Kit.save.coins=(Kit.save.coins||0)+j.amount;Kit.persist();Kit.paintMenu&&Kit.paintMenu();Kit.paintHud&&Kit.paintHud();}else{var K="arcade.wallet.v1",o=JSON.parse(localStorage.getItem(K))||{coins:0};o.coins=(o.coins||0)+j.amount;localStorage.setItem(K,JSON.stringify(o));}}catch(e){}function esc(x){return String(x).replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c]})}var gifts=j.gifts||[];var rows=gifts.map(function(g){return "<div style=\"margin:8px 0;padding:10px 12px;background:#0e1524;border:1px solid #28324c;border-radius:12px;text-align:left\">"+"<div style=\"font:800 17px sans-serif;color:#ffd23f\">+"+Number(g.amount).toLocaleString("en-GB")+" coins</div>"+"<div style=\"font-size:13px;color:#9aa6bd;margin-top:2px\">from <b style=\"color:#e8edf5\">"+esc(g.by||"an admin")+"</b></div>"+(g.note?"<div style=\"font-size:14px;color:#e8edf5;margin-top:6px;font-style:italic\">\u201C"+esc(g.note)+"\u201D</div>":"")+"</div>"}).join("");var ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(4,4,10,.78);padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif";ov.innerHTML="<div style=\"max-width:380px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:22px;text-align:center;color:#e8edf5;box-shadow:0 20px 60px rgba(0,0,0,.6)\">"+"<div style=\"font-size:46px\">\uD83C\uDF81</div><h2 style=\"font-size:22px;margin:6px 0\">You got a gift!</h2>"+rows+"<button id=\"giftOk\" style=\"margin-top:12px;width:100%;padding:12px;border:0;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b\">Thanks!</button></div>";function show(){document.body.appendChild(ov);var ok=document.getElementById("giftOk");if(ok)ok.onclick=function(){ov.remove()}}if(document.body)setTimeout(show,700);else addEventListener("DOMContentLoaded",function(){setTimeout(show,700)});}).catch(function(){});})();</script><script>(function(){if(location.protocol==="file:")return;function shop(){try{return JSON.parse(localStorage.getItem("arcade.shop.v1"))||{}}catch(e){return{}}}function setShop(s){try{localStorage.setItem("arcade.shop.v1",JSON.stringify(s))}catch(e){}}function tryInit(){if(typeof Kit==="undefined"||!Kit.cfg){return setTimeout(tryInit,80)}var s=shop();if(s.pendingSkin>0&&Kit.cfg.skins&&Kit.save){var locked=Kit.cfg.skins.filter(function(k){return !Kit.save.owned.includes(k.id)});if(locked.length){var k=locked[Math.floor(Math.random()*locked.length)];Kit.save.owned.push(k.id);s.pendingSkin--;setShop(s);Kit.persist&&Kit.persist();setTimeout(function(){Kit.toast&&Kit.toast("🎁 Unlocked skin: "+k.name)},1200)}else{s.pendingSkin=0;setShop(s)}}if(Kit.gameOver&&!Kit.gameOver.__boost){var og=Kit.gameOver.bind(Kit);var w=function(o){var ss=shop();if(ss.boost>0&&o&&o.coins){o=Object.assign({},o,{coins:o.coins*2});ss.boost--;setShop(ss);try{Kit.toast&&setTimeout(function(){Kit.toast("✖️2 coins! "+ss.boost+" boosted runs left")},300)}catch(e){}}return og(o)};w.__boost=1;Kit.gameOver=w}}tryInit();})();</script><script>(function(){if(location.protocol==="file:")return;
 var WK="arcade.wallet.v1",SK="arcade.shop.v1",AK="arcade.avatar.v1";
 function rd(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 function wr(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -565,5 +586,69 @@ function ensure(){var k=K();if(!k||k.state!=="menu")return;var snd=document.getE
   b.onclick=function(){tier=ORDER[(ORDER.indexOf(tier)+1)%3];try{localStorage.setItem(KEY,tier)}catch(e){}label(b);var kk=K();if(kk&&kk.toast)kk.toast(T[tier].n+": "+T[tier].note);if(kk&&kk.sfx)kk.sfx(520,.05,"square",.03)}}label(b)}
 setInterval(function(){install();ensure()},400);install();
 })();</script>
-</body>
+<script id="uskin">(function(){
+ // Universal skins: one skin list for every game. What you own and wear is stored once (arcade.shop.v1 -> u) and follows you across games and devices.
+ var SK="arcade.shop.v1";
+ var U=[
+  {id:"std",name:"Standard Issue",price:0},
+  {id:"ember",name:"Ember",price:150,p:["#ff5a36","#2b1d2e","#ffb703","#fff1d6","#1a1220"]},
+  {id:"glacier",name:"Glacier",price:150,p:["#5ec8f2","#12304f","#e8fbff","#ffffff","#0b1a2b"]},
+  {id:"voltage",name:"Voltage",price:250,p:["#f6ff00","#1d1d26","#00e5ff","#ffffff","#101015"]},
+  {id:"mintcond",name:"Mint Condition",price:250,p:["#34d399","#0f3d36","#d1fae5","#f0fff8","#08201c"]},
+  {id:"sunstrip",name:"Sunset Strip",price:400,p:["#ff7a59","#7b2cbf","#ffd166","#fff0e0","#2a1040"]},
+  {id:"bubblegum",name:"Bubblegum Riot",price:400,p:["#ff5fa2","#5b2a86","#7df9ff","#fff0f7","#2a0f3d"]},
+  {id:"gravel",name:"Gravel Pit",price:600,p:["#8a8f98","#3d4048","#d9a441","#e9e6df","#191a1e"]},
+  {id:"midnight",name:"Midnight Oil",price:600,p:["#1f2a5a","#0a0f24","#6c8cff","#d7e0ff","#05070f"]},
+  {id:"goldrush",name:"Gold Rush",price:1000,p:["#ffd23f","#b8860b","#fff3b0","#ffffff","#3a2a00"]},
+  {id:"phantom",name:"Phantom",price:1000,p:["#e8e8f0","#2a2a33","#9b5cff","#ffffff","#0a0a0f"]},
+  {id:"nebula",name:"Nebula",price:1500,p:["#7b2ff7","#1b0f3d","#ff5fd2","#c9f1ff","#0a0620"]}];
+ var KEEP={skin:1,head:1,hair:1}, DARK={grip:1,seam:1,boot:1};
+ function rd(){try{return JSON.parse(localStorage.getItem(SK))||{}}catch(e){return {}}}
+ function wr(o){try{localStorage.setItem(SK,JSON.stringify(o))}catch(e){}}
+ function st(){var s=rd();if(!s.owned||typeof s.owned!=="object")s.owned={};var u=s.u;if(!u||typeof u!=="object")u={};if(!u.owned||typeof u.owned!=="object")u.owned={};if(!u.mig||typeof u.mig!=="object")u.mig={};u.owned.std=1;s.u=u;return s}
+ function hx(c){c=c.replace("#","");if(c.length===3)c=c[0]+c[0]+c[1]+c[1]+c[2]+c[2];return[parseInt(c.slice(0,2),16)/255,parseInt(c.slice(2,4),16)/255,parseInt(c.slice(4,6),16)/255]}
+ var HEX=/^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
+ function isF3(v){return Array.isArray(v)&&v.length===3&&v.every(function(x){return typeof x==="number"})}
+ function isHexArr(v){return Array.isArray(v)&&v.length>0&&v.every(function(x){return typeof x==="string"&&HEX.test(x)})}
+ // build one game's version of a universal skin from that game's default skin (same fields, new colours)
+ function make(t,u){
+  var o={};for(var k in t)o[k]=t[k];o.id=u.id;o.name=u.name;o.price=u.price;
+  if(!u.p)return o;
+  var i=0;
+  for(var k2 in t){if(k2==="id"||k2==="name"||k2==="price"||KEEP[k2])continue;var v=t[k2];
+   var pick=DARK[k2]?4:i%5,c=u.p[pick];
+   if(typeof v==="string"&&HEX.test(v)){o[k2]=c;i++}
+   else if(isF3(v)){o[k2]=hx(c);i++}
+   else if(isHexArr(v)){o[k2]=v.map(function(_,j){return u.p[(pick+j)%5]});i++}}
+  return o}
+ function go(){
+  if(typeof Kit==="undefined"||!Kit.cfg||!Kit.save||!Array.isArray(Kit.cfg.skins))return setTimeout(go,40);
+  if(Kit.__uskin)return;Kit.__uskin=1;
+  var cfg=Kit.cfg,old=cfg.skins.slice(),tpl=old[0],gid=cfg.id;
+  var oldOwned=(Kit.save.owned||[]).slice();
+  var list=U.map(function(u){return make(tpl,u)});
+  cfg.skins.splice(0,cfg.skins.length);list.forEach(function(x){cfg.skins.push(x)});
+  var isU={};U.forEach(function(u){isU[u.id]=1});
+  function applyU(){var s=st(),o=[];for(var k in s.u.owned)if(isU[k])o.push(k);
+   var cur=isU[s.u.cur]&&s.u.owned[s.u.cur]?s.u.cur:"std";
+   if(Kit.save){Kit.save.owned=o;Kit.save.skin=cur}}
+  function store(){if(!Kit.save)return;var s=st(),ch=false;
+   (Kit.save.owned||[]).forEach(function(id){if(isU[id]&&!s.u.owned[id]){s.u.owned[id]=1;ch=true}});
+   if(isU[Kit.save.skin]&&s.u.cur!==Kit.save.skin){s.u.cur=Kit.save.skin;ch=true}
+   if(ch)wr(s)}
+  // old per-game skins that were bought are refunded once, so nobody loses coins they spent
+  var s0=st();
+  if(!s0.u.mig[gid]){
+   var refund=0;old.forEach(function(k){if(k.price>0&&oldOwned.indexOf(k.id)>=0)refund+=k.price});refund=Math.min(refund,6000);
+   s0.u.mig[gid]=1;wr(s0);
+   if(refund>0){Kit.save.coins=(Kit.save.coins||0)+refund;try{Kit.toast&&Kit.toast("Skins are now shared by every game. Your old skins here were refunded: +"+refund+" coins")}catch(e){}}}
+  var fo=Kit.fixOwned;Kit.fixOwned=function(){var r=fo.apply(Kit,arguments);applyU();return r};
+  var pe=Kit.persist;Kit.persist=function(){store();return pe.apply(Kit,arguments)};
+  applyU();if(Kit.persist)Kit.persist();
+  try{Kit.paintMenu&&Kit.paintMenu();cfg.onSkin&&cfg.onSkin()}catch(e){}
+  document.addEventListener("visibilitychange",function(){if(!document.hidden){applyU();try{Kit.paintMenu&&Kit.paintMenu();cfg.onSkin&&cfg.onSkin()}catch(e){}}});
+ }
+ go();
+})();
+</script></body>
 </html>

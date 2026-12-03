@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#04121f">
+<title>Fathom</title>
+<!-- One self-contained file: no libraries, no build step needed to run it, nothing downloaded. Progress saves to localStorage. -->
+<style>
+:root{--disp:Impact,"Arial Black","Helvetica Neue",sans-serif;--body:"Trebuchet MS","Segoe UI",Roboto,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:600 16px/1.4 var(--body);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.disp{font-family:var(--disp);font-weight:800;letter-spacing:.01em}
+.panel{position:fixed;inset:0;z-index:20;display:none;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));background:var(--veil);overflow-y:auto}
+#cheats{z-index:25}
+.panel.on{display:flex}
+.card{width:min(540px,100%);margin:auto;background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+h1{font-size:clamp(44px,10vw,74px);line-height:.95;color:var(--accent);text-shadow:3px 3px 0 var(--accent2);cursor:default}
+h2{font-size:32px;line-height:1;color:var(--accent);margin-bottom:12px}
+.tag{color:var(--muted);margin:8px 0 16px}
+.btn{display:block;width:100%;padding:13px 16px;border-radius:12px;font-weight:700;text-align:left;transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.btn.p{background:var(--accent);color:var(--onaccent);text-align:center;font:800 21px var(--disp)}
+.btn.s{background:var(--soft);color:var(--ink)}
+.btn.mode{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--mode);color:var(--onmode);margin-bottom:8px;font:800 21px var(--disp)}
+.btn.mode small{font:700 12px var(--body);opacity:.85;text-align:right}
+#modes .btn.mode:first-child{background:var(--accent);color:var(--onaccent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.stack{display:grid;gap:8px}
+.foot{margin-top:14px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.coin{display:inline-block;width:.95em;height:.95em;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6b0,#ffc31f 45%,#c98a00);box-shadow:0 0 0 1.5px #8a5a00 inset;vertical-align:-.12em;flex:none}
+#hud{position:fixed;left:0;right:0;top:0;z-index:5;display:none;justify-content:space-between;align-items:flex-start;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px 0;pointer-events:none;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+#hud.on{display:flex}
+.hl b{font:800 34px/1 var(--disp);display:block}.hl small{font-size:13px;opacity:.95;white-space:nowrap}
+#hC{font-size:22px;text-align:center;flex:1;padding-top:4px}
+.hr{display:flex;align-items:center;gap:6px;font-size:20px}
+#pauseB{pointer-events:auto;width:44px;height:44px;border-radius:12px;background:rgba(0,0,0,.32);color:#fff;font:800 15px var(--body);margin-left:6px}
+#pops{position:fixed;left:0;right:0;top:22%;z-index:6;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.pop{font:800 26px var(--disp);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.4);text-align:center;animation:pop 1.5s ease-out forwards}
+.pop small{display:block;font:800 15px var(--body);color:var(--accent)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.12);opacity:1}25%{transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);z-index:30;background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap;font-weight:800}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#pad{position:fixed;left:0;right:0;bottom:0;z-index:4;display:none;justify-content:space-between;align-items:flex-end;padding:0 12px max(12px,env(safe-area-inset-bottom));pointer-events:none}
+#pad.on{display:flex}
+.pz{display:grid;grid-template-columns:repeat(2,var(--b));gap:8px;--b:clamp(58px,15vw,84px)}
+.pz button{min-width:0;overflow:hidden;padding:0;line-height:1.1;pointer-events:auto;touch-action:none;height:var(--b);border-radius:18px;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.6);color:#fff;font:800 15px var(--body);text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.pz button small{font-size:11px;opacity:.9}
+.pz button.wide{grid-column:span 2}
+.pz button.on{background:rgba(255,255,255,.55)}
+.skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-bottom:12px}
+.sk{background:var(--soft);border-radius:14px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid transparent}
+.sk canvas{width:84px;height:84px}
+.sk b{font-size:14px;text-align:center}.sk small{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px}
+.sk.on{border-color:var(--accent)}.sk.lock canvas{opacity:.7}
+.ttl{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.purse{display:flex;gap:6px;align-items:center;font-size:20px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;margin:8px 0 14px}
+td{padding:5px 2px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-weight:800}
+.mh th{text-align:left;padding:12px 0 4px;color:var(--accent);font:800 18px var(--disp)}
+.dim{color:var(--muted)}
+.big{font-size:64px;line-height:1;color:var(--ink)}
+.newb{color:var(--accent);font-weight:800;min-height:1.4em;margin-top:4px}
+.helpb p{margin-bottom:10px}.helpb kbd{display:inline-block;background:var(--soft);border-radius:6px;padding:0 6px;font:800 13px var(--body);border-bottom:2px solid var(--line)}
+.chl{display:grid;gap:6px;margin-bottom:10px}.tog.on{background:var(--accent);color:var(--onaccent)}
+@media (max-height:520px){.card{padding:14px}h1{font-size:42px}.btn{padding:9px 14px}.btn.mode{margin-bottom:6px}.big{font-size:44px}.tag{margin:4px 0 10px}}
+
+/* ---- the cheat console ---- */
+#cheats{background:rgba(1,6,3,.74);backdrop-filter:blur(3px)}
+#cheats .card{position:relative;overflow:hidden;width:min(640px,100%);background:#040a07;border:1px solid #1cff8c;color:#c8ffe2;font:600 14px/1.45 ui-monospace,Menlo,Consolas,"Courier New",monospace;box-shadow:0 0 0 1px #0a3d22,0 0 48px rgba(28,255,140,.25),inset 0 0 70px rgba(28,255,140,.06)}
+#cheats .card::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.24) 0 1px,transparent 1px 3px)}
+.cx-title{font:800 30px ui-monospace,Menlo,Consolas,monospace;color:#1cff8c;letter-spacing:.06em;text-shadow:2px 0 #ff2bd6,-2px 0 #00e5ff;animation:cxg 2.6s infinite}
+@keyframes cxg{0%,90%,100%{transform:none}92%{transform:translate(2px,-1px) skewX(-7deg)}95%{transform:translate(-2px,1px)}97%{transform:translate(1px,0) skewX(5deg)}}
+.cx-sub{color:#5fbf8f;font-size:12px;margin:2px 0 6px}
+.cx-sec{margin:16px 0 7px;color:#ff2bd6;font-size:11px;letter-spacing:.18em}
+.cx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:6px}
+.cx-tog{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:9px 10px;border:1px solid #13402a;border-radius:8px;background:#07130d;color:#c8ffe2;text-align:left;font:inherit;font-size:13px}
+.cx-tog i{width:34px;height:18px;border-radius:9px;background:#183326;position:relative;flex:none;transition:.15s}
+.cx-tog i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#5f7f6f;transition:.15s}
+.cx-tog.on{border-color:#1cff8c;box-shadow:0 0 12px rgba(28,255,140,.28)}.cx-tog.on i{background:#1cff8c}.cx-tog.on i::after{left:18px;background:#03140b}
+.cx-btn{padding:9px 10px;border:1px solid #1d5c3d;border-radius:8px;background:#0a1d13;color:#1cff8c;font:inherit;font-size:13px;text-align:center}
+.cx-btn:active,.cx-tog:active{transform:scale(.97)}.cx-btn.warn{color:#ff5a7a;border-color:#5c1d2c;background:#16070b}
+.cx-row{display:flex;align-items:center;gap:10px;padding:5px 2px}.cx-row label{flex:1.2;font-size:13px}.cx-row input[type=range]{flex:2;accent-color:#1cff8c}.cx-row output{width:56px;text-align:right;color:#1cff8c}
+.cx-fx{display:flex;flex-wrap:wrap;gap:6px}.cx-fx button{padding:7px 11px;border:1px solid #13402a;border-radius:999px;background:#07130d;color:#c8ffe2;font:inherit;font-size:12px}.cx-fx button.on{background:#1cff8c;color:#03140b;border-color:#1cff8c}
+.cx-con{margin-top:16px;border:1px solid #13402a;border-radius:8px;background:#020604;padding:8px 10px}
+.cx-log{height:92px;overflow:auto;font-size:12px;color:#7fdcab;white-space:pre-wrap}
+.cx-in{display:flex;gap:8px;align-items:center;color:#1cff8c;border-top:1px dashed #13402a;padding-top:6px;margin-top:4px}.cx-in input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#eafff4;font:inherit;caret-color:#1cff8c}
+.cx-foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px;color:#5fbf8f;font-size:11px}
+#cxBadge{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:8;display:none;font:800 10px ui-monospace,Menlo,monospace;letter-spacing:.16em;color:#03140b;background:#1cff8c;padding:3px 9px;border-radius:999px;box-shadow:0 0 14px rgba(28,255,140,.6);animation:cxp 1.6s infinite;pointer-events:none}
+#cxBadge.on{display:block}@keyframes cxp{50%{opacity:.5}}
+#fxc{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:7}
+#fps{position:fixed;left:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:8;font:700 12px ui-monospace,Menlo,monospace;color:#1cff8c;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;display:none}
+body.showfps #fps{display:block}body.nohud #hud,body.nohud #pops,body.nohud #pad{display:none!important}
+body.fx-rainbow #c{animation:cxrb 4s linear infinite}body.fx-psy #c{animation:cxrb .6s linear infinite}@keyframes cxrb{from{filter:hue-rotate(0) saturate(1.6)}to{filter:hue-rotate(360deg) saturate(1.6)}}
+body.fx-night #c{filter:grayscale(1) sepia(1) hue-rotate(70deg) saturate(5) brightness(1.15) contrast(1.25)}
+body.fx-thermal #c{filter:invert(1) hue-rotate(180deg) saturate(3.2) contrast(1.35)}
+body.fx-noir #c{filter:grayscale(1) contrast(1.4) brightness(.95)}
+body.fx-dream #c{filter:blur(1.6px) saturate(1.7) brightness(1.08)}
+body.fx-retro #c{image-rendering:pixelated;filter:saturate(1.4) contrast(1.15)}
+
+.exitA{display:block;text-align:center;text-decoration:none;font-weight:800;opacity:.92}
+.exitA:hover,.exitA:focus-visible{opacity:1}
+#exitTop{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:12;display:none;padding:9px 14px;border-radius:999px;background:rgba(10,12,22,.78);color:#fff;font:800 13px var(--body);text-decoration:none;border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(6px)}
+body.inmenu #exitTop{display:block}
+
+/* ---- online leaderboard on the results screen ---- */
+.olb{margin-top:12px;text-align:left}.olb:empty{display:none}
+.olh{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin-bottom:6px}.olh a{color:var(--accent);font-weight:700;text-decoration:none}
+.olf{display:flex;gap:6px}.olf input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);font:600 15px var(--body);background:var(--soft);color:var(--ink)}
+.olf .btn{width:auto;padding:10px 16px;margin:0}
+.olm{font-size:12px;color:var(--muted);margin:6px 0}.olm.bad{color:#c62828}
+.olr{font:800 16px var(--body);margin:4px 0 6px}.olr small{display:block;font-weight:600;font-size:12px;color:var(--muted)}.olr a{color:var(--accent)}
+.olt{width:100%;border-collapse:collapse;font-size:13px}.olt td{padding:4px 6px;border-top:1px solid var(--line)}.olt td:first-child{width:24px;color:var(--muted);font-weight:800}.olt td:last-child{text-align:right;font-weight:800}
+.olt tr.me td{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+
+:root{--bg:#04121f;--panel:#0b2338;--ink:#e6f4ff;--muted:#7fa6c2;--accent:#3fd0ff;--accent2:#1b8fb5;--onaccent:#04202c;--soft:#102f48;--mode:#12344f;--onmode:#e6f4ff;--line:#1d4a6b}
+.reticle{position:fixed;pointer-events:none;z-index:7}
+</style>
+<script>window.__ARCADE_ADMIN=(location.protocol==="file:");if(location.protocol!=="file:")fetch("/api/status").then(function(r){return r.ok?r.json():null}).then(function(j){window.__ARCADE_ADMIN=!!(j&&(j.isAdmin||j.isOwner||j.canCheat))}).catch(function(){});</script></head>
+<body>
+<noscript>This game needs JavaScript switched on.</noscript>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,TAU=Math.PI*2;
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const dayKey=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
+const fmt=n=>Math.round(n).toLocaleString('en-GB');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const copy=o=>JSON.parse(JSON.stringify(o));
+const rgb=c=>`rgb(${c.map(v=>Math.round(clamp(v,0,1)*255)).join(',')})`;
+// fill in anything missing from a save with the defaults, so old or wiped saves never break a run
+function fill(o,d){for(const k in d){const v=d[k],w=o[k];if(w===undefined||w===null||typeof w!==typeof v||Array.isArray(w)!==Array.isArray(v))o[k]=copy(v);else if(v&&typeof v==='object'&&!Array.isArray(v))fill(w,v)}return o}
+
+const Wallet={K:'arcade.wallet.v1',last:0,
+ r(){try{const o=JSON.parse(localStorage.getItem(this.K));if(o&&typeof o.coins==='number')return o}catch(e){}return{coins:0,seen:{}}},w(o){try{localStorage.setItem(this.K,JSON.stringify(o))}catch(e){}},
+ join(id,c){const o=this.r();o.seen=o.seen||{};if(!o.seen[id]){o.coins+=Math.max(0,c||0);o.seen[id]=1;this.w(o)}this.last=o.coins;return o.coins},
+ push(c){const o=this.r();o.coins=Math.max(0,Math.round(o.coins+((c||0)-this.last)));this.w(o);this.last=o.coins;return o.coins},
+ pull(){const o=this.r();this.last=o.coins;return o.coins}};
+const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:'boot',mode:null,timeScale:1,W:1,H:1,dpr:1,cheated:false,cheatsOpen:false,resetArm:false,
+ touch:matchMedia('(pointer:coarse)').matches,
+ setup(c){window.Kit=Kit;Kit.cfg=c;document.title=c.title;
+  Kit.isAdmin=(location.protocol==='file:');if(location.protocol!=='file:')fetch('/api/status').then(r=>r.ok?r.json():null).then(j=>{Kit.isAdmin=!!(j&&(j.isAdmin||j.isOwner||j.canCheat))}).catch(()=>{});
+  // premium games: check with Ezer whether this viewer may play. Free games and offline (file://) always play.
+  Kit.locked=false;Kit._arcadeId2=String(c.id||'').replace(/\.v\d+$/,'');
+  if(location.protocol!=='file:'&&Kit._arcadeId2)fetch('/api/arcade/can-play?game='+Kit._arcadeId2).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.allowed===false)Kit.locked=true}).catch(()=>{});
+  // Tell Ezer which Arcade game is being played (for the admin dashboard). Only works when served from the site; harmless otherwise.
+  Kit._arcadeId=String(c.id||'').replace(/\.v\d+$/,'');
+  if(location.protocol!=='file:'&&Kit._arcadeId){const beat=()=>{if(Kit.state==='play')fetch('/api/arcade/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:Kit._arcadeId})}).catch(()=>{})};setInterval(beat,20000);setTimeout(beat,2500)}
+  // 3D games get a shared graphics setting: high (glow + colour), medium (colour only), low (plain, sharper on slow phones)
+  if(typeof glInit==='function'){const gq=()=>{try{return localStorage.getItem('arcade.gfx')||'high'}catch(e){return'high'}};
+   c.menuExtra=(c.menuExtra||[]).concat([{label:()=>'Graphics: '+{high:'High',medium:'Medium',low:'Low'}[gq()],fn:()=>{const o=['high','medium','low'],n=o[(o.indexOf(gq())+1)%3];try{localStorage.setItem('arcade.gfx',n)}catch(e){}Kit.resize()}}])}
+  Kit.D=Object.assign({coins:0,earned:0,owned:[c.skins[0].id],skin:c.skins[0].id,best:{},top:{},runs:0,sound:true,rec:{}},copy(c.saveDefaults||{}));
+  let s=null;try{s=JSON.parse(localStorage.getItem(c.id))}catch(e){}
+  if(!s||typeof s!=='object'||Array.isArray(s))s={};Kit.save=fill(s,Kit.D);Kit.fixOwned();Kit.save.coins=Wallet.join(c.id,Kit.save.coins);
+  Kit.build();Kit.bind();Kit.canvas=$('#c');addEventListener('resize',Kit.resize);Kit.resize();Kit.menu()},
+ fixOwned(){const s=Kit.save,c=Kit.cfg;for(const k of c.skins)if(!k.price&&!s.owned.includes(k.id))s.owned.push(k.id);if(!c.skins.some(k=>k.id===s.skin))s.skin=c.skins[0].id},
+ persist(){Kit.save.coins=Wallet.push(Kit.save.coins);try{localStorage.setItem(Kit.cfg.id,JSON.stringify(Kit.save))}catch(e){}},
+ baseTS(){return Kit.speedMul*(Kit.cheat.slow?.5:1)},
+ resize(){let gq='high';try{gq=localStorage.getItem('arcade.gfx')||'high'}catch(e){}const d=Math.min(Kit.fx==='retro'?.32:gq==='low'?1:(Kit.cfg.maxDpr||2),devicePixelRatio||1);Kit.dpr=d;Kit.W=innerWidth;Kit.H=innerHeight;Kit.canvas.width=Math.round(innerWidth*d);Kit.canvas.height=Math.round(innerHeight*d);Kit.cfg.onResize&&Kit.cfg.onResize()},
+ skinObj(){return Kit.cfg.skins.find(k=>k.id===Kit.save.skin)||Kit.cfg.skins[0]},
+ build(){const c=Kit.cfg;document.body.insertAdjacentHTML('beforeend',`
+<canvas id="c"></canvas>
+<div id="hud"><div class="hl"><b id="hS">0</b><small id="hS2"></small></div><div id="hC" class="disp"></div><div class="hr"><span class="coin"></span><b id="hK">0</b><button id="pauseB" aria-label="Pause">II</button></div></div>
+<div id="pops"></div><div id="toast" role="status"></div>
+<div id="pad"><div class="pz l"></div><div class="pz r"></div></div>
+<div id="menu" class="panel"><div class="card">
+ <h1 id="kTitle" class="disp">${esc(c.title)}</h1><p class="tag">${esc(c.tagline)}</p>
+ <div id="modes">${c.modes.map(m=>`<button class="btn mode" data-mode="${m.id}"><span>${esc(m.label)}</span><small></small></button>`).join('')}</div>
+ <div class="grid2"><button class="btn s" data-go="shop">Skins shop</button><button class="btn s" data-go="records">Records</button><button class="btn s" data-go="help">How to play</button><button class="btn s" id="sndB"></button>${(c.menuExtra||[]).map((m,i)=>`<button class="btn s" data-x="${i}"></button>`).join('')}</div><a class="btn s exitA" href="./" style="margin-top:8px">← Exit to Arcade</a>
+ <p class="foot"><span class="coin"></span><b id="mCoins">0</b>&nbsp;coins</p></div></div>
+<div id="shop" class="panel"><div class="card"><div class="ttl"><h2 class="disp">Skins</h2><span class="purse"><span class="coin"></span><b id="sCoins">0</b></span></div><div id="skins" class="skins"></div><button class="btn s back">Back</button></div></div>
+<div id="records" class="panel"><div class="card"><h2 class="disp">Records</h2><div id="recB"></div><button class="btn s back">Back</button></div></div>
+<div id="help" class="panel"><div class="card"><h2 class="disp">How to play</h2><div class="helpb">${c.help}</div><button class="btn s back">Back</button></div></div>
+<div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div id="olb" class="olb"></div><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button><a class="btn s exitA" style="margin-top:8px" href="./">← Exit to Arcade</a></div></div>
+<div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button><a class="btn s exitA" href="./">← Exit to Arcade</a></div></div></div>
+<div id="cheats" class="panel"><div class="card"><div class="cx-title">CHEAT//CONSOLE</div><div class="cx-sub">// ${esc(c.title)} · scores don't count as bests while anything here is on</div><div id="chL"></div><div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX">[ close ]</button></div></div></div><div id="cxBadge">CHEATS ON</div><canvas id="fxc"></canvas><div id="fps"></div>`);
+  for(const b of $$('[data-mode]'))b.onclick=()=>{Kit.audio();Kit.start(b.dataset.mode)};
+  for(const b of $$('[data-go]'))b.onclick=()=>Kit.open(b.dataset.go);
+  for(const b of $$('.back'))b.onclick=()=>Kit.menu();
+  (c.menuExtra||[]).forEach((m,i)=>{$(`[data-x="${i}"]`).onclick=()=>{m.fn();Kit.paintMenu()}});
+  $('#sndB').onclick=()=>{Kit.save.sound=!Kit.save.sound;Kit.persist();Kit.paintMenu()};
+  $('#pauseB').onclick=()=>Kit.pause(true);$('#resB').onclick=()=>Kit.pause(false);
+  $('#rstB').onclick=()=>Kit.start(Kit.mode);$('#quitB').onclick=()=>Kit.menu();
+  $('#retryB').onclick=()=>Kit.start(Kit.mode);$('#menuB').onclick=()=>Kit.menu();$('#chX').onclick=()=>Kit.closeCheats();$('#shareB').onclick=()=>Kit.shareCard();
+  // phones: tap the title seven times within three seconds
+  let taps=[];$('#kTitle').addEventListener('pointerdown',()=>{const n=performance.now();taps=taps.filter(t=>n-t<3000);taps.push(n);if(taps.length>=7){taps=[];Kit.openCheats()}});
+  const mk=(side,list)=>{const z=$('#pad .'+side);for(const b of list||[]){const e=document.createElement('button');e.innerHTML=b.label;if(b.wide)e.className='wide';z.appendChild(e);
+    const dn=ev=>{ev.preventDefault();Kit.audio();if(!Kit.K[b.k])Kit.P[b.k]=true;Kit.K[b.k]=true;e.classList.add('on')};
+    const up=ev=>{ev.preventDefault();if(Kit.K[b.k])Kit.R[b.k]=true;Kit.K[b.k]=false;e.classList.remove('on')};
+    e.addEventListener('pointerdown',dn);for(const t of['pointerup','pointercancel','pointerleave'])e.addEventListener(t,up);e.addEventListener('contextmenu',ev=>ev.preventDefault())}};
+  mk('l',c.pad&&c.pad.l);mk('r',c.pad&&c.pad.r)},
+ bind(){const c=Kit.cfg;let typed='';
+  addEventListener('keydown',e=>{
+   if(e.target&&e.target.tagName==='INPUT'){if(e.code==='Escape')Kit.closeCheats();return}
+   if((e.metaKey||e.ctrlKey)&&e.shiftKey&&e.code==='KeyC'){e.preventDefault();Kit.cheatsOpen?Kit.closeCheats():Kit.openCheats();return}
+   if(e.key&&e.key.length===1&&/[a-z0-9]/i.test(e.key)){typed=(typed+e.key.toLowerCase()).slice(-24);if(typed.endsWith(c.code)){typed='';Kit.openCheats();return}}
+   if(e.code==='Escape'||e.code==='KeyP'){if(Kit.cheatsOpen){Kit.closeCheats();return}if(Kit.state==='play')Kit.pause(true);else if(Kit.state==='pause')Kit.pause(false);return}
+   if(Kit.state==='over'&&e.code==='Enter'&&$('#over').classList.contains('on')){Kit.start(Kit.mode);return}
+   if(e.code==='KeyR'&&!e.repeat&&Kit.state==='play'&&!(c.keys&&c.keys.KeyR)){e.preventDefault();Kit.start(Kit.mode);return}
+   const a=c.keys[e.code];if(a){e.preventDefault();Kit.audio();if(!e.repeat){if(!Kit.K[a])Kit.P[a]=true;Kit.K[a]=true}}});
+  addEventListener('keyup',e=>{const a=c.keys[e.code];if(a){if(Kit.K[a])Kit.R[a]=true;Kit.K[a]=false}});
+  addEventListener('touchstart',()=>{if(!Kit.touch){Kit.touch=true;Kit.paintPad()}},{passive:true});
+  addEventListener('pointerdown',()=>Kit.audio());
+  addEventListener('blur',()=>{for(const k in Kit.K)Kit.K[k]=false;if(Kit.state==='play')Kit.pause(true)});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(Kit.state==='play')Kit.pause(true)}else{Kit.save.coins=Wallet.push(Kit.save.coins);if(Kit.state==='menu')Kit.paintMenu()}})},
+ panel(id){for(const p of $$('.panel'))if(p.id!=='cheats')p.classList.toggle('on',p.id===id)},
+ open(id){if(id==='shop')Kit.paintShop();if(id==='records')Kit.paintRecords();Kit.panel(id)},
+ showLock(){let p=$('#lockPanel');if(!p){p=document.createElement('div');p.id='lockPanel';p.className='panel on';p.innerHTML=`<div class="card"><div style="font-size:46px">🔒</div><h2 class="disp" style="margin:6px 0">Premium game</h2><p class="tag">${esc(Kit.cfg.title)} is part of Ezer Premium. Upgrade your plan to play it, and every other premium game.</p><div class="stack"><a class="btn p" href="/#upgrade" style="text-align:center;text-decoration:none">Upgrade on Ezer</a><a class="btn s" href="/games/" style="text-align:center;text-decoration:none">← Back to the Arcade</a></div><p class="tag" style="margin-top:10px;font-size:12px">The free games play for everyone, no account needed.</p></div>`;document.body.appendChild(p)}p.classList.add('on')},
+ menu(){Kit.save.coins=Wallet.push(Kit.save.coins);Kit.state='menu';Kit.paintMenu();Kit.panel('menu');Kit.paintHud();Kit.paintPad();Kit.cfg.onMenu&&Kit.cfg.onMenu()},
+ paintMenu(){const s=Kit.save;$('#mCoins').textContent=fmt(s.coins);$('#sndB').textContent='Sound: '+(s.sound?'On':'Off');
+  (Kit.cfg.menuExtra||[]).forEach((m,i)=>$(`[data-x="${i}"]`).textContent=m.label());
+  for(const m of Kit.cfg.modes){const b=s.best[m.id];$(`[data-mode="${m.id}"] small`).textContent=m.sub+(b!=null?` · best ${m.fmt?m.fmt(b):fmt(b)}`:'')}},
+ start(m){if(Kit.locked)return Kit.showLock();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();Kit.mode=m;Kit.state='play';Kit.cheated=Kit.cheatsActive();
+  Kit.timeScale=Kit.baseTS();for(const k in Kit.K)Kit.K[k]=false;Kit.clearPR();Kit.panel(null);$('#pops').innerHTML='';Kit.cfg.onStart(m);Kit.paintHud();Kit.paintPad()},
+ pause(on){if(on&&Kit.state!=='play')return;if(!on&&Kit.state!=='pause')return;Kit.state=on?'pause':'play';Kit.panel(on?'pause':null);for(const k in Kit.K)Kit.K[k]=false;Kit.clearPR();Kit.paintPad()},
+ gameOver(o){if(Kit.state!=='play')return;Kit.last=o;Kit.state='over';const m=Kit.cfg.modes.find(x=>x.id===Kit.mode)||{},s=Kit.save;
+  s.runs++;s.coins+=o.coins||0;s.earned+=o.coins||0;let nb=false;
+  if(location.protocol!=='file:'&&Kit._arcadeId)fetch('/api/arcade/played',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:Kit._arcadeId})}).catch(()=>{});
+  if(o.score!=null&&!o.noBest){const b=s.best[Kit.mode];if(b==null||(m.low?o.score<b:o.score>b)){s.best[Kit.mode]=o.score;nb=true}
+   const t=s.top[Kit.mode]||(s.top[Kit.mode]=[]);t.push({s:o.score,d:Date.now()});t.sort((a,b)=>m.low?a.s-b.s:b.s-a.s);if(t.length>10)t.length=10}
+  if(Kit.cfg.onRecord)Kit.cfg.onRecord(o);Kit.persist();
+  $('#oT').textContent=o.title||'Run over';$('#oS').textContent=o.scoreText||fmt(o.score||0);Kit.online(o,m);
+  $('#oB').textContent=nb&&!o.noBest?'New best!':'';
+  $('#oL').innerHTML=(o.lines||[]).concat([['Coins earned',fmt(o.coins||0)]]).map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('');
+  setTimeout(()=>{if(Kit.state==='over')Kit.panel('over')},o.delay??800);Kit.paintPad()},
+ shareCard(){const o=Kit.last;if(!o)return;const c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d'),cs=getComputedStyle(document.documentElement),v=n=>cs.getPropertyValue(n).trim()||'#222';
+  const gr=g.createLinearGradient(0,0,0,1350);gr.addColorStop(0,v('--bg'));gr.addColorStop(1,'#05070c');g.fillStyle=gr;g.fillRect(0,0,1080,1350);
+  g.textAlign='center';g.fillStyle=v('--accent');g.font='800 112px '+v('--disp');g.fillText(Kit.cfg.title,540,175);
+  const m=Kit.cfg.modes.find(x=>x.id===Kit.mode);g.fillStyle='rgba(255,255,255,.85)';g.font='700 42px '+v('--body');g.fillText((m?m.label+'  ·  ':'')+(o.title||''),540,250,980);
+  g.fillStyle='#fff';g.font='800 210px '+v('--disp');g.fillText(o.scoreText||fmt(o.score||0),540,480);
+  g.save();g.translate(360,540);g.scale(3,3);g.beginPath();g.roundRect(0,0,120,120,10);g.clip();Kit.cfg.drawSkin(g,Kit.skinObj(),120,120);g.restore();
+  g.font='600 40px '+v('--body');let y=1000;for(const[a,b]of(o.lines||[]).slice(0,5)){g.textAlign='left';g.fillStyle='rgba(255,255,255,.7)';g.fillText(a,120,y);g.textAlign='right';g.fillStyle='#fff';g.fillText(String(b),960,y);y+=58}
+  g.textAlign='center';g.fillStyle='rgba(255,255,255,.55)';g.font='600 32px '+v('--body');g.fillText(new Date().toLocaleDateString('en-GB')+(location.protocol.startsWith('http')?'  ·  '+location.host:''),540,1295);
+  c.toBlob(async b=>{if(!b)return;const f=new File([b],Kit.cfg.id.split('.')[0]+'-score.png',{type:'image/png'});
+   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:Kit.cfg.title});return}}catch(e){if(e&&e.name==='AbortError')return}
+   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);Kit.toast('Score card saved')},'image/png')},
+ paintShop(){const s=Kit.save,c=Kit.cfg;$('#sCoins').textContent=Kit.cheat.rich?'∞':fmt(s.coins);const g=$('#skins');g.innerHTML='';
+  for(const sk of c.skins){const own=s.owned.includes(sk.id),on=s.skin===sk.id,b=document.createElement('button');b.className='sk'+(on?' on':'')+(own?'':' lock');
+   b.innerHTML=`<canvas width="168" height="168"></canvas><b>${esc(sk.name)}</b><small>${on?'Equipped':own?'Owned':`<span class="coin"></span>${fmt(sk.price)}`}</small>`;
+   const cx=b.querySelector('canvas').getContext('2d');cx.scale(1.4,1.4);c.drawSkin(cx,sk,120,120);
+   b.onclick=()=>{if(own)s.skin=sk.id;else if(Kit.cheat.rich||s.coins>=sk.price){if(!Kit.cheat.rich)s.coins-=sk.price;s.owned.push(sk.id);s.skin=sk.id;Kit.sfx(880,.15,'triangle',.08,1320);Kit.toast(sk.name+' unlocked')}
+    else{Kit.toast(`${fmt(sk.price-s.coins)} more coins needed`);return}Kit.persist();Kit.paintShop();c.onSkin&&c.onSkin()};g.appendChild(b)}},
+ paintRecords(){const s=Kit.save,c=Kit.cfg;let h='<table>';
+  for(const m of c.modes){const t=s.top[m.id]||[];h+=`<tr class="mh"><th colspan="2">${esc(m.label)}</th></tr>`+(t.length?t.map((r,i)=>`<tr><td>${i+1}. ${new Date(r.d).toLocaleDateString('en-GB')}</td><td>${m.fmt?m.fmt(r.s):fmt(r.s)}</td></tr>`).join(''):'<tr><td colspan="2" class="dim">No runs yet</td></tr>')}
+  const ex=(c.records?c.records():[]).concat([['Runs played',fmt(s.runs)],['Coins earned',fmt(s.earned)],['Skins owned',`${s.owned.length} of ${c.skins.length}`]]);
+  h+='<tr class="mh"><th colspan="2">Career</th></tr>'+ex.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')+'</table>';$('#recB').innerHTML=h},
+ openCheats(){if(!window.__ARCADE_ADMIN){try{Kit.toast&&Kit.toast("Cheats are for admins only")}catch(e){}return}if(!Kit.isAdmin){Kit.toast&&Kit.toast('Cheats are for admins only');return}if(Kit.state==='play')Kit.pause(true);Kit.cheatsOpen=true;Kit.paintCheats();$('#cheats').classList.add('on');Kit.sfx(220,.12,'square',.05,880);setTimeout(()=>{const i=$('#cxIn');if(i&&!Kit.touch)i.focus()},60)},
+ closeCheats(){Kit.cheatsOpen=false;Kit.badge();$('#cheats').classList.remove('on');if(Kit.state==='menu')Kit.paintMenu();if($('#shop').classList.contains('on'))Kit.paintShop()},
+ cheatsActive(){return Object.values(Kit.cheat).some(Boolean)||Kit.speedMul!==1||Kit.fx!=='none'||Object.keys(Kit.sl).some(k=>{const s=(Kit.cfg.cheatSliders||[]).find(x=>x.id===k);return s&&Kit.sl[k]!==s.def})},
+ slv(id){const s=(Kit.cfg.cheatSliders||[]).find(x=>x.id===id);return id in Kit.sl?Kit.sl[id]:s?s.def:1},
+ badge(){$('#cxBadge').classList.toggle('on',Kit.cheatsActive())},
+ setFx(n){document.body.className=document.body.className.replace(/\bfx-\S+/g,'').trim();Kit.fx=n;if(n!=='none')document.body.classList.add('fx-'+n);Kit.resize();Kit.badge()},
+ clog(t){Kit._log=(Kit._log||'')+t+'\n';const e=$('.cx-log');if(e){e.textContent=Kit._log;e.scrollTop=1e9}},
+ paintCheats(){const c=Kit.cfg,l=$('#chL'),fx=['none','rainbow','night','thermal','noir','retro','dream','psy'],fxn={none:'off',rainbow:'rainbow',night:'night vision',thermal:'thermal',noir:'noir',retro:'retro pixels',dream:'dream',psy:'psychedelic'};
+  const tog=(id,label)=>`<button class="cx-tog${Kit.cheat[id]?' on':''}" data-t="${id}"><span>${esc(label)}</span><i></i></button>`;
+  l.innerHTML=`<div class="cx-sec">» ${esc(c.title.toUpperCase())}</div><div class="cx-grid">${(c.cheats||[]).map(x=>tog(x.id,x.label)).join('')}</div>
+   ${(c.cheatSliders||[]).map(s=>`<div class="cx-row"><label>${esc(s.label)}</label><input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${Kit.slv(s.id)}" data-s="${s.id}"><output>${Kit.slv(s.id)}${s.unit||''}</output></div>`).join('')}
+   ${(c.cheatActions||[]).length?`<div class="cx-grid" style="margin-top:6px">${c.cheatActions.map((a,i)=>`<button class="cx-btn" data-a="${i}">${esc(a[0])}</button>`).join('')}</div>`:''}
+   <div class="cx-sec">» TIME</div><div class="cx-row"><label>Game speed</label><input type="range" min="0.1" max="3" step="0.05" value="${Kit.speedMul}" id="cxSpd"><output id="cxSpdO">${Kit.speedMul.toFixed(2)}×</output></div>
+   <div class="cx-sec">» VISUAL FX</div><div class="cx-fx">${fx.map(n=>`<button data-fx="${n}" class="${Kit.fx===n?'on':''}">${fxn[n]}</button>`).join('')}</div>
+   <div class="cx-grid" style="margin-top:6px">${tog('_party','Party mode (confetti)')}${tog('_fps','FPS counter')}${tog('_hud','Hide the HUD')}</div>
+   <div class="cx-sec">» ECONOMY</div><div class="cx-grid">${tog('rich','Infinite coins (shop is free)')}<button class="cx-btn" data-m="1000">+1,000 coins</button><button class="cx-btn" data-m="10000">+10,000 coins</button><button class="cx-btn" data-m="100000">+100,000 coins</button><button class="cx-btn" id="cxUnl">Unlock every skin</button><button class="cx-btn" id="cxRnd">Random skin</button><button class="cx-btn warn" id="cxRes">${Kit.resetArm?'Tap again: wipe this game':'Reset this game'}</button></div>
+   <div class="cx-con"><div class="cx-log">${esc(Kit._log||'type "help" for commands\n')}</div><div class="cx-in"><span>&gt;</span><input id="cxIn" autocomplete="off" spellcheck="false" placeholder="coins 5000 · speed 0.5 · fx thermal · help"></div></div>`;
+  const ui=(k,v)=>{if(k==='_party')Kit.party=v;if(k==='_fps')document.body.classList.toggle('showfps',v);if(k==='_hud')document.body.classList.toggle('nohud',v)};
+  for(const b of l.querySelectorAll('[data-t]'))b.onclick=()=>{const id=b.dataset.t,v=!Kit.cheat[id];Kit.cheat[id]=v;if(id[0]==='_')ui(id,v);else if(v&&Kit.state==='pause')Kit.cheated=true;Kit.timeScale=Kit.baseTS();b.classList.toggle('on',v);Kit.sfx(v?880:440,.06,'square',.04);Kit.badge()};
+  for(const r of l.querySelectorAll('[data-s]'))r.oninput=()=>{const s=c.cheatSliders.find(x=>x.id===r.dataset.s);Kit.sl[s.id]=+r.value;r.nextElementSibling.textContent=r.value+(s.unit||'');if(Kit.state==='pause')Kit.cheated=true;Kit.badge()};
+  for(const b of l.querySelectorAll('[data-a]'))b.onclick=()=>{c.cheatActions[+b.dataset.a][1]();Kit.clog('ran: '+c.cheatActions[+b.dataset.a][0])};
+  $('#cxSpd').oninput=e=>{Kit.speedMul=+e.target.value;$('#cxSpdO').textContent=Kit.speedMul.toFixed(2)+'×';Kit.timeScale=Kit.baseTS();if(Kit.state==='pause')Kit.cheated=true;Kit.badge()};
+  for(const b of l.querySelectorAll('[data-fx]'))b.onclick=()=>{Kit.setFx(b.dataset.fx);for(const x of l.querySelectorAll('[data-fx]'))x.classList.toggle('on',x===b)};
+  for(const b of l.querySelectorAll('[data-m]'))b.onclick=()=>{Kit.save.coins+=+b.dataset.m;Kit.persist();Kit.toast('+'+fmt(+b.dataset.m)+' coins');Kit.sfx(1250,.12,'square',.05,1700)};
+  $('#cxUnl').onclick=()=>{Kit.save.owned=c.skins.map(k=>k.id);Kit.persist();Kit.toast('Every skin unlocked')};
+  $('#cxRnd').onclick=()=>{const k=c.skins[Math.floor(Math.random()*c.skins.length)];if(!Kit.save.owned.includes(k.id))Kit.save.owned.push(k.id);Kit.save.skin=k.id;Kit.persist();c.onSkin&&c.onSkin();Kit.toast('Now wearing '+k.name)};
+  $('#cxRes').onclick=()=>{if(!Kit.resetArm){Kit.resetArm=true;setTimeout(()=>{Kit.resetArm=false;if(Kit.cheatsOpen)Kit.paintCheats()},3000);Kit.paintCheats()}else{Kit.resetArm=false;Kit.save=fill({},Kit.D);Kit.fixOwned();Kit.save.coins=Wallet.pull();Kit.persist();Kit.toast('Save wiped (shared coins kept)');Kit.paintCheats()}};
+  const inp=$('#cxIn');inp.onkeydown=e=>{if(e.key!=='Enter')return;const v=inp.value.trim();inp.value='';if(v)Kit.cmd(v)};Kit.badge()},
+ cmd(line){const c=Kit.cfg,[w,...a]=line.toLowerCase().split(/\s+/),n=parseFloat(a[0]);Kit.clog('> '+line);
+  const ids=(c.cheats||[]).map(x=>x.id);
+  if(w==='help')return Kit.clog('coins <n> · speed <0.1-3> · fx <rainbow|night|thermal|noir|retro|dream|psy|off> · unlock · skin <name|random> · party · fps · hud · list · god · <cheat id> · clear · reset');
+  if(w==='clear'){Kit._log='';return Kit.clog('cleared')}
+  if(w==='coins'&&n){Kit.save.coins=Math.max(0,Kit.save.coins+Math.round(n));Kit.persist();return Kit.clog(`coins: ${fmt(Kit.save.coins)}`)}
+  if(w==='speed'&&n){Kit.speedMul=clamp(n,.1,3);Kit.timeScale=Kit.baseTS();Kit.paintCheats();return Kit.clog('speed '+Kit.speedMul+'×')}
+  if(w==='fx'){const f=a[0]==='off'?'none':a[0];if(['none','rainbow','night','thermal','noir','retro','dream','psy'].includes(f)){Kit.setFx(f);Kit.paintCheats();return Kit.clog('fx '+f)}return Kit.clog('unknown fx')}
+  if(w==='unlock'){Kit.save.owned=c.skins.map(k=>k.id);Kit.persist();return Kit.clog('every skin unlocked')}
+  if(w==='skin'){const k=a[0]==='random'?c.skins[Math.floor(Math.random()*c.skins.length)]:c.skins.find(s=>s.name.toLowerCase().includes(a.join(' '))||s.id===a[0]);if(!k)return Kit.clog('no skin like that');if(!Kit.save.owned.includes(k.id))Kit.save.owned.push(k.id);Kit.save.skin=k.id;Kit.persist();c.onSkin&&c.onSkin();return Kit.clog('wearing '+k.name)}
+  if(w==='party'||w==='fps'||w==='hud'){const id='_'+w;Kit.cheat[id]=!Kit.cheat[id];Kit.paintCheats();if(w==='party')Kit.party=Kit.cheat[id];if(w==='fps')document.body.classList.toggle('showfps',Kit.cheat[id]);if(w==='hud')document.body.classList.toggle('nohud',Kit.cheat[id]);return Kit.clog(w+(Kit.cheat[id]?' on':' off'))}
+  if(w==='list')return Kit.clog('cheats: '+ids.join(', '));
+  if(w==='god'&&ids.length){Kit.cheat[ids[0]]=!Kit.cheat[ids[0]];Kit.paintCheats();return Kit.clog(c.cheats[0].label+(Kit.cheat[ids[0]]?' ON':' off'))}
+  if(ids.includes(w)){Kit.cheat[w]=!Kit.cheat[w];Kit.paintCheats();return Kit.clog(w+(Kit.cheat[w]?' ON':' off'))}
+  if(w==='reset'){Kit.save=fill({},Kit.D);Kit.fixOwned();Kit.save.coins=Wallet.pull();Kit.persist();return Kit.clog('this game wiped, shared coins kept')}
+  Kit.clog('unknown command. try "help"')},
+
+ paintPad(){const on=Kit.touch&&Kit.state==='play';$('#pad').classList.toggle('on',on);document.body.classList.toggle('touching',on)},
+ paintHud(){$('#hud').classList.toggle('on',Kit.state==='play'||Kit.state==='pause'||Kit.state==='over')},
+ _h:{},hud(score,sub,center,coins){const h=Kit._h,set=(id,v)=>{v=v==null?'':String(v);if(h[id]!==v){h[id]=v;$(id).textContent=v}};set('#hS',score);set('#hS2',sub);set('#hC',center);set('#hK',coins)},
+ pop(html){if(Kit.party)Kit.confetti(70);const p=$('#pops'),e=document.createElement('div');e.className='pop';e.innerHTML=html;p.appendChild(e);setTimeout(()=>e.remove(),1500);while(p.children.length>3)p.firstChild.remove()},
+ toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(Kit._tt);Kit._tt=setTimeout(()=>e.classList.remove('on'),1800)},
+ audio(){if(Kit.ac){if(Kit.ac.state==='suspended')Kit.ac.resume();return}try{Kit.ac=new(window.AudioContext||window.webkitAudioContext)();Kit.mg=Kit.ac.createGain();Kit.mg.gain.value=.6;Kit.mg.connect(Kit.ac.destination)}catch(e){}},
+ sfx(f,d=.1,type='square',v=.08,slide=0){const a=Kit.ac;if(!a||!Kit.save.sound)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(Kit.mg);o.start(t);o.stop(t+d+.02)},
+ noise(d=.2,v=.1,f=1200){const a=Kit.ac;if(!a||!Kit.save.sound)return;if(!Kit.nb){const n=a.sampleRate;Kit.nb=a.createBuffer(1,n,n);const c=Kit.nb.getChannelData(0);for(let i=0;i<n;i++)c[i]=Math.random()*2-1}
+  const s=a.createBufferSource(),fl=a.createBiquadFilter(),g=a.createGain(),t=a.currentTime;s.buffer=Kit.nb;fl.type='lowpass';fl.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(fl);fl.connect(g);g.connect(Kit.mg);s.start(t);s.stop(t+d)},
+ amb:{lvl:0,f:800,q:.7},
+ ambTick(){const a=Kit.ac;if(!a)return;if(!Kit.ag){const n=a.sampleRate*2,bf=a.createBuffer(1,n,a.sampleRate),c=bf.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=l*.6+(Math.random()*2-1)*.4;c[i]=l*1.6}
+  const s=a.createBufferSource();s.buffer=bf;s.loop=true;Kit.af=a.createBiquadFilter();Kit.af.type='bandpass';Kit.ag=a.createGain();Kit.ag.gain.value=0;s.connect(Kit.af);Kit.af.connect(Kit.ag);Kit.ag.connect(Kit.mg);s.start()}
+  const on=Kit.state==='play'&&Kit.save.sound,t=a.currentTime;Kit.ag.gain.setTargetAtTime(on?Kit.amb.lvl:0,t,.08);Kit.af.frequency.setTargetAtTime(Math.max(40,Kit.amb.f),t,.08);Kit.af.Q.value=Kit.amb.q},
+ // ---- online leaderboards (served by Ezer at /api/arcade/scores): post a run, show your rank and the top five
+ online(o,m){const box=$('#olb');if(!box)return;box.innerHTML='';const game=String(Kit.cfg.id||'').replace(/\.v\d+$/,''),mode=Kit.mode,low=m&&m.low?1:0,score=Number(o.score);
+  if(location.protocol==='file:'||!game)return;const ok=Number.isFinite(score)&&score>0&&!o.noBest;
+  let name='';try{name=localStorage.getItem('arcade.name')||''}catch(e){}
+  const esc_=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),fm=v=>m&&m.fmt?m.fmt(v):fmt(v);
+  const top=hl=>fetch(`/api/arcade/scores?game=${game}&mode=${encodeURIComponent(mode)}&low=${low}&limit=5`).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;const t=j.rows.length?`<table class="olt">${j.rows.map((r,i)=>`<tr class="${hl&&r.name.toLowerCase()===hl.toLowerCase()?'me':''}"><td>${i+1}</td><td>${esc_(r.name)}</td><td>${esc_(fm(r.score))}</td></tr>`).join('')}</table>`:'<p class="olm">No scores yet: be the first.</p>';
+   const tb=box.querySelector('.oltop');if(tb)tb.innerHTML=t;}).catch(()=>{});
+  const shell=status=>{box.innerHTML=`<div class="olh"><b>Online leaderboard</b><a href="leaderboard.html?game=${game}&mode=${encodeURIComponent(mode)}">see all →</a></div>${status}<div class="oltop"></div>`};
+  const post=n=>{shell('<p class="olm">Posting your score…</p>');fetch('/api/arcade/scores',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game,mode,name:n,score,low})}).then(async r=>{const j=await r.json().catch(()=>({}));
+    if(!r.ok){if(r.status===400&&/name/i.test(j.error||'')){try{localStorage.removeItem('arcade.name')}catch(e){}ask(j.error)}else shell(`<p class="olm">${esc_(j.error||'Couldn’t post right now.')}</p>`);top(n);return}
+    shell(`<p class="olr">#${j.rank} all time · #${j.rankToday} today <small>as ${esc_(j.name)} · <a href="#" class="olc">change name</a></small></p>`);const c=box.querySelector('.olc');if(c)c.onclick=e=>{e.preventDefault();ask()};top(n)}).catch(()=>{box.innerHTML=''})};
+  const ask=err=>{shell(`<form class="olf"><input maxlength="16" placeholder="Your name" value="${esc_(name)}" aria-label="Name for the leaderboard"><button class="btn p">Post</button></form>${err?`<p class="olm bad">${esc_(err)}</p>`:'<p class="olm">Post this score to the online board. Use a nickname, not your real name.</p>'}`);
+   const f=box.querySelector('form'),inp=f.querySelector('input');f.onsubmit=e=>{e.preventDefault();const n=inp.value.trim();if(n.length<2)return;name=n;try{localStorage.setItem('arcade.name',n)}catch(e){}post(n)};top(name)};
+  if(!ok){shell('');top(name);return}
+  name?post(name):ask()},
+ confetti(n){const cv=$('#fxc');if(!cv)return;const W=innerWidth,H=innerHeight;Kit._cf=Kit._cf||[];for(let i=0;i<n;i++)Kit._cf.push({x:W/2+(Math.random()-.5)*W*.3,y:H*.3,vx:(Math.random()-.5)*900,vy:-300-Math.random()*700,r:Math.random()*TAU,vr:(Math.random()-.5)*14,c:['#1cff8c','#ff2bd6','#00e5ff','#ffd23f','#ff5a36'][i%5],l:2+Math.random()})},
+ fxTick(dt){const cv=$('#fxc');if(!cv)return;const a=Kit._cf;Kit._fpsN=(Kit._fpsN||0)+1;Kit._fpsT=(Kit._fpsT||0)+dt;if(Kit._fpsT>.5){$('#fps').textContent=Math.round(Kit._fpsN/Kit._fpsT)+' FPS';Kit._fpsN=0;Kit._fpsT=0}
+  if(!a||!a.length){if(cv._d){cv.getContext('2d').clearRect(0,0,cv.width,cv.height);cv._d=0}return}
+  if(cv.width!==innerWidth)cv.width=innerWidth;if(cv.height!==innerHeight)cv.height=innerHeight;const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);cv._d=1;
+  for(const p of a){p.vy+=1100*dt;p.vx*=1-1.2*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;p.l-=dt;g.save();g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;g.fillRect(-5,-3,10,6);g.restore()}Kit._cf=a.filter(p=>p.l>0&&p.y<cv.height+20)},
+ clearPR(){for(const k in Kit.P)delete Kit.P[k];for(const k in Kit.R)delete Kit.R[k]},
+ loop(update,render){let last=performance.now();const f=now=>{const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+  try{if(Kit.state==='play')update(dt*Kit.timeScale);Kit.clearPR();render(dt);if(window.__GLR)window.__GLR.end();Kit.ambTick();Kit.fxTick(dt)}catch(e){console.error(e)}requestAnimationFrame(f)};requestAnimationFrame(f)}
+};
+//@title Fathom
+//@theme #04121f
+// ---- skins: a little submarine in a few liveries ----
+const SKINS=[
+ {id:'navy',name:'Navy',price:0,hull:'#3b6ea8',trim:'#1d3a5c',glass:'#9fe8ff',light:'#fff3a0'},
+ {id:'canary',name:'Canary',price:150,hull:'#ffd23f',trim:'#b8860b',glass:'#c8f7ff',light:'#ffffff'},
+ {id:'coral',name:'Coral',price:250,hull:'#ff6f61',trim:'#8a2f2a',glass:'#c8f7ff',light:'#fff3a0'},
+ {id:'mint',name:'Mint',price:400,hull:'#34d399',trim:'#0f5a44',glass:'#d6fff0',light:'#ffffff'},
+ {id:'violet',name:'Violet',price:650,hull:'#8b5cf6',trim:'#3b1d7a',glass:'#e0d4ff',light:'#ffe9a8'},
+ {id:'stealth',name:'Stealth',price:900,hull:'#2b2f3a',trim:'#11131a',glass:'#6fe3ff',light:'#6fe3ff'},
+ {id:'rust',name:'Rust Bucket',price:1200,hull:'#a8643a',trim:'#5c3320',glass:'#bfe9f2',light:'#ffd9a0'},
+ {id:'pearl',name:'Pearl',price:1600,hull:'#eef2f7',trim:'#9aa7b8',glass:'#9fe8ff',light:'#ffffff'},
+ {id:'gold',name:'Gold Standard',price:2100,hull:'#ffc928',trim:'#a87800',glass:'#fff7c2',light:'#ffffff'},
+ {id:'deep',name:'Deep One',price:2800,hull:'#0e7490',trim:'#083344',glass:'#a5f3fc',light:'#22d3ee'}];
+function sub(g,sk,x,y,s,t){ // draw a submarine centred on (x,y), length ~ 200*s
+ g.save();g.translate(x,y);g.scale(s,s);
+ // propeller
+ g.save();g.translate(-104,4);g.fillStyle=sk.trim;g.fillRect(-6,-5,10,10);g.rotate(t*18);g.fillStyle=sk.trim;g.fillRect(-3,-22,6,44);g.restore();
+ // tail fins
+ g.fillStyle=sk.trim;g.beginPath();g.moveTo(-96,-6);g.lineTo(-122,-34);g.lineTo(-108,-4);g.fill();g.beginPath();g.moveTo(-96,14);g.lineTo(-122,40);g.lineTo(-106,12);g.fill();
+ // conning tower and periscope
+ g.fillStyle=sk.trim;g.beginPath();g.roundRect(-30,-58,58,32,8);g.fill();g.fillStyle=sk.hull;g.beginPath();g.roundRect(-26,-54,50,26,7);g.fill();
+ g.fillStyle=sk.trim;g.fillRect(10,-78,5,24);g.fillRect(10,-80,22,5);
+ // hull
+ g.fillStyle=sk.hull;g.beginPath();g.ellipse(0,6,108,36,0,0,TAU);g.fill();
+ g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.ellipse(-4,-8,92,12,0,0,TAU);g.fill();
+ g.strokeStyle=sk.trim;g.lineWidth=4;g.beginPath();g.ellipse(0,6,108,36,0,0,TAU);g.stroke();
+ g.fillStyle=sk.trim;g.fillRect(-58,-2,4,16);g.fillRect(42,-2,4,16);
+ // portholes
+ for(const px of[-34,2,38]){g.fillStyle=sk.trim;g.beginPath();g.arc(px,6,12,0,TAU);g.fill();g.fillStyle=sk.glass;g.beginPath();g.arc(px,6,8.5,0,TAU);g.fill();g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.arc(px-3,3,2.6,0,TAU);g.fill()}
+ // headlight
+ g.fillStyle=sk.light;g.beginPath();g.arc(104,8,5,0,TAU);g.fill();
+ g.restore()}
+function drawSkin(g,sk,w,h){const bg=g.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#0b4f6c');bg.addColorStop(1,'#03111d');g.fillStyle=bg;g.fillRect(0,0,w,h);
+ g.fillStyle='rgba(255,255,255,.25)';for(let i=0;i<9;i++){g.beginPath();g.arc((i*53+20)%w,(i*37+10)%h,1.5+i%3,0,TAU);g.fill()}
+ const lg=g.createRadialGradient(w*.78,h*.55,2,w*.9,h*.55,w*.5);lg.addColorStop(0,sk.light+'88');lg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=lg;g.fillRect(0,0,w,h);
+ sub(g,sk,w/2,h/2+4,Math.min(w/260,h/150),.4)}
+
+// ---- the question bank ----
+// Question bank: [question, right answer, wrong, wrong, wrong, topic]. Tier 1 = easy, 2 = medium, 3 = hard.
+const QS=[[
+["What is the largest planet in our solar system?","Jupiter","Saturn","Neptune","Mars","space"],
+["How many continents are there?","7","5","6","8","geo"],
+["Which gas do plants take in from the air?","Carbon dioxide","Oxygen","Nitrogen","Helium","science"],
+["Which animal is the largest in the world?","Blue whale","African elephant","Giraffe","Great white shark","nature"],
+["What is the capital of France?","Paris","Lyon","Marseille","Brussels","geo"],
+["How many legs does a spider have?","8","6","10","4","nature"],
+["What colour do you get by mixing blue and yellow?","Green","Purple","Orange","Brown","science"],
+["Which is the largest ocean?","Pacific","Atlantic","Indian","Arctic","sea"],
+["How many days are in a leap year?","366","365","364","367","general"],
+["Which planet is known as the Red Planet?","Mars","Venus","Mercury","Jupiter","space"],
+["What is the hardest natural substance?","Diamond","Gold","Iron","Quartz","general"],
+["How many strings does a standard guitar have?","6","4","5","8","music"],
+["At what temperature does water freeze, in degrees Celsius?","0","32","10","100","science"],
+["Which flightless bird lives in Antarctica?","Penguin","Ostrich","Emu","Kiwi","nature"],
+["What do bees make?","Honey","Milk","Butter","Jam","nature"],
+["How many sides does a hexagon have?","6","5","7","8","science"],
+["Which country is home to the kangaroo?","Australia","New Zealand","South Africa","Brazil","nature"],
+["What is the main language spoken in Brazil?","Portuguese","Spanish","English","French","geo"],
+["What is the tallest animal?","Giraffe","Elephant","Camel","Horse","nature"],
+["What is the capital of Japan?","Tokyo","Kyoto","Osaka","Seoul","geo"],
+["What is the name of Earth's natural satellite?","The Moon","Titan","Europa","Phobos","space"],
+["How many minutes are in an hour?","60","100","30","90","science"],
+["What does a caterpillar turn into?","A butterfly or moth","A beetle","A wasp","A dragonfly","nature"],
+["What is the largest land mammal?","African elephant","Hippopotamus","Rhinoceros","Giraffe","nature"],
+["Which sport uses a shuttlecock?","Badminton","Tennis","Squash","Table tennis","sport"],
+["What is the chemical symbol for gold?","Au","Ag","Gd","Go","general"],
+["How many players does a football (soccer) team have on the pitch?","11","9","10","12","sport"],
+["Which season comes after winter?","Spring","Summer","Autumn","Monsoon","general"],
+["What is the smallest prime number?","2","1","3","0","science"],
+["What is the capital of Italy?","Rome","Milan","Venice","Naples","geo"],
+["Which organ pumps blood around the body?","Heart","Lungs","Liver","Kidney","science"],
+["How many wheels does a standard bicycle have?","2","3","4","1","general"],
+["Which sea creature has eight arms?","Octopus","Starfish","Crab","Jellyfish","sea"],
+["The Sun is a...","Star","Planet","Moon","Comet","space"],
+["What is the capital of Spain?","Madrid","Barcelona","Seville","Lisbon","geo"],
+["How many hours are in a day?","24","12","20","48","science"],
+["Which metal is liquid at room temperature?","Mercury","Iron","Lead","Copper","science"],
+["Who painted the Mona Lisa?","Leonardo da Vinci","Michelangelo","Raphael","Van Gogh","arts"],
+["In which country are the Pyramids of Giza?","Egypt","Mexico","Peru","Sudan","geo"],
+["What is the currency of the United Kingdom?","Pound sterling","Euro","Dollar","Franc","geo"],
+["Which planet is famous for its rings?","Saturn","Mars","Earth","Mercury","space"],
+["Where does a submarine mainly travel?","Underwater","In the air","On rails","Across ice","sea"],
+["What do sailors call the front of a ship?","Bow","Stern","Port","Hull","sea"],
+["What force pulls objects towards the Earth?","Gravity","Magnetism","Friction","Inertia","science"],
+["How many colours are in a rainbow?","7","5","6","8","science"],
+["Which of these sea animals is a mammal?","Dolphin","Shark","Tuna","Seahorse","sea"],
+["Which animal is the fastest on land?","Cheetah","Lion","Horse","Greyhound","nature"],
+["What is the name for a baby kangaroo?","Joey","Cub","Pup","Calf","nature"],
+["Which gas do humans need to breathe to survive?","Oxygen","Argon","Helium","Neon","science"],
+["What is a group of whales called?","A pod","A herd","A pack","A flock","sea"],
+["Which vitamin do we get from sunlight?","Vitamin D","Vitamin C","Vitamin A","Vitamin B12","science"],
+["How many points is a touchdown worth in American football?","6","5","7","3","sport"],
+["In tennis, what is a score of zero called?","Love","Nil","Duck","Blank","sport"],
+["How many players are on the field for a baseball team?","9","11","10","8","sport"],
+["In which sport would you perform a slam dunk?","Basketball","Volleyball","Tennis","Golf","sport"],
+["What is the name of Mario's brother?","Luigi","Wario","Toad","Yoshi","games"],
+["In Minecraft, which green creature explodes near the player?","A Creeper","A Zombie","A Skeleton","An Enderman","games"],
+["Which company makes the PlayStation?","Sony","Nintendo","Microsoft","Sega","games"],
+["What colour is Pac-Man?","Yellow","Red","Blue","Green","games"],
+["Which instrument has black and white keys?","Piano","Drums","Trumpet","Violin","music"],
+["Which band sang Hey Jude?","The Beatles","Queen","The Rolling Stones","Oasis","music"],
+["Which instrument is Jimi Hendrix famous for playing?","Guitar","Drums","Saxophone","Piano","music"],
+["What kind of animal is Simba in The Lion King?","A lion","A tiger","A leopard","A cheetah","film"],
+["Which film features a clownfish called Nemo?","Finding Nemo","Shark Tale","Moana","The Little Mermaid","film"],
+["Who is the young wizard in J.K. Rowling's books?","Harry Potter","Percy Jackson","Eragon","Merlin","film"],
+["What does www stand for?","World Wide Web","Wide Web World","Web World Wide","World Web Window","tech"],
+["What do we call a small picture that represents an app or file?","An icon","A pixel","A cursor","A font","tech"],
+["Which country does pizza come from?","Italy","France","Greece","Spain","food"],
+["Which country does sushi come from?","Japan","China","Thailand","Korea","food"],
+["What kind of food is a baguette?","Bread","Pastry","Sausage","Cake","food"]],
+[["Which element has the atomic number 1?","Hydrogen","Helium","Oxygen","Carbon","science"],
+["In which year did the Titanic sink?","1912","1905","1920","1898","history"],
+["Who wrote Romeo and Juliet?","William Shakespeare","Charles Dickens","Jane Austen","Christopher Marlowe","arts"],
+["What is the capital of Canada?","Ottawa","Toronto","Vancouver","Montreal","geo"],
+["What is the largest desert in the world?","Antarctic Desert","Sahara","Arabian","Gobi","geo"],
+["Which planet has the shortest year?","Mercury","Venus","Mars","Earth","space"],
+["How many bones are in an adult human body?","206","212","198","300","science"],
+["Roughly how fast does light travel?","300,000 km per second","150,000 km per second","30,000 km per second","3,000,000 km per second","general"],
+["Who developed the theory of general relativity?","Albert Einstein","Isaac Newton","Niels Bohr","Galileo Galilei","science"],
+["Which country has the largest area?","Russia","Canada","China","United States","geo"],
+["Which gas makes up most of Earth's atmosphere?","Nitrogen","Oxygen","Carbon dioxide","Argon","science"],
+["What is the capital of Australia?","Canberra","Sydney","Melbourne","Perth","geo"],
+["Who painted The Starry Night?","Vincent van Gogh","Claude Monet","Pablo Picasso","Salvador Dali","arts"],
+["Who was the first person to walk on the Moon?","Neil Armstrong","Buzz Aldrin","Yuri Gagarin","John Glenn","space"],
+["What is the smallest country in the world?","Vatican City","Monaco","San Marino","Liechtenstein","geo"],
+["Which blood cells carry oxygen?","Red blood cells","White blood cells","Platelets","Plasma","science"],
+["What is the longest river in Africa?","The Nile","The Congo","The Niger","The Zambezi","geo"],
+["In which city is the Colosseum?","Rome","Athens","Cairo","Istanbul","geo"],
+["What is the chemical symbol for sodium?","Na","So","S","Sn","general"],
+["Which ocean lies between Africa and Australia?","Indian","Atlantic","Pacific","Arctic","sea"],
+["Which instrument has 88 keys?","Piano","Organ","Harp","Accordion","music"],
+["How many players does a basketball team have on court?","5","6","7","4","sport"],
+["What is the highest mountain above sea level?","Mount Everest","K2","Kilimanjaro","Mont Blanc","sea"],
+["Who discovered penicillin?","Alexander Fleming","Louis Pasteur","Marie Curie","Joseph Lister","science"],
+["What is the capital of Egypt?","Cairo","Alexandria","Giza","Luxor","geo"],
+["Which part of the cell is known as its powerhouse?","Mitochondria","Nucleus","Ribosome","Golgi body","science"],
+["Which country gave the Statue of Liberty to the USA?","France","Britain","Spain","Italy","history"],
+["What is the square root of 144?","12","14","11","13","science"],
+["Which planet is closest to the Sun?","Mercury","Venus","Earth","Mars","space"],
+["In what year did World War II end?","1945","1944","1946","1939","history"],
+["Which language has the most native speakers?","Mandarin Chinese","English","Spanish","Hindi","geo"],
+["What is the largest organ of the human body?","Skin","Liver","Brain","Lungs","science"],
+["Which Italian city is famous for its canals?","Venice","Florence","Naples","Turin","geo"],
+["What is the currency of Japan?","Yen","Won","Yuan","Rupee","geo"],
+["Who is famous for the laws of motion and gravity?","Isaac Newton","Galileo Galilei","Charles Darwin","Michael Faraday","general"],
+["What does a barometer measure?","Air pressure","Temperature","Wind speed","Humidity","science"],
+["Which country does Istanbul belong to?","Turkey","Greece","Bulgaria","Georgia","geo"],
+["What is the main ingredient of guacamole?","Avocado","Tomato","Cucumber","Pea","food"],
+["How many strings does a violin have?","4","5","6","3","music"],
+["What does a submarine use to see above the surface?","A periscope","A telescope","A sonar dish","A radar tower","sea"],
+["What is sonar used for?","Locating objects underwater with sound","Measuring air temperature","Seeing in the dark","Tracking satellites","sea"],
+["What is the largest species of shark?","Whale shark","Great white shark","Hammerhead shark","Tiger shark","sea"],
+["In which ocean is the Mariana Trench?","Pacific","Atlantic","Indian","Arctic","sea"],
+["What is the capital of Brazil?","Brasilia","Rio de Janeiro","Sao Paulo","Salvador","geo"],
+["Which planet has the Great Red Spot?","Jupiter","Saturn","Mars","Neptune","space"],
+["What year did humans first land on the Moon?","1969","1965","1972","1959","space"],
+["What is the freezing point of water in Fahrenheit?","32","0","212","100","science"],
+["Which gland sits at the base of the brain and is called the master gland?","Pituitary","Thyroid","Adrenal","Pancreas","science"],
+["Which animal is known as the ship of the desert?","Camel","Horse","Donkey","Llama","nature"],
+["How many players are on a rugby union team?","15","11","13","9","sport"],
+["What is the largest island in the world?","Greenland","Madagascar","Borneo","New Guinea","geo"],
+["Which famous scientist is known for the equation E = mc squared?","Albert Einstein","Stephen Hawking","Marie Curie","Max Planck","science"],
+["Which country hosted the 2016 Summer Olympics?","Brazil","China","Greece","Japan","sport"],
+["Which country won the men's football World Cup in 2018?","France","Croatia","Belgium","Brazil","sport"],
+["Which country won the men's football World Cup in 2022?","Argentina","France","Brazil","Croatia","sport"],
+["How many Grand Slam tournaments are there in a tennis season?","4","3","5","6","sport"],
+["In golf, what is one stroke under par called?","A birdie","An eagle","A bogey","An albatross","sport"],
+["Who holds the world record as the fastest man over 100 m?","Usain Bolt","Carl Lewis","Justin Gatlin","Yohan Blake","sport"],
+["Which game series features Link and Princess Zelda?","The Legend of Zelda","Final Fantasy","Metroid","Kirby","games"],
+["Which is the best-selling video game of all time?","Minecraft","Tetris","Grand Theft Auto V","Wii Sports","games"],
+["Which Nintendo console came after the Wii?","Wii U","Switch","GameCube","DS","games"],
+["In Among Us, what are the traitors called?","Impostors","Killers","Spies","Phantoms","games"],
+["What is the main in-game currency in Fortnite?","V-Bucks","Robux","Coins","Gems","games"],
+["Which game series is set in the Mushroom Kingdom?","Super Mario","Pokemon","Zelda","Sonic","games"],
+["Which singer is known as the Queen of Pop?","Madonna","Beyonce","Adele","Rihanna","music"],
+["How many members were in the Beatles?","4","3","5","6","music"],
+["In music, what does forte mean?","Loud","Soft","Fast","Slow","music"],
+["Who directed Jurassic Park?","Steven Spielberg","James Cameron","George Lucas","Ridley Scott","film"],
+["What is the name of the toy cowboy in Toy Story?","Woody","Buzz","Rex","Slinky","film"],
+["Which film features the line May the Force be with you?","Star Wars","Star Trek","Dune","Avatar","film"],
+["Which animated film features the song Let It Go?","Frozen","Tangled","Moana","Encanto","film"],
+["What does HTML stand for?","HyperText Markup Language","High Tech Modern Language","Hyperlink Text Machine Language","Home Tool Markup Language","tech"],
+["Which company makes the iPhone?","Apple","Samsung","Google","Nokia","tech"],
+["What does AI stand for?","Artificial intelligence","Automated input","Advanced internet","Applied interface","tech"],
+["Which programming language is named after a snake?","Python","Ruby","Swift","Java","tech"],
+["Which spice is usually named as the most expensive by weight?","Saffron","Vanilla","Cardamom","Cinnamon","food"],
+["What is the main ingredient of hummus?","Chickpeas","Lentils","Kidney beans","Peas","food"],
+["What is the Japanese dish of thinly sliced raw fish called?","Sashimi","Tempura","Ramen","Teriyaki","food"]],
+[["What is the deepest known point in the world's oceans called?","Challenger Deep","Sirena Deep","Horizon Deep","Molloy Deep","sea"],
+["Roughly how deep is the Challenger Deep?","About 11 km","About 6 km","About 4 km","About 20 km","sea"],
+["Which ocean current warms the west coast of Europe?","The Gulf Stream","The Humboldt Current","The Kuroshio Current","The Benguela Current","sea"],
+["Which is the only mammal capable of true flight?","The bat","The flying squirrel","The sugar glider","The colugo","nature"],
+["Who was the first woman to win a Nobel Prize?","Marie Curie","Rosalind Franklin","Ada Lovelace","Dorothy Hodgkin","history"],
+["Which element has the chemical symbol W?","Tungsten","Tin","Titanium","Tantalum","science"],
+["In which year did the Berlin Wall fall?","1989","1991","1987","1985","history"],
+["Which civilisation built Machu Picchu?","The Inca","The Aztec","The Maya","The Olmec","history"],
+["What is the capital of Kazakhstan?","Astana","Almaty","Tashkent","Bishkek","geo"],
+["What is the largest moon of Saturn?","Titan","Enceladus","Rhea","Mimas","space"],
+["Who composed The Four Seasons?","Antonio Vivaldi","Johann Sebastian Bach","Wolfgang Mozart","George Handel","general"],
+["What is the most abundant element in the universe?","Hydrogen","Helium","Oxygen","Carbon","science"],
+["What is the longest bone in the human body?","Femur","Tibia","Humerus","Fibula","general"],
+["In which year did the Soviet Union dissolve?","1991","1989","1993","1985","history"],
+["Which philosopher wrote The Republic?","Plato","Aristotle","Socrates","Epicurus","arts"],
+["What is the study of fungi called?","Mycology","Entomology","Botany","Virology","science"],
+["What is the SI unit of electrical resistance?","Ohm","Volt","Ampere","Watt","science"],
+["Who painted Guernica?","Pablo Picasso","Salvador Dali","Joan Miro","Diego Rivera","arts"],
+["What is the boiling point of water at sea level in Fahrenheit?","212","200","180","220","sea"],
+["Which gland produces insulin?","Pancreas","Thyroid","Liver","Adrenal gland","science"],
+["Which of these bodies of water is the saltiest?","The Dead Sea","The Red Sea","The Mediterranean","The Baltic Sea","sea"],
+["How many hearts does an octopus have?","3","1","2","8","sea"],
+["What was the first artificial satellite?","Sputnik 1","Explorer 1","Vostok 1","Telstar","space"],
+["What is the highest mountain in Africa?","Kilimanjaro","Mount Kenya","Mount Stanley","Toubkal","geo"],
+["Who wrote the novel 1984?","George Orwell","Aldous Huxley","Ray Bradbury","H. G. Wells","arts"],
+["In computing, what does CPU stand for?","Central Processing Unit","Computer Personal Unit","Central Program Utility","Core Processing Utility","tech"],
+["What is the capital of New Zealand?","Wellington","Auckland","Christchurch","Hamilton","geo"],
+["Which element is the main component of diamond?","Carbon","Silicon","Boron","Sulphur","science"],
+["Which deep sea fish uses a glowing lure to attract prey?","Anglerfish","Barracuda","Swordfish","Mackerel","sea"],
+["Which of these is a noble gas?","Neon","Nitrogen","Hydrogen","Chlorine","science"],
+["What is the tallest waterfall in the world?","Angel Falls","Victoria Falls","Niagara Falls","Iguazu Falls","sea"],
+["The Treaty of Versailles ended which war?","World War I","World War II","The Napoleonic Wars","The Crimean War","history"],
+["Which scientist is best known for the theory of evolution by natural selection?","Charles Darwin","Gregor Mendel","Louis Pasteur","Alfred Wegener","general"],
+["What is the capital of Turkey?","Ankara","Istanbul","Izmir","Bursa","geo"],
+["What is the SI unit of frequency?","Hertz","Newton","Pascal","Joule","science"],
+["How many chambers does a human heart have?","4","2","3","5","science"],
+["Which composer wrote the Ode to Joy symphony?","Ludwig van Beethoven","Wolfgang Mozart","Johannes Brahms","Franz Schubert","music"],
+["What is absolute zero in degrees Celsius?","-273.15","-100","-373","-459.67","science"],
+["What is the currency of Switzerland?","Swiss franc","Euro","Krona","Schilling","geo"],
+["Which ancient wonder stood in Alexandria?","The Lighthouse (Pharos)","The Hanging Gardens","The Colossus","The Temple of Artemis","history"],
+["Who was the first person in space?","Yuri Gagarin","Alan Shepard","Neil Armstrong","Valentina Tereshkova","space"],
+["What does DNA stand for?","Deoxyribonucleic acid","Dioxynucleic acid","Dynamic nucleic acid","Dual nitrogen acid","science"],
+["What is the atomic number of carbon?","6","12","8","4","science"],
+["Which strait separates Spain from Morocco?","The Strait of Gibraltar","The Bosphorus","The Strait of Hormuz","The Dover Strait","sea"],
+["Which type of rock forms from cooled lava?","Igneous","Sedimentary","Metamorphic","Fossil","science"],
+["Who is credited with patenting the telephone?","Alexander Graham Bell","Thomas Edison","Nikola Tesla","Guglielmo Marconi","tech"],
+["Below roughly what depth is the ocean in complete darkness?","1,000 m","100 m","200 m","5,000 m","sea"],
+["What is the largest known type of animal on Earth by mass?","Blue whale","Fin whale","Sperm whale","Whale shark","nature"],
+["Which layer of the atmosphere contains the ozone layer?","Stratosphere","Troposphere","Mesosphere","Thermosphere","general"],
+["What is the capital of Switzerland?","Bern","Zurich","Geneva","Basel","geo"],
+["Which country has won the most men's football World Cups?","Brazil","Germany","Italy","Argentina","sport"],
+["In which city were the first modern Olympic Games held in 1896?","Athens","Paris","London","Rome","sport"],
+["How long is a marathon?","42.195 km","40 km","26 km","45 km","sport"],
+["Which golfer has won the most men's major championships?","Jack Nicklaus","Tiger Woods","Arnold Palmer","Gary Player","sport"],
+["In which year was Pokemon first released in Japan?","1996","1994","1998","2000","games"],
+["Which game is often called the first commercially successful arcade video game?","Pong","Space Invaders","Pac-Man","Asteroids","games"],
+["Who created Minecraft?","Markus Persson","Gabe Newell","Shigeru Miyamoto","Hideo Kojima","games"],
+["Which band released the album The Dark Side of the Moon?","Pink Floyd","Led Zeppelin","The Who","Genesis","music"],
+["Who wrote the opera The Magic Flute?","Mozart","Verdi","Puccini","Wagner","music"],
+["What is a gradual increase in loudness called in music?","Crescendo","Staccato","Allegro","Legato","music"],
+["Who directed Titanic (1997)?","James Cameron","Steven Spielberg","Christopher Nolan","Ridley Scott","film"],
+["Which was the first full-length animated feature film from Disney?","Snow White and the Seven Dwarfs","Pinocchio","Bambi","Fantasia","film"],
+["Which TV series follows a chemistry teacher who makes drugs?","Breaking Bad","The Wire","Dexter","Ozark","film"],
+["Which film features a submarine called the Red October?","The Hunt for Red October","Crimson Tide","U-571","Das Boot","film"],
+["What does the G stand for in GPU?","Graphics","General","Game","Gigabyte","tech"],
+["Who is credited with inventing the World Wide Web?","Tim Berners-Lee","Bill Gates","Steve Jobs","Vint Cerf","tech"],
+["What does RAM stand for?","Random Access Memory","Read Always Memory","Rapid Action Module","Remote Access Memory","tech"],
+["What is the binary number 101 in decimal?","5","3","6","7","tech"],
+["What is miso traditionally made from?","Fermented soybeans","Rice","Seaweed","Fish","food"],
+["Which country does Parmigiano Reggiano cheese come from?","Italy","France","Switzerland","Spain","food"]]];
+
+// ---- learning: what this player likes, and how everyone else does ----
+const qid=q=>{let h=5381;for(const c of q[0])h=((h<<5)+h+c.charCodeAt(0))>>>0;return h.toString(36)};
+let LEARN={stats:{},cats:[]},pend=[];
+try{fetch('/api/arcade/trivia').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.stats)LEARN={stats:j.stats,cats:j.cats||[]}}).catch(()=>{})}catch(e){}
+function flush(){if(!pend.length)return;const a=pend.splice(0,40);try{fetch('/api/arcade/trivia/report',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({answers:a}),keepalive:true}).catch(()=>{})}catch(e){}}
+const TOPIC_NAMES={science:'Science',geo:'Geography',history:'History',nature:'Nature',sea:'The sea',space:'Space',sport:'Sport',music:'Music',arts:'Arts',tech:'Tech',food:'Food',games:'Games',film:'Film & TV',general:'General'};
+// ---- zones: the sea changes as you go down ----
+const ZONES=[[0,'Sunlit Shallows','#27b3e6','#0b6fa0'],[200,'Twilight Zone','#0b6fa0','#0a3a63'],[600,'Midnight Zone','#0a3a63','#06182e'],[1200,'The Abyss','#06182e','#030a16'],[2000,'The Trench','#030a16','#010208']];
+const zoneAt=d=>{let z=0;for(let i=0;i<ZONES.length;i++)if(d>=ZONES[i][0])z=i;return z};
+const hexRGB=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const mix=(a,b,t)=>{const A=hexRGB(a),B=hexRGB(b);return`rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')})`};
+
+// ---- state ----
+let S=null,run=null,fx=[],bub=[],snow=[],crit=[],pops=[],shake=0,flash=0,flashC='#3fe08a',tAnim=0,lastZone=0;
+const MODES={dive:{lives:3},sprint:{clock:60},daily:{lives:3,total:12}};
+function rngFor(m){if(m==='daily'){const r=mulberry(dayKey()*7919+13);return r}return Math.random}
+function pickQ(){ // harder questions the deeper you are, never the same one twice in a run. Daily stays pure: same questions for everyone.
+ const r=S.rng,d=run.depth,w=d<250?[1,0,0]:d<700?[.4,.6,0]:d<1400?[0,.5,.5]:[0,.2,.8],pure=run.mode==='daily';
+ let tier=0,x=r(),acc=0;for(let i=0;i<3;i++){acc+=w[i];if(x<=acc){tier=i;break}}
+ // a question's real difficulty comes from how often other players get it right (once enough have answered it)
+ const eff=(q,t)=>{if(pure)return t;const st=LEARN.stats[qid(q)];if(!st)return t;const rate=st[1]/st[0];return rate>.85?Math.max(0,t-1):rate<.3?Math.min(2,t+1):t};
+ let pool=[];QS.forEach((list,t)=>list.forEach((q,i)=>{if(eff(q,t)===tier&&!run.used.has(t+'.'+i))pool.push([t,i])}));
+ if(!pool.length){run.used.clear();QS[tier].forEach((q,i)=>pool.push([tier,i]))}
+ // topics this player said they like come up about three times as often
+ let pick;
+ if(pure||!LEARN.cats.length)pick=pool[Math.floor(r()*pool.length)];
+ else{const wt=pool.map(([t,i])=>LEARN.cats.includes(QS[t][i][5])?3:1),tot=wt.reduce((p,c)=>p+c,0);let y=r()*tot,k=0;while(k<pool.length-1&&y>wt[k]){y-=wt[k];k++}pick=pool[k]}
+ const [t,i]=pick;run.used.add(t+'.'+i);
+ const q=QS[t][i],opts=q.slice(1,5).map((tx,k)=>({t:tx,ok:k===0,p:k}));
+ for(let k=opts.length-1;k>0;k--){const j=Math.floor(r()*(k+1));[opts[k],opts[j]]=[opts[j],opts[k]]}
+ return{text:q[0],opts,id:qid(q),cat:q[5],mine:LEARN.cats.includes(q[5]),tier:tier+1,time:tier===0?16:tier===1?19:22,off:new Set(),done:false}}
+function ui(){return $('#fq')}
+function newRun(m){
+ S={mode:m,rng:rngFor(m)};
+ const M=MODES[m];
+ run={mode:m,depth:0,vis:0,score:0,coins:0,lives:M.lives||0,clock:M.clock||0,streak:0,best:0,right:0,wrong:0,asked:0,fifty:1,skip:1,used:new Set(),over:false,wait:0,q:null,left:0,total:M.total||0};
+ fx=[];pops=[];shake=0;flash=0;lastZone=0;
+ nextQ();
+}
+function nextQ(){run.q=pickQ();run.left=run.mode==='sprint'?99:run.q.time;run.asked++;run.wait=0;paintQ()}
+function paintQ(){const q=run.q,el=ui();if(!el)return;
+ el.querySelector('.fqt').textContent=q.text;const fs=el.querySelector('.fqs');if(fs){fs.textContent=(TOPIC_NAMES[q.cat]||'')+(q.mine?' · picked for you':'');fs.className='fqs'}
+ el.querySelector('.fqn').textContent=run.mode==='daily'?`Question ${run.asked} of ${run.total}`:run.mode==='sprint'?`Sprint · ${run.right} correct`:`Question ${run.asked}`;
+ const L=['A','B','C','D'];
+ el.querySelectorAll('.fqa').forEach((b,i)=>{const o=q.opts[i];b.className='fqa';b.disabled=false;b.querySelector('i').textContent=L[i];b.querySelector('span').textContent=o.t;b.hidden=false})
+ el.querySelector('#fqF').disabled=!run.fifty;el.querySelector('#fqS').disabled=!run.skip;
+ el.querySelector('#fqF').textContent=`50/50${run.fifty?'':' (used)'}`;el.querySelector('#fqS').textContent=`Skip${run.skip?'':' (used)'}`}
+function answer(i){if(Kit.state!=='play'||!run||run.over||run.wait>0)return;const q=run.q;if(q.off.has(i))return;const o=q.opts[i],btns=ui().querySelectorAll('.fqa');
+ q.opts.forEach((x,k)=>{if(x.ok)btns[k].classList.add('ok')});reveal(q,o);
+ if(o.ok){correct(q)}else{btns[i].classList.add('bad');wrong(q,false)}}
+function reveal(q,o){ // report the answer (not when 50/50 helped) and show how everyone else does
+ if(run.mode!=='daily'&&!q.off.size){pend.push({q:q.id,p:o?o.p:-1});if(pend.length>=15)flush()}
+ const fs=ui().querySelector('.fqs'),st=LEARN.stats[q.id];if(!fs||!st||run.mode==='daily')return;
+ const pct=Math.round(st[1]/st[0]*100);let top=0,ti=-1;for(let k=1;k<4;k++)if(st[k+1]>top){top=st[k+1];ti=k}
+ let tx=pct+'% of players get this right';if(ti>0&&top>=st[0]*.2){const w=q.opts.find(x=>x.p===ti);if(w)tx+=' · most common wrong answer: '+w.t}
+ fs.textContent=tx;fs.className='fqs on'}
+function correct(q){run.right++;run.streak++;run.best=Math.max(run.best,run.streak);
+ const gain=40+Math.min(run.streak-1,8)*5+(q.tier-1)*10+(run.mode==='sprint'?0:Math.round(clamp(run.left/q.time,0,1)*15));
+ run.depth+=gain;run.score=run.depth;run.coins+=1+(q.tier-1);
+ pops.push({txt:`+${gain} m`+(run.streak>2?`  ×${run.streak}`:''),t:0,good:true});flash=.28;flashC='#3fe08a';
+ Kit.sfx(520+Math.min(run.streak,8)*60,.09,'sine',.08,900);setTimeout(()=>Kit.sfx(780+Math.min(run.streak,8)*60,.09,'sine',.07,1100),90);
+ run.wait=.9}
+function wrong(q,timeout){run.wrong++;run.streak=0;shake=.45;flash=.3;flashC='#ff4d5e';Kit.sfx(140,.22,'sawtooth',.08,70);
+ pops.push({txt:timeout?'out of time':'wrong',t:0,good:false});
+ if(run.mode==='sprint'){run.clock=Math.max(0,run.clock-4)}else run.lives--;
+ run.wait=timeout?.6:1.15}
+function useFifty(){if(!run||run.over||run.wait>0||!run.fifty)return;run.fifty=0;const q=run.q,wr=[];q.opts.forEach((o,i)=>{if(!o.ok)wr.push(i)});
+ for(let k=wr.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[wr[k],wr[j]]=[wr[j],wr[k]]}
+ wr.slice(0,2).forEach(i=>{q.off.add(i);const b=ui().querySelectorAll('.fqa')[i];b.disabled=true;b.className='fqa off'});
+ ui().querySelector('#fqF').disabled=true;ui().querySelector('#fqF').textContent='50/50 (used)';Kit.sfx(660,.06,'square',.05,330)}
+function useSkip(){if(!run||run.over||run.wait>0||!run.skip)return;run.skip=0;run.asked--;nextQ();Kit.sfx(400,.05,'triangle',.05,600)}
+
+function endRun(why){if(run.over)return;run.over=true;flush();ui().classList.remove('on');
+ const R=Kit.save.rec;
+ const acc=run.asked?Math.round(run.right/Math.max(1,run.right+run.wrong)*100):0;
+ Kit.gameOver({title:why||'Dive over',score:Math.round(run.depth),coins:run.coins+Math.floor(run.depth/100),
+  lines:[['Depth',fmt(run.depth)+' m'],['Zone reached',ZONES[zoneAt(run.depth)][1]],['Correct answers',fmt(run.right)],['Accuracy',acc+'%'],['Best streak',fmt(run.best)]]})}
+
+function update(dt){if(!run||run.over)return;tAnim+=dt;
+ const el=ui();if(el&&!el.classList.contains('on'))el.classList.add('on');
+ for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<1.1);
+ if(shake>0)shake-=dt;if(flash>0)flash-=dt;
+ run.vis+=(run.depth-run.vis)*Math.min(1,dt*2.2);
+ const zi=zoneAt(run.vis);if(zi>lastZone){lastZone=zi;Kit.pop(`<b>${esc(ZONES[zi][1])}</b><br>${fmt(ZONES[zi][0])} m`);Kit.sfx(300,.4,'sine',.07,140)}
+ if(run.mode==='sprint'){run.clock-=dt;if(run.clock<=0){run.clock=0;return endRun('Time up')}}
+ if(run.wait>0){run.wait-=dt;
+  if(run.wait<=0){
+   if(run.mode!=='sprint'&&run.lives<=0)return endRun('Out of oxygen');
+   if(run.mode==='daily'&&run.asked>=run.total)return endRun('Daily dive complete');
+   nextQ()}
+ }else{
+  if(run.mode!=='sprint'){run.left-=dt;if(run.left<=0){run.q.opts.forEach((x,k)=>{if(x.ok)ui().querySelectorAll('.fqa')[k].classList.add('ok')});reveal(run.q,null);wrong(run.q,true)}}}
+ const bar=el&&el.querySelector('.fqbar i');
+ if(bar){const f=run.mode==='sprint'?run.clock/60:run.left/run.q.time;bar.style.width=(clamp(f,0,1)*100).toFixed(1)+'%';bar.className=f<.25?'low':''}
+ const tanks=run.mode==='sprint'?`${Math.ceil(run.clock)}s left`:'●'.repeat(Math.max(0,run.lives))+'○'.repeat(Math.max(0,3-run.lives))+' oxygen';
+ Kit.hud(fmt(run.depth)+' m',`${tanks} · streak ${run.streak}`,ZONES[zoneAt(run.vis)][1],fmt(run.coins))}
+
+// ---- the sea ----
+function seed(){bub=[];snow=[];crit=[];for(let i=0;i<46;i++)bub.push({x:Math.random(),y:Math.random(),r:1+Math.random()*3,v:.4+Math.random()*.8});
+ for(let i=0;i<70;i++)snow.push({x:Math.random(),y:Math.random(),z:.3+Math.random()*.9});
+ for(let i=0;i<7;i++)crit.push({x:Math.random(),y:Math.random(),k:i%4,v:(Math.random()<.5?-1:1)*(.02+Math.random()*.04),s:.7+Math.random()*.7,ph:Math.random()*6})}
+seed();
+function fish(g,x,y,s,dir,c,t){g.save();g.translate(x,y);g.scale(s*dir,s);g.fillStyle=c;g.beginPath();g.ellipse(0,0,16,7,0,0,TAU);g.fill();g.beginPath();g.moveTo(-14,0);g.lineTo(-26,-8+Math.sin(t*9)*3);g.lineTo(-26,8+Math.sin(t*9)*3);g.fill();g.fillStyle='rgba(255,255,255,.8)';g.beginPath();g.arc(8,-1.5,1.6,0,TAU);g.fill();g.restore()}
+function jelly(g,x,y,s,c,t){g.save();g.translate(x,y);g.scale(s,s);g.globalAlpha=.8;g.fillStyle=c;g.beginPath();g.arc(0,0,16,Math.PI,0);g.quadraticCurveTo(0,6+Math.sin(t*3)*2,-16,0);g.fill();g.strokeStyle=c;g.lineWidth=2;for(let i=-10;i<=10;i+=5){g.beginPath();g.moveTo(i,2);g.quadraticCurveTo(i+Math.sin(t*2+i)*5,16,i+Math.sin(t*2.4+i)*6,32);g.stroke()}g.restore()}
+function angler(g,x,y,s,dir,t){g.save();g.translate(x,y);g.scale(s*dir,s);g.fillStyle='#14202e';g.beginPath();g.ellipse(0,0,26,17,0,0,TAU);g.fill();g.beginPath();g.moveTo(-24,0);g.lineTo(-40,-12);g.lineTo(-40,12);g.fill();
+ g.strokeStyle='#14202e';g.lineWidth=2;g.beginPath();g.moveTo(14,-12);g.quadraticCurveTo(30,-34,40,-22);g.stroke();
+ const gl=g.createRadialGradient(40,-22,1,40,-22,14);gl.addColorStop(0,'rgba(255,240,150,1)');gl.addColorStop(1,'rgba(255,240,150,0)');g.fillStyle=gl;g.beginPath();g.arc(40,-22,14+Math.sin(t*4)*2,0,TAU);g.fill();
+ g.fillStyle='#f8e9a1';g.beginPath();g.arc(16,-3,3,0,TAU);g.fill();g.strokeStyle='#e8e2c8';g.lineWidth=1.5;for(let i=0;i<5;i++){g.beginPath();g.moveTo(12+i*3,6);g.lineTo(13+i*3,12);g.stroke()}g.restore()}
+function render(dt){const g=Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,dp=Kit.dpr;g.setTransform(dp,0,0,dp,0,0);
+ const d=run?run.vis:0,t=tAnim;
+ // water colour: blend between the zone above and below the current depth
+ let zi=zoneAt(d),z0=ZONES[zi],z1=ZONES[Math.min(zi+1,ZONES.length-1)],f=zi<ZONES.length-1?clamp((d-z0[0])/(z1[0]-z0[0]),0,1):1;
+ const top=mix(z0[2],z1[2],f),bot=mix(z0[3],z1[3],f);
+ const sk=Kit.skinObj();
+ g.save();if(shake>0)g.translate((Math.random()-.5)*10*shake,(Math.random()-.5)*10*shake);
+ const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,top);bg.addColorStop(1,bot);g.fillStyle=bg;g.fillRect(-20,-20,W+40,H+40);
+ // sun rays and the surface, which slide away as you dive
+ const sy=H*.28-d*1.4;
+ if(sy>-40){g.fillStyle='rgba(255,255,255,.07)';for(let i=0;i<5;i++){const x=W*(.1+i*.2)+Math.sin(t*.4+i)*30;g.beginPath();g.moveTo(x,Math.max(sy,0));g.lineTo(x+90,H);g.lineTo(x-60,H);g.fill()}
+  g.fillStyle='#bff0ff';g.beginPath();g.moveTo(0,sy);for(let x=0;x<=W;x+=20)g.lineTo(x,sy+Math.sin(x*.03+t*2)*4);g.lineTo(W,sy-80);g.lineTo(0,sy-80);g.fill();
+  const sg=g.createLinearGradient(0,sy-80,0,sy);sg.addColorStop(0,'#7fd0f0');sg.addColorStop(1,'#d9f6ff');g.fillStyle=sg;g.fillRect(0,0,W,Math.max(0,sy-2))}
+ // marine snow drifts upward as the sub dives
+ const drift=(run?(run.depth-run.vis)*.02+.02:.02);
+ g.fillStyle='rgba(220,245,255,.5)';for(const s of snow){s.y-=dt*(drift*s.z+.01);if(s.y<0)s.y+=1;g.globalAlpha=.25+.5*s.z*.6;g.beginPath();g.arc(s.x*W,s.y*H,s.z*1.8,0,TAU);g.fill()}g.globalAlpha=1;
+ // creatures by zone
+ for(const c of crit){c.x+=c.v*dt;if(c.x>1.15)c.x=-.15;if(c.x<-.15)c.x=1.15;const dir=c.v>0?1:-1,x=c.x*W,y=(c.y*H*.8+H*.1)+Math.sin(t*.8+c.ph)*8;
+  if(zi===0&&c.k<3)fish(g,x,y,c.s,dir,['#ffd23f','#ff8a5c','#7fe3c0'][c.k],t+c.ph);
+  else if(zi===1&&c.k<2)fish(g,x,y,c.s*1.1,dir,'#5b8fb8',t+c.ph);
+  else if((zi===1||zi===2)&&c.k===2)jelly(g,x,y,c.s,'#d58cff',t+c.ph);
+  else if(zi===2&&c.k===3)jelly(g,x,y,c.s*1.2,'#7ff0ff',t+c.ph);
+  else if(zi>=3&&c.k<3)angler(g,x,y,c.s*1.1,dir,t+c.ph);
+  else if(zi>=3&&c.k===3)jelly(g,x,y,c.s*1.6,'#ff8fd0',t+c.ph)}
+ // bubbles
+ g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=1.2;for(const b of bub){b.y-=dt*b.v*(.08+(run?(run.depth-run.vis)*.004:0));if(b.y<-.05){b.y=1.05;b.x=Math.random()}g.beginPath();g.arc(b.x*W+Math.sin(t*2+b.y*9)*6,b.y*H,b.r,0,TAU);g.stroke()}
+ // the sub, with its light cone
+ const cx=W*.5,cy=H*.34+Math.sin(t*1.4)*6,sc=clamp(Math.min(W/520,H/560),.5,1.3);
+ const dark=clamp(d/900,0,1);
+ if(dark>.05){const lg=g.createRadialGradient(cx+150*sc,cy+10,4,cx+300*sc,cy+30,260*sc);lg.addColorStop(0,`rgba(255,244,170,${.5*dark+.1})`);lg.addColorStop(1,'rgba(255,244,170,0)');g.fillStyle=lg;g.beginPath();g.moveTo(cx+108*sc,cy+8);g.lineTo(cx+520*sc,cy-130*sc);g.lineTo(cx+520*sc,cy+170*sc);g.fill()}
+ g.save();g.translate(0,0);sub(g,sk,cx,cy,sc*.95,t);g.restore();
+ // depth gauge on the right edge
+ g.fillStyle='rgba(255,255,255,.55)';g.font='700 '+Math.round(12)+'px '+getComputedStyle(document.documentElement).getPropertyValue('--body');g.textAlign='right';
+ const step=100,first=Math.floor((d-H*.34/1.4)/step)*step;
+ for(let m=first;m<d+H*.7/1.4;m+=step){if(m<0)continue;const y=cy+(m-d)*1.4;if(y<-10||y>H+10)continue;g.fillRect(W-16,y,12,1.5);g.fillText(m+' m',W-20,y+4)}
+ g.restore();
+ if(flash>0){g.globalAlpha=Math.min(.4,flash*1.2);g.fillStyle=flashC;g.fillRect(0,0,W,H);g.globalAlpha=1}
+ // popups
+ g.textAlign='center';const fs=Math.round(clamp(Math.min(W,H)*.05,22,40));
+ for(const p of pops){g.globalAlpha=clamp(1-p.t/1.1,0,1);g.fillStyle=p.good?'#7dffb4':'#ff7b88';g.font='800 '+fs+'px '+getComputedStyle(document.documentElement).getPropertyValue('--disp');g.fillText(p.txt,cx,cy-90*sc-p.t*50);g.globalAlpha=1}
+ if(!run&&Kit.state!=='play'){/* menu: the sub just idles */}
+ }
+
+// ---- question panel (plain HTML so it is easy to tap and read) ----
+(function(){const css=document.createElement('style');css.textContent=`
+#fq{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;width:min(720px,calc(100vw - 20px));display:none;padding:12px 14px 14px;border-radius:18px;background:rgba(5,22,38,.9);border:2px solid #1d4a6b;box-shadow:0 10px 40px rgba(0,0,0,.5);backdrop-filter:blur(6px)}
+#fq.on{display:block}
+#fq .fqn{font:800 12px var(--body);letter-spacing:.08em;text-transform:uppercase;color:#7fd0f0;margin-bottom:4px}
+#fq .fqs{font:700 12px var(--body);color:#8fb8d0;margin:-2px 0 6px;min-height:1.2em}#fq .fqs.on{color:#ffd37a}
+#fq .fqt{font:800 clamp(17px,3.6vw,24px)/1.25 var(--body);color:#eaf7ff;margin-bottom:10px;min-height:2.4em}
+#fq .fqbar{height:8px;border-radius:6px;background:#0d2c44;overflow:hidden;margin-bottom:10px}#fq .fqbar i{display:block;height:100%;background:linear-gradient(90deg,#3fd0ff,#7dffb4);transition:width .1s linear}#fq .fqbar i.low{background:linear-gradient(90deg,#ff4d5e,#ffb020)}
+#fq .fqg{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:520px){#fq .fqg{grid-template-columns:1fr}}
+#fq .fqa{display:flex;align-items:center;gap:10px;text-align:left;padding:11px 12px;border-radius:12px;border:2px solid #1d4a6b;background:#0b2a43;color:#eaf7ff;font:700 clamp(14px,2.8vw,17px)/1.2 var(--body);cursor:pointer;min-height:48px}
+#fq .fqa i{font-style:normal;flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#134563;font:800 13px var(--body)}
+#fq .fqa:hover:not(:disabled),#fq .fqa:focus-visible{border-color:#3fd0ff;outline:none}
+#fq .fqa.ok{background:#0f5a3a;border-color:#3fe08a}#fq .fqa.bad{background:#6a1722;border-color:#ff4d5e}#fq .fqa.off{opacity:.25}
+#fq .fqa:disabled{cursor:default}
+#fq .fql{display:flex;gap:8px;margin-top:8px}#fq .fql button{flex:1;padding:9px;border-radius:10px;border:2px solid #1d4a6b;background:transparent;color:#9fd8f2;font:800 13px var(--body);cursor:pointer}#fq .fql button:disabled{opacity:.35;cursor:default}`;document.head.appendChild(css);
+ const d=document.createElement('div');d.id='fq';d.innerHTML='<div class="fqn"></div><div class="fqs"></div><div class="fqt"></div><div class="fqbar"><i></i></div><div class="fqg">'+[0,1,2,3].map(()=>'<button class="fqa" type="button"><i></i><span></span></button>').join('')+'</div><div class="fql"><button id="fqF" type="button">50/50</button><button id="fqS" type="button">Skip</button></div>';document.body.appendChild(d);
+ d.querySelectorAll('.fqa').forEach((b,i)=>b.addEventListener('click',()=>{Kit.audio();answer(i)}));
+ $('#fqF').addEventListener('click',useFifty);$('#fqS').addEventListener('click',useSkip)})();
+addEventListener('keydown',e=>{if(Kit.state!=='play'||!run||run.over)return;const k={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Numpad1:0,Numpad2:1,Numpad3:2,Numpad4:3,KeyA:0,KeyB:1,KeyC:2,KeyD:3}[e.code];
+ if(k!==undefined){e.preventDefault();answer(k)}else if(e.code==='KeyF'){useFifty()}else if(e.code==='KeyS'){useSkip()}});
+// the panel only shows while a dive is running
+setInterval(()=>{const el=ui();if(el&&(Kit.state!=='play'||!run||run.over))el.classList.remove('on')},150);
+
+window.FT={get run(){return run},answer,QS};
+Kit.setup({id:'fathom.v1',title:'Fathom',tagline:'Answer to dive. The deeper you go, the harder it gets.',code:'abyss',
+ skins:SKINS,drawSkin,maxDpr:2,
+ modes:[
+  {id:'dive',label:'Dive',sub:'three tanks of oxygen. Every right answer takes you deeper'},
+  {id:'sprint',label:'Sprint',sub:'60 seconds on the clock. Wrong answers cost 4 seconds'},
+  {id:'daily',label:'Daily Dive',sub:'twelve questions, the same for everyone today'}],
+ keys:{},
+ help:'<p>You are in a submarine and the only way down is knowledge. <b>Answer the question</b> by clicking it, tapping it, or pressing <kbd>1</kbd>-<kbd>4</kbd> (or <kbd>A</kbd>-<kbd>D</kbd>).</p><p>Right answers dive you deeper, and a streak adds extra metres. Wrong answers and running out of time cost a tank of oxygen. Lose all three and the dive is over.</p><p>Once per dive you can use <b>50/50</b> (<kbd>F</kbd>) to remove two wrong answers, or <b>Skip</b> (<kbd>S</kbd>) to swap the question. The deeper you go, the harder the questions get, and the sea gets darker and stranger.</p><p><b>Sprint</b> has no tanks: answer as many as you can in 60 seconds. <b>Daily Dive</b> is the same twelve questions for everybody today.</p>',
+ saveDefaults:{rec:{deepest:0,right:0,bestStreak:0,dives:0}},
+ records:()=>{const r=Kit.save.rec;return[['Deepest dive',fmt(r.deepest)+' m'],['Questions answered right',fmt(r.right)],['Best streak',fmt(r.bestStreak)],['Dives made',fmt(r.dives)]]},
+ onRecord:()=>{const r=Kit.save.rec;if(!run)return;r.deepest=Math.max(r.deepest,Math.round(run.depth));r.right+=run.right;r.bestStreak=Math.max(r.bestStreak,run.best);r.dives++},
+ cheats:[{id:'lives',label:'Unlimited oxygen'}],
+ cheatActions:[['+10 seconds',()=>{if(run){run.left+=10;run.clock+=10}}],['Dive 200 m',()=>{if(run)run.depth+=200}]],
+ onStart:m=>newRun(m),
+ onMenu:()=>{run=null;const el=ui();if(el)el.classList.remove('on')}});
+Kit.loop(update,render);
+
+</script>
+<div id="arcadeLock" style="position:fixed;inset:0;z-index:99999;display:none;place-items:center;background:rgba(4,4,10,.86);padding:20px;font-family:system-ui,sans-serif"><div style="max-width:420px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:26px;text-align:center;color:#e8edf5"><div style="font-size:46px">🔒</div><h2 style="font-size:24px;margin:8px 0">Premium game</h2><p style="color:#9aa6bd;margin:0 0 16px">This game is part of Ezer Premium. Upgrade your plan to play it, and every other premium game.</p><a href="/#upgrade" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b">Upgrade on Ezer</a><a href="/games/" style="display:block;margin:8px 0 0;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;border:1px solid #34343c;background:#0e1524;color:#e8edf5">← Back to the Arcade</a></div></div><script>(function(){if(location.protocol==="file:")return;var id=location.pathname.replace(/.*\//,"").replace(".html","");window.__ARCADE_LOCKED=["rooftop-rush", "getaway", "top-bins", "ten-pin", "buzzer-beater", "sideways", "gate-runner", "wingsuit", "kerb", "swing-shift"].indexOf(id)>=0;function show(){var e=document.getElementById("arcadeLock");if(e)e.style.display="grid"}if(window.__ARCADE_LOCKED)addEventListener("DOMContentLoaded",show);fetch("/api/arcade/can-play?game="+id).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.allowed===true){window.__ARCADE_LOCKED=false;var e=document.getElementById("arcadeLock");if(e)e.style.display="none"}else if(j&&j.allowed===false){window.__ARCADE_LOCKED=true;if(j.reason==="party"){var L=document.getElementById("arcadeLock");if(L){var h=L.querySelector("h2"),q=L.querySelector("p"),u=L.querySelector("a[href=\"/#upgrade\"]");if(h)h.textContent="Your party has a Free player";if(q)q.textContent=(j.free||[]).map(function(n){return"@"+n}).join(", ")+" is on the Free plan, so your party can only play free games. Kick them from the party (or leave it) to play this one.";if(u)u.style.display="none"}}show()}}).catch(function(){});function beat(){if(window.Kit&&Kit.state==="play")fetch("/api/arcade/heartbeat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:id})}).catch(function(){})}setInterval(beat,20000);setTimeout(beat,2500);function wrap(){if(typeof Kit==="undefined"||typeof Kit.start!=="function")return setTimeout(wrap,40);if(Kit.start.__g)return;var o=Kit.start;function s(m){if(window.__ARCADE_LOCKED){show();return}return o.call(Kit,m)}s.__g=1;Kit.start=s;}wrap();})();</script><script>(function(){if(location.protocol==="file:")return;fetch("/api/arcade/claim-gifts",{method:"POST"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.amount)return;try{if(typeof Kit!=="undefined"&&Kit.save&&Kit.persist){Kit.save.coins=(Kit.save.coins||0)+j.amount;Kit.persist();Kit.paintMenu&&Kit.paintMenu();Kit.paintHud&&Kit.paintHud();}else{var K="arcade.wallet.v1",o=JSON.parse(localStorage.getItem(K))||{coins:0};o.coins=(o.coins||0)+j.amount;localStorage.setItem(K,JSON.stringify(o));}}catch(e){}function esc(x){return String(x).replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c]})}var gifts=j.gifts||[];var rows=gifts.map(function(g){return "<div style=\"margin:8px 0;padding:10px 12px;background:#0e1524;border:1px solid #28324c;border-radius:12px;text-align:left\">"+"<div style=\"font:800 17px sans-serif;color:#ffd23f\">+"+Number(g.amount).toLocaleString("en-GB")+" coins</div>"+"<div style=\"font-size:13px;color:#9aa6bd;margin-top:2px\">from <b style=\"color:#e8edf5\">"+esc(g.by||"an admin")+"</b></div>"+(g.note?"<div style=\"font-size:14px;color:#e8edf5;margin-top:6px;font-style:italic\">\u201C"+esc(g.note)+"\u201D</div>":"")+"</div>"}).join("");var ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(4,4,10,.78);padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif";ov.innerHTML="<div style=\"max-width:380px;width:100%;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:22px;text-align:center;color:#e8edf5;box-shadow:0 20px 60px rgba(0,0,0,.6)\">"+"<div style=\"font-size:46px\">\uD83C\uDF81</div><h2 style=\"font-size:22px;margin:6px 0\">You got a gift!</h2>"+rows+"<button id=\"giftOk\" style=\"margin-top:12px;width:100%;padding:12px;border:0;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b\">Thanks!</button></div>";function show(){document.body.appendChild(ov);var ok=document.getElementById("giftOk");if(ok)ok.onclick=function(){ov.remove()}}if(document.body)setTimeout(show,700);else addEventListener("DOMContentLoaded",function(){setTimeout(show,700)});}).catch(function(){});})();</script><script>(function(){if(location.protocol==="file:")return;function shop(){try{return JSON.parse(localStorage.getItem("arcade.shop.v1"))||{}}catch(e){return{}}}function setShop(s){try{localStorage.setItem("arcade.shop.v1",JSON.stringify(s))}catch(e){}}function tryInit(){if(typeof Kit==="undefined"||!Kit.cfg){return setTimeout(tryInit,80)}var s=shop();if(s.pendingSkin>0&&Kit.cfg.skins&&Kit.save){var locked=Kit.cfg.skins.filter(function(k){return !Kit.save.owned.includes(k.id)});if(locked.length){var k=locked[Math.floor(Math.random()*locked.length)];Kit.save.owned.push(k.id);s.pendingSkin--;setShop(s);Kit.persist&&Kit.persist();setTimeout(function(){Kit.toast&&Kit.toast("🎁 Unlocked skin: "+k.name)},1200)}else{s.pendingSkin=0;setShop(s)}}if(Kit.gameOver&&!Kit.gameOver.__boost){var og=Kit.gameOver.bind(Kit);var w=function(o){var ss=shop();if(ss.boost>0&&o&&o.coins){o=Object.assign({},o,{coins:o.coins*2});ss.boost--;setShop(ss);try{Kit.toast&&setTimeout(function(){Kit.toast("✖️2 coins! "+ss.boost+" boosted runs left")},300)}catch(e){}}return og(o)};w.__boost=1;Kit.gameOver=w}}tryInit();})();</script><script>(function(){if(location.protocol==="file:")return;
+var WK="arcade.wallet.v1",SK="arcade.shop.v1",AK="arcade.avatar.v1";
+function rd(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function wr(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+// gather everything we want on the account: wallet, shop, avatar, and each game's own save (keyed by its cfg id)
+function gather(){var g={};for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);
+  if(key&&key.indexOf(".")>0&&key!==WK&&key!==SK&&key!==AK&&/\.v\d+$/.test(key)){try{var gv=JSON.parse(localStorage.getItem(key));if(gv&&typeof gv==="object"&&gv.ghosts)delete gv.ghosts;g[key]=gv}catch(e){}}}
+  return {wallet:rd(WK)||{coins:0},shop:Object.assign({owned:{}},rd(SK)||{}),avatar:rd(AK)||{},games:g};}
+// apply a merged save blob back into localStorage
+function apply(s){if(!s)return;if(s.wallet)wr(WK,s.wallet);if(s.shop)wr(SK,Object.assign({owned:{}},s.shop,{owned:Object.assign({},s.shop.owned)}));if(s.avatar&&s.avatar.type)wr(AK,s.avatar);
+  if(s.games)for(var k in s.games){var gv=s.games[k],lc=rd(k);if(gv&&typeof gv==="object"&&lc&&lc.ghosts)gv.ghosts=lc.ghosts;wr(k,gv);}}
+var synced=false,dirtyTimer=null;
+function pull(){return fetch("/api/arcade/save").then(function(r){return r.ok?r.json():null}).then(function(j){
+  if(j&&j.save){apply(j.save);synced=true;
+    // nudge the running game to re-read its save/wallet
+    try{if(typeof Kit!=="undefined"&&Kit.cfg&&Kit.save){var mine=rd(Kit.cfg.id);if(mine&&typeof fill==="function"&&Kit.D){Kit.save=fill(mine,Kit.D);if(Kit.fixOwned)Kit.fixOwned()}if(typeof Wallet!=="undefined")Kit.save.coins=Wallet.pull();Kit.paintMenu&&Kit.paintMenu();Kit.paintHud&&Kit.paintHud();}}catch(e){}
+  }else{synced=true;push(true);}  // no account save yet → seed it from local (merge)
+}).catch(function(){});}
+function push(merge){if(!document.cookie&&!synced)return;var data=gather();
+  return fetch("/api/arcade/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data:data,merge:!!merge})}).catch(function(){});}
+// are we logged in? check /api/status; only sync for members
+fetch("/api/status").then(function(r){return r.ok?r.json():null}).then(function(j){
+  if(!j||!j.loggedIn)return;  // guests keep using localStorage only
+  pull();
+  // push on a throttle whenever storage changes, and on exit
+  var _set=localStorage.setItem.bind(localStorage);
+  localStorage.setItem=function(k,v){_set(k,v);if(synced&&(k===WK||k===SK||k===AK||/\.v\d+$/.test(k))){clearTimeout(dirtyTimer);dirtyTimer=setTimeout(function(){push(false)},1500);}};
+  addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")push(false);});
+  addEventListener("pagehide",function(){push(false);});
+}).catch(function(){});
+})();</script><style>#arcade-back{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 72px);z-index:2147483000;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 3px;border-radius:9px;background:rgba(14,16,32,.72);border:1px solid rgba(255,255,255,.18);color:#fff;font:700 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;text-decoration:none;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(4px);opacity:.85;transition:opacity .15s,transform .12s;touch-action:manipulation;user-select:none;-webkit-user-select:none}#arcade-back:hover,#arcade-back:focus-visible{opacity:1;transform:translateY(-1px)}#arcade-back:focus-visible{outline:2px solid #FFC857;outline-offset:2px}#arcade-back svg{width:26px;height:26px;display:block;flex:none}@media (max-width:420px){#arcade-back span{display:none}#arcade-back{padding:0 3px}}</style><a id="arcade-back" href="./" title="Back to the Arcade" aria-label="Back to the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a><style id="arcade-back-phone">@media (max-width:520px),(pointer:coarse){#arcade-back{padding:0 11px 0 3px!important;height:34px!important;opacity:1!important}#arcade-back span{display:inline!important;font-weight:800}#arcade-back.mn{left:auto!important;right:max(10px,env(safe-area-inset-right))!important;top:max(8px,env(safe-area-inset-top))!important}}@media (max-width:520px),(pointer:coarse){body:has(#menu.on) #arcade-back{left:auto!important;right:max(10px,env(safe-area-inset-right))!important;top:max(8px,env(safe-area-inset-top))!important}}</style><script>(function(){var e=document.getElementById("arcade-back");if(!e)return;setInterval(function(){try{if(typeof Kit==="undefined")return;e.classList.toggle("mn",Kit.state==="menu");e.style.display=Kit.state==="play"?"none":"";}catch(x){}},250)})();</script><script id="uskin">(function(){
+ // Universal skins: one skin list for every game. What you own and wear is stored once (arcade.shop.v1 -> u) and follows you across games and devices.
+ var SK="arcade.shop.v1";
+ var U=[
+  {id:"std",name:"Standard Issue",price:0},
+  {id:"ember",name:"Ember",price:150,p:["#ff5a36","#2b1d2e","#ffb703","#fff1d6","#1a1220"]},
+  {id:"glacier",name:"Glacier",price:150,p:["#5ec8f2","#12304f","#e8fbff","#ffffff","#0b1a2b"]},
+  {id:"voltage",name:"Voltage",price:250,p:["#f6ff00","#1d1d26","#00e5ff","#ffffff","#101015"]},
+  {id:"mintcond",name:"Mint Condition",price:250,p:["#34d399","#0f3d36","#d1fae5","#f0fff8","#08201c"]},
+  {id:"sunstrip",name:"Sunset Strip",price:400,p:["#ff7a59","#7b2cbf","#ffd166","#fff0e0","#2a1040"]},
+  {id:"bubblegum",name:"Bubblegum Riot",price:400,p:["#ff5fa2","#5b2a86","#7df9ff","#fff0f7","#2a0f3d"]},
+  {id:"gravel",name:"Gravel Pit",price:600,p:["#8a8f98","#3d4048","#d9a441","#e9e6df","#191a1e"]},
+  {id:"midnight",name:"Midnight Oil",price:600,p:["#1f2a5a","#0a0f24","#6c8cff","#d7e0ff","#05070f"]},
+  {id:"goldrush",name:"Gold Rush",price:1000,p:["#ffd23f","#b8860b","#fff3b0","#ffffff","#3a2a00"]},
+  {id:"phantom",name:"Phantom",price:1000,p:["#e8e8f0","#2a2a33","#9b5cff","#ffffff","#0a0a0f"]},
+  {id:"nebula",name:"Nebula",price:1500,p:["#7b2ff7","#1b0f3d","#ff5fd2","#c9f1ff","#0a0620"]}];
+ var KEEP={skin:1,head:1,hair:1}, DARK={grip:1,seam:1,boot:1};
+ function rd(){try{return JSON.parse(localStorage.getItem(SK))||{}}catch(e){return {}}}
+ function wr(o){try{localStorage.setItem(SK,JSON.stringify(o))}catch(e){}}
+ function st(){var s=rd();if(!s.owned||typeof s.owned!=="object")s.owned={};var u=s.u;if(!u||typeof u!=="object")u={};if(!u.owned||typeof u.owned!=="object")u.owned={};if(!u.mig||typeof u.mig!=="object")u.mig={};u.owned.std=1;s.u=u;return s}
+ function hx(c){c=c.replace("#","");if(c.length===3)c=c[0]+c[0]+c[1]+c[1]+c[2]+c[2];return[parseInt(c.slice(0,2),16)/255,parseInt(c.slice(2,4),16)/255,parseInt(c.slice(4,6),16)/255]}
+ var HEX=/^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
+ function isF3(v){return Array.isArray(v)&&v.length===3&&v.every(function(x){return typeof x==="number"})}
+ function isHexArr(v){return Array.isArray(v)&&v.length>0&&v.every(function(x){return typeof x==="string"&&HEX.test(x)})}
+ // build one game's version of a universal skin from that game's default skin (same fields, new colours)
+ function make(t,u){
+  var o={};for(var k in t)o[k]=t[k];o.id=u.id;o.name=u.name;o.price=u.price;
+  if(!u.p)return o;
+  var i=0;
+  for(var k2 in t){if(k2==="id"||k2==="name"||k2==="price"||KEEP[k2])continue;var v=t[k2];
+   var pick=DARK[k2]?4:i%5,c=u.p[pick];
+   if(typeof v==="string"&&HEX.test(v)){o[k2]=c;i++}
+   else if(isF3(v)){o[k2]=hx(c);i++}
+   else if(isHexArr(v)){o[k2]=v.map(function(_,j){return u.p[(pick+j)%5]});i++}}
+  return o}
+ function go(){
+  if(typeof Kit==="undefined"||!Kit.cfg||!Kit.save||!Array.isArray(Kit.cfg.skins))return setTimeout(go,40);
+  if(Kit.__uskin)return;Kit.__uskin=1;
+  var cfg=Kit.cfg,old=cfg.skins.slice(),tpl=old[0],gid=cfg.id;
+  var oldOwned=(Kit.save.owned||[]).slice();
+  var list=U.map(function(u){return make(tpl,u)});
+  cfg.skins.splice(0,cfg.skins.length);list.forEach(function(x){cfg.skins.push(x)});
+  var isU={};U.forEach(function(u){isU[u.id]=1});
+  function applyU(){var s=st(),o=[];for(var k in s.u.owned)if(isU[k])o.push(k);
+   var cur=isU[s.u.cur]&&s.u.owned[s.u.cur]?s.u.cur:"std";
+   if(Kit.save){Kit.save.owned=o;Kit.save.skin=cur}}
+  function store(){if(!Kit.save)return;var s=st(),ch=false;
+   (Kit.save.owned||[]).forEach(function(id){if(isU[id]&&!s.u.owned[id]){s.u.owned[id]=1;ch=true}});
+   if(isU[Kit.save.skin]&&s.u.cur!==Kit.save.skin){s.u.cur=Kit.save.skin;ch=true}
+   if(ch)wr(s)}
+  // old per-game skins that were bought are refunded once, so nobody loses coins they spent
+  var s0=st();
+  if(!s0.u.mig[gid]){
+   var refund=0;old.forEach(function(k){if(k.price>0&&oldOwned.indexOf(k.id)>=0)refund+=k.price});refund=Math.min(refund,6000);
+   s0.u.mig[gid]=1;wr(s0);
+   if(refund>0){Kit.save.coins=(Kit.save.coins||0)+refund;try{Kit.toast&&Kit.toast("Skins are now shared by every game. Your old skins here were refunded: +"+refund+" coins")}catch(e){}}}
+  var fo=Kit.fixOwned;Kit.fixOwned=function(){var r=fo.apply(Kit,arguments);applyU();return r};
+  var pe=Kit.persist;Kit.persist=function(){store();return pe.apply(Kit,arguments)};
+  applyU();if(Kit.persist)Kit.persist();
+  try{Kit.paintMenu&&Kit.paintMenu();cfg.onSkin&&cfg.onSkin()}catch(e){}
+  document.addEventListener("visibilitychange",function(){if(!document.hidden){applyU();try{Kit.paintMenu&&Kit.paintMenu();cfg.onSkin&&cfg.onSkin()}catch(e){}}});
+ }
+ go();
+})();
+</script></body>
+</html>
