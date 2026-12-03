@@ -208,7 +208,8 @@ app.get("/api/status", wrap(async (req, res) => {
   let user = req.session.userId ? await db.get("SELECT age, role, disabled, password_changed_at FROM users WHERE id=?", req.session.userId) : null;
   if (user && (user.disabled || (user.password_changed_at || null) !== (req.session.pwAt || null))) user = null;
   if (req.session.userId && !user) req.session.destroy(() => {});
-  const models = ai.listModels();
+  const isPrivileged = user ? (admin.isAdmin(user) || roles.isOwner(user)) : false;
+  const models = ai.listModels(isPrivileged);
   const guestId = !user && guests.enabled() ? req.session.guestId : null;
   res.json({
     loggedIn: !!user,
