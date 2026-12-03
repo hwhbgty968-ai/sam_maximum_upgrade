@@ -209,6 +209,35 @@ const quiet = { warn: () => {} };
     assert.ok(modelsLib.geminiPlusDescriptions["gemini-4-carbon"].includes("Strongest reasoning model"));
   });
 
+  await t("Gemini Plus is the Creator's alone: never in Auto, fallbacks, Council or anyone else's list; the Creator can pick every model on the key", async () => {
+    const live = "gemini-3.5-flash, gemini-3.7-flash, gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools, gemini-4-argon, gemini-4-carbon, gemini-4-hydrogen, gemini-4-neon, gemini-9-test, nano-banana-pro-preview, gemini-embedding-2".split(", ");
+    global.FAKE = { [G]: { models: live } };
+    init({ GEMINI_API_KEY: "g", CREATOR_GEMINI_API_KEY: "c" }); await ai.verifyModels();
+    assert.ok(ai.isOwnerOnly("gemini-pro") && !ai.isOwnerOnly("gemini"));
+    const pick = "gemini-pro:gemini-4-carbon";
+    // everyone else: not by choice, not by owner:false, not through Auto/Council/any tier
+    for (const speed of ["auto", "fast", "balanced", "deep", "best"]) {
+      assert.ok(!ai.routeCandidates({ speed, message: "debug this architecture in depth" }).some(c => c.provider === "gemini-pro"), "auto " + speed);
+      assert.ok(!ai.routeCandidates({ model: pick, speed, message: "x" }).some(c => c.provider === "gemini-pro"), "picked by a non-Creator " + speed);
+      assert.ok(!ai.routeCandidates({ model: pick, speed, message: "x", owner: false }).some(c => c.provider === "gemini-pro"));
+      assert.ok(!ai.routeCandidates({ speed, message: "x", owner: true }).some(c => c.provider === "gemini-pro"), "Creator's Auto never uses it either");
+    }
+    assert.ok(!ai.councilPlan().members.some(m => m.provider === "gemini-pro") && !ai.councilPlan().chair.some(c => c.provider === "gemini-pro"));
+    assert.equal(ai.pickMembers([pick]), null); assert.equal(ai.councilPlan([pick]).members.some(m => m.provider === "gemini-pro"), false);
+    // the Creator, by hand
+    const mine = ai.routeCandidates({ model: pick, speed: "balanced", message: "x", owner: true });
+    assert.deepEqual([mine[0].provider, mine[0].model], ["gemini-pro", "gemini-4-carbon"]); assert.ok(mine.length > 1, "normal models stay as the fallback");
+    assert.equal(ai.councilPlan([pick], true).members[0].provider, "gemini-pro");
+    // lists
+    for (const who of [false, undefined, "owner"]) assert.ok(!ai.listModels(who).some(m => /gemini-pro|Gemini Plus/.test(m.id + m.label)), "list for " + who);
+    const extra = ai.listModels(true).filter(m => m.provider === "gemini-pro");
+    const ids = extra.map(m => m.id.replace("gemini-pro:", ""));
+    for (const m of ["gemini-4-carbon", "gemini-4-neon", "gemini-4-argon", "gemini-4-hydrogen", "gemini-3.1-pro-preview", "gemini-9-test"]) assert.ok(ids.includes(m), "lists " + m);
+    assert.ok(!ids.includes("gemini-embedding-2") && !ids.includes("nano-banana-pro-preview") && !ids.includes("gemini-3.1-pro-preview-customtools"), "no embedding/image/tool-variant junk");
+    assert.ok(extra.every(m => m.extra && m.label.startsWith("Gemini Plus · ")) && extra.find(m => m.id.endsWith("carbon")).note.includes("Strongest"));
+    assert.equal(extra.find(m => m.id.endsWith("gemini-3.6-flash"))?.available, false, "lineup model the key doesn't have is shown as unavailable, not pretended");
+  });
+
   await t("live test: a paid-only model (no quota) is switched to a backup that answers; a bad key stops after one call", async () => {
     global.FAKE = { [G]: { failModels: { "gemini-3.1-pro-preview": { status: 429, message: "429 You exceeded your current quota ... limit: 0" } } }, openai: { fail: "401 Incorrect API key", status: 401 } };
     global.CALLS = []; const w = console.warn; console.warn = () => {};

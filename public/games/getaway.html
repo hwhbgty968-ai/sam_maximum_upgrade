@@ -120,6 +120,7 @@ body.inmenu #exitTop{display:block}
 <script>window.__ARCADE_ADMIN=(location.protocol==="file:");if(location.protocol!=="file:")fetch("/api/status").then(function(r){return r.ok?r.json():null}).then(function(j){window.__ARCADE_ADMIN=!!(j&&(j.isAdmin||j.isOwner||j.canCheat))}).catch(function(){});</script></head>
 <body>
 <noscript>This game needs JavaScript switched on.</noscript>
+<script src="live.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -372,7 +373,7 @@ function heat(n){if(!S.wanted){S.wanted=true;S.peak=1}S.heat=clamp(S.heat+n,0,49
 const stars=()=>S.wanted?Math.min(5,1+Math.floor(S.heat/100)):0;
 function roadPoint(minD,maxD){for(let k=0;k<30;k++){const a=Math.random()*TAU,d=minD+Math.random()*(maxD-minD),x=P.x+Math.cos(a)*d,y=P.y+Math.sin(a)*d;if(Math.random()<.5)return{x,y:Math.round(y/BS)*BS,ax:'x'};return{x:Math.round(x/BS)*BS,y,ax:'y'}}return{x:P.x+minD,y:Math.round(P.y/BS)*BS,ax:'x'}}
 function newJob(){const i=Math.round(P.x/BS)+(Math.random()<.5?-1:1)*(2+Math.floor(Math.random()*2)),j=Math.round(P.y/BS)+(Math.random()<.5?-1:1)*(1+Math.floor(Math.random()*3));S.job={x:i*BS,y:j*BS,pay:300+S.jobs*150}}
-function newRun(m){seed=m==='daily'?dayKey()%977:Math.floor(Math.random()*900);cache.clear();P=mkCar(0,RW/4,0,'me');cops=[];traffic=[];skids=[];picks=[];parts=[];heli=null;
+function newRun(m){const ls=window.EzerLive&&EzerLive.seed();seed=ls!=null?ls:m==='daily'?dayKey()%977:Math.floor(Math.random()*900);cache.clear();P=mkCar(0,RW/4,0,'me');cops=[];traffic=[];skids=[];picks=[];parts=[];heli=null;
  S={mode:m,cash:0,heat:0,wanted:false,peak:0,evade:0,unseen:0,seen:false,jobs:0,wrecked:0,busted:0,time:m==='smash'?90:m==='daily'?180:0,nitro:1,shake:0,blockT:8,job:null,over:false,escapes:0,spawnT:0,msg:'',lastX:0,lastY:RW/4,spot:false};
  if(m==='smash'){S.wanted=true;S.heat=420;S.peak=5}else newJob();cam.x=P.x;cam.y=P.y;for(let k=0;k<5;k++)dropPick()}
 function dropPick(){const p=roadPoint(40,170),r=Math.random();picks.push({x:p.x,y:p.y,k:r<.72?'cash':r<.87?'nitro':'fix'})}
@@ -386,6 +387,7 @@ function copAI(c,dt){const dx=P.x-c.x,dy=P.y-c.y,d=Math.hypot(dx,dy),see=d<120&&
 function bump(a,b){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=2.7||d===0)return;const nx=dx/d,ny=dy/d,ov=2.7-d;a.x-=nx*ov/2;a.y-=ny*ov/2;b.x+=nx*ov/2;b.y+=ny*ov/2;const rv=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rv<=0)return;const j=rv*.75;a.vx-=j*nx;a.vy-=j*ny;b.vx+=j*nx;b.vy+=j*ny;
  if(rv>4){const dmg=(rv-4)*1.3;damage(a,a===P?dmg*.55:dmg*1.5,rv);damage(b,b===P?dmg*.55:dmg*1.5,rv);if((a===P&&b.kind==='cop')||(b===P&&a.kind==='cop'))heat(18);if((a===P||b===P)&&(a.kind==='civ'||b.kind==='civ')){heat(S.wanted?6:30);const c=a.kind==='civ'?a:b;c.wreck=true}}}
 function update(dt){tNow+=dt;const K=Kit.K,m=S.mode;if(S.over)return;
+ if(window.EzerLive&&EzerLive.active){const sk0=Kit.skinObj();EzerLive.send({x:P.x,y:P.y,a:P.a,vx:P.vx,vy:P.vy,body:sk0.body,roof:sk0.roof,mode:m})}
  if(m!=='getaway'){S.time-=dt;if(S.time<=0)return end(m==='smash'?'Time up':'Shift over')}
  if(Kit.cheat.infnitro)S.nitro=1;const boost=K.nitro&&S.nitro>0&&K.gas?1:0;if(boost)S.nitro=Math.max(0,S.nitro-dt/4);else S.nitro=Math.min(1,S.nitro+dt/26);
  const cm=carMul(),top=(46+boost*12)*Kit.slv('speed')*cm*(P.hp<30?.8:1);carStep(P,{gas:K.gas?1:0,brake:K.brake?1:0,steer:(K.right?1:0)-(K.left?1:0),hb:K.hb?1:0},{acc:(14+boost*9)*(1+(cm-1)*1.6),top,grip:6.2},dt);
@@ -394,7 +396,7 @@ function update(dt){tNow+=dt;const K=Kit.K,m=S.mode;if(S.over)return;
  // the police
  const st=stars(),want=S.wanted?[0,2,3,5,7,9][st]:0;S.spawnT-=dt;if(cops.filter(c=>!c.dead).length<want&&S.spawnT<=0){spawnCop();S.spawnT=1.2}
  S.seen=false;for(const c of cops){if(c.dead){c.vx*=1-2*dt;c.vy*=1-2*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;continue}const inp=copAI(c,dt);if(c.see)S.seen=true;carStep(c,inp,{acc:10.5+st*.5,top:31+st*1.3,grip:6},dt)}
- if(heli){const hx=P.x+Math.sin(tNow*.6)*10,hy=P.y+Math.cos(tNow*.45)*10;heli.x=lerp(heli.x,hx,dt*.9);heli.y=lerp(heli.y,hy,dt*.9);S.spot=Math.hypot(heli.x-P.x,heli.y-P.y)<17;if(S.spot)S.seen=true}else S.spot=false;
+ if(heli){const hdx=P.x-heli.x,hdy=P.y-heli.y,hd=Math.hypot(hdx,hdy)||1,htop=28+st*1.2;heli.vx=(heli.vx||0)+hdx/hd*40*dt;heli.vy=(heli.vy||0)+hdy/hd*40*dt;const hdr=Math.exp(-dt*.9);heli.vx*=hdr;heli.vy*=hdr;const hsp=Math.hypot(heli.vx,heli.vy);if(hsp>htop){heli.vx*=htop/hsp;heli.vy*=htop/hsp}heli.x+=heli.vx*dt;heli.y+=heli.vy*dt;S.spot=Math.hypot(heli.x-P.x,heli.y-P.y)<13;if(S.spot)S.seen=true}else S.spot=false;
  if(st>=4&&!heli&&m!=='smash'){heli={x:P.x-150,y:P.y-120};Kit.pop('Helicopter inbound')}if(st<4&&heli)heli=null;
  if(S.seen){S.lastX=P.x;S.lastY=P.y}
  const all=[P,...cops,...traffic.filter(t=>t.wreck)];for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)bump(all[i],all[j]);
@@ -441,6 +443,7 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,dp=Ki
   if(c.kind==='cop'&&!c.parked){const f=Math.floor(tNow*7)%2,gr2=g.createRadialGradient(cx,cy,0,cx,cy,Z*15);gr2.addColorStop(0,f?'rgba(255,40,40,.4)':'rgba(40,90,255,.4)');gr2.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr2;g.fillRect(cx-Z*15,cy-Z*15,Z*30,Z*30)}}
  g.globalCompositeOperation='source-over';const sk=Kit.skinObj();
  for(const c of cars){g.save();g.translate(X(c.x),Y(c.y));g.rotate(c.a);if(c===P)drawCar(g,c,sk.body,sk.roof,Z,false,tNow);else if(c.kind==='cop')drawCar(g,c,c.dead?'#333':'#f4f6fa',c.dead?'#222':'#12151f',Z,!c.dead,tNow);else drawCar(g,c,c.col,'rgba(0,0,0,.35)',Z,false,tNow);g.restore()}
+ if(window.EzerLive)EzerLive.draw(g,X,Y,Z,drawCar,W,H);
  for(const q of parts){g.fillStyle=q.c;g.globalAlpha=Math.min(1,q.l*2);g.beginPath();g.arc(X(q.x),Y(q.y),Z*.35*(1+(1-q.l)),0,TAU);g.fill()}g.globalAlpha=1;
  // buildings lean away from the middle of the screen, which is what makes the city look tall
  builds.sort((a,b)=>Math.hypot((b.x0+b.x1)/2-cam.x,(b.y0+b.y1)/2-cam.y)-Math.hypot((a.x0+a.x1)/2-cam.x,(a.y0+a.y1)/2-cam.y));
@@ -451,7 +454,7 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,dp=Ki
   g.fillStyle=r.c;g.beginPath();g.moveTo(rx(r.x0),ry(r.y0));g.lineTo(rx(r.x1),ry(r.y0));g.lineTo(rx(r.x1),ry(r.y1));g.lineTo(rx(r.x0),ry(r.y1));g.fill();g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1.5;g.stroke();
   const ux=rx((r.x0+r.x1)/2),uy=ry((r.y0+r.y1)/2),us=(r.x1-r.x0)*Z*(1+f);g.fillStyle='rgba(0,0,0,.25)';g.fillRect(ux-us*.3,uy-us*.2,us*.2,us*.14);g.fillRect(ux+us*.1,uy+us*.05,us*.16,us*.16);
   if(r.neon){g.globalCompositeOperation='lighter';g.strokeStyle=r.neon;g.lineWidth=3;g.shadowColor=r.neon;g.shadowBlur=14;g.strokeRect(rx(r.x0)+6,ry(r.y0)+6,us-12,(r.y1-r.y0)*Z*(1+f)-12);g.shadowBlur=0;g.globalCompositeOperation='source-over'}}
- if(heli){const hx=X(heli.x),hy=Y(heli.y);g.globalCompositeOperation='lighter';const gr=g.createRadialGradient(hx,hy,0,hx,hy,Z*17);gr.addColorStop(0,'rgba(220,235,255,.42)');gr.addColorStop(.8,'rgba(220,235,255,.2)');gr.addColorStop(1,'rgba(220,235,255,0)');g.fillStyle=gr;g.beginPath();g.arc(hx,hy,Z*17,0,TAU);g.fill();g.globalCompositeOperation='source-over';
+ if(heli){const hx=X(heli.x),hy=Y(heli.y);g.globalCompositeOperation='lighter';const gr=g.createRadialGradient(hx,hy,0,hx,hy,Z*13);gr.addColorStop(0,'rgba(220,235,255,.42)');gr.addColorStop(.8,'rgba(220,235,255,.2)');gr.addColorStop(1,'rgba(220,235,255,0)');g.fillStyle=gr;g.beginPath();g.arc(hx,hy,Z*13,0,TAU);g.fill();g.globalCompositeOperation='source-over';
   // searchlight cone sweeping onto the player
   const lx=X(P.x),ly=Y(P.y);g.globalCompositeOperation='lighter';
   // a faint beam from the chopper to the pool
