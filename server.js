@@ -1125,6 +1125,17 @@ app.post("/api/creator/push", requireAuth, requireOwner, authLimiter, api(async 
   await roles.audit(db, { actorId: req.user.id, action: "push_broadcast", detail: `${audience}: ${title}`.slice(0, 80) });
   res.json(r);
 }));
+// Creator: run the real-provider evaluation kit (a few cents of the live keys). Starts in the background; poll for the report.
+let evalJob = null;
+app.post("/api/creator/eval", requireAuth, requireOwner, authLimiter, api(async (req, res) => {
+  if (evalJob && evalJob.state === "running") return res.status(409).json({ error: "An evaluation is already running.", job: { state: evalJob.state, startedAt: evalJob.startedAt } });
+  const only = Array.isArray(req.body?.providers) ? req.body.providers.filter(p => typeof p === "string" && ai.PROVIDERS[p]) : null;
+  const kit = require("./lib/eval-kit"), job = evalJob = { state: "running", startedAt: Date.now(), report: null, error: null };
+  kit.run({ ai, providers: only && only.length ? only : null }).then(rows => { job.report = kit.report(rows); job.rows = rows.map(r => ({ provider: r.provider, id: r.id, verdict: r.verdict, ms: r.ms })); job.state = "done"; }).catch(e => { job.error = String(e.message).slice(0, 200); job.state = "failed"; });
+  await roles.audit(db, { actorId: req.user.id, action: "eval_start", detail: (only || ["all"]).join(",").slice(0, 80) });
+  res.status(202).json({ job: { state: job.state, startedAt: job.startedAt } });
+}));
+app.get("/api/creator/eval", requireAuth, requireOwner, api(async (req, res) => res.json({ job: evalJob ? { state: evalJob.state, startedAt: evalJob.startedAt, report: evalJob.report, rows: evalJob.rows, error: evalJob.error } : null })));
 app.get("/api/admin/push", requireAuth, requireAdminView, wrap(async (req, res) => res.json(await push.stats())));
 // Bell notifications (friend requests, invites, the Creator's messages) also go to devices that want "alerts".
 notifications.onSend = (userId, n) => push.toUser(userId, "alerts", { title: n.title, body: n.body, url: "/?tab=notifications", tag: "ezer-alert" });
