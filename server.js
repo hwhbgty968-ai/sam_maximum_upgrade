@@ -38,6 +38,7 @@ const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
 const upgrades = require("./lib/self-upgrade");
 const creatorConfirm = require("./lib/creator-confirm");
+const { requireFresh, requireFreshIf } = creatorConfirm;
 const searchHistory = require("./lib/search-history");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
@@ -1549,7 +1550,6 @@ app.post("/api/advice/:id/build", requireAuth, requireOwner, api(async (req, res
   res.json({ upgrade: u });
 }));
 const ownerOnly = [requireAuth, requireOwner];
-const { requireFresh, requireFreshIf } = creatorConfirm;
 app.post("/api/creator/confirm", requireAuth, requireAdmin, authLimiter, api(async (req, res) => {
   const row = await db.get("SELECT password_hash FROM users WHERE id=?", req.user.id);
   if (!(await bcrypt.compare(String(req.body?.password || ""), row.password_hash))) { await roles.audit(db, { actorId: req.user.id, action: "creator_confirm_failed" }).catch(() => {}); return res.status(400).json({ error: "That password isn't right." }); }
