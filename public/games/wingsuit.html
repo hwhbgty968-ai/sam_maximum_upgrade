@@ -804,5 +804,151 @@ setInterval(function(){install();ensure()},400);install();
  }
  go();
 })();
-</script></body>
+</script><script id="apx">(function(){
+ if(window.__apx)return;window.__apx=1;
+ // Arcade extras: shared achievements, a daily-runs streak, challenge links and the Winter Cup event.
+ // Progress lives in arcade.shop.v1 -> x, so it follows the player like the shared skins do.
+ var SK="arcade.shop.v1",TOTAL=30,EV={id:"winter",name:"Winter Cup",from:"2026-12-01",to:"2027-01-06",label:"6 January"};
+ function K(){try{return typeof Kit!=="undefined"?Kit:window.Kit}catch(e){return window.Kit}}
+ var guest=false;try{guest=!!(window.frameElement&&window.frameElement.id==="f2")}catch(e){}
+ function rd(){try{return JSON.parse(localStorage.getItem(SK))||{}}catch(e){return{}}}
+ function wr(o){try{localStorage.setItem(SK,JSON.stringify(o))}catch(e){}}
+ function obj(v){return v&&typeof v==="object"&&!Array.isArray(v)?v:{}}
+ function X(){var s=rd(),x=obj(s.x);x.ach=obj(x.ach);x.g=obj(x.g);x.dd=obj(x.dd);x.ev=obj(x.ev);x.ds=obj(x.ds);
+  x.ds.n=+x.ds.n||0;x.ds.best=+x.ds.best||0;x.ds.last=typeof x.ds.last==="string"?x.ds.last:"";s.x=x;return s}
+ function p2(n){return(n<10?"0":"")+n}
+ function ymd(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())}
+ function today(){return window.__apxDay||ymd(new Date())}
+ function yesterday(t){var a=t.split("-"),d=new Date(+a[0],+a[1]-1,+a[2]-1);return ymd(d)}
+ function inEvent(){var t=today();return t>=EV.from&&t<=EV.to}
+ function fmt(n){return Math.round(n).toLocaleString("en-GB")}
+ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+ function sum(o){var n=0;for(var k in o)n+=+o[k]||0;return n}
+ function cnt(o){var n=0;for(var k in o)if(o[k])n++;return n}
+ function wallet(){try{var w=JSON.parse(localStorage.getItem("arcade.wallet.v1"));return w&&+w.coins||0}catch(e){return 0}}
+ function skinsOwned(s){var u=obj(obj(s).u);return cnt(obj(u.owned))}
+ function tier(){try{return localStorage.getItem("arcade.tier.v1")||"pro"}catch(e){return"pro"}}
+ // ---- the list ----
+ var ACH=[
+  {id:"first",n:"Warm-up",d:"Finish a run in any game",c:25,v:function(s){return[s.runs,1]}},
+  {id:"runs10",n:"Regular",d:"Finish 10 runs",c:50,v:function(s){return[s.runs,10]}},
+  {id:"runs50",n:"Dedicated",d:"Finish 50 runs",c:100,v:function(s){return[s.runs,50]}},
+  {id:"runs200",n:"Arcade rat",d:"Finish 200 runs",c:250,v:function(s){return[s.runs,200]}},
+  {id:"games5",n:"Tourist",d:"Play 5 different games",c:50,v:function(s){return[s.games,5]}},
+  {id:"games12",n:"Explorer",d:"Play 12 different games",c:150,v:function(s){return[s.games,12]}},
+  {id:"games25",n:"Completionist",d:"Play 25 different games",c:500,v:function(s){return[s.games,25]}},
+  {id:"daily1",n:"Daily driver",d:"Finish a Daily run",c:25,v:function(s){return[s.dailies,1]}},
+  {id:"daily5",n:"Daily collector",d:"Finish a Daily run in 5 different games",c:150,v:function(s){return[s.dailies,5]}},
+  {id:"streak3",n:"On a roll",d:"Finish Daily runs 3 days in a row",c:50,v:function(s){return[s.best,3]}},
+  {id:"streak7",n:"Week warrior",d:"Finish Daily runs 7 days in a row",c:150,v:function(s){return[s.best,7]}},
+  {id:"streak30",n:"Unstoppable",d:"Finish Daily runs 30 days in a row",c:500,v:function(s){return[s.best,30]}},
+  {id:"insane",n:"No fear",d:"Finish a run on Insane difficulty",c:75,v:function(s){return[s.insane?1:0,1]}},
+  {id:"rich",n:"Deep pockets",d:"Hold 5,000 coins at once",c:100,v:function(s){return[s.wallet,5000]}},
+  {id:"skins6",n:"Fashion plate",d:"Own 6 shared skins",c:100,v:function(s){return[s.skins,6]}},
+  {id:"w5",n:"Winter Cup: bronze",d:"Finish 5 runs during the Winter Cup",c:150,ev:1,v:function(s){return[s.ev,5]}},
+  {id:"w15",n:"Winter Cup: silver",d:"Finish 15 runs during the Winter Cup",c:400,ev:1,v:function(s){return[s.ev,15]}},
+  {id:"w30",n:"Winter Cup: gold",d:"Finish 30 runs during the Winter Cup",c:800,ev:1,v:function(s){return[s.ev,30]}}];
+ function stats(s,insane){var x=s.x;return{runs:sum(x.g),games:cnt(x.g),dailies:cnt(x.dd),streak:x.ds.n,best:x.ds.best,insane:!!insane||!!x.insane,wallet:wallet(),skins:skinsOwned(s),ev:+x.ev[EV.id]||0}}
+ function done(x,a){return !!x.ach[a.id]}
+ function visible(a,x){return !a.ev||inEvent()||done(x,a)}
+ function bonusFor(n){return Math.min(100,10+10*n)}
+ // ---- toasts ----
+ var q=[],busy=false;
+ function say(t){q.push(t);if(!busy)next()}
+ function next(){var k=K(),t=q.shift();if(!t){busy=false;return}busy=true;try{k&&k.toast&&k.toast(t)}catch(e){}setTimeout(next,2300)}
+ // ---- recording a finished run ----
+ function pay(k,c){if(!c||!k||!k.save)return;k.save.coins=(k.save.coins||0)+c;try{k.persist&&k.persist()}catch(e){}try{k.paintMenu&&k.paintMenu()}catch(e){}}
+ function record(k,mode,o){
+  var s=X(),x=s.x,gid=String(k._arcadeId||(k.cfg&&k.cfg.id)||"game").replace(/\.v\d+$/,""),t=today(),won=[],extra=0,notes=[];
+  x.g[gid]=(+x.g[gid]||0)+1;
+  if(mode==="daily"){x.dd[gid]=1;
+   if(x.ds.last!==t){x.ds.n=x.ds.last===yesterday(t)?x.ds.n+1:1;x.ds.last=t;if(x.ds.n>x.ds.best)x.ds.best=x.ds.n;
+    var b=bonusFor(x.ds.n);extra+=b;notes.push("Daily streak: "+x.ds.n+(x.ds.n===1?" day":" days")+" (+"+b+" coins)")}}
+  if(inEvent())x.ev[EV.id]=(+x.ev[EV.id]||0)+1;
+  var st=stats(s,tier()==="insane");
+  ACH.forEach(function(a){if(done(x,a)||(a.ev&&!inEvent()))return;var r=a.v(st);if(r[0]>=r[1]){x.ach[a.id]=Date.now();won.push(a);extra+=a.c}});
+  wr(s);
+  if(extra)pay(k,extra);
+  won.forEach(function(a){notes.push("Achievement: "+a.n+" (+"+a.c+" coins)")});
+  var ch=challengeResult(k,mode,o);if(ch)notes.push(ch);
+  notes.forEach(say);showNotes(notes);
+  return{won:won.map(function(a){return a.id}),extra:extra,notes:notes}}
+ function showNotes(notes){var b=document.getElementById("oB");if(!b||!notes.length)return;var n=document.getElementById("apxN");
+  if(!n){n=document.createElement("p");n.id="apxN";n.style.cssText="margin:6px 0 2px;font:700 14px system-ui,sans-serif;color:#b86a00;text-align:left;line-height:1.5";b.parentNode.insertBefore(n,b.nextSibling)}
+  n.innerHTML=notes.map(function(t){return"🏆 "+esc(t)}).join("<br>")}
+ // ---- challenge links ----
+ var CH=null;
+ function clean(v,n){return String(v||"").replace(/[^\w .,'\-:]/g,"").slice(0,n)}
+ function parse(){try{var p=new URLSearchParams(location.search),c=parseFloat(p.get("c"));if(!isFinite(c)||Math.abs(c)>1e12)return;CH={c:c,m:clean(p.get("m"),24),n:clean(p.get("n"),16)||"A friend",t:clean(p.get("t"),24)}}catch(e){}}
+ function modeObj(k,m){return k&&k.cfg&&k.cfg.modes&&k.cfg.modes.filter(function(x){return x.id===m})[0]}
+ function challengeResult(k,mode,o){if(!CH||CH.m!==mode||typeof o.score!=="number")return"";var m=modeObj(k,mode)||{},beat=m.low?o.score<CH.c:o.score>CH.c;
+  return beat?"You beat "+CH.n+"'s score!":CH.n+" scored "+(CH.t||fmt(CH.c))+": keep going"}
+ function linkFor(k,o){var u=new URL(location.href);u.search="";u.hash="";var p=u.searchParams;p.set("c",String(Math.round(o.score*100)/100));p.set("m",k.mode);
+  var nm="";try{nm=(localStorage.getItem("arcade.name")||"").slice(0,16)}catch(e){}if(nm)p.set("n",nm);var tx=o.scoreText||"";if(tx)p.set("t",String(tx).slice(0,24));return u.toString()}
+ function sendChallenge(){var k=K(),o=k&&k.last;if(!k||!o||typeof o.score!=="number"){k&&k.toast&&k.toast("Finish a run first");return}
+  var url=linkFor(k,o),m=modeObj(k,k.mode)||{},title=k.cfg.title,text="Beat my "+(o.scoreText||fmt(o.score))+" in "+title+(m.label?" ("+m.label+")":"")+"!";
+  function copied(){try{k.toast("Challenge link copied")}catch(e){}}
+  if(navigator.share){navigator.share({title:title,text:text,url:url}).catch(function(e){if(e&&e.name==="AbortError")return;copy()});return}
+  copy();
+  function copy(){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text+" "+url).then(copied,fall);return}}catch(e){}fall()}
+  function fall(){var t=document.createElement("textarea");t.value=text+" "+url;t.style.cssText="position:fixed;opacity:0";document.body.appendChild(t);t.select();try{document.execCommand("copy");copied()}catch(e){k.toast("Copy failed")}t.remove()}}
+ function banner(k){var b=document.getElementById("apxCh");
+  if(!CH||CH.dead||k.state!=="menu"){if(b)b.style.display="none";return}
+  var m=modeObj(k,CH.m);if(!m){if(b)b.style.display="none";return}
+  if(!b){b=document.createElement("div");b.id="apxCh";b.style.cssText="position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:100001;max-width:min(94vw,520px);display:flex;gap:8px;align-items:center;padding:9px 12px;border-radius:14px;background:#12142a;border:2px solid #ffd23f;color:#fff;font:700 14px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)";
+   b.innerHTML='<span id="apxChT" style="flex:1"></span><button id="apxChP" type="button" style="padding:7px 12px;border:0;border-radius:10px;background:#ffd23f;color:#1a1300;font:800 13px system-ui,sans-serif;cursor:pointer">Play</button><button id="apxChX" type="button" aria-label="Dismiss" style="padding:6px 9px;border:0;border-radius:10px;background:rgba(255,255,255,.15);color:#fff;font:800 14px system-ui,sans-serif;cursor:pointer">×</button>';
+   document.body.appendChild(b);
+   b.querySelector("#apxChP").onclick=function(){CH.dead=1;b.style.display="none";var kk=K();try{kk.audio&&kk.audio();kk.start(CH.m)}catch(e){}};
+   b.querySelector("#apxChX").onclick=function(){CH.dead=1;b.style.display="none"}}
+  b.querySelector("#apxChT").textContent=CH.n+" challenges you: beat "+(CH.t||fmt(CH.c))+" in "+m.label;b.style.display="flex"}
+ // ---- the achievements panel ----
+ var pan=null;
+ function open(){var s=X(),x=s.x,st=stats(s),vis=ACH.filter(function(a){return visible(a,x)}),got=vis.filter(function(a){return done(x,a)}).length;
+  if(!pan){pan=document.createElement("div");pan.id="apxPanel";pan.style.cssText="position:fixed;inset:0;z-index:100002;display:none;place-items:center;background:rgba(4,4,10,.8);padding:14px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+   pan.addEventListener("pointerdown",function(e){if(e.target===pan)close()});document.body.appendChild(pan)}
+  var h='<div style="width:min(520px,100%);max-height:92vh;overflow:auto;background:#12142a;border:2px solid #2a2c48;border-radius:18px;padding:18px;color:#e8edf5;box-shadow:0 20px 60px rgba(0,0,0,.6)">'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:22px">🏆 Achievements</b><span style="font-weight:800;color:#ffd23f">'+got+' / '+vis.length+'</span></div>'
+   +'<div style="margin:10px 0;padding:10px 12px;border-radius:12px;background:#0e1524;border:1px solid #28324c;font-weight:700;font-size:14px;line-height:1.5">🔥 Daily-run streak: <b>'+x.ds.n+'</b> '+(x.ds.n===1?"day":"days")+(x.ds.best>x.ds.n?" · best "+x.ds.best:"")
+   +'<div style="font-weight:600;color:#9aa6bd;font-size:13px">'+(x.ds.last===today()?"Done today. Tomorrow pays "+bonusFor(x.ds.n+1)+" coins.":"Finish any Daily mode today for +"+bonusFor(x.ds.last===yesterday(today())?x.ds.n+1:1)+" coins.")+'</div></div>';
+  if(inEvent()){var w=st.ev,nx=[5,15,30].filter(function(n){return w<n})[0];
+   h+='<div style="margin:10px 0;padding:10px 12px;border-radius:12px;background:#0b1d2e;border:1px solid #2a5a86;font-weight:700;font-size:14px">❄️ '+EV.name+' · ends '+EV.label+'<div style="font-weight:600;color:#9ec5e8;font-size:13px">'+w+' runs so far'+(nx?" · next reward at "+nx:" · all rewards earned")+'</div></div>'}
+  h+=vis.map(function(a){var d=done(x,a),r=a.v(st),p=Math.min(1,r[0]/r[1]);
+   return'<div style="display:flex;gap:10px;align-items:center;margin:6px 0;padding:9px 11px;border-radius:12px;background:'+(d?"#14301f":"#0e1524")+';border:1px solid '+(d?"#2f7a4a":"#28324c")+'"><div style="font-size:22px;width:28px;text-align:center">'+(d?"✅":"🔒")+'</div><div style="flex:1;min-width:0"><b style="font-size:14px">'+esc(a.n)+'</b><div style="font-size:12px;color:#9aa6bd">'+esc(a.d)+'</div>'
+    +(d?"":'<div style="height:5px;border-radius:3px;background:#1d2740;margin-top:5px"><div style="height:5px;border-radius:3px;background:#4cc3e6;width:'+Math.round(p*100)+'%"></div></div>')+'</div><div style="font-weight:800;color:#ffd23f;font-size:13px;white-space:nowrap">+'+a.c+'</div></div>'}).join("");
+  h+='<button id="apxClose" type="button" style="display:block;width:100%;margin-top:12px;padding:12px;border:0;border-radius:12px;font:800 15px system-ui,sans-serif;cursor:pointer;background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b">Close</button><p style="margin:8px 0 0;font-size:11px;color:#6b7690;text-align:center">Coins are paid when you finish a run.</p></div>';
+  pan.innerHTML=h;pan.style.display="grid";pan.querySelector("#apxClose").onclick=close}
+ function close(){if(pan)pan.style.display="none"}
+ addEventListener("keydown",function(e){if(pan&&pan.style.display==="grid"&&(e.code==="Escape"||e.key==="Escape")){e.stopImmediatePropagation();e.preventDefault();close()}},true);
+ // ---- wiring into the game page ----
+ function install(){var k=K();if(!k||!k.cfg||typeof k.gameOver!=="function"||k.__apx)return;k.__apx=1;
+  var og=k.gameOver;k.gameOver=function(o){var was=k.state,ch=k.cheated,mode=k.mode,r=og.apply(k,arguments);
+   if(was==="play"&&o&&!ch&&!guest){try{record(k,mode,o)}catch(e){console.error(e)}}return r};
+  for(var p in og)k.gameOver[p]=og[p]}
+ function ensure(){var k=K();if(!k||!k.cfg)return;
+  if(k.state==="menu"&&!guest){var snd=document.getElementById("sndB"),b=document.getElementById("achB");
+   if(snd&&!b){b=document.createElement("button");b.id="achB";b.type="button";b.className="btn s";b.onclick=function(){try{k.audio&&k.audio()}catch(e){}open()};snd.parentNode.appendChild(b)}
+   if(b){var s=X(),vis=ACH.filter(function(a){return visible(a,s.x)});b.textContent="Achievements "+vis.filter(function(a){return done(s.x,a)}).length+"/"+vis.length+(s.x.ds.n>1?" · 🔥"+s.x.ds.n:"")}}
+  if(k.state==="over"&&!guest){var sh=document.getElementById("shareB");if(sh&&!document.getElementById("chalB")){var c=document.createElement("button");c.id="chalB";c.type="button";c.className="btn s";c.style.cssText="margin-top:8px;text-align:center";c.textContent="Challenge a friend";c.onclick=sendChallenge;sh.parentNode.insertBefore(c,sh.nextSibling)}}
+  banner(k)}
+ // ---- the Arcade home page: a bar with the streak and the achievements button, plus snow during the event ----
+ function homeBar(){var g=document.getElementById("grid");if(!g||document.getElementById("apxBar"))return;
+  var s=X(),x=s.x,vis=ACH.filter(function(a){return visible(a,x)}),got=vis.filter(function(a){return done(x,a)}).length,st=stats(s);
+  var d=document.createElement("section");d.id="apxBar";d.style.cssText="max-width:1100px;margin:0 auto 16px;padding:0 4px";
+  d.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:rgba(10,12,20,.72);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 16px;backdrop-filter:blur(6px);font:700 14px system-ui,sans-serif;color:#e8edf5">'
+   +'<div style="line-height:1.5"><div>🏆 '+got+' of '+vis.length+' achievements · 🔥 '+x.ds.n+'-day Daily-run streak</div>'
+   +(inEvent()?'<div style="color:#9ec5e8;font-weight:600;font-size:13px">❄️ '+EV.name+' until '+EV.label+': '+st.ev+' runs played</div>':'')+'</div>'
+   +'<button id="apxOpen" type="button" class="ezer-btn" style="padding:0 14px;cursor:pointer"><span>View achievements</span></button></div>';
+  g.parentNode.insertBefore(d,g);d.querySelector("#apxOpen").onclick=open}
+ function snow(){if(!document.getElementById("grid")||!inEvent())return;try{if(matchMedia("(prefers-reduced-motion:reduce)").matches)return}catch(e){}
+  var c=document.createElement("canvas");c.id="apxSnow";c.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1";document.body.appendChild(c);
+  var g=c.getContext("2d"),W=0,H=0,F=[];function fit(){W=c.width=innerWidth;H=c.height=innerHeight}fit();addEventListener("resize",fit);
+  for(var i=0;i<70;i++)F.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.4,v:20+Math.random()*40,d:Math.random()*6});
+  var last=performance.now();(function f(n){var dt=Math.min(.05,(n-last)/1000);last=n;if(!document.hidden){g.clearRect(0,0,W,H);g.fillStyle="rgba(255,255,255,.8)";
+   for(var i=0;i<F.length;i++){var p=F[i];p.y+=p.v*dt;p.d+=dt;p.x+=Math.sin(p.d)*14*dt;if(p.y>H+5){p.y=-5;p.x=Math.random()*W}g.beginPath();g.arc(p.x,p.y,p.r,0,6.283);g.fill()}}requestAnimationFrame(f)})(last)}
+ parse();
+ window.__apx={ACH:ACH,X:X,record:record,open:open,today:today,stats:function(){return stats(X())},inEvent:inEvent,link:function(){var k=K();return linkFor(k,k.last)}};
+ function boot(){install();ensure();homeBar();if(!window.__apxSnow){window.__apxSnow=1;snow()}}
+ if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
+ setInterval(function(){install();ensure()},400);
+})();</script></body>
 </html>
