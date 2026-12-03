@@ -210,6 +210,7 @@ body.light .md pre{background:#f6f8fb}
 .msg-actions button:hover{color:var(--text);border-color:var(--dim)}
 .msg-actions button.on{color:#f5d27a;border-color:#6b5a2f}
 .user .msg-actions{justify-content:flex-end}
+.verify{display:inline-block;margin:4px 0 0;font-size:12px;cursor:pointer;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px}.verify.v-sourced{color:#3fb67a}.verify.v-unmatched_links,.verify.v-no_links{color:#d99a2b}
 .council-answers{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 .council-answers summary{cursor:pointer;color:var(--accent);font-size:13px}
 .council-answer{margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
@@ -1126,7 +1127,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div id="guestBar" class="guest-bar" role="status"><span>👋 <b>Guest mode</b> · <span id="guestLeft"></span> · chats aren't saved</span><span class="grow"></span><button id="guestSignup" class="primary">Create free account</button><button id="guestLogin" class="secondary">Log in</button><button id="guestLeave" class="secondary">Leave &amp; delete chat</button></div>
 <div id="editBanner" class="edit-banner hidden"><span>✏️ Editing your message — sending replaces it and everything after it.</span><button id="cancelEdit" class="secondary">Cancel</button></div>
 <div class="composer compose">
-<input type="file" id="imageUpload" accept="image/*,.pdf,.docx,.txt,.md,.csv" hidden>
+<input type="file" id="imageUpload" accept="image/*,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv" hidden>
 <div id="docChip" class="doc-chip" hidden><span id="docName"></span><button type="button" id="removeDoc" title="Remove file" aria-label="Remove file">×</button></div>
 <div id="imagePreview" class="image-preview" hidden><img id="imagePreviewThumb" alt="Selected image"><button type="button" id="removeImage" title="Remove image">×</button></div>
 <textarea id="prompt" rows="1" placeholder="Ask Sam anything — studying, research, code, planning…" autocomplete="off"></textarea>
@@ -2097,7 +2098,7 @@ async function streamChat(body){
         if(d.final!=null){answer=d.final;setSamText(el,answer)} // the server rewrote the answer (e.g. started a Sam Upgrade)
         if(d.delta){answer+=d.delta;setSamText(el,answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/,''));md().classList.add('typing');$('chatScroll').scrollTop=$('chatScroll').scrollHeight}
         if(d.conversationId)meta={...meta,conversationId:d.conversationId,mode:d.mode};
-        if(d.done)meta={...meta,title:d.title,model:d.model,userMessageId:d.userMessageId,assistantMessageId:d.assistantMessageId,council:d.meta,credits:d.credits};
+        if(d.done)meta={...meta,title:d.title,model:d.model,userMessageId:d.userMessageId,assistantMessageId:d.assistantMessageId,council:d.meta,verification:d.meta&&d.meta.verification,credits:d.credits};
       }
     }
   }catch(e){
@@ -2105,6 +2106,7 @@ async function streamChat(body){
     if(!answer)el.remove();throw e;
   }finally{md()&&md().classList.remove('typing');activeController=null}
   if(meta.model)setVia(el,meta.model+creditNote(meta.credits));
+  showVerify(el,meta.verification);
   if(fairNote){const n=mk('div','msg-note',fairNote);const v=el.querySelector('.via');v?v.after(n):el.append(n)}
   if(routeNotes.length){const n=mk('div','msg-note',routeNotes.join(' · '));const v=el.querySelector('.via');v?v.after(n):el.append(n)}
   afterCharge(meta.credits);
@@ -2143,7 +2145,7 @@ compose.addEventListener('dragleave',()=>compose.classList.remove('dragover'));
 compose.addEventListener('drop',e=>{
   e.preventDefault();
   compose.classList.remove('dragover');
-  const file=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/')||/\.(pdf|docx|txt|md|csv)$/i.test(f.name));
+  const file=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/')||/\.(pdf|docx|xlsx|pptx|txt|md|csv)$/i.test(f.name));
   if(file){
     const transfer=new DataTransfer();
     transfer.items.add(file);
@@ -2275,8 +2277,10 @@ $('chatSearch').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()
 
 // ---- message actions: copy, pin, regenerate, edit, council answers ----
 function decorate(el,m){if(m&&m.meta&&m.meta.image)showEdited(el,m.meta.image);decorateMsg(el,m)}
+function showVerify(el,v){if(!el)return;const old=el.querySelector('.verify');if(old)old.remove();if(!v||!v.status)return;const n=document.createElement('div');n.className='verify v-'+v.status;n.textContent=(v.status==='sourced'?'✓ ':'⚠ ')+v.label;n.title=v.detail||'';n.tabIndex=0;n.onclick=()=>{n.dataset.open=n.dataset.open?'':'1';n.textContent=(v.status==='sourced'?'✓ ':'⚠ ')+v.label+(n.dataset.open?' — '+v.detail:'')};const via=el.querySelector('.via');via?via.after(n):el.append(n)}
 function decorateMsg(el,m){
   if(!el||!m||!m.id)return;
+  showVerify(el,m.meta&&m.meta.verification);
   el.dataset.id=m.id;el._raw=m.content||'';
   el.querySelectorAll('.msg-actions,.council-answers').forEach(x=>x.remove());
   if(m.meta&&Array.isArray(m.meta.council)&&m.meta.council.length){
