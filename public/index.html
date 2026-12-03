@@ -2427,10 +2427,10 @@ function applyAppearance(st){document.body.dataset.skin=st.skin||'midnight';cons
   document.body.classList.toggle('light',st.theme==='light'&&(!st.skin||st.skin==='midnight'));document.body.dataset.accent=st.accent||'cyan';renderChips();
   $('themeDark').classList.toggle('active',st.theme!=='light');$('themeLight').classList.toggle('active',st.theme==='light');
   document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('on',x.dataset.accent===(st.accent||'cyan')));$('autoPill').classList.toggle('off',st.autoMode===false)}
-function fillModelSelect(sel,value){if(!sel||!samModels)return;sel.innerHTML='';[{id:'auto',label:'Auto (Sam picks)'},...samModels].forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.label;sel.append(o)});sel.value=[...sel.options].some(o=>o.value===value)?value:'auto'}
+function fillModelSelect(sel,value){if(!sel||!samModels)return;sel.innerHTML='';[{id:'auto',label:'Auto (Sam picks)'},...samModels].forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.label;if(m.unavailableReason){o.disabled=true;o.textContent+=' ('+m.unavailableReason+')'}sel.append(o)});sel.value=[...sel.options].some(o=>o.value===value&&!o.disabled)?value:'auto'}
 // Explicit Gemini Plus models support check for dropdown selection
 function ensureGeminiPlusModels(){if(!window.samModels)window.samModels=[];}
-async function updateGeminiPlusManifest(){try{const res=await api('/api/models');if(res&&res.models)window.samModels=res.models;}catch{}}
+async function updateGeminiPlusManifest(){try{const res=await api('/api/models');if(res&&res.models){window.samModels=res.models;fillModelSelect($('modelPick'),currentModel);fillModelSelect($('setModel'),samSettings.defaultModel);}}catch{}}
 async function loadSettings(){
   try{const d=await api('/api/settings');samSettings=d.settings;samOptions=d.options;
     const fill=(sel,items,val)=>{sel.innerHTML='';items.forEach(i=>{const o=document.createElement('option');o.value=i.id;o.textContent=i.label;sel.append(o)});sel.value=val};
