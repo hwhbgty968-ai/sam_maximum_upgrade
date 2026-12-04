@@ -366,8 +366,9 @@ function buildLevel(n,rng,endless){const pts=[{x:-12,y:0},{x:0,y:0}],logs=[],cps
  const count=endless?400:9+n*2;flat(8);
  for(let i=0;i<count;i++){const d=endless?Math.min(12,1+i*.25):n,pl=endless?(i<8?['hills','whoops','logs','drop']:pool):pool;F[pl[Math.floor(rng()*pl.length)]](d);flat(3.5+rng()*2);if(x-lastCp>42){cps.push({x:x-1.5,y});lastCp=x}if(rng()<.5)deco.push({x:x-2,y,k:rng()<.5?'tree':'rock'})}
  flat(6);const fin=x;flat(14);pts.push({x:x+.02,y:y+12});return{pts,logs,cps,fin,deco,pits,len:fin,minY:Math.min(...pts.map(p=>p.y))}}
+let GH={cur:[],acc:0,key:'',best:null};const proTier=()=>{try{return(localStorage.getItem('arcade.tier.v1')||'pro')==='pro'}catch(e){return true}};
 function newRun(m){const lvl=m==='level'?(Kit.save.pick??1):m==='daily'?7:1,seed=m==='daily'?dayKey()*23+5:m==='level'?lvl*7919+13:Math.floor(Math.random()*1e9);
- L=buildLevel(lvl,mulberry(seed),m==='endless');S={mode:m,lvl,time:0,faults:0,cp:0,flips:0,done:false,best:0,bonus:0,started:false};spawn(1,0);cam.x=P[2].x;cam.y=P[2].y;dust=[];
+ L=buildLevel(lvl,mulberry(seed),m==='endless');S={mode:m,lvl,time:0,faults:0,cp:0,flips:0,done:false,best:0,bonus:0,started:false};spawn(1,0);GH.cur=[];GH.acc=0;GH.key=m==='endless'?'':m==='daily'?'daily:'+dayKey():'level:'+lvl;GH.best=(GH.key&&Kit.save.ghosts&&Kit.save.ghosts[GH.key])||null;cam.x=P[2].x;cam.y=P[2].y;dust=[];
  if(m==='level'&&Kit.state==='play')Kit.pop(`Level ${lvl}<small>gold under ${par(lvl,0)} s</small>`)}
 const par=(n,k)=>Math.round((buildLevelLen[n]||200)/[7.2,5.6,4.2][k]);const buildLevelLen={};
 // ---- physics
@@ -411,6 +412,7 @@ function physics(dt){const K=Kit.K,n=10,h=dt/n,gas=K.gas?1:0,brk=K.brake?1:0,lea
 function crash(why){if(S.crash>0)return;S.crash=1.25;S.faults++;S.why=why;Kit.noise(.5,.25,600);Kit.sfx(140,.3,'sawtooth',.08,50);if(S.mode==='endless')S.dead=true}
 function respawn(){const c=L.cps[S.cp];spawn(c.x,c.y+.05)}
 function update(dt){if(S.done)return;const K=Kit.K;if(K.gas||K.brake||K.fwd||K.back)S.started=true;if(S.started)S.time+=dt;
+ if(S.started&&GH.key&&!S.done){GH.acc+=dt;while(GH.acc>=1/30){GH.acc-=1/30;const q=GH.cur;for(let i=0;i<4;i++)q.push(Math.round(P[i].x*100),Math.round(P[i].y*100))}}
  for(const d of dust){d.l-=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy-=3*dt;d.s+=dt*.5}dust=dust.filter(d=>d.l>0).slice(-80);
  if(S.crash>0){S.crash-=dt;if(S.crash<=0){if(S.dead)return finish(false);respawn()}return hud()}
  if(Kit.P.restart){S.faults++;respawn();return hud()}
@@ -424,6 +426,7 @@ function hud(){const sp=Math.hypot(P[2].x-P[2].px,P[2].y-P[2].py)*600*3.6;Kit.hu
 function finish(ok){S.done=true;const m=S.mode;if(m==='endless')return Kit.gameOver({title:'Wiped out',score:Math.round(S.best),scoreText:Math.round(S.best)+' m',coins:Math.floor(S.best/25)+S.flips*3,lines:[['Distance',Math.round(S.best)+' m'],['Flips',String(S.flips)]]});
  const total=Math.max(1,S.time+S.faults*5-S.bonus),pg=par(S.lvl,0),ps=par(S.lvl,1),pb=par(S.lvl,2),medal=total<=pg?'Gold':total<=ps?'Silver':total<=pb?'Bronze':'Finished';
  if(m==='level'){Kit.save.max=Math.max(Kit.save.max??1,Math.min(12,S.lvl+1));const md=Kit.save.medals;if(!md[S.lvl]||['Finished','Bronze','Silver','Gold'].indexOf(medal)>['Finished','Bronze','Silver','Gold'].indexOf(md[S.lvl]))md[S.lvl]=medal;if(S.lvl<12)Kit.save.pick=S.lvl+1;Kit.persist()}
+ if(GH.key&&!Kit.cheated&&proTier()&&GH.cur.length>240&&(!GH.best||total<GH.best.t)){const gs=Kit.save.ghosts||(Kit.save.ghosts={});gs[GH.key]={t:Math.round(total*100)/100,s:GH.cur.slice()};const ks=Object.keys(gs);while(ks.length>8)delete gs[ks.shift()];Kit.persist()}
  if(medal==='Gold')Kit.confetti(120);
  Kit.gameOver({title:medal==='Finished'?'Finished':`${medal} medal!`,score:Math.round(total*100)/100,scoreText:total.toFixed(2)+' s',noBest:m==='level',coins:{Gold:40,Silver:25,Bronze:15,Finished:8}[medal]+S.flips*3,lines:[['Ride time',S.time.toFixed(2)+' s'],['Faults',`${S.faults} (+${S.faults*5} s)`],['Flips',`${S.flips} (-${S.bonus} s)`],['Total',total.toFixed(2)+' s'],['Medal times',`gold ${pg} · silver ${ps} · bronze ${pb}`],...(m==='level'&&S.lvl<12?[['Next','Level '+(S.lvl+1)+' unlocked']]:[])]})}
 
@@ -445,6 +448,10 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,dp=Ki
  L.cps.forEach((c,i)=>{if(c.x<x0||c.x>x1||i===0)return;const sx=X(c.x),sy=Y(c.y);g.fillStyle='#ddd';g.fillRect(sx-2,sy-Z*2.2,4,Z*2.2);g.fillStyle=i<=S.cp?'#2dff6a':'#ff3b3b';g.beginPath();g.moveTo(sx+2,sy-Z*2.2);g.lineTo(sx+Z*.8,sy-Z*1.9);g.lineTo(sx+2,sy-Z*1.6);g.fill()});
  if(S.mode!=='endless'&&L.fin>x0&&L.fin<x1){const sx=X(L.fin),sy=Y(pts[pts.length-3].y);g.fillStyle='#222';g.fillRect(sx-3,sy-Z*3.2,6,Z*3.2);for(let r=0;r<3;r++)for(let c=0;c<5;c++){g.fillStyle=(r+c)&1?'#111':'#fff';g.fillRect(sx+3+c*Z*.28,sy-Z*3.2+r*Z*.28,Z*.28,Z*.28)}}
  for(const d of dust){g.fillStyle=`rgba(170,130,85,${d.l*1.1})`;g.beginPath();g.arc(X(d.x),Y(d.y),d.s*Z,0,TAU);g.fill()}
+ if(GH.best&&S.mode!=='endless'&&Kit.save.ghostOn!==false&&S.started&&!S.done&&GH.best.s.length>=16){const A=GH.best.s,n=A.length/8,f=Math.min(S.time*30,n-1.001),i=Math.floor(f),u=f-i,gp=k=>[lerp(A[i*8+k*2],A[i*8+8+k*2],u)/100,lerp(A[i*8+k*2+1],A[i*8+8+k*2+1],u)/100];
+  if(S.time<GH.best.t+3){const r0=gp(0),f0=gp(1),st=gp(2),hd0=gp(3),sx=p=>X(p[0]),sy=p=>Y(p[1]);g.save();g.globalAlpha=.5;g.strokeStyle='#8fe6ff';g.fillStyle='#8fe6ff';g.lineCap='round';g.lineWidth=Z*.07;
+   for(const w of[r0,f0]){g.beginPath();g.arc(sx(w),sy(w),WR*Z,0,TAU);g.stroke()}
+   const ln=(a,b,w)=>{g.lineWidth=w;g.beginPath();g.moveTo(sx(a),sy(a));g.lineTo(sx(b),sy(b));g.stroke()};ln(r0,st,Z*.08);ln(f0,st,Z*.08);ln(r0,f0,Z*.06);ln(st,hd0,Z*.2);g.beginPath();g.arc(sx(hd0),sy(hd0),Z*.19,0,TAU);g.fill();g.restore()}}
  // the bike, drawn in its own frame: the rear axle is the origin and the x axis runs to the front axle
  const Rw=P[0],Fw=P[1],ux=(Fw.x-Rw.x),uy=(Fw.y-Rw.y),ul=Math.hypot(ux,uy)||1,ex=ux/ul,ey=uy/ul,nx=-ey,ny=ex,LP=(a,b)=>[X(Rw.x+ex*a+nx*b),Y(Rw.y+ey*a+ny*b)];
  const wheel=(p,rot)=>{const sx=X(p.x),sy=Y(p.y),r=WR*Z;g.fillStyle='#151515';g.beginPath();g.arc(sx,sy,r,0,TAU);g.fill();g.strokeStyle='#2c2c2c';g.lineWidth=r*.16;g.setLineDash([r*.18,r*.14]);g.lineDashOffset=rot*r;g.beginPath();g.arc(sx,sy,r*.93,0,TAU);g.stroke();g.setLineDash([]);
@@ -466,7 +473,7 @@ Kit.setup({id:'throttle.v1',title:'Throttle',tagline:'Trials riding: balance, gr
  modes:[{id:'level',label:'Trials',sub:'twelve levels: beat the medal times'},{id:'daily',label:'Daily Track',sub:'same track for everyone today',low:true,fmt:v=>v.toFixed(2)+' s'},{id:'endless',label:'Endless',sub:'one life: how far can you get?',fmt:v=>v+' m'}],
  keys:{ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',ArrowLeft:'back',KeyA:'back',ArrowRight:'fwd',KeyD:'fwd',Space:'hop',KeyR:'restart'},
  pad:{l:[{k:'back',label:'⟲<br><small>lean back</small>'},{k:'fwd',label:'⟳<br><small>lean fwd</small>'}],r:[{k:'brake',label:'BRAKE'},{k:'gas',label:'GAS'},{k:'hop',label:'HOP'},{k:'restart',label:'↺'}]},
- menuExtra:[{label:()=>{const p=Kit.save.pick??1,m=Kit.save.medals[p];return`Level: ${p} of 12${m?' · '+m:''}`},fn:()=>{const mx=Kit.save.max??1;Kit.save.pick=((Kit.save.pick??1)%mx)+1;Kit.persist()}}],
+ menuExtra:[{label:()=>{const p=Kit.save.pick??1,m=Kit.save.medals[p];return`Level: ${p} of 12${m?' · '+m:''}`},fn:()=>{const mx=Kit.save.max??1;Kit.save.pick=((Kit.save.pick??1)%mx)+1;Kit.persist()}},{label:()=>'Ghost of your best ride: '+(Kit.save.ghostOn===false?'Off':'On'),fn:()=>{Kit.save.ghostOn=Kit.save.ghostOn===false;Kit.persist()}}],
  cheats:[{id:'helmet',label:'Indestructible rider'}],
  cheatSliders:[{id:'power',label:'Engine power',min:.5,max:2.5,step:.05,def:1,unit:'×'},{id:'grip',label:'Tyre grip',min:.3,max:3,step:.1,def:1,unit:'×'},{id:'grav',label:'Gravity',min:.2,max:2,step:.05,def:1,unit:'×'}],
  cheatActions:[['Unlock every level',()=>{Kit.save.max=12;Kit.persist();Kit.toast('All 12 levels unlocked')}],['Skip to the next checkpoint',()=>{if(S&&L&&S.cp<L.cps.length-1){S.cp++;respawn()}}],['Finish now',()=>{if(S&&!S.done&&S.mode!=='endless'){Kit.cheated=true;finish(true)}}]],
