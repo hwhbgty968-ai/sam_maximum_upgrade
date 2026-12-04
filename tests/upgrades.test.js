@@ -111,6 +111,28 @@ const up = require(repo + "/lib/self-upgrade.js");
     const idx = require("fs").readFileSync(repo + "/public/index.html", "utf8"); assert.ok(idx.length > 160000);
     const e2 = up.excerpt(idx, "make the Guide button in the top bar bigger", 120000); assert.ok(e2.text.includes('id="guideBtn"') && e2.text.length <= 120000);
   });
+  await t("Plan first: Sam shows a plan without editing, the Creator builds or rejects it, and a rejection is remembered", async () => {
+    const uid = await db.insert("INSERT INTO users(username,password_hash,plan,role) VALUES('upplan','h','free','owner')");
+    let step = 0, edited = false;
+    up.setAI({ routeCandidates: () => [{ model: "fake" }], complete: async ({ messages }) => {
+      if (/planning a change/.test(messages[0].content)) {
+        const acts = [{ action: "search", query: "MAX_BYTES" }, { action: "finish", title: "Raise limit", summary: "Change MAX_BYTES", steps: ["Edit lib/appdata.js"], files: ["lib/appdata.js"], risks: ["none"], tests: ["appdata tests"], questions: ["Is 20000 ok?"] }];
+        return { text: JSON.stringify(acts[Math.min(step++, 1)]), model: "fake" };
+      }
+      edited = true; return { text: '{"files":["lib/appdata.js"]}', model: "fake" };
+    } });
+    const wait = async id => { let r; for (let i = 0; i < 200; i++) { r = await up.get(uid, id); if (r.status !== "working") break; await new Promise(z => setTimeout(z, 50)); } return r; };
+    const pl = await wait((await up.start(uid, { request: "raise the byte limit", kind: "plan" })).id);
+    assert.equal(pl.status, "planned"); assert.deepEqual(pl.payload.files, ["lib/appdata.js"]); assert.deepEqual(pl.payload.questions, ["Is 20000 ok?"]);
+    assert.deepEqual(pl.payload.edits, []); assert.equal(edited, false, "planning never drafts code");
+    const built = await up.build(uid, pl.id);
+    assert.equal(built.status, "working"); assert.match(built.instructions, /Build exactly this approved plan/);
+    assert.equal((await up.get(uid, pl.id)).status, "closed");
+    await assert.rejects(() => up.build(uid, pl.id), /Only a plan can be built/);
+    const pl2 = await wait((await up.start(uid, { request: "do something else", kind: "plan" })).id);
+    await up.reject(uid, pl2.id);
+    assert.ok((await up.lessons()).some(l => /rejected the plan/.test(l.text)), "the rejection became a lesson");
+  });
   done("upgrades");
   await db.close();
 })();

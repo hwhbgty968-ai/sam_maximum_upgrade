@@ -1894,7 +1894,7 @@ app.get("/api/upgrades/:id", ownerOnly, wrap(async (req, res) => {
 }));
 app.post("/api/upgrades", ownerOnly, api(async (req, res) => {
   if (!ai.isConfigured()) return res.status(503).json({ error: "No AI provider is configured." });
-  const kind = req.body?.kind === "ideas" ? "ideas" : "upgrade";
+  const kind = req.body?.kind === "ideas" ? "ideas" : req.body?.kind === "plan" ? "plan" : "upgrade";
   const u = await upgrades.start(req.user.id, { request: req.body?.request, instructions: req.body?.instructions, kind });
   await roles.audit(db, { actorId: req.user.id, action: "upgrade_requested", detail: `#${u.id} ${kind}: ${String(req.body?.request || "").slice(0, 120)}` });
   res.status(201).json({ upgrade: u });
@@ -1905,6 +1905,12 @@ app.post("/api/upgrades/:id/revise", ownerOnly, api(async (req, res) => {
   const fb = String(req.body?.feedback || "").trim();
   if (fb.length < 3) return res.status(400).json({ error: "Tell Sam what to change." });
   const u = await upgrades.start(req.user.id, { request: p.request, instructions: p.instructions, parentId: p.id, feedback: fb });
+  res.status(201).json({ upgrade: u });
+}));
+app.post("/api/upgrades/:id/build", ownerOnly, api(async (req, res) => {
+  const u = await upgrades.build(req.user.id, idOf(req.params.id));
+  if (!u) return res.status(404).json({ error: "Plan not found." });
+  await roles.audit(db, { actorId: req.user.id, action: "upgrade_requested", detail: `#${u.id} built from plan #${idOf(req.params.id)}` });
   res.status(201).json({ upgrade: u });
 }));
 app.post("/api/upgrades/:id/reject", ownerOnly, api(async (req, res) => {

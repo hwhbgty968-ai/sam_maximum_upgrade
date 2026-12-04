@@ -59,6 +59,7 @@ const files = [
   "private",
   "upgrades",
   "upgrade-agent",
+  "upgrade-smoke",
   "creator-safety",
   "import",
   "search",
