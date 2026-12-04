@@ -805,7 +805,7 @@ body.easy .mode-wrap.easy-only{display:block}
 body.easy .mode-btn{min-height:44px;padding:0 16px;font-size:15px}
 .easy-acct{width:44px;height:44px;border-radius:50%;border:0;background:var(--fill);color:var(--fill-ink);font-family:var(--display);font-weight:600;font-size:17px}
 /* Easy: the side column. Everything is still here, inside rows that open; it can hide to the left. */
-body.easy .sidebar .profile,body.easy #profileMenu,body.easy #newChat,body.easy .sidebar>.nav-sep,body.easy .side-search,body.easy #conversationList,body.easy #toggleArchived,body.easy .pv-side-tag{display:none!important}
+body.easy .sidebar .profile,body.easy #profileMenu,body.easy #newChat,body.easy .sidebar>.nav-sep,body.easy .side-search,body.easy #conversationList,body.easy #toggleArchived,body.easy #sideMergeBtn,body.easy .pv-side-tag{display:none!important}
 .side-hide{margin-left:auto;width:40px;height:40px;border-radius:11px;background:none;border:1px solid var(--line2);color:var(--muted);place-items:center}
 .side-hide:hover{color:var(--text)}
 body.easy .side-hide{display:grid}
@@ -906,6 +906,20 @@ body.rtl-text :is(p,span,button,label,h1,h2,h3,h4,li,small,b){unicode-bidi:plain
 .lang-status{font-size:12.5px;color:var(--accent2);margin-top:6px;min-height:1.2em}
 .tr-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:1200;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--panel,#121833);border:1px solid var(--line2,#363d87);color:var(--text,#f2f4ff);font-size:13px;font-weight:600;box-shadow:0 12px 32px rgba(0,0,0,.45);pointer-events:none;white-space:nowrap}
 .tr-toast.err{border-color:var(--bad,#ff6b6b);color:var(--bad,#ff6b6b)}
+/* Merge chats modal */
+.mg-card{max-width:560px;text-align:left;max-height:88vh;display:flex;flex-direction:column;gap:10px}
+.mg-list{display:grid;gap:6px;max-height:38vh;overflow-y:auto;padding-right:2px}
+.mg-row{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);cursor:pointer;text-align:left;width:100%}
+.mg-row:hover{border-color:var(--line2)}
+.mg-row.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel2))}
+.mg-row input{accent-color:var(--accent);width:16px;height:16px;flex:none;margin:0}
+.mg-row .mg-txt{flex:1;min-width:0}
+.mg-row .mg-t{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mg-row .mg-m{display:block;font-size:12px;color:var(--muted)}
+.mg-ord{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--accent-ink,#fff);font-size:11.5px;font-weight:700;display:grid;place-items:center;flex:none}
+.mg-opts{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+@media(max-width:520px){.mg-opts{grid-template-columns:1fr}}
+.side-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 /* Narrow phones: language and Arcade buttons drop to their own line so nothing pokes out of the login card */
 @media (max-width:480px){.auth-card .brand-row{flex-wrap:wrap}.auth-card .brand-row>.logo+div{flex:1 1 calc(100% - 58px);min-width:0}.auth-card .brand-row>div:last-child{margin-left:auto}}
 body:not(.light) .auth-card{border-color:var(--line2);box-shadow:0 24px 70px #02041088,0 0 0 1px #7fdcff14}
@@ -1074,7 +1088,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div class="nav-sep"></div>
 <div class="side-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="chatSearch" class="field chat-search" placeholder="Search chats" autocomplete="off"></div>
 <div class="pv-side-tag">🔒 PRIVATE CHATS</div><div id="conversationList" class="conversation-list"></div>
-<button id="toggleArchived" class="link-btn">Show archived</button>
+<div class="side-foot"><button id="toggleArchived" class="link-btn">Show archived</button><button id="sideMergeBtn" class="link-btn" type="button">🔀 Merge chats</button></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 
@@ -1535,7 +1549,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 </section>
 
 <section id="historySection" class="section page">
-<h2>Preview AI</h2>
+<div class="cs-headrow" style="margin-bottom:6px"><h2 style="margin:0">Chats</h2><button id="historyMergeBtn" class="secondary" type="button" style="padding:8px 14px">🔀 Merge chats</button></div>
 <div class="c-card" style="margin:10px 0 16px"><h3>Import chats from other AIs</h3>
 <p class="muted" style="margin-top:0">Bring your chats from <b>ChatGPT</b>, <b>Claude</b>, <b>Gemini</b>, <b>DeepSeek</b> or <b>Grok</b> into Ezer so Sam can carry on with them. Upload the export exactly as you downloaded it (ZIP), the JSON inside it, or a text transcript with "User:" / "Assistant:" lines. Only the chat text is imported.</p>
 <details style="margin-bottom:8px"><summary class="muted">Where do I get my export?</summary><ul class="muted" style="margin:6px 0 0 18px">
@@ -1822,6 +1836,7 @@ window.addEventListener('DOMContentLoaded', () => {
 <div id="welcome1" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="wlTitle"><div class="wl-card"><div class="wl-top"><div id="wlDots" class="wl-dots"></div><button id="wlSkipAll" class="link-btn">Skip all</button></div><h2 id="wlTitle"></h2><p id="wlText" class="muted"></p><div id="wlBody" class="wl-body"></div><div class="wl-foot"><button id="wlBack" class="secondary">Back</button><span class="grow"></span><button id="wlSkip" class="secondary">Skip</button><button id="wlNext" class="primary">Next</button></div></div></div>
 <div id="tour" class="tour hidden" aria-live="polite"><div id="tourHole" class="tour-hole"></div><div id="tourCard" class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tourTitle"><div class="tour-step muted" id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p><div class="tour-foot"><button id="tourSkip" class="link-btn">Skip tour</button><span class="grow"></span><button id="tourBack" class="secondary">Back</button><button id="tourNext" class="primary">Next</button></div></div></div>
 <div id="shareModal" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="shareTitle"><div class="code-card" style="max-width:520px"><h2 id="shareTitle">🔗 Share this chat</h2><p class="muted">Anyone with the link can read this chat (read-only). It's a snapshot: messages you send after making the link aren't shown. You can turn a link off any time.</p><div id="shareList" style="display:grid;gap:8px;margin:10px 0"></div><div id="slMsg" class="muted" style="font-size:12.5px"></div><div class="st-row" style="margin-top:10px"><button id="shareNew" class="primary">Make a new link</button><button id="slClose" class="secondary">Close</button></div></div></div>
+<div id="mergeModal" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="mergeTitle"><div class="code-card mg-card"><h2 id="mergeTitle" style="margin:0">🔀 Merge chats</h2><p class="muted" style="margin:0">Combine two or more of your chats into one conversation so Sam has the full context.</p><input id="mergeSearch" class="field" type="search" placeholder="Filter your chats…" autocomplete="off"><div id="mergeList" class="mg-list"></div><div class="mg-opts"><input id="mergeTitleIn" class="field" maxlength="80" placeholder="Merged chat title (optional)"><select id="mergeOrder" class="pick" aria-label="Message order"><option value="chronological">Oldest chat first</option><option value="selected">Order I picked</option></select></div><label class="check" style="margin:0"><input type="checkbox" id="mergeKeep"><span>Keep the original chats as well</span></label><div id="mergeMsg" class="muted" style="font-size:12.5px;min-height:1em"></div><div class="st-row"><button id="mergeGo" class="primary" type="button" disabled>Merge chats</button><button id="mergeClose" class="secondary" type="button">Cancel</button></div></div></div>
 <div id="codeModal" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="codeTitle"><div class="code-card"><h2 id="codeTitle">Check your email</h2><p id="codeText" class="muted"></p><input id="codeModalInput" class="field code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="••••••"><button id="codeModalGo" class="primary" type="button">Verify</button><p id="codeModalMsg" class="muted" style="font-size:13px;min-height:1em"></p><div class="code-links"><button id="codeResend" type="button" class="linkish">Resend code</button><button id="codeLater" type="button" class="linkish">Do it later</button></div></div></div>
 <div id="trToast" class="tr-toast hidden" data-no-tr role="status" aria-live="polite"></div>
 <script>
@@ -2478,6 +2493,7 @@ function convItem(c){
     const m=document.createElement('div');m.className='conv-menu';
     const act=(label,fn)=>{const x=document.createElement('button');x.textContent=label;x.onclick=async ev=>{ev.stopPropagation();try{await fn()}catch(err){alert(err.message)}};m.append(x)};
     act('✎ Rename',async()=>{const t=prompt('Rename chat',c.title);if(t===null)return;await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({title:t})});await loadConversations()});
+    act('🔀 Merge…',()=>{m.remove();mergeOpen(c.id)});
     act(c.pinned?'Unpin':'📌 Pin',async()=>{await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({pinned:!c.pinned})});await loadConversations()});
     act(c.archived?'Unarchive':'🗄 Archive',async()=>{await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({archived:!c.archived})});if(String(c.id)===String(currentConversationId)&&!c.archived)createConversation('chat');await loadConversations()});
     act('🗑 Delete',async()=>{if(!confirm('Delete "'+c.title+'"? This can\'t be undone.'))return;await api('/api/conversations/'+c.id,{method:'DELETE'});if(String(c.id)===String(currentConversationId))createConversation('chat');await loadConversations()});
@@ -2497,6 +2513,74 @@ async function loadConversations(){
   rest.forEach(c=>list.append(convItem(c)));
 }
 $('toggleArchived').onclick=()=>{showArchived=!showArchived;$('toggleArchived').textContent=showArchived?'← Back to chats':'🗄 Show archived';loadConversations().catch(e=>alert(e.message))};
+
+// ---- Merge chats (available to every signed-in member) ----
+const MG={all:[],picked:[]};
+function mergeClose(){$('mergeModal').classList.add('hidden')}
+function mergeUpdateBtn(){
+  const n=MG.picked.length,btn=$('mergeGo');
+  btn.disabled=n<2||n>20;
+  btn.textContent=n>=2?`Merge ${n} chats`:'Merge chats';
+  const pickedConvs=MG.picked.map(id=>MG.all.find(c=>c.id===id)).filter(Boolean);
+  const hint=pickedConvs.map(c=>c.title||'Chat').filter(t=>t!=='New chat').slice(0,2).join(' + ').slice(0,80);
+  $('mergeTitleIn').placeholder=hint?`Title (default: ${hint})`:'Merged chat title (optional)';
+  $('mergeMsg').textContent=n>20?'Pick up to 20 chats at a time.':n===1?'Pick at least one more chat to merge.':'';
+}
+function mergeRender(){
+  const q=($('mergeSearch').value||'').trim().toLowerCase(),box=$('mergeList');
+  box.innerHTML='';
+  const items=MG.all.filter(c=>!q||(c.title||'').toLowerCase().includes(q)||(modeNames[c.mode]||'').toLowerCase().includes(q));
+  if(!items.length){box.append(mk('div','muted',MG.all.length?'No chats match that filter.':'You need at least 2 chats to merge.'));mergeUpdateBtn();return}
+  items.forEach(c=>{
+    const idx=MG.picked.indexOf(c.id),on=idx>=0;
+    const row=mk('label','mg-row'+(on?' on':''));
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=on;
+    cb.onchange=()=>{const i=MG.picked.indexOf(c.id);if(cb.checked){if(i<0)MG.picked.push(c.id)}else if(i>=0)MG.picked.splice(i,1);mergeRender()};
+    const txt=mk('span','mg-txt');
+    const t=mk('span','mg-t',(c.pinned?'📌 ':'')+(c.title||'New chat'));t.setAttribute('data-no-tr','');
+    const m=mk('span','mg-m',(modeNames[c.mode]||'Normal chat')+(c.archived?' · Archived':''));
+    txt.append(t,m);row.append(cb,txt);
+    if(on)row.append(mk('span','mg-ord',String(idx+1)));
+    box.append(row);
+  });
+  mergeUpdateBtn();
+}
+async function mergeOpen(preselectId){
+  if(guestMode){alert('Create a free account to merge chats.');return}
+  $('mergeModal').classList.remove('hidden');
+  $('mergeSearch').value='';$('mergeTitleIn').value='';$('mergeOrder').value='chronological';$('mergeKeep').checked=false;
+  $('mergeMsg').textContent='';$('mergeList').innerHTML='<div class="muted">Loading your chats…</div>';$('mergeGo').disabled=true;
+  MG.picked=preselectId?[Number(preselectId)]:[];
+  try{
+    const [a,b]=await Promise.all([api('/api/conversations'),api('/api/conversations?archived=1')]);
+    MG.all=[...(a.conversations||[]),...(b.conversations||[])];
+    MG.picked=MG.picked.filter(id=>MG.all.some(c=>c.id===id));
+    mergeRender();
+    setTimeout(()=>$('mergeSearch').focus(),30);
+  }catch(e){$('mergeList').innerHTML='';$('mergeMsg').textContent=e.message}
+}
+$('sideMergeBtn').onclick=()=>mergeOpen(currentConversationId);
+$('historyMergeBtn').onclick=()=>mergeOpen(null);
+$('mergeClose').onclick=mergeClose;
+$('mergeModal').addEventListener('click',e=>{if(e.target===$('mergeModal'))mergeClose()});
+$('mergeSearch').addEventListener('input',mergeRender);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mergeModal').classList.contains('hidden'))mergeClose()});
+$('mergeGo').onclick=async()=>{
+  if(MG.picked.length<2||MG.picked.length>20)return;
+  const btn=$('mergeGo');btn.disabled=true;$('mergeMsg').textContent='Merging chats…';
+  try{
+    const d=await api('/api/conversations/merge',{method:'POST',body:JSON.stringify({
+      ids:MG.picked,
+      title:$('mergeTitleIn').value.trim(),
+      keepOriginals:$('mergeKeep').checked,
+      order:$('mergeOrder').value
+    })});
+    mergeClose();
+    if(d.conversation?.id)await openConversation(d.conversation.id);
+    else await loadConversations();
+    if($('historySection').classList.contains('active'))loadHistoryView();
+  }catch(e){$('mergeMsg').textContent=e.message;mergeUpdateBtn()}
+};
 
 async function runSearch(){
   const q=$('chatSearch').value.trim();const list=$('conversationList');
@@ -4423,7 +4507,7 @@ const CMDK={items:[],sel:0};
 function cmdkBase(){const go=(t)=>()=>showSection(t),tool=t=>()=>document.querySelector(`.nav-item[data-tool="${t}"]`)?.click();
   return[['Go to','💬','Messages',go('messages')],['Go to','✏️','New Sam chat',()=>$('newChat').click()],['Go to','🗂️','Chat history',go('history')],['Tools','🔬','Research',tool('research')],['Tools','🎓','Study & learning',tool('study')],['Tools','🧠','Quiz Maker',go('quiz')],['Tools','💻','Code Studio',go('code')],
   ['Tools','📄','File analysis',tool('vision')],['Tools','✍️','Creative studio',tool('creative')],['Tools','🖼️','Image Studio',go('images')],['Tools','📈','Stocks (Max)',go('stocks')],['Tools','📄','Docs Studio (essays, CVs, letters)',go('docs')],['Tools','🎨','Design Studio',go('productivity')],['Tools','🧱','Ezer 44 App Builder',go('appbuilder')],['Go to','🧩','Marketplace & accounts',go('market')],
-  ['Go to','🧠','Memory',go('memory')],['Go to','📌','Pinned',go('pinned')],['Go to','⚙️','Settings & themes',go('settings')],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Do','💡','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
+  ['Go to','🧠','Memory',go('memory')],['Go to','📌','Pinned',go('pinned')],['Go to','⚙️','Settings & themes',go('settings')],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Do','🔀','Merge chats',()=>mergeOpen(currentConversationId)],['Do','💡','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
   ...(!$('creatorNav').classList.contains('hidden')?[['Creator','👑','Creator area',go('creator')],['Creator','⚙️','Sam Upgrades',go('upgrades')]]:[])]}
 async function cmdkOpen(){$('cmdk').classList.remove('hidden');$('cmdkIn').value='';CMDK.items=cmdkBase().map(([g,i,t,f])=>({g,i,t,f})).sort((a,b)=>['Go to','Tools','Do','Creator'].indexOf(a.g)-['Go to','Tools','Do','Creator'].indexOf(b.g));cmdkRender();$('cmdkIn').focus();
   const extra=[];try{(lastConvs||[]).slice(0,30).forEach(c=>extra.push({g:'Sam chats',i:'🤖',t:c.title||'Untitled chat',f:()=>openConversation(c.id)}))}catch{}

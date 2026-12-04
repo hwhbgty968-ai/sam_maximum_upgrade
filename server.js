@@ -452,6 +452,19 @@ app.post(P + "/conversations", guard, wrap(async (req, res) => {
   res.json({ id, title: "New chat", mode, assistant });
 }));
 
+// Merge 2–20 of the user's chats into one conversation (available to all signed-in members).
+app.post(P + "/conversations/merge", guard, wrap(async (req, res) => {
+  try {
+    const b = req.body || {};
+    const out = await chats.mergeConversations(req.user.id, b.ids, {
+      title: b.title,
+      keepOriginals: b.keepOriginals === true,
+      order: b.order === "selected" ? "selected" : "chronological"
+    });
+    res.json(out);
+  } catch (e) { if (e.status && e.status < 500) return res.status(e.status).json({ error: e.message }); throw e; }
+}));
+
 app.get(P + "/conversations/:id", guard, wrap(async (req, res) => {
   const id = idOf(req.params.id);
   const c = id && await chats.getConversation(req.user.id, id);
