@@ -34,6 +34,7 @@ const accounts = require("./lib/accounts");
 const chats = require("./lib/chats");
 const library = require("./lib/library");
 const context = require("./lib/context"), appCheck = require("./lib/app-check"), verify = require("./lib/verify"), profile = require("./lib/profile");
+const csp = require("./lib/csp");
 const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
 const upgrades = require("./lib/self-upgrade");
@@ -89,14 +90,12 @@ if (IS_PROD || process.env.TRUST_PROXY) app.set("trust proxy", Number(process.en
 
 // Pop-ups (Connect, logins) need to talk back to the Ezer window, so pop-ups keep their link to it.
 app.use(helmet({ contentSecurityPolicy: false, crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" } }));
-// Content Security Policy, introduced safely: two directives are enforced now (no plug-in objects, no <base> hijack);
-// framing rules stay report-only because other sites may legitimately embed Ezer. The full policy is only REPORTED until it has run clean on real traffic.
-const CSP_REPORT_ONLY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' blob: data:; worker-src 'self' blob:; form-action 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; report-uri /api/csp-report";
-const cspSeen = new Map();
-app.use((req, res, next) => { res.setHeader("Content-Security-Policy", "object-src 'none'; base-uri 'self'"); res.setHeader("Content-Security-Policy-Report-Only", CSP_REPORT_ONLY); next(); });
+// Content Security Policy (staged rollout via lib/csp.js):
+// - Clean Ezer pages enforce a nonce-based policy WITHOUT 'unsafe-inline' for scripts (framing stays report-only).
+// - Arcade pages (/games/*, /arcade-admin) and other non-enforced routes keep object-src/base-uri enforced + full report-only.
+app.use((req, res, next) => { res.setHeader("Content-Security-Policy", csp.BASE_ENFORCED); res.setHeader("Content-Security-Policy-Report-Only", csp.FULL_REPORT_ONLY); next(); });
 app.post("/api/csp-report", express.json({ type: ["application/csp-report", "application/reports+json", "application/json"], limit: "20kb" }), (req, res) => {
-  const r = req.body?.["csp-report"] || req.body || {}, key = `${String(r["violated-directive"] || r.effectiveDirective || "?").split(" ")[0]} ${String(r["blocked-uri"] || r.blockedURL || "?").slice(0, 60)}`.slice(0, 120);
-  if (cspSeen.size < 200 || cspSeen.has(key)) cspSeen.set(key, (cspSeen.get(key) || 0) + 1);
+  csp.recordReport(req.body, { referer: req.get("referer") });
   res.status(204).end();
 });
 // Custom domain: send visitors from the old onrender.com address (and www) to the main domain, so search
@@ -747,7 +746,8 @@ app.get("/s/:token", publicChatLimiter, wrap(async (req, res) => {
   shareTpl = shareTpl || require("fs").readFileSync(path.join(__dirname, "public", "share.html"), "utf8");
   const v = await shares.view(req.params.token), e = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const title = v ? v.title : "Shared chat", desc = v ? `A chat with Sam (Ezer's AI assistant), shared by @${v.by}.` : "This shared chat isn't available.";
-  res.status(v ? 200 : 404).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }).send(shareTpl.replace(/\{\{TITLE\}\}/g, e(title)).replace(/\{\{DESC\}\}/g, e(desc)));
+  const html = shareTpl.replace(/\{\{TITLE\}\}/g, e(title)).replace(/\{\{DESC\}\}/g, e(desc));
+  csp.sendEnforcedHtml(res, html, { status: v ? 200 : 404, headers: { "X-Robots-Tag": "noindex" } });
 }));
 
 // ---------------- Admin testing: nothing goes live until admins/Creator approve (Creator's switch) ----------------
@@ -1076,7 +1076,14 @@ app.get("/api/public-apps/:slug/data/:col", publicLimiter, api(async (req, res) 
 app.post("/api/public-apps/:slug/data/:col", publicLimiter, api(async (req, res) => { const a = await pubApp(req, res); if (!a) return; if (!a.public_write) return res.status(403).json({ error: "This app is read-only." }); const v = visitorOf(req); if (!v) return res.status(400).json({ error: "Missing visitor ID." }); res.json({ record: await appdata.add(a, req.params.col, req.body?.data, { visitor: v }) }); }));
 app.patch("/api/public-apps/:slug/data/:col/:rid", publicLimiter, api(async (req, res) => { const a = await pubApp(req, res); if (a) res.json({ record: await appdata.update(a, req.params.col, req.params.rid, req.body?.data, { visitor: visitorOf(req) }) }); }));
 app.delete("/api/public-apps/:slug/data/:col/:rid", publicLimiter, api(async (req, res) => { const a = await pubApp(req, res); if (a) res.json(await appdata.remove(a, req.params.col, req.params.rid, { visitor: visitorOf(req) })); }));
-app.get("/a/:slug", (req, res) => res.sendFile(path.join(__dirname, "public", "app-host.html")));
+app.get("/a/:slug", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "app-host.html")));
+app.get("/sandbox-frame", (req, res) => {
+  res.removeHeader("Content-Security-Policy-Report-Only");
+  res.setHeader("Content-Security-Policy", csp.SANDBOX_FRAME_CSP);
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.send(csp.SANDBOX_FRAME_HTML);
+});
 
 // App Builder. Sam first writes a short build plan (as an HTML comment at the top) so every feature the user asked
 // for is listed and then built, then the whole app. With stream:true the code arrives live over SSE so the
@@ -1160,7 +1167,7 @@ app.post("/api/creator/eval", requireAuth, requireOwner, authLimiter, api(async 
   res.status(202).json({ job: { state: job.state, startedAt: job.startedAt } });
 }));
 app.get("/api/creator/eval", requireAuth, requireOwner, api(async (req, res) => res.json({ job: evalJob ? { state: evalJob.state, startedAt: evalJob.startedAt, report: evalJob.report, rows: evalJob.rows, error: evalJob.error } : null })));
-app.get("/api/admin/csp", requireAuth, requireAdminView, (req, res) => res.json({ mode: "report-only (full policy), enforced: object-src, base-uri", violations: [...cspSeen].map(([what, count]) => ({ what, count })).sort((a, b) => b.count - a.count) }));
+app.get("/api/admin/csp", requireAuth, requireAdminView, (req, res) => res.json(csp.summary()));
 // Routing v2: every few minutes, look at the last 24 hours of real attempts and demote providers that mostly fail.
 async function learnRouting() {
   try { ai.setLearned(await db.all("SELECT provider, COUNT(*) AS n, SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS f FROM usage_log WHERE provider IS NOT NULL AND mode NOT LIKE 'image-%' AND created_at >= datetime('now', '-1 day') GROUP BY provider")); } catch (e) { logError({ route: "learnRouting", error: e }); }
@@ -1797,7 +1804,7 @@ app.post("/api/password/forgot", authLimiter, api(async (req, res) => {
   await emailAccounts.forgot(req.body?.identifier, inviteBase(req));
   res.json({ ok: true, message: "If that account has a confirmed email, we've sent a 6-digit code (valid 15 minutes) and a reset link. Check your spam folder too." });
 }));
-app.get("/verify-email", (req, res) => res.sendFile(path.join(__dirname, "public", "verify-email.html")));
+app.get("/verify-email", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "verify-email.html")));
 app.get("/api/mail-status", (req, res) => res.json({ email: mailer.configured() }));
 
 app.post("/api/reset-password", authLimiter, async (req, res, next) => {
@@ -2427,18 +2434,23 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
 // Unknown API routes return JSON, not the HTML page (which used to cause confusing errors).
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
 
-app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
+app.get(["/admin", "/admin.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "admin.html")));
 app.get("/arcade-admin", (req, res) => res.sendFile(path.join(__dirname, "public", "arcade-admin.html")));
-app.get("/reset", (req, res) => res.sendFile(path.join(__dirname, "public", "reset.html")));
-app.get("/privacy", (req, res) => res.sendFile(path.join(__dirname, "public", "legal", "privacy.html")));
-app.get("/terms", (req, res) => res.sendFile(path.join(__dirname, "public", "legal", "terms.html")));
+app.get(["/reset", "/reset.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "reset.html")));
+app.get(["/privacy", "/legal/privacy.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "legal", "privacy.html")));
+app.get(["/terms", "/legal/terms.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "legal", "terms.html")));
 // Search engines: what may be indexed (the public pages, not the app's private areas), and where.
 const siteUrl = req => (process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
 app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
-app.get("/connect", (req, res) => res.set("Cache-Control", "no-store").sendFile(path.join(__dirname, "public", "connect.html")));
-app.get("/download", (req, res) => res.sendFile(path.join(__dirname, "public", "download.html")));
-app.get("/invite", (req, res) => res.sendFile(path.join(__dirname, "public", "invite.html")));
+app.get(["/connect", "/connect.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "connect.html")));
+app.get(["/download", "/download.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "download.html")));
+app.get(["/invite", "/invite.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "invite.html")));
+app.get("/verify-email.html", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "verify-email.html")));
+app.get("/tab-guide.html", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "tab-guide.html")));
+app.get("/offline.html", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "offline.html")));
+app.get("/app-host.html", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "app-host.html")));
+app.get(["/", "/index.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "index.html")));
 // The app's service worker must always be fresh, and may control the whole site.
 app.get("/sw.js", (req, res) => { res.set({ "Cache-Control": "no-cache", "Service-Worker-Allowed": "/", "Content-Type": "text/javascript; charset=utf-8" }); res.sendFile(path.join(__dirname, "public", "sw.js")); });
 // Universal Arcade character: put the shared avatar script into every game page (no per-game edits).
@@ -2468,7 +2480,7 @@ app.get("/sw.js", (req, res) => { res.set({ "Cache-Control": "no-cache", "Servic
   });
 }
 app.use(express.static(path.join(__dirname, "public")));
-app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+app.get("*", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "index.html")));
 
 // Last-resort error handler: log the details, show the user something friendly.
 app.use((err, req, res, next) => {

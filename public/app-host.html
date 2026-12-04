@@ -12,7 +12,7 @@
   catch (e) { vis = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return b.toString(16).padStart(2, "0"); }).join(""); }
   var CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">';
   var SDK = '<script>(function(){var n=0,w={};window.addEventListener("message",function(e){var d=e.data;if(d&&d.ezerReply&&w[d.id]){var p=w[d.id];delete w[d.id];d.error?p[1](new Error(d.error)):p[0](d.result)}});function call(op,a){return new Promise(function(res,rej){var id=++n;w[id]=[res,rej];parent.postMessage({ezerCall:1,id:id,op:op,args:a},"*");setTimeout(function(){if(w[id]){delete w[id];rej(new Error("Ezer didn\'t answer"))}},15000)})}window.ezer={db:{list:function(c){return call("list",[c])},add:function(c,d){return call("add",[c,d])},update:function(c,i,p){return call("update",[c,i,p])},remove:function(c,i){return call("remove",[c,i])}}}})()<\/script>';
-  var box = document.getElementById("box"), frame = null;
+  var box = document.getElementById("box"), frame = null, pendingHtml = null, frameId = "1";
   function apiCall(op, a) {
     var col = encodeURIComponent(String(a[0] || "")), base = "/api/public-apps/" + encodeURIComponent(slug) + "/data/" + col, h = { "Content-Type": "application/json", "X-Ezer-Visitor": vis };
     var req = op === "list" ? fetch(base, { headers: h }) : op === "add" ? fetch(base, { method: "POST", headers: h, body: JSON.stringify({ data: a[1] }) })
@@ -21,7 +21,13 @@
     return req.then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Request failed"); return op === "list" ? d.records : op === "remove" ? true : d.record; }); });
   }
   window.addEventListener("message", function (e) {
-    if (!frame || e.source !== frame.contentWindow || !e.data || !e.data.ezerCall) return;
+    if (!frame || e.source !== frame.contentWindow || !e.data) return;
+    if (e.data.ezerSandboxReady && pendingHtml != null && String(e.data.id || "") === frameId) {
+      var h = pendingHtml; pendingHtml = null;
+      frame.contentWindow.postMessage({ ezerSandboxHtml: h, id: frameId }, "*");
+      return;
+    }
+    if (!e.data.ezerCall) return;
     var d = e.data; apiCall(String(d.op), Array.isArray(d.args) ? d.args : [])
       .then(function (r) { frame.contentWindow.postMessage({ ezerReply: 1, id: d.id, result: r }, "*"); })
       .catch(function (err) { frame.contentWindow.postMessage({ ezerReply: 1, id: d.id, error: String(err.message || err) }, "*"); });
@@ -30,7 +36,7 @@
     document.title = d.title + " · Ezer"; document.getElementById("t").textContent = d.title;
     var html = String(d.html || ""); html = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, "<head$1>" + CSP + SDK) : CSP + SDK + html;
     frame = document.createElement("iframe"); frame.title = d.title; frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups"); frame.setAttribute("referrerpolicy", "no-referrer");
-    frame.style.height = "100%"; box.append(frame); frame.srcdoc = html;
+    frame.style.height = "100%"; pendingHtml = html; box.append(frame); frame.src = "/sandbox-frame?r=" + frameId;
   }).catch(function (e) { box.innerHTML = ""; var m = document.createElement("div"); m.className = "msg"; m.textContent = "This app isn't available (" + e.message + ")."; box.append(m); document.getElementById("t").textContent = "Ezer"; });
 })();
 </script></body></html>
