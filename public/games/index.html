@@ -125,22 +125,82 @@ a.game:hover,a.game:focus-visible{transform:translateY(-6px);border-color:var(--
 </style>
 <style id="bgx">
 /* ===== new background: night sky, drifting aurora and a neon grid floor (CSS only, no images) ===== */
-body{background:#07061a}
+body{background:rgb(var(--bg0,7,6,26))}
 body::before{content:"";position:fixed;inset:-10%;z-index:-3;background:
- radial-gradient(45% 38% at 18% 22%,rgba(139,120,255,.55),transparent 70%),
- radial-gradient(40% 34% at 82% 16%,rgba(76,195,230,.42),transparent 70%),
- radial-gradient(38% 30% at 60% 55%,rgba(255,92,162,.22),transparent 70%),
- radial-gradient(60% 40% at 30% 85%,rgba(60,40,160,.5),transparent 70%),
- linear-gradient(180deg,#07061a 0%,#0c0a2c 55%,#150a3a 100%);background-size:100% 100%;animation:auroraDrift 26s ease-in-out infinite alternate}
+ radial-gradient(45% 38% at 18% 22%,rgba(var(--bgA,139,120,255),.55),transparent 70%),
+ radial-gradient(40% 34% at 82% 16%,rgba(var(--bgB,76,195,230),.42),transparent 70%),
+ radial-gradient(38% 30% at 60% 55%,rgba(var(--bgC,255,92,162),.22),transparent 70%),
+ radial-gradient(60% 40% at 30% 85%,rgba(var(--bgD,60,40,160),.5),transparent 70%),
+ linear-gradient(180deg,rgb(var(--bg0,7,6,26)) 0%,rgb(var(--bg1,12,10,44)) 55%,rgb(var(--bg2,21,10,58)) 100%);background-size:100% 100%;animation:auroraDrift 26s ease-in-out infinite alternate}
 @keyframes auroraDrift{0%{transform:translate3d(-2%,-1%,0) scale(1.02)}100%{transform:translate3d(2%,1.5%,0) scale(1.08)}}
 body::after{content:"";position:fixed;left:-25%;right:-25%;bottom:-6vh;height:46vh;z-index:-2;pointer-events:none;
- background:linear-gradient(rgba(139,120,255,.55) 1px,transparent 1px) 0 0/100% 46px,linear-gradient(90deg,rgba(76,195,230,.5) 1px,transparent 1px) 0 0/64px 100%;
+ background:linear-gradient(rgba(var(--bgA,139,120,255),.55) 1px,transparent 1px) 0 0/100% 46px,linear-gradient(90deg,rgba(var(--bgB,76,195,230),.5) 1px,transparent 1px) 0 0/64px 100%;
  transform:perspective(420px) rotateX(62deg);transform-origin:50% 100%;
  -webkit-mask-image:linear-gradient(0deg,#000 0%,rgba(0,0,0,.55) 45%,transparent 90%);mask-image:linear-gradient(0deg,#000 0%,rgba(0,0,0,.55) 45%,transparent 90%);opacity:.55;animation:gridMove 3.2s linear infinite}
 @keyframes gridMove{from{background-position:0 0,0 0}to{background-position:0 46px,0 0}}
 @media (prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
 @media (max-width:640px){body::after{height:34vh;opacity:.4}}
 </style>
+<style id="bgc">
+#bgBtn{flex:none;width:48px;height:48px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(14,18,34,.82);color:#e8edf5;font-size:20px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-shadow:none!important;backdrop-filter:blur(6px)}
+#bgBtn:hover{border-color:rgba(255,255,255,.4)}
+#bgPop{position:fixed;top:72px;right:14px;z-index:9500;width:min(330px,calc(100vw - 28px));background:rgba(12,14,28,.96);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.6);color:#e8edf5;font:600 13px var(--body,system-ui,sans-serif);backdrop-filter:blur(10px)}
+#bgPop[hidden]{display:none!important}
+#bgPop h4{margin:0 0 4px;font:800 16px var(--disp,var(--body,system-ui,sans-serif))}
+#bgPop p{margin:0 0 12px;color:#9aa6bd;font-weight:600}
+#bgSw{display:grid;grid-template-columns:repeat(5,1fr);gap:8px 8px;row-gap:24px;margin-bottom:12px}
+#bgSw button{aspect-ratio:1;border-radius:14px;border:2px solid transparent;cursor:pointer;padding:0;position:relative}
+#bgSw button[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+#bgSw button span{position:absolute;left:0;right:0;bottom:-15px;font:700 9px system-ui,sans-serif;color:#9aa6bd;text-align:center;white-space:nowrap}
+#bgSw{margin-bottom:26px}
+#bgRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#bgRow label{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.07);cursor:pointer}
+#bgRow input[type=color]{width:34px;height:26px;border:0;padding:0;background:none;cursor:pointer}
+#bgRow button{padding:9px 13px;border-radius:12px;border:0;background:rgba(255,255,255,.1);color:#e8edf5;font:700 13px var(--body,system-ui,sans-serif);cursor:pointer}
+#bgRow button[aria-pressed="true"]{background:linear-gradient(90deg,#8b78ff,#4cc3e6);color:#07060d}
+@media (max-width:640px){#bgBtn{width:44px;height:44px}}
+</style>
+<script id="bgcs">(function(){
+var KEY="arcade.bg.v1",root=document.documentElement,ST=null,cyc=0;
+function h2r(h,s,l){h=((h%360)+360)%360;s=Math.max(0,Math.min(100,s))/100;l/=100;var k=function(n){return(n+h/30)%12},a=s*Math.min(l,1-l),f=function(n){return Math.round(255*(l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)))))};return f(0)+","+f(8)+","+f(4)}
+function fromHue(h,s){return{bgA:h2r(h,s*.9,68),bgB:h2r(h+45,s*.85,62),bgC:h2r(h-55,s*.9,66),bgD:h2r(h,s*.6,30),bg0:h2r(h,s*.7,6),bg1:h2r(h,s*.6,10),bg2:h2r(h+12,s*.6,14)}}
+var PRE=[["indigo","Indigo",null],["ocean","Ocean",fromHue(200,85)],["emerald","Emerald",fromHue(150,80)],["sunset","Sunset",fromHue(18,90)],["rose","Rose",fromHue(335,85)],["violet","Violet",fromHue(272,85)],["gold","Gold",fromHue(45,90)],["crimson","Crimson",fromHue(358,85)],["mono","Mono",fromHue(0,0)],["lime","Lime",fromHue(95,85)]];
+var KEYS=["bgA","bgB","bgC","bgD","bg0","bg1","bg2"];
+function paint(p){KEYS.forEach(function(k){if(p&&p[k])root.style.setProperty("--"+k,p[k]);else root.style.removeProperty("--"+k)})}
+function hex2hs(hex){var m=/^#?([0-9a-f]{6})$/i.exec(hex||"");if(!m)return null;var n=parseInt(m[1],16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,h=0;
+ if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360}
+ var l=(mx+mn)/2,s=d?d/(1-Math.abs(2*l-1)):0;return{h:h,s:Math.round(s*100)}}
+function load(){try{var v=JSON.parse(localStorage.getItem(KEY));if(v&&typeof v==="object")return v}catch(e){}return{mode:"preset",id:"indigo"}}
+function save(v){ST=v;try{localStorage.setItem(KEY,JSON.stringify(v))}catch(e){}}
+function stop(){if(cyc){clearInterval(cyc);cyc=0}}
+function apply(v){stop();
+ if(v.mode==="custom"){var c=hex2hs(v.hex);if(c){paint(fromHue(c.h,c.s<8?c.s:Math.max(40,c.s)));return}}
+ if(v.mode==="cycle"){if(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches){paint(fromHue(260,85));return}var h=v.h||260;paint(fromHue(h,85));cyc=setInterval(function(){h=(h+1.4)%360;paint(fromHue(h,85))},180);return}
+ var p=PRE.filter(function(x){return x[0]===v.id})[0];paint(p?p[2]:null)}
+ST=load();apply(ST);
+// the picker itself, built once the page has its top bar
+function ui(){var bar=document.querySelector(".tbar");if(!bar||document.getElementById("bgBtn"))return;
+ var b=document.createElement("button");b.id="bgBtn";b.type="button";b.title="Change the background colour";b.setAttribute("aria-label","Change the background colour");b.setAttribute("aria-haspopup","dialog");b.textContent="🎨";bar.appendChild(b);
+ var pop=document.createElement("div");pop.id="bgPop";pop.hidden=true;pop.setAttribute("role","dialog");pop.setAttribute("aria-label","Background colour");
+ pop.innerHTML='<h4>Background colour</h4><p>Pick a colour for the Arcade background. It is saved on this device.</p><div id="bgSw"></div><div id="bgRow"><label>Custom <input id="bgCus" type="color" value="#8b78ff" aria-label="Pick any colour"></label><button id="bgCyc" type="button" aria-pressed="false">🌈 Cycle</button><button id="bgRst" type="button">Reset</button></div>';
+ document.body.appendChild(pop);var sw=pop.querySelector("#bgSw");
+ PRE.forEach(function(p){var x=document.createElement("button");x.type="button";x.setAttribute("data-id",p[0]);x.setAttribute("aria-label",p[1]);x.title=p[1];
+  var a=p[2]?p[2].bgA:"139,120,255",c=p[2]?p[2].bgB:"76,195,230",d=p[2]?p[2].bg1:"12,10,44";x.style.background="radial-gradient(circle at 25% 25%,rgb("+a+"),transparent 65%),radial-gradient(circle at 80% 30%,rgb("+c+"),transparent 60%),rgb("+d+")";
+  x.innerHTML="<span>"+p[1]+"</span>";x.onclick=function(){save({mode:"preset",id:p[0]});apply(ST);mark()};sw.appendChild(x)});
+ var cus=pop.querySelector("#bgCus"),cy=pop.querySelector("#bgCyc");
+ function mark(){[].forEach.call(sw.children,function(x){x.setAttribute("aria-pressed",String(ST.mode==="preset"&&x.getAttribute("data-id")===ST.id))});cy.setAttribute("aria-pressed",String(ST.mode==="cycle"));if(ST.mode==="custom"&&ST.hex)cus.value=ST.hex}
+ cus.addEventListener("input",function(){save({mode:"custom",hex:cus.value});apply(ST);mark()});
+ cy.onclick=function(){if(ST.mode==="cycle"){save({mode:"preset",id:"indigo"})}else save({mode:"cycle",h:260});apply(ST);mark()};
+ pop.querySelector("#bgRst").onclick=function(){save({mode:"preset",id:"indigo"});apply(ST);mark()};
+ b.onclick=function(e){e.stopPropagation();pop.hidden=!pop.hidden;if(!pop.hidden)mark()};
+ document.addEventListener("click",function(e){if(!pop.hidden&&!pop.contains(e.target)&&e.target!==b)pop.hidden=true});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!pop.hidden){pop.hidden=true;b.focus()}});
+ mark()}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ui);else ui();
+// other tabs of the Arcade pick up a change straight away
+addEventListener("storage",function(e){if(e.key===KEY){ST=load();apply(ST)}});
+})();</script>
+
 <style id="acx">
 #loginBtn[hidden],#acct[hidden],#avAcct[hidden]{display:none!important}
 #acct{flex:none;display:inline-flex;align-items:center;gap:9px;height:48px;padding:0 8px 0 18px;border-radius:999px;background:rgba(14,18,34,.82);border:1px solid rgba(255,255,255,.16);color:#e8edf5;text-decoration:none;text-shadow:none!important;backdrop-filter:blur(6px);max-width:56vw}
