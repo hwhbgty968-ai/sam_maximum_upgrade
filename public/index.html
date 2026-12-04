@@ -2463,7 +2463,7 @@ async function streamChat(body){
         if(d.conversationId)meta={...meta,conversationId:d.conversationId,mode:d.mode};
         if(d.start&&clientId)obPatch(clientId,{phase:'sent',conversationId:d.conversationId});
         if(d.done&&clientId)obDrop(clientId);
-        if(d.done)meta={...meta,title:d.title,model:d.model,userMessageId:d.userMessageId,assistantMessageId:d.assistantMessageId,council:d.meta,verification:d.meta&&d.meta.verification,credits:d.credits};
+        if(d.done)meta={...meta,truncated:d.truncated,title:d.title,model:d.model,userMessageId:d.userMessageId,assistantMessageId:d.assistantMessageId,council:d.meta,verification:d.meta&&d.meta.verification,credits:d.credits};
       }
     }
   }catch(e){
@@ -2480,6 +2480,7 @@ async function streamChat(body){
   if(fairNote){const n=mk('div','msg-note',fairNote);const v=el.querySelector('.via');v?v.after(n):el.append(n)}
   if(routeNotes.length){const n=mk('div','msg-note',routeNotes.join(' · '));const v=el.querySelector('.via');v?v.after(n):el.append(n)}
   afterCharge(meta.credits);
+  if(meta.truncated){const b=mk('button','secondary','▶ Continue');b.title='Get the rest of this answer (counts as a new message)';b.onclick=()=>{if($('send').disabled)return;b.remove();$('prompt').value='Continue exactly where you stopped.';$('send').click()};el.append(b)}
   return {...meta,answer,streamed:true,el};
 }
 $('attachImage').onclick=()=> $('imageUpload').click();

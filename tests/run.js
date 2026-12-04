@@ -15,6 +15,7 @@ const files = [
   "documents-office",
   "data-analysis",
   "eval-kit",
+  "sam-smarter",
   "restore-drill",
   "profile",
   "offline-send",
