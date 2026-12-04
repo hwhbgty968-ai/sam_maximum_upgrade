@@ -1641,15 +1641,18 @@ app.post("/api/creations/:kind/generate", requireAuth, chatLimiter, wrap(async (
 // ---------------- Ezer Image Generation Studio ----------------
 const imageLimiter=rateLimit({windowMs:15*60*1000,skip:req=>limits.imageBurst(req.user,credits.adminFullAccessNow()).skip,limit:req=>limits.imageBurst(req.user,credits.adminFullAccessNow()).limit,keyGenerator:req=>"image:"+req.session.userId,standardHeaders:true,legacyHeaders:false,message:{error:"You have made several image requests recently. Try again later."}});
 app.get("/api/images/status",requireAuth,wrap(async(req,res)=>{const cfg=await credits.config(),plan=await credits.planOf(req.user.id,cfg),r=limits.imageRules(plan);
-  res.json({configured:imageStudio.configured(),model:imageStudio.activeModel(),plan:{id:plan.id,label:plan.label},rules:{generate:r.generate,edit:r.edit,sizes:r.sizes},limit:limits.limitFor(cfg,plan,"images"),usedToday:await limits.usedToday(req.user.id,"images"),creditsEach:plan.unlimited?0:cfg.costs.imageGeneration})}));
+  res.json({configured:imageStudio.configured(),model:imageStudio.activeModel(),plan:{id:plan.id,label:plan.label},rules:{generate:r.generate,edit:r.edit,sizes:r.sizes,hd:!!r.hd},styles:Object.entries(imageStudio.STYLES).map(([id,s])=>({id,label:s.label})),limit:limits.limitFor(cfg,plan,"images"),usedToday:await limits.usedToday(req.user.id,"images"),creditsEach:plan.unlimited?0:cfg.costs.imageGeneration})}));
 app.get("/api/images",requireAuth,wrap(async(req,res)=>res.json({images:await imageStudio.list(req.user.id)})));
 async function imageRequest(req,res,operation,after){
   const prompt=String((req.body&&req.body.prompt)||"").trim().slice(0,2000);
   if(prompt.length<5)return res.status(400).json({error:"Describe the image you want (at least 5 characters)."});
   if(!imageStudio.configured())return res.status(503).json({error:"Image generation isn't connected yet or the API key is invalid. Check EZER_IMAGE_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, or CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID on the server."});
   const cfg=await credits.config(),plan=await credits.planOf(req.user.id,cfg);
-  // Plan rules (backend-enforced): Free can't make pictures, Premium makes square ones and can't edit photos, Max gets every size and edits.
-  const sz=limits.IMAGE_SIZES.includes(req.body&&req.body.size)?req.body.size:null,deny=limits.imageCheck(plan,operation,sz);
+  // Plan rules (backend-enforced): Free can't make pictures, Premium makes Fast square ones and can't edit photos, Max gets every size, HD quality, and edits.
+  const sz=limits.IMAGE_SIZES.includes(req.body&&req.body.size)?req.body.size:null;
+  const quality=imageStudio.safeQuality(req.body&&req.body.quality);
+  const style=imageStudio.safeStyle(req.body&&req.body.style);
+  const deny=limits.imageCheck(plan,operation,sz,quality);
   if(deny)return res.status(deny.status).json({error:deny.message,code:deny.code});
   const use=await limits.take(req.user.id,"images",{cfg,plan});
   if(!use.ok)return res.status(use.status).json({error:use.message,code:use.code,limit:use});
@@ -1657,14 +1660,36 @@ async function imageRequest(req,res,operation,after){
   if(!charge.ok){await use.release();return res.status(charge.status).json({error:charge.message,code:charge.code,balance:charge.balance,quote:charge.quote})}
   {const c0=charge.cancel;charge.cancel=async()=>{await use.release();return c0()}}
   try{
-    const asset=operation==="edit"?await imageStudio.edit({userId:req.user.id,prompt,size:sz,file:req.file}):await imageStudio.generate({userId:req.user.id,prompt,size:req.body.size});
+    const asset=operation==="edit"
+      ?await imageStudio.edit({userId:req.user.id,prompt,size:sz,file:req.file,quality})
+      :await imageStudio.generate({userId:req.user.id,prompt,size:req.body.size,quality,style});
     const bill=await charge.finish({charged:cfg.costs.imageGeneration,model:asset.via_model||imageStudio.model(),tier:"image",description:operation==="edit"?"Edited image":"Generated image"});
     logUsage({userId:req.user.id,provider:asset.provider||"openai",model:asset.via_model||imageStudio.model(),mode:"image-"+operation,estimated:true,ok:true});
     res.status(201).json({image:asset,credits:bill,...(after?await after(asset,prompt):{})});
   }catch(e){await charge.cancel().catch(()=>{});const _p=imageStudio.providers();const failProv=_p.openai?"openai":_p.gemini?"gemini":_p.cloudflare?"cloudflare":"openai";logUsage({userId:req.user.id,provider:failProv,model:imageStudio.activeModel(),mode:"image-"+operation,estimated:true,ok:false});const detail=e.detail||String(e.message||"").replace(/sk-[A-Za-z0-9_-]{10,}/g,"sk-***").replace(/AIza[A-Za-z0-9_-]{10,}/g,"AIza***").replace(/key=[^&\s"]+/gi,"key=***").slice(0,400);logError({requestId:req.id,userId:req.user.id,route:"/api/images/"+operation,error:e,detail});const fallbackMsg=operation==="edit"?"Image editing failed. Check the image provider key, billing and availability.":"Image generation failed. Check the image provider key, billing and availability.";res.status(e.status||502).json({error:(e.status?e.message:fallbackMsg)+(detail&&admin.isAdmin(req.user)?" [Admin only: "+(e.hint||detail)+"]":""),...(detail&&admin.isAdmin(req.user)?{detail}:{})}) }
 }
 app.post("/api/images/generate",requireAuth,imageLimiter,wrap(async(req,res)=>imageRequest(req,res,"generate")));
-app.post("/api/images/edit",requireAuth,imageLimiter,(req,res,next)=>upload.single("image")(req,res,e=>e?res.status(400).json({error:e.message}):next()),wrap(async(req,res)=>{if(!req.file)return res.status(400).json({error:"Choose an image to edit."});return imageRequest(req,res,"edit")}));
+app.post("/api/images/edit",requireAuth,imageLimiter,(req,res,next)=>upload.single("image")(req,res,e=>e?res.status(400).json({error:e.message}):next()),wrap(async(req,res)=>{
+  if(!req.file&&req.body&&req.body.sourceId){
+    const source=await imageStudio.get(req.user.id,idOf(req.body.sourceId));
+    if(!source)return res.status(404).json({error:"That picture wasn't found. Choose an image again."});
+    try{req.file={buffer:await imageStudio.read(source),originalname:"previous.png",mimetype:source.mime_type}}catch{return res.status(410).json({error:"That picture is no longer on the server. Upload it again."})}
+  }
+  if(!req.file)return res.status(400).json({error:"Choose an image to edit."});
+  return imageRequest(req,res,"edit");
+}));
+// Generating a new image directly from inside Sam chat.
+app.post("/api/chat/image-generate",requireAuth,imageLimiter,wrap(async(req,res)=>{
+  const given=idOf(req.body&&req.body.conversationId);
+  if(given&&!(await chats.ownsConversation(req.user.id,given)))return res.status(404).json({error:"Chat not found."});
+  return imageRequest(req,res,"generate",async(asset,prompt)=>{
+    const conversationId=given||await chats.createConversation(req.user.id,"chat");
+    const answer="Here's your image! Tap **Download photo** below to save it, or tell me how to edit it.";
+    const meta={image:asset.id,mime:asset.mime_type||"image/png",kind:"generate",quality:asset.quality||"fast",elapsedMs:asset.elapsed_ms||0};
+    const saved=await chats.saveExchange(req.user.id,conversationId,"chat","[Image] "+prompt,answer,asset.via_model||imageStudio.model(),meta);
+    return {answer,model:asset.via_model||imageStudio.model(),conversationId,title:saved.title,userMessageId:saved.userMessageId,assistantMessageId:saved.assistantMessageId};
+  });
+}));
 // Editing from inside a chat: a new photo, or the last result again for follow-ups. The original is never overwritten.
 app.post("/api/chat/image-edit",requireAuth,imageLimiter,(req,res,next)=>upload.single("image")(req,res,e=>e?res.status(400).json({error:e.message}):next()),wrap(async(req,res)=>{
   if(!req.file){
@@ -1677,8 +1702,9 @@ app.post("/api/chat/image-edit",requireAuth,imageLimiter,(req,res,next)=>upload.
   return imageRequest(req,res,"edit",async(asset,prompt)=>{
     const conversationId=given||await chats.createConversation(req.user.id,"chat");
     const answer="Here's your edited photo! Tap **Download photo** below to save it, or tell me what to change next.";
-    const saved=await chats.saveExchange(req.user.id,conversationId,"chat","[Image edit] "+prompt,answer,asset.via_model||imageStudio.model(),{image:asset.id,mime:asset.mime_type||"image/png"});
-    return {answer,conversationId,title:saved.title,userMessageId:saved.userMessageId,assistantMessageId:saved.assistantMessageId};
+    const meta={image:asset.id,mime:asset.mime_type||"image/png",kind:"edit",quality:asset.quality||"fast",elapsedMs:asset.elapsed_ms||0};
+    const saved=await chats.saveExchange(req.user.id,conversationId,"chat","[Image edit] "+prompt,answer,asset.via_model||imageStudio.model(),meta);
+    return {answer,model:asset.via_model||imageStudio.model(),conversationId,title:saved.title,userMessageId:saved.userMessageId,assistantMessageId:saved.assistantMessageId};
   });
 }));
 app.get("/api/images/:id/content",requireAuth,wrap(async(req,res)=>{const a=await imageStudio.get(req.user.id,idOf(req.params.id));if(!a)return res.status(404).json({error:"Image not found."});try{const data=await imageStudio.read(a);const ext=a.mime_type==="image/jpeg"||a.mime_type==="image/jpg"?".jpg":a.mime_type==="image/webp"?".webp":".png";const headers={"Content-Type":a.mime_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};if(req.query.download==="1"||req.query.download==="true")headers["Content-Disposition"]=`attachment; filename="ezer-photo-${a.id}${ext}"`;res.set(headers);res.send(data)}catch(e){res.status(410).json({error:"This picture is no longer stored. It was made before pictures were saved permanently, or picture storage was full."})}}));

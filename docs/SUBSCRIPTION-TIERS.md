@@ -12,8 +12,8 @@
 | Tier | What Belongs Here |
 |---|---|
 | **Free (£0/mo)** | Core discovery, everyday Sam chat (within monthly credits), basic study/homework tools, social/DMs, privacy & account controls, starter quotas on builders/studios so users can feel real value before upgrading. |
-| **Premium (£5.99/mo)** | Generous daily quotas (5× Free), Image Studio (square), Scheduled Tasks (up to 3), External Connected Accounts (up to 3), higher Research Agent depth (5 steps), more custom assistants (10) & published apps (5), full Arcade access. |
-| **Max (£11.99/mo)** | Unlimited Ezer Credits (30 Deep/day fair use), power-user scale (20 scheduled tasks, 30–100 daily studio/builder/image limits), photo editing & wide/tall image sizes, unlimited custom assistants / published apps / connected accounts, specialist tools (Stocks, PIN-locked DMs), and all Shop cosmetics included free. |
+| **Premium (£5.99/mo)** | Generous daily quotas (5× Free), Image Studio & chat photo creation (Fast square + 8 styles), Scheduled Tasks (up to 3), External Connected Accounts (up to 3), higher Research Agent depth (5 steps), more custom assistants (10) & published apps (5), full Arcade access. |
+| **Max (£11.99/mo)** | Unlimited Ezer Credits (30 Deep/day fair use), power-user scale (20 scheduled tasks, 30–100 daily studio/builder/image limits), HD image quality, photo editing & wide/tall image sizes (Studio & chat), unlimited custom assistants / published apps / connected accounts, specialist tools (Stocks, PIN-locked DMs), and all Shop cosmetics included free. |
 | **Creator (`owner`)** | Internal platform controls only: Gemini Plus preview models, Private Mode, Sam Upgrades, Answer Benchmark, and Admin management. |
 
 ---
