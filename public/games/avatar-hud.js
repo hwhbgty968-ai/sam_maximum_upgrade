@@ -42,7 +42,7 @@ class GB{constructor(){this.a=[]}
    this.tri(C0,P(a0,-len/2),P(a1,-len/2),cap||col);this.tri(C1,P(a1,len/2),P(a0,len/2),cap||col)}}
  f32(){return new Float32Array(this.a)}}
 function glInit(canvas){
- const gl=canvas.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'})||canvas.getContext('experimental-webgl');if(!gl)return null;
+ const gl=canvas.getContext('webgl',{antialias:true,alpha:!!canvas.__ezAlpha,powerPreference:'high-performance'})||canvas.getContext('experimental-webgl');if(!gl)return null;
  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
  const prog=(v,f)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,v));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p};
  const P=prog(`attribute vec3 p,n,c;uniform mat4 V,M;varying vec3 vc,vn,vw;
@@ -95,7 +95,7 @@ c*=mix(vec3(.97,.99,1.05),vec3(1.05,1.01,.95),smoothstep(.25,.8,l));vec2 d=v-.5;
   mesh(d,dyn){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,dyn?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);return{b,n:d.length/9}},
   update(m,d,n){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW);m.n=(n==null?d.length:n)/9},
   free(m){gl.deleteBuffer(m.b)},
-  frame(o){try{ppQ=localStorage.getItem('arcade.gfx')||'high'}catch(e){ppQ='high'}ppOn=ppQ!=='low'&&!ppBad&&!!ppSize(o.w,o.h);gl.bindFramebuffer(gl.FRAMEBUFFER,ppOn?PP.sF:null);gl.viewport(0,0,o.w,o.h);gl.clearColor(o.fog[0],o.fog[1],o.fog[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  frame(o){try{ppQ=localStorage.getItem('arcade.gfx')||'high'}catch(e){ppQ='high'}ppOn=ppQ!=='low'&&!ppBad&&!o.noPP&&!!ppSize(o.w,o.h);gl.bindFramebuffer(gl.FRAMEBUFFER,ppOn?PP.sF:null);gl.viewport(0,0,o.w,o.h);gl.clearColor(o.fog[0],o.fog[1],o.fog[2],o.alpha0?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    const k=o.sky;if(k){gl.disable(gl.DEPTH_TEST);gl.useProgram(S);gl.bindBuffer(gl.ARRAY_BUFFER,tri);gl.enableVertexAttribArray(SA);gl.vertexAttribPointer(SA,2,gl.FLOAT,false,0,0);
     gl.uniform3fv(SU.top,k.top);gl.uniform3fv(SU.bot,k.bot);gl.uniform3fv(SU.sc,k.sunc);gl.uniform2fv(SU.sp,k.sunp);gl.uniform1f(SU.asp,o.w/o.h);gl.uniform1f(SU.st,k.stars||0);
     gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(SA);gl.enable(gl.DEPTH_TEST)}
@@ -540,7 +540,18 @@ function Turntable(canvas,cfg){
  frame();
  return{set(c){cfgNow=Object.assign(cfgNow,c);const k=JSON.stringify(cfgNow);if(k!==cur){cur=k;rebuild()}},stop(){cancelAnimationFrame(raf)},cfg(){return cfgNow}};
 }
-window.Avatar={build:buildAvatar,Turntable,SKINS,OUTFITS,TYPES:Object.keys(BUILDERS),ACCESSORIES:['none','cap','headphones','glasses','crown','gx20','halo','glowcrown','wings','cape','tophat','partyhat','bowtie','scarf','backpack','jetpack','antlers','flower','bandana','shades']};
+// ---- a still picture of the equipped character with a see-through background, for 2D games to draw as their player ----
+let SNAP=null;
+function snapshot(cfg,o){o=o||{};const S=o.size||256;
+ try{if(!SNAP){const cv=document.createElement('canvas');cv.width=cv.height=S;cv.__ezAlpha=true;const R=glInit(cv);if(!R)return null;SNAP={cv,R}}
+  const R=SNAP.R,cv=SNAP.cv,m=R.mesh(buildAvatar(cfg).f32());
+  const ang={side:Math.PI/2,left:-Math.PI/2,front:0,back:Math.PI}[o.view||'side'];
+  const V=M4.mul(M4.persp(.5,1,.1,50),M4.look([0,1,6.2],[0,.95,0]));
+  R.frame({w:S,h:S,V,eye:[0,1,6.2],sun:[.4,.9,.5],fog:[0,0,0],fogr:[200,400],amb:.66,lc:[1,.98,.95],alpha0:true,noPP:true});
+  R.draw(m,M4.RY(ang));if(R.end)R.end();
+  const out=document.createElement('canvas');out.width=out.height=S;out.getContext('2d').drawImage(cv,0,0);
+  if(R.free)R.free(m);return out}catch(e){return null}}
+window.Avatar={build:buildAvatar,snapshot,Turntable,SKINS,OUTFITS,TYPES:Object.keys(BUILDERS),ACCESSORIES:['none','cap','headphones','glasses','crown','gx20','halo','glowcrown','wings','cape','tophat','partyhat','bowtie','scarf','backpack','jetpack','antlers','flower','bandana','shades']};
 })();
 
 })();
@@ -553,7 +564,12 @@ window.Avatar={build:buildAvatar,Turntable,SKINS,OUTFITS,TYPES:Object.keys(BUILD
  function cfg(){var a=rd();if(typeof a.type!=='string'||!window.Avatar||Avatar.TYPES.indexOf(a.type)<0)a.type='human';
   [['skin','light'],['outfit','blue'],['accessory','none']].forEach(function(p){if(typeof a[p[0]]!=='string')a[p[0]]=p[1]});return a}
  // games can read the equipped character: EzerAvatar.get() -> {type,skin,outfit,accessory}; EzerAvatar.build(cfg) -> mesh builder (GB)
- window.EzerAvatar={get:cfg,build:function(c){return Avatar.build(c||cfg())},on:function(f){window.addEventListener('ezer-avatar',function(){f(cfg())})}};
+ var SPR={};
+ window.EzerAvatar={get:cfg,build:function(c){return Avatar.build(c||cfg())},on:function(f){window.addEventListener('ezer-avatar',function(){f(cfg())})},
+  // sprite(view): a canvas picture of your character, view 'side' (faces right), 'left', 'front' or 'back'; null if this device cannot draw it
+  sprite:function(view){view=view||'side';var c=cfg(),k=[c.type,c.skin,c.outfit,c.accessory,view].join('|');if(!(k in SPR)){var s=null;try{s=window.Avatar&&Avatar.snapshot(c,{view:view,size:256})}catch(e){}SPR[k]=s}return SPR[k]},
+  // draw(g,x,y,h,opts): draws it on a 2D context with its feet at x,y and about h pixels tall; opts {view,rot,flip,alpha}; false means draw your own player instead
+  draw:function(g,x,y,h,o){o=o||{};if(window.__ezNoChar)return false;var s=window.EzerAvatar.sprite(o.view||'side');if(!s)return false;var z=h/1.9*3.16;g.save();g.translate(x,y);if(o.rot)g.rotate(o.rot);if(o.flip)g.scale(-1,1);if(o.alpha!=null)g.globalAlpha=o.alpha;g.drawImage(s,-z/2,-.8165*z,z,z);g.restore();return true}};
  var gfx='high';try{gfx=localStorage.getItem('arcade.gfx')||'high'}catch(e){}
  if(!window.Avatar||gfx==='low')return;
  var box,cv,tt,hidden=false;try{hidden=localStorage.getItem(HK)==='off'}catch(e){}

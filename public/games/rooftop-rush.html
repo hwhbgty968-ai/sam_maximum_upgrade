@@ -2343,7 +2343,16 @@ const Player = (() => {
     const spin = s.dead ? s.rot : (s.flipT > 0 ? (1 - s.flipT / 0.4) * Math.PI * 2 : 0);
     if (spin) { const cx = sx + 14, cy = b - s.h / 2; g.translate(cx, cy); g.rotate(spin); g.translate(-cx, -cy); }
 
-    if (s.h === SLIDE_H) {
+    // your equipped shop character runs instead of the hoodie runner (only the real player on the game canvas, never the shadow copies or menu previews)
+    let usedChar = false;
+    if (g.canvas && g.canvas.id === 'game' && !FLAT && !o.glitch && !o.ghost && window.EzerAvatar) {
+      const sliding = s.h === SLIDE_H, bob = s.onGround && !s.dead ? Math.abs(Math.sin(s.runT)) * 3 : 0;
+      usedChar = sliding ? EzerAvatar.draw(g, sx + 6, b + 2, 46, { view: 'side', rot: -1.05 })
+                         : EzerAvatar.draw(g, sx + 14, b - bob, 64, { view: 'side', rot: s.onGround ? 0.09 : -0.04 });
+    }
+    if (usedChar) {
+      // drawn above
+    } else if (s.h === SLIDE_H) {
       // sliding: leaning back, legs out in front
       const hx = sx + 14, hy = b - 9;
       const shx = sx - 4, shy = b - 22;

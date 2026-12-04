@@ -349,7 +349,9 @@ function board(g,sk,flipA,shoveA){const sx=Math.cos(shoveA),fy=Math.cos(flipA),L
  g.strokeStyle=fy>=0?sk.grip:sk.deck;g.lineWidth=4;g.beginPath();g.moveTo(-L/2,-3.5);g.quadraticCurveTo(-L/2+4,0,-L/2+9,0);g.lineTo(L/2-9,0);g.quadraticCurveTo(L/2-4,0,L/2,-3.5);g.stroke();
  g.strokeStyle=fy>=0?shade(sk.deck,1):shade(sk.deck,.75);g.lineWidth=1.6;g.beginPath();g.moveTo(-L/2+3,1.6);g.lineTo(L/2-3,1.6);g.stroke();g.restore()}
 // side-on skater, far limbs first and darker; feet sit on the bolts
-function skater(g,sk,pose,lift=0){g.lineCap='round';g.lineJoin='round';const air=pose==='air',c=air?7:pose==='manual'?3:4.5,fy=-11-lift,hip=[0,fy-23+c],ch=[3,hip[1]-19],skin='#e6b48c';
+function skater(g,sk,pose,lift=0,classic){g.lineCap='round';g.lineJoin='round';const air=pose==='air',c=air?7:pose==='manual'?3:4.5,fy=-11-lift,hip=[0,fy-23+c],ch=[3,hip[1]-19],skin='#e6b48c';
+ // your equipped shop character rides instead of the plain skater (falls back to the plain one when it cannot be drawn)
+ if(!classic&&window.EzerAvatar&&EzerAvatar.draw(g,0,fy,64,{view:'side',rot:pose==='manual'?-.16:air?.07:0}))return;
  const leg=(foot,knee,dark)=>{g.strokeStyle=dark?shade(sk.pants,.7):sk.pants;g.lineWidth=7.5;g.beginPath();g.moveTo(hip[0],hip[1]);g.lineTo(knee[0],knee[1]);g.stroke();g.lineWidth=6.5;g.beginPath();g.moveTo(knee[0],knee[1]);g.lineTo(foot[0],foot[1]-3);g.stroke();
   g.fillStyle=dark?'#16161b':'#25252c';g.beginPath();g.roundRect(foot[0]-5.5,foot[1]-4.5,12,5,2);g.fill();g.fillStyle=dark?'#a5a5a5':'#f1f1f1';g.fillRect(foot[0]-5.5,foot[1]-.9,12,1.4)};
  const arm=(el,hd,dark)=>{g.strokeStyle=dark?shade(sk.shirt,.7):sk.shirt;g.lineWidth=6;g.beginPath();g.moveTo(ch[0],ch[1]+3);g.lineTo(el[0],el[1]);g.stroke();g.strokeStyle=dark?'#c99a76':skin;g.lineWidth=4.4;g.beginPath();g.moveTo(el[0],el[1]);g.lineTo(hd[0],hd[1]);g.stroke()};
@@ -361,7 +363,7 @@ function skater(g,sk,pose,lift=0){g.lineCap='round';g.lineJoin='round';const air
  g.fillStyle=sk.cap;g.beginPath();g.arc(hx,hy-1.5,6.3,Math.PI,0);g.fill();g.fillRect(hx,hy-2.6,10.5,2.6);g.fillStyle=shade(sk.cap,.68);g.fillRect(hx-6.3,hy-2,12.6,1.4);
  leg([10,fy],[air?12:9,fy-12+c*.5],0);arm(air?[15,ch[1]+4]:[13,ch[1]+6],air?[21,ch[1]]:[19,ch[1]+11],0)}
 
-function drawSkin(g,sk,w,h){g.fillStyle='#ffe9c7';g.fillRect(0,0,w,h);g.fillStyle='#c9b79a';g.fillRect(0,h*.78,w,h*.22);g.save();g.translate(w/2,h*.8);g.scale(1.7,1.7);board(g,sk,0,0);skater(g,sk,'ride');g.restore()}
+function drawSkin(g,sk,w,h){g.fillStyle='#ffe9c7';g.fillRect(0,0,w,h);g.fillStyle='#c9b79a';g.fillRect(0,h*.78,w,h*.22);g.save();g.translate(w/2,h*.8);g.scale(1.7,1.7);board(g,sk,0,0);skater(g,sk,'ride',0,true);g.restore()}
 
 const GY=480,TR={kick:{n:'Kickflip',d:.42,p:100},heel:{n:'Heelflip',d:.42,p:100},shove:{n:'Pop Shove-it',d:.38,p:80},tre:{n:'360 Flip',d:.56,p:220}};
 let rng=Math.random,S,pts,obs,grinds,coins,parts,gx,camX=0,run,g=null,GH={cur:[],acc:0,key:'',best:null};const proTier=()=>{try{return(localStorage.getItem('arcade.tier.v1')||'pro')==='pro'}catch(e){return true}};
