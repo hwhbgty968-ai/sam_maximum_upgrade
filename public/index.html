@@ -924,6 +924,34 @@ body.rtl-text :is(p,span,button,label,h1,h2,h3,h4,li,small,b){unicode-bidi:plain
 @media (max-width:480px){.auth-card .brand-row{flex-wrap:wrap}.auth-card .brand-row>.logo+div{flex:1 1 calc(100% - 58px);min-width:0}.auth-card .brand-row>div:last-child{margin-left:auto}}
 body:not(.light) .auth-card{border-color:var(--line2);box-shadow:0 24px 70px #02041088,0 0 0 1px #7fdcff14}
 body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cc-card{margin-top:14px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.cc-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.cc-row .field{flex:1;min-width:160px}
+.cc-task-card{padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:10px;background:var(--panel2)}
+.cc-task-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.cc-meta{font-size:12px;margin-top:2px}
+.cc-prompt-preview{margin-top:8px;font-size:13.5px;white-space:pre-wrap}
+.cc-times{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:6px}
+.cc-last-res{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-size:12.5px;display:flex;flex-direction:column;gap:4px}
+.cc-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.cc-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;text-transform:capitalize;border:1px solid var(--line)}
+.cc-st-active,.cc-st-ok,.cc-st-done{color:#34d399;border-color:#34d39955}
+.cc-st-paused,.cc-st-stopped{color:#fbbf24;border-color:#fbbf2455}
+.cc-st-running,.cc-st-planning,.cc-st-searching,.cc-st-writing{color:var(--accent2,#7fdcff);border-color:#7fdcff55}
+.cc-st-failed{color:#f87171;border-color:#f8717155}
+.cc-warn{margin-top:6px;font-size:12.5px;color:#fbbf24}
+.cc-err{margin-top:6px;font-size:12.5px;color:#f87171}
+.cc-danger{color:#f87171}
+.cc-hist{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.cc-run-row{padding:8px 0;border-bottom:1px solid var(--line)}
+.cc-run-row:last-child{border-bottom:0}
+.cc-run-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}
+.cc-run-text{font-size:12.5px;margin-top:4px}
+.cc-step{display:flex;gap:8px;align-items:center;font-size:13px;padding:4px 0}
+.cc-step-q{flex:1}
+.cc-report{margin-top:10px;padding:12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);white-space:pre-wrap;font-size:13.5px;max-height:420px;overflow:auto}
+.cc-days{display:flex;gap:8px;flex-wrap:wrap;font-size:12.5px}
+.cc-days label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 </style>
 </head>
 
@@ -1047,6 +1075,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <button class="nav-item" data-tab="pinned"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>Pinned</button>
 <button class="nav-item" data-tab="library"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg>Assistants &amp; prompts</button>
 <button class="nav-item" data-tab="models"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg>AI models</button>
+<button class="nav-item" data-tab="command"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg>Command Centre</button>
 <button class="nav-item" data-tool="research"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Research</button>
 <button class="nav-item" data-tool="vision"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>File analysis</button>
 <button class="nav-item" data-tab="stocks"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>Stocks<span class="max-tag">MAX</span></button>
@@ -1597,6 +1626,85 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div id="promptList"></div>
 <details><summary class="muted" style="cursor:pointer">＋ Save a new prompt</summary><div class="lib-form"><input id="prTitle" class="field" maxlength="80" placeholder="Title"><textarea id="prBody" class="field" maxlength="4000" placeholder="Prompt text — use [brackets] for parts you'll fill in"></textarea><button id="prSave" class="primary" style="padding:10px">Save prompt</button><p id="prMsg" class="notice"></p></div></details>
 
+</section>
+<section id="commandSection" class="section page">
+<h2>Command Centre</h2>
+<p class="muted">Schedule recurring tasks for Sam and run the multi-step Research Agent with live progress and source checks.</p>
+<div id="ccQuota" class="muted cc-meta"></div>
+
+<div class="cc-card">
+  <h3>Research Agent</h3>
+  <p class="muted cc-meta">Plans up to 5 web searches, reads the results, writes a sourced report, and checks every link. Capped at 5 steps, 90 seconds, and 25 credits.</p>
+  <form id="ccAgentForm" class="cc-row">
+    <input id="ccAgentTopic" class="field" maxlength="1000" placeholder="What should Sam research? e.g. Compare UK train railcards in 2026">
+    <select id="ccAgentSteps" class="field" style="flex:0 0 auto;min-width:120px" aria-label="Max search steps">
+      <option value="2">Up to 2 steps</option>
+      <option value="3">Up to 3 steps</option>
+      <option value="4" selected>Up to 4 steps</option>
+      <option value="5">Up to 5 steps</option>
+    </select>
+    <button id="ccAgentStart" type="submit" class="primary">Start research</button>
+    <button id="ccAgentStop" type="button" class="ghost-btn cc-danger hidden">Stop</button>
+  </form>
+  <div id="ccAgentStatus" class="notice" style="margin-top:8px"></div>
+  <div id="ccAgentLiveSteps"></div>
+  <div id="ccAgentVerify" style="margin-top:8px"></div>
+  <div id="ccAgentReport" class="cc-report hidden"></div>
+  <button id="ccAgentOpenChat" type="button" class="link-btn hidden" style="margin-top:8px">Open full report in chat →</button>
+  <h4 style="margin-top:14px">Running &amp; recent agents</h4>
+  <div id="ccAgentRuns"></div>
+</div>
+
+<div class="cc-card">
+  <h3>Scheduled Tasks</h3>
+  <p class="muted cc-meta">Say when and what you want Sam to run (minimum every 1 hour). Failed runs cost nothing; 3 failures in a row pause the task automatically.</p>
+  <form id="ccQuickForm" class="cc-row">
+    <input id="ccPhrase" class="field" maxlength="500" placeholder="e.g. every weekday at 8am, summarise the BBC tech news">
+    <button id="ccQuickBtn" type="submit" class="primary">Schedule it</button>
+  </form>
+  <details style="margin-top:10px">
+    <summary class="muted" style="cursor:pointer">Or set schedule details manually</summary>
+    <form id="ccManualForm" style="margin-top:8px">
+      <div class="cc-row">
+        <input id="ccFormTitle" class="field" maxlength="120" placeholder="Title (optional)">
+        <select id="ccFormMode" class="field" style="flex:0 0 auto;min-width:140px" aria-label="Task mode">
+          <option value="web">Web search</option>
+          <option value="chat">Normal chat</option>
+          <option value="research">Deep research</option>
+        </select>
+      </div>
+      <div class="cc-row">
+        <textarea id="ccFormPrompt" class="field" rows="2" maxlength="2000" placeholder="What should Sam do on each run?"></textarea>
+      </div>
+      <div class="cc-row">
+        <select id="ccFormKind" class="field" style="flex:0 0 auto;min-width:160px" aria-label="Frequency">
+          <option value="weekdays">Every weekday (Mon–Fri)</option>
+          <option value="daily">Every day</option>
+          <option value="weekly">Specific days</option>
+          <option value="hourly">Every hour</option>
+          <option value="interval">Every N hours</option>
+        </select>
+        <span id="ccRowInterval" class="hidden"><input id="ccFormInterval" class="field" type="number" min="1" max="168" value="2" style="width:90px" aria-label="Hours between runs"> hours</span>
+        <span id="ccRowTime"><input id="ccFormTime" class="field" type="time" value="08:00" style="width:120px" aria-label="Time of day"></span>
+        <input id="ccFormTz" class="field" maxlength="64" placeholder="IANA timezone (e.g. Europe/London)" style="min-width:180px">
+      </div>
+      <div id="ccRowDays" class="cc-row cc-days hidden">
+        <label><input type="checkbox" value="1" checked> Mon</label>
+        <label><input type="checkbox" value="2"> Tue</label>
+        <label><input type="checkbox" value="3"> Wed</label>
+        <label><input type="checkbox" value="4"> Thu</label>
+        <label><input type="checkbox" value="5"> Fri</label>
+        <label><input type="checkbox" value="6"> Sat</label>
+        <label><input type="checkbox" value="0"> Sun</label>
+      </div>
+      <div class="cc-row">
+        <button id="ccManualBtn" type="submit" class="primary">Create scheduled task</button>
+      </div>
+    </form>
+  </details>
+  <p id="ccTaskMsg" class="notice" style="margin-top:8px"></p>
+  <div id="ccTaskList"></div>
+</div>
 </section>
 <section id="modelsSection" class="section page">
 <h2>AI models</h2>
@@ -3108,7 +3216,8 @@ function bellRender(){const box=$('bellList');box.innerHTML='';const list=bellDa
       else it.append(mk('div','meta',st==='accepted'?'✓ Accepted':st==='declined'?'Declined':st==='revoked'?(n.kind==='investor_invite'?'Withdrawn':'Withdrawn by the Creator'):st==='expired'?'Expired':''))}
     box.append(it)})}
 // Open a notification's link inside the app (no page reload).
-function bellGo(url){const u=new URL(url,location.origin),q=u.searchParams,tab=q.get('tab'),dm=q.get('dm');
+function bellGo(url){const u=new URL(url,location.origin),q=u.searchParams,tab=q.get('tab'),dm=q.get('dm'),chat=q.get('chat');
+  if(chat&&/^\d+$/.test(chat)){showSection('chat');openConversation(Number(chat)).catch(()=>{});return}
   if(dm&&/^\d+$/.test(dm)){showSection('messages');setTimeout(()=>dmOpen(Number(dm)).catch(()=>{}),500);return}
   if(tab&&SECTIONS.includes(tab)){showSection(tab);const l=q.get('lesson'),a=q.get('app');if(tab==='lessons'&&l)setTimeout(()=>lsOpen(Number(l)),500);if(tab==='appbuilder'&&a)setTimeout(async()=>{await openBuilderApp(Number(a));e44View(true)},600);if(tab==='settings')setTimeout(()=>$('pushCard')?.scrollIntoView({behavior:'smooth'}),400);return}
   if(u.pathname!=='/'&&u.origin===location.origin)location.href=u.pathname+u.search}
@@ -3492,7 +3601,7 @@ async function loadEmail(){try{const d=await api('/api/account/email');const es=
 $('emailSave').onclick=async()=>{$('emailMsg').textContent='';$('emailSave').disabled=true;try{const d=await api('/api/account/email',{method:'POST',body:JSON.stringify({email:$('emailInput').value})});await loadEmail();$('emailMsg').textContent=`We sent a 6-digit code to ${d.email} (valid 15 minutes).`;openCodeModal(d.email)}catch(e){$('emailMsg').textContent=e.message}finally{$('emailSave').disabled=false}};
 $('emailRemove').onclick=async()=>{if(!confirm('Remove your email? You won\'t be able to reset your password by email.'))return;try{await api('/api/account/email',{method:'DELETE'});loadEmail()}catch(e){$('emailMsg').textContent=e.message}};
 // ---- v3.4 redesign: sections, welcome, composer toggles, drawer ----
-const SECTIONS=['plans','mylib','translate','lessons','stocks','docs','messages','chat','history','memory','pinned','library','models','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
+const SECTIONS=['plans','mylib','translate','lessons','stocks','docs','messages','chat','history','memory','pinned','library','models','command','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
 let webOn=false,councilToggleOn=false,lastConvs=[],ownerModeOn=false;
 function showSection(name){
   if(!SECTIONS.includes(name))name='chat';
@@ -3501,6 +3610,7 @@ function showSection(name){
   $('homeNav').classList.toggle('active',name==='chat');if(name==='plans')renderPlans();if(name==='mylib')renderMyLib(true);
   $('profileMenu').classList.add('hidden');closeDrawer();
   if(name==='messages')dmOpenSection();else dmLeave();
+  if(name==='command')window.commandCentre?.open();else window.commandCentre?.close();
   if(name==='memory')loadMemories();if(name==='pinned')loadPins();if(name==='library'||name==='models')loadLibrary();
   if(name==='settings'){loadSettings().then(sbRender);loadCredits();loadEmail();pushLoad();dcCard();shopLoad()}
   if(name==='creator'){loadCreator();dcCreator()}if(name==='market')loadMarket();if(name==='upgrades')loadUpgrades();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();if(name==='productivity')designStudio.load();if(name==='quiz')quizStudio.load();if(name==='stocks')skOpen();else skLeave();if(name==='docs')docsStudio.load();if(name==='code')csLoad();if(name==='lessons')lsLoad();if(name==='translate')trLoad();
@@ -5094,4 +5204,5 @@ async function exportVideo(){if(!clips.length)return say('Add a video first.');
 $v('vsExport').onclick=exportVideo;
 })();
 </script>
+<script src="/command-centre.js" defer></script>
 </body></html>

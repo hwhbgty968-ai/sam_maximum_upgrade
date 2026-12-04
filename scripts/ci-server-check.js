@@ -22,7 +22,8 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   r = await a("GET", "/api/messages/unread"); check("messages: unread count", r.status === 200 && r.data.unread === 0, JSON.stringify(r.data));
   r = await a("GET", `/api/conversations/${id}`); check("open chat", r.status === 200, JSON.stringify(r.data));
   r = await a("POST", "/api/chat", { message: "hello", conversationId: id }); check("sending a message answers cleanly (no AI key: a clear error, not a crash)", r.status < 500 || /AI|provider|key|model/i.test(JSON.stringify(r.data)), r.status + " " + JSON.stringify(r.data));
-  for (const u of ["/api/settings", "/api/credits", "/api/app-builder/apps", "/api/plugins", "/api/assistants"]) { r = await a("GET", u); check("GET " + u, r.status < 500 && r.status !== 404, r.status + " " + JSON.stringify(r.data)); }
+  for (const u of ["/api/settings", "/api/credits", "/api/app-builder/apps", "/api/plugins", "/api/assistants", "/api/schedules", "/api/agents/research"]) { r = await a("GET", u); check("GET " + u, r.status < 500 && r.status !== 404, r.status + " " + JSON.stringify(r.data)); }
+  r = await a("POST", "/api/schedules", { phrase: "every weekday at 8am, summarise the BBC tech news", timezone: "Europe/London" }); check("Free plan cannot create scheduled tasks", r.status === 403, r.status + " " + JSON.stringify(r.data));
   r = await a("DELETE", `/api/conversations/${id}`); check("delete chat", r.status === 200, JSON.stringify(r.data));
   const m1 = (await a("POST", "/api/conversations", { mode: "chat" })).data.id;
   const m2 = (await a("POST", "/api/conversations", { mode: "chat" })).data.id;
@@ -56,6 +57,14 @@ async function investorChecks(creator, name) {
   check("the full backup is never opened to Investors", locked.some(r => r.path === "/api/admin/backup/download") && !view.some(r => /backup\/download/.test(r.path)));
 
   let r = await creator("POST", "/api/admin/claim", { code: "CI-SETUP-CODE" }); check("the setup code makes the first account the Creator", r.status === 200, JSON.stringify(r.data));
+  // Real-server check for scheduled tasks + research agent (Creator is unlimited).
+  r = await creator("POST", "/api/schedules", { phrase: "every 30 minutes, too fast", timezone: "Europe/London" }); check("schedules reject sub-hour interval on real server", r.status === 400, r.status + " " + JSON.stringify(r.data));
+  r = await creator("POST", "/api/schedules", { phrase: "every weekday at 8am, summarise the BBC tech news", timezone: "Europe/London" }); const schedId = r.data?.task?.id; check("Creator creates a scheduled task on real server", r.status === 201 && !!schedId, r.status + " " + JSON.stringify(r.data));
+  r = await creator("POST", `/api/schedules/${schedId}/pause`); check("Creator pauses scheduled task", r.status === 200 && r.data?.task?.status === "paused", r.status + " " + JSON.stringify(r.data));
+  r = await creator("POST", `/api/schedules/${schedId}/resume`); check("Creator resumes scheduled task", r.status === 200 && r.data?.task?.status === "active", r.status + " " + JSON.stringify(r.data));
+  r = await creator("GET", `/api/schedules/${schedId}/runs`); check("Creator reads run history", r.status === 200 && Array.isArray(r.data?.runs), r.status + " " + JSON.stringify(r.data));
+  r = await creator("DELETE", `/api/schedules/${schedId}`); check("Creator deletes scheduled task", r.status === 200 && r.data?.ok === true, r.status + " " + JSON.stringify(r.data));
+  r = await creator("POST", "/api/agents/research", { topic: "UK renewable energy" }); check("Research agent answers cleanly without AI key (503, not crash)", r.status === 503, r.status + " " + JSON.stringify(r.data));
   const adm = client(), inv = client(), mem = client(), pw = "ci-password-123";
   for (const [c, n] of [[adm, name + "adm"], [inv, name + "inv"], [mem, name + "mem"]]) await c("POST", "/api/register", { username: n, password: pw, age: 30 });
   const accept = async c => { const n = (await c("GET", "/api/notifications")).data.notifications.find(x => (x.kind === "admin_invite" || x.kind === "investor_invite") && x.data.status === "pending"); return n ? [n, await c("POST", `/api/notifications/${n.id}/respond`, { accept: true })] : [null, { status: 0, data: "no invitation in the bell" }]; };
