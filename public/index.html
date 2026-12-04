@@ -2570,10 +2570,10 @@ function clearImagePreview(){
 $('removeImage').onclick=clearImagePreview;
 $('removeDoc').onclick=clearImagePreview;
 // Is this an instruction to change a picture (not a question about it)?
-const EDIT_ASK=/^(please |sam,? |can you |could you |just )*(remove|replace|change|make|add|erase|delete|strip|clear|cut\s*out|isolate|brighten|darken|enhance|sharpen|restore|crop|extend|turn|recolou?r|colou?r|edit|upscale|blur|clean\s*up|take\s+(?:out|off)|fix)\b|\b(remove|erase|delete|strip|clear)\s+(the\s+)?background\b|\btransparent\s+background\b/i;
+const EDIT_ASK=/^(please |sam,? |can you |could you |just )*(remove|replace|change|make|add|erase|delete|strip|clear|cut\s*out|isolate|brighten|darken|enhance|sharpen|restore|crop|extend|turn|recolou?r|colou?r|edit|upscale|blur|clean\s*up|take\s+(?:out|off)|fix|retouch|relight|swap|put)\b|\b(remove|erase|delete|strip|clear|blur|change)\s+(the\s+)?(background|bg|watermark)\b|\b(transparent|no|white|black)\s+(background|bg)\b|\b(cut\s*out|sticker|black and white|grayscale|cartoon|anime|pixel art)\b/i;
 const wantsEdit=q=>EDIT_ASK.test(q)&&!/\b(quiz|notes|plan|list|essay|summary|answers?|questions?|timetable|table|flashcards|story|poem|caption|text|translat\w*|explanation|homework|worksheet)\b/i.test(q);
 // A follow-up only counts straight after an edited picture, and has to talk about the picture.
-function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)&&/\b(it|this|that|background|picture|photo|image|colou?r|version|bright\w*|dark\w*|realistic|object|left|right|transparent|cut\s*out)\b/i.test(q)?id:null}
+function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)&&/\b(it|this|that|background|bg|picture|photo|image|colou?r|version|bright\w*|dark\w*|realistic|object|left|right|transparent|cut\s*out|sticker|white|black)\b/i.test(q)?id:null}
 function followUpUploadedFile(q){return lastChatImageFile&&lastChatImageConv===currentConversationId&&q.length<300&&wantsEdit(q)?lastChatImageFile:null}
 $('prompt').addEventListener('paste',e=>{
   const item=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
@@ -2582,7 +2582,31 @@ $('prompt').addEventListener('paste',e=>{
   if(!f)return;
   const dt=new DataTransfer();dt.items.add(f);$('imageUpload').files=dt.files;showImagePreview();
 });
-function showEdited(el,id){if(!el||el.dataset.image)return;el.dataset.image=id;const img=document.createElement('img');img.src='/api/images/'+id+'/content';img.alt='Edited picture';img.style.cssText='display:block;max-width:100%;max-height:360px;border-radius:12px;margin-top:8px';const a=mk('a','link-btn','Download');a.href=img.src;a.download='ezer-edit-'+id+'.png';el.append(img,a)}
+function imgExt(mime){return mime==='image/jpeg'||mime==='image/jpg'?'.jpg':mime==='image/webp'?'.webp':'.png'}
+function showEdited(el,id,mime){
+  if(!el||el.dataset.image)return;
+  el.dataset.image=id;
+  const src='/api/images/'+encodeURIComponent(id)+'/content';
+  const dlUrl=src+'?download=1';
+  const wrap=mk('div','edited-photo-wrap');
+  wrap.style.cssText='margin-top:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start';
+  const frame=mk('div','edited-photo-frame');
+  frame.style.cssText='display:inline-block;padding:6px;border-radius:14px;border:1px solid var(--border);background:repeating-conic-gradient(rgba(128,128,128,.18) 0% 25%,transparent 0% 50%) 50%/16px 16px;max-width:100%';
+  const img=document.createElement('img');
+  img.src=src;img.alt='Edited photo';
+  img.style.cssText='display:block;max-width:100%;max-height:400px;border-radius:10px;object-fit:contain';
+  frame.append(img);
+  const bar=mk('div','edited-photo-actions');
+  bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+  const dl=mk('a','primary','⬇ Download photo');
+  dl.href=dlUrl;dl.download='ezer-photo-'+id+imgExt(mime);
+  dl.style.cssText='display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:8px 14px;border-radius:10px;font-size:13.5px;font-weight:600';
+  const open=mk('a','secondary','↗ Open full size');
+  open.href=src;open.target='_blank';open.rel='noopener';
+  open.style.cssText='display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:8px 12px;border-radius:10px;font-size:13.5px';
+  bar.append(dl,open);wrap.append(frame,bar);el.append(wrap);
+  $('chatScroll').scrollTop=$('chatScroll').scrollHeight;
+}
 const compose=document.querySelector('.compose');
 compose.addEventListener('dragover',e=>{e.preventDefault();compose.classList.add('dragover')});
 compose.addEventListener('dragleave',()=>compose.classList.remove('dragover'));
@@ -2618,6 +2642,7 @@ async function send(q){
   const userEl=addMsg(doc?'📄 '+doc.name+(q?'\n'+q:''):q,'user',messageImageUrl);
   if(file||doc)clearImagePreview();
   setBusy(true);
+  let pendingEditEl=null;
   try{
     let d,sendText=q;
     if(doc){
@@ -2630,6 +2655,9 @@ async function send(q){
       sendText=(q||'Answer every question in this document, in order.').slice(0,2500)+'\n\n[Attached file: '+x.name+']\n'+(x.notes.length?'(Note: '+x.notes.join(' ')+')\n':'')+x.text;
     }
     if(editing){
+      pendingEditEl=addMsg('','sam');
+      const mdEl=pendingEditEl.querySelector('.md');
+      if(mdEl){mdEl.innerHTML='';mdEl.append(mk('span','status-line','✨ Editing your photo…'))}
       const form=new FormData();
       if(editFile)form.append('image',editFile);else form.append('sourceId',sourceId);
       form.append('prompt',q);form.append('conversationId',currentConversationId||'');
@@ -2650,15 +2678,20 @@ async function send(q){
       const draftAssistant=!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam'?$('assistantPick').value:undefined;
       d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(draftAssistant?{assistant:draftAssistant}:{}),...(editId?{editMessageId:editId}:{})});
     }
-    if(d.duplicate){if(d.conversationId)currentConversationId=d.conversationId;await loadConversations();return}
-    if(d.conversationId){if(lastChatImageFile&&lastChatImageConv==null)lastChatImageConv=d.conversationId;currentConversationId=d.conversationId}if(d.mode)currentMode=d.mode;const samEl=d.streamed?d.el:addMsg(d.answer,'sam',null,d.model?d.model+creditNote(d.credits):null);
-    if(d.image&&samEl){showEdited(samEl,d.image.id);if(d.image.kept===false)samEl.append(mk('div','notice','Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.'))}
+    if(d.duplicate){if(pendingEditEl)pendingEditEl.remove();if(d.conversationId)currentConversationId=d.conversationId;await loadConversations();return}
+    if(d.conversationId){if(lastChatImageFile&&lastChatImageConv==null)lastChatImageConv=d.conversationId;currentConversationId=d.conversationId}if(d.mode)currentMode=d.mode;
+    let samEl;
+    if(d.streamed){samEl=d.el}
+    else if(pendingEditEl){samEl=pendingEditEl;setSamText(samEl,d.answer||'');if(d.model)setVia(samEl,d.model+creditNote(d.credits))}
+    else{samEl=addMsg(d.answer,'sam',null,d.model?d.model+creditNote(d.credits):null)}
+    if(d.image&&samEl){showEdited(samEl,d.image.id,d.image.mime_type);if(d.image.kept===false)samEl.append(mk('div','notice','Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.'))}
     if(!d.streamed){afterCharge(d.credits);if(d.notice&&samEl)samEl.append(mk('div','msg-note',d.notice))}
     if(d.userMessageId)decorate(userEl,{id:d.userMessageId,role:'user',content:editing?'[Image edit] '+q:file?'[Image] '+(q||''):sendText});
     if(d.assistantMessageId&&samEl)decorate(samEl,{id:d.assistantMessageId,role:'assistant',content:d.answer,meta:d.council});
     if(!guestMode){refreshRegen();await loadConversations()}
     if(voiceOn&&d.answer&&!d.stopped)speak(d.answer);
   }catch(e){
+    if(pendingEditEl)pendingEditEl.remove();
     if(e.queued){const n=mk('div','msg-note',e.keptByServer?'⏳ Connection lost. Sam is still working on this. His reply will appear here when you\'re back online.':'⏳ Waiting for a connection. This message is saved on your device and will send itself when you\'re back online.');userEl.append(n);setTimeout(()=>outboxFlush(),e.keptByServer?3000:20000);return}
     if(editId&&currentConversationId)await openConversation(currentConversationId).catch(()=>{});const errEl=addMsg(e.message,'sam');appendUpgradeNudge(errEl,e.code)}
   finally{setBusy(false)}
@@ -2797,7 +2830,7 @@ async function runSearch(){
 $('chatSearch').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadConversations().catch(()=>{}),250)};
 
 // ---- message actions: copy, pin, regenerate, edit, council answers ----
-function decorate(el,m){if(m&&m.meta&&m.meta.image)showEdited(el,m.meta.image);decorateMsg(el,m)}
+function decorate(el,m){if(m&&m.meta&&m.meta.image)showEdited(el,m.meta.image,m.meta.mime);decorateMsg(el,m)}
 function showVerify(el,v){if(!el)return;const old=el.querySelector('.verify');if(old)old.remove();if(!v||!v.status)return;const n=document.createElement('div');n.className='verify v-'+v.status;n.textContent=(v.status==='sourced'?'✓ ':'⚠ ')+v.label;n.title=v.detail||'';n.tabIndex=0;n.onclick=()=>{n.dataset.open=n.dataset.open?'':'1';n.textContent=(v.status==='sourced'?'✓ ':'⚠ ')+v.label+(n.dataset.open?' — '+v.detail:'')};const via=el.querySelector('.via');via?via.after(n):el.append(n)}
 function decorateMsg(el,m){
   if(!el||!m||!m.id)return;
@@ -3962,8 +3995,10 @@ function renderImageGallery(images){
     const fig=document.createElement('figure'),img=document.createElement('img'),cap=document.createElement('figcaption'),actions=document.createElement('div'),del=document.createElement('button');
     img.loading='lazy';img.alt=item.prompt||'Generated image';img.src='/api/images/'+encodeURIComponent(item.id)+'/content';
     cap.textContent=(item.prompt||'Generated image').slice(0,120)+' · '+new Date(item.created_at.replace(' ','T')+'Z').toLocaleDateString('en-GB');
-    actions.className='studio-toolbar';del.className='secondary danger';del.textContent='Delete';del.onclick=async()=>{if(!confirm('Delete this image from your Ezer gallery?'))return;try{await api('/api/images/'+item.id,{method:'DELETE'});loadImageStudio()}catch(e){alert(e.message)}};
-    actions.append(del);fig.append(img,cap,actions);box.append(fig);
+    actions.className='studio-toolbar';
+    const dl=mk('a','secondary','⬇ Download');dl.href='/api/images/'+encodeURIComponent(item.id)+'/content?download=1';dl.download='ezer-photo-'+item.id+imgExt(item.mime_type);dl.style.textDecoration='none';
+    del.className='secondary danger';del.textContent='Delete';del.onclick=async()=>{if(!confirm('Delete this image from your Ezer gallery?'))return;try{await api('/api/images/'+item.id,{method:'DELETE'});loadImageStudio()}catch(e){alert(e.message)}};
+    actions.append(dl,del);fig.append(img,cap,actions);box.append(fig);
   });
 }
 $('imageGenerate').onclick=async()=>{
