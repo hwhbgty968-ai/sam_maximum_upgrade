@@ -805,7 +805,7 @@ body.easy .mode-wrap.easy-only{display:block}
 body.easy .mode-btn{min-height:44px;padding:0 16px;font-size:15px}
 .easy-acct{width:44px;height:44px;border-radius:50%;border:0;background:var(--fill);color:var(--fill-ink);font-family:var(--display);font-weight:600;font-size:17px}
 /* Easy: the side column. Everything is still here, inside rows that open; it can hide to the left. */
-body.easy .sidebar .profile,body.easy #profileMenu,body.easy #newChat,body.easy .sidebar>.nav-sep,body.easy .side-search,body.easy #conversationList,body.easy #toggleArchived,body.easy .pv-side-tag{display:none!important}
+body.easy .sidebar .profile,body.easy #profileMenu,body.easy #newChat,body.easy .sidebar>.nav-sep,body.easy .side-search,body.easy #conversationList,body.easy #toggleArchived,body.easy #sideMergeBtn,body.easy .pv-side-tag{display:none!important}
 .side-hide{margin-left:auto;width:40px;height:40px;border-radius:11px;background:none;border:1px solid var(--line2);color:var(--muted);place-items:center}
 .side-hide:hover{color:var(--text)}
 body.easy .side-hide{display:grid}
@@ -906,10 +906,52 @@ body.rtl-text :is(p,span,button,label,h1,h2,h3,h4,li,small,b){unicode-bidi:plain
 .lang-status{font-size:12.5px;color:var(--accent2);margin-top:6px;min-height:1.2em}
 .tr-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:1200;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--panel,#121833);border:1px solid var(--line2,#363d87);color:var(--text,#f2f4ff);font-size:13px;font-weight:600;box-shadow:0 12px 32px rgba(0,0,0,.45);pointer-events:none;white-space:nowrap}
 .tr-toast.err{border-color:var(--bad,#ff6b6b);color:var(--bad,#ff6b6b)}
+/* Merge chats modal */
+.mg-card{max-width:560px;text-align:left;max-height:88vh;display:flex;flex-direction:column;gap:10px}
+.mg-list{display:grid;gap:6px;max-height:38vh;overflow-y:auto;padding-right:2px}
+.mg-row{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);cursor:pointer;text-align:left;width:100%}
+.mg-row:hover{border-color:var(--line2)}
+.mg-row.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel2))}
+.mg-row input{accent-color:var(--accent);width:16px;height:16px;flex:none;margin:0}
+.mg-row .mg-txt{flex:1;min-width:0}
+.mg-row .mg-t{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mg-row .mg-m{display:block;font-size:12px;color:var(--muted)}
+.mg-ord{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--accent-ink,#fff);font-size:11.5px;font-weight:700;display:grid;place-items:center;flex:none}
+.mg-opts{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+@media(max-width:520px){.mg-opts{grid-template-columns:1fr}}
+.side-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 /* Narrow phones: language and Arcade buttons drop to their own line so nothing pokes out of the login card */
 @media (max-width:480px){.auth-card .brand-row{flex-wrap:wrap}.auth-card .brand-row>.logo+div{flex:1 1 calc(100% - 58px);min-width:0}.auth-card .brand-row>div:last-child{margin-left:auto}}
 body:not(.light) .auth-card{border-color:var(--line2);box-shadow:0 24px 70px #02041088,0 0 0 1px #7fdcff14}
 body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cc-card{margin-top:14px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.cc-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.cc-row .field{flex:1;min-width:160px}
+.cc-task-card{padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:10px;background:var(--panel2)}
+.cc-task-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.cc-meta{font-size:12px;margin-top:2px}
+.cc-prompt-preview{margin-top:8px;font-size:13.5px;white-space:pre-wrap}
+.cc-times{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:6px}
+.cc-last-res{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-size:12.5px;display:flex;flex-direction:column;gap:4px}
+.cc-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.cc-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;text-transform:capitalize;border:1px solid var(--line)}
+.cc-st-active,.cc-st-ok,.cc-st-done{color:#34d399;border-color:#34d39955}
+.cc-st-paused,.cc-st-stopped{color:#fbbf24;border-color:#fbbf2455}
+.cc-st-running,.cc-st-planning,.cc-st-searching,.cc-st-writing{color:var(--accent2,#7fdcff);border-color:#7fdcff55}
+.cc-st-failed{color:#f87171;border-color:#f8717155}
+.cc-warn{margin-top:6px;font-size:12.5px;color:#fbbf24}
+.cc-err{margin-top:6px;font-size:12.5px;color:#f87171}
+.cc-danger{color:#f87171}
+.cc-hist{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.cc-run-row{padding:8px 0;border-bottom:1px solid var(--line)}
+.cc-run-row:last-child{border-bottom:0}
+.cc-run-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}
+.cc-run-text{font-size:12.5px;margin-top:4px}
+.cc-step{display:flex;gap:8px;align-items:center;font-size:13px;padding:4px 0}
+.cc-step-q{flex:1}
+.cc-report{margin-top:10px;padding:12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);white-space:pre-wrap;font-size:13.5px;max-height:420px;overflow:auto}
+.cc-days{display:flex;gap:8px;flex-wrap:wrap;font-size:12.5px}
+.cc-days label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 </style>
 </head>
 
@@ -1033,6 +1075,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <button class="nav-item" data-tab="pinned"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>Pinned</button>
 <button class="nav-item" data-tab="library"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg>Assistants &amp; prompts</button>
 <button class="nav-item" data-tab="models"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg>AI models</button>
+<button class="nav-item" data-tab="command"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg>Command Centre</button>
 <button class="nav-item" data-tool="research"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Research</button>
 <button class="nav-item" data-tool="vision"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>File analysis</button>
 <button class="nav-item" data-tab="stocks"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>Stocks<span class="max-tag">MAX</span></button>
@@ -1074,7 +1117,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div class="nav-sep"></div>
 <div class="side-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="chatSearch" class="field chat-search" placeholder="Search chats" autocomplete="off"></div>
 <div class="pv-side-tag">🔒 PRIVATE CHATS</div><div id="conversationList" class="conversation-list"></div>
-<button id="toggleArchived" class="link-btn">Show archived</button>
+<div class="side-foot"><button id="toggleArchived" class="link-btn">Show archived</button><button id="sideMergeBtn" class="link-btn" type="button">🔀 Merge chats</button></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 
@@ -1535,7 +1578,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 </section>
 
 <section id="historySection" class="section page">
-<h2>Preview AI</h2>
+<div class="cs-headrow" style="margin-bottom:6px"><h2 style="margin:0">Chats</h2><button id="historyMergeBtn" class="secondary" type="button" style="padding:8px 14px">🔀 Merge chats</button></div>
 <div class="c-card" style="margin:10px 0 16px"><h3>Import chats from other AIs</h3>
 <p class="muted" style="margin-top:0">Bring your chats from <b>ChatGPT</b>, <b>Claude</b>, <b>Gemini</b>, <b>DeepSeek</b> or <b>Grok</b> into Ezer so Sam can carry on with them. Upload the export exactly as you downloaded it (ZIP), the JSON inside it, or a text transcript with "User:" / "Assistant:" lines. Only the chat text is imported.</p>
 <details style="margin-bottom:8px"><summary class="muted">Where do I get my export?</summary><ul class="muted" style="margin:6px 0 0 18px">
@@ -1583,6 +1626,85 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div id="promptList"></div>
 <details><summary class="muted" style="cursor:pointer">＋ Save a new prompt</summary><div class="lib-form"><input id="prTitle" class="field" maxlength="80" placeholder="Title"><textarea id="prBody" class="field" maxlength="4000" placeholder="Prompt text — use [brackets] for parts you'll fill in"></textarea><button id="prSave" class="primary" style="padding:10px">Save prompt</button><p id="prMsg" class="notice"></p></div></details>
 
+</section>
+<section id="commandSection" class="section page">
+<h2>Command Centre</h2>
+<p class="muted">Schedule recurring tasks for Sam and run the multi-step Research Agent with live progress and source checks.</p>
+<div id="ccQuota" class="muted cc-meta"></div>
+
+<div class="cc-card">
+  <h3>Research Agent</h3>
+  <p class="muted cc-meta">Plans up to 5 web searches, reads the results, writes a sourced report, and checks every link. Capped at 5 steps, 90 seconds, and 25 credits.</p>
+  <form id="ccAgentForm" class="cc-row">
+    <input id="ccAgentTopic" class="field" maxlength="1000" placeholder="What should Sam research? e.g. Compare UK train railcards in 2026">
+    <select id="ccAgentSteps" class="field" style="flex:0 0 auto;min-width:120px" aria-label="Max search steps">
+      <option value="2">Up to 2 steps</option>
+      <option value="3">Up to 3 steps</option>
+      <option value="4" selected>Up to 4 steps</option>
+      <option value="5">Up to 5 steps</option>
+    </select>
+    <button id="ccAgentStart" type="submit" class="primary">Start research</button>
+    <button id="ccAgentStop" type="button" class="ghost-btn cc-danger hidden">Stop</button>
+  </form>
+  <div id="ccAgentStatus" class="notice" style="margin-top:8px"></div>
+  <div id="ccAgentLiveSteps"></div>
+  <div id="ccAgentVerify" style="margin-top:8px"></div>
+  <div id="ccAgentReport" class="cc-report hidden"></div>
+  <button id="ccAgentOpenChat" type="button" class="link-btn hidden" style="margin-top:8px">Open full report in chat →</button>
+  <h4 style="margin-top:14px">Running &amp; recent agents</h4>
+  <div id="ccAgentRuns"></div>
+</div>
+
+<div class="cc-card">
+  <h3>Scheduled Tasks</h3>
+  <p class="muted cc-meta">Say when and what you want Sam to run (minimum every 1 hour). Failed runs cost nothing; 3 failures in a row pause the task automatically.</p>
+  <form id="ccQuickForm" class="cc-row">
+    <input id="ccPhrase" class="field" maxlength="500" placeholder="e.g. every weekday at 8am, summarise the BBC tech news">
+    <button id="ccQuickBtn" type="submit" class="primary">Schedule it</button>
+  </form>
+  <details style="margin-top:10px">
+    <summary class="muted" style="cursor:pointer">Or set schedule details manually</summary>
+    <form id="ccManualForm" style="margin-top:8px">
+      <div class="cc-row">
+        <input id="ccFormTitle" class="field" maxlength="120" placeholder="Title (optional)">
+        <select id="ccFormMode" class="field" style="flex:0 0 auto;min-width:140px" aria-label="Task mode">
+          <option value="web">Web search</option>
+          <option value="chat">Normal chat</option>
+          <option value="research">Deep research</option>
+        </select>
+      </div>
+      <div class="cc-row">
+        <textarea id="ccFormPrompt" class="field" rows="2" maxlength="2000" placeholder="What should Sam do on each run?"></textarea>
+      </div>
+      <div class="cc-row">
+        <select id="ccFormKind" class="field" style="flex:0 0 auto;min-width:160px" aria-label="Frequency">
+          <option value="weekdays">Every weekday (Mon–Fri)</option>
+          <option value="daily">Every day</option>
+          <option value="weekly">Specific days</option>
+          <option value="hourly">Every hour</option>
+          <option value="interval">Every N hours</option>
+        </select>
+        <span id="ccRowInterval" class="hidden"><input id="ccFormInterval" class="field" type="number" min="1" max="168" value="2" style="width:90px" aria-label="Hours between runs"> hours</span>
+        <span id="ccRowTime"><input id="ccFormTime" class="field" type="time" value="08:00" style="width:120px" aria-label="Time of day"></span>
+        <input id="ccFormTz" class="field" maxlength="64" placeholder="IANA timezone (e.g. Europe/London)" style="min-width:180px">
+      </div>
+      <div id="ccRowDays" class="cc-row cc-days hidden">
+        <label><input type="checkbox" value="1" checked> Mon</label>
+        <label><input type="checkbox" value="2"> Tue</label>
+        <label><input type="checkbox" value="3"> Wed</label>
+        <label><input type="checkbox" value="4"> Thu</label>
+        <label><input type="checkbox" value="5"> Fri</label>
+        <label><input type="checkbox" value="6"> Sat</label>
+        <label><input type="checkbox" value="0"> Sun</label>
+      </div>
+      <div class="cc-row">
+        <button id="ccManualBtn" type="submit" class="primary">Create scheduled task</button>
+      </div>
+    </form>
+  </details>
+  <p id="ccTaskMsg" class="notice" style="margin-top:8px"></p>
+  <div id="ccTaskList"></div>
+</div>
 </section>
 <section id="modelsSection" class="section page">
 <h2>AI models</h2>
@@ -1822,6 +1944,7 @@ window.addEventListener('DOMContentLoaded', () => {
 <div id="welcome1" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="wlTitle"><div class="wl-card"><div class="wl-top"><div id="wlDots" class="wl-dots"></div><button id="wlSkipAll" class="link-btn">Skip all</button></div><h2 id="wlTitle"></h2><p id="wlText" class="muted"></p><div id="wlBody" class="wl-body"></div><div class="wl-foot"><button id="wlBack" class="secondary">Back</button><span class="grow"></span><button id="wlSkip" class="secondary">Skip</button><button id="wlNext" class="primary">Next</button></div></div></div>
 <div id="tour" class="tour hidden" aria-live="polite"><div id="tourHole" class="tour-hole"></div><div id="tourCard" class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tourTitle"><div class="tour-step muted" id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p><div class="tour-foot"><button id="tourSkip" class="link-btn">Skip tour</button><span class="grow"></span><button id="tourBack" class="secondary">Back</button><button id="tourNext" class="primary">Next</button></div></div></div>
 <div id="shareModal" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="shareTitle"><div class="code-card" style="max-width:520px"><h2 id="shareTitle">🔗 Share this chat</h2><p class="muted">Anyone with the link can read this chat (read-only). It's a snapshot: messages you send after making the link aren't shown. You can turn a link off any time.</p><div id="shareList" style="display:grid;gap:8px;margin:10px 0"></div><div id="slMsg" class="muted" style="font-size:12.5px"></div><div class="st-row" style="margin-top:10px"><button id="shareNew" class="primary">Make a new link</button><button id="slClose" class="secondary">Close</button></div></div></div>
+<div id="mergeModal" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="mergeTitle"><div class="code-card mg-card"><h2 id="mergeTitle" style="margin:0">🔀 Merge chats</h2><p class="muted" style="margin:0">Combine two or more of your chats into one conversation so Sam has the full context.</p><input id="mergeSearch" class="field" type="search" placeholder="Filter your chats…" autocomplete="off"><div id="mergeList" class="mg-list"></div><div class="mg-opts"><input id="mergeTitleIn" class="field" maxlength="80" placeholder="Merged chat title (optional)"><select id="mergeOrder" class="pick" aria-label="Message order"><option value="chronological">Oldest chat first</option><option value="selected">Order I picked</option></select></div><label class="check" style="margin:0"><input type="checkbox" id="mergeKeep"><span>Keep the original chats as well</span></label><div id="mergeMsg" class="muted" style="font-size:12.5px;min-height:1em"></div><div class="st-row"><button id="mergeGo" class="primary" type="button" disabled>Merge chats</button><button id="mergeClose" class="secondary" type="button">Cancel</button></div></div></div>
 <div id="codeModal" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="codeTitle"><div class="code-card"><h2 id="codeTitle">Check your email</h2><p id="codeText" class="muted"></p><input id="codeModalInput" class="field code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="••••••"><button id="codeModalGo" class="primary" type="button">Verify</button><p id="codeModalMsg" class="muted" style="font-size:13px;min-height:1em"></p><div class="code-links"><button id="codeResend" type="button" class="linkish">Resend code</button><button id="codeLater" type="button" class="linkish">Do it later</button></div></div></div>
 <div id="trToast" class="tr-toast hidden" data-no-tr role="status" aria-live="polite"></div>
 <script>
@@ -2013,7 +2136,7 @@ document.addEventListener('click',async e=>{
   if(e.target&&e.target.id==='saveDisplayName'){const m=$('nameMsg');m.textContent='Saving…';try{applyName(await api('/api/profile/name',{method:'PUT',body:JSON.stringify({name:$('setDisplayName').value})}));m.textContent='Saved. Sam will use it in your chats.'}catch(x){m.textContent=x.message}}
   if(e.target&&e.target.id==='saveUsername'){const m=$('unameMsg'),want=$('setNewUsername').value.trim();if(!/^[a-zA-Z0-9_-]{3,24}$/.test(want)){m.textContent='Use 3–24 letters, numbers, _ or -.';return}m.textContent='Changing…';try{applyName(await api('/api/profile/username',{method:'POST',body:JSON.stringify({username:want,password:$('setUnamePw').value})}));$('setUnamePw').value='';m.textContent='Done. People now see @'+want+'.'}catch(x){m.textContent=x.message+(x.suggestions&&x.suggestions.length?' Try: '+x.suggestions.slice(0,3).join(', '):'')}}
 });
-let myUsername='';function showApp(username){myUsername=username||'';setGreeting();try{loadBilling()}catch{}setTimeout(()=>{try{pushAskMaybe()}catch{}},9000);setTimeout(()=>{try{pushCheckIn()}catch{}},4000);guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadProfile();loadSettings().then(()=>{applySidebar();setTimeout(guideAfterSettings,600)}).then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();loadAccounts();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!(s.isAdmin||s.isInvestor));$('adminSidebarLink').classList.toggle('hidden',!s.isAdmin);if(s.isInvestor&&!s.isAdmin)$('adminLink').lastChild.textContent='Admin dashboard (view only)';samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;const isPrivilegedUser = samIsAdmin || samIsOwner;samPlan=s.plan||null;if(samIsAdmin||samIsOwner)testingCheck();ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);$('appbuilderNav').classList.toggle('hidden',!s.isOwner);if($('homeApp'))$('homeApp').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':s.isInvestor?'Investor · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
+let myUsername='';function showApp(username){myUsername=username||'';setGreeting();try{loadBilling()}catch{}setTimeout(()=>{try{pushAskMaybe()}catch{}},9000);setTimeout(()=>{try{pushCheckIn()}catch{}},4000);guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadProfile();setTimeout(outboxFlush,2500);loadSettings().then(()=>{applySidebar();setTimeout(guideAfterSettings,600)}).then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();loadAccounts();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!(s.isAdmin||s.isInvestor));$('adminSidebarLink').classList.toggle('hidden',!s.isAdmin);if(s.isInvestor&&!s.isAdmin)$('adminLink').lastChild.textContent='Admin dashboard (view only)';samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;const isPrivilegedUser = samIsAdmin || samIsOwner;samPlan=s.plan||null;if(samIsAdmin||samIsOwner)testingCheck();ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);$('appbuilderNav').classList.toggle('hidden',!s.isOwner);if($('homeApp'))$('homeApp').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':s.isInvestor?'Investor · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
 async function boot(){try{const s=await api('/api/status');if(s.testSite&&!document.getElementById('testSiteBar')){const b=document.createElement('div');b.id='testSiteBar';b.textContent='🧪 TEST SITE: changes here are waiting for approval. This is not the real ezer.uk and uses test data.';b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:repeating-linear-gradient(45deg,#f59e0b,#f59e0b 14px,#d97706 14px,#d97706 28px);color:#1c1002;font-weight:800;text-align:center;padding:6px 10px;font-size:13px';document.body.append(b)}guestAvailable=!!s.guestMode;guestInfo=s.guest;if(s.loggedIn)showApp(s.username);else if(s.guest)showGuest();else showAuth();const n=(s.providers||[]).length;if($('aiState'))$('aiState').textContent=s.aiConfigured?n+' AI provider'+(n===1?'':'s'):'No AI key configured';if($('systemStatus')){$('systemStatus').textContent=s.aiConfigured?'Sam · Online & Learning':'Sam · Setup needed';$('systemStatus').classList.toggle('warn',!s.aiConfigured)}$('chipOnline').textContent=s.aiConfigured?'Online':'AI offline';$('chipOnline').classList.toggle('on',!!s.aiConfigured)}catch(e){showAuth('Could not reach the Ezer server. Start it using npm start.')}} 
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
@@ -2241,17 +2364,67 @@ async function loadModels(){
 }
 $('modelPick').onchange=e=>{savePick('model',e.target.value);updateAutoLabel()};
 $('speedPick').onchange=e=>{savePick('speed',e.target.value);updateAutoLabel()};
-$('stop').onclick=()=>{if(activeController)activeController.abort()};
+$('stop').onclick=()=>{if(activeClientId){try{fetch('/api/chat/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:activeClientId}),keepalive:true}).catch(()=>{})}catch{}}if(activeController)activeController.abort()};
 function setBusy(b){$('send').classList.toggle('hidden',b);$('stop').classList.toggle('hidden',!b);$('send').disabled=b}
+
+// ---- Offline-safe sending ----
+// Every plain message is written to an outbox on this device before it is sent. If the connection drops (or the page is
+// closed) the server still finishes the reply (keepGoing); when the app is back online it asks "did Sam answer?" and
+// loads the reply, or sends the message again if the server never got it. A message id (clientId) stops doubles.
+let activeClientId=null;
+const OB_KEY='ezer.outbox';
+const newClientId=()=>((window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2))+'-ez').replace(/[^A-Za-z0-9_-]/g,'-');
+function obRead(){try{const a=JSON.parse(localStorage.getItem(OB_KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.clientId&&Date.now()-x.at<24*3600e3):[]}catch{return[]}}
+function obWrite(a){try{localStorage.setItem(OB_KEY,JSON.stringify(a.slice(-8)))}catch{}}
+function obAdd(item){const a=obRead().filter(x=>x.clientId!==item.clientId);a.push(item);obWrite(a)}
+function obPatch(id,p){const a=obRead();const x=a.find(i=>i.clientId===id);if(x){Object.assign(x,p);obWrite(a)}}
+function obDrop(id){obWrite(obRead().filter(x=>x.clientId!==id))}
+let obBusy=false;
+async function outboxFlush(){
+  if(obBusy||guestMode||navigator.onLine===false)return;
+  const items=obRead().filter(x=>x.clientId!==activeClientId);if(!items.length)return;obBusy=true;let changed=false;
+  try{
+    for(const it of items){
+      let st={state:'unknown'};
+      try{const r=await fetch('/api/chat/status?clientId='+encodeURIComponent(it.clientId)+(it.body&&it.body.private?'&private=1':''));if(r.status===401)return;if(r.ok)st=await r.json();else continue}catch{return}
+      if(st.state==='done'){obDrop(it.clientId);changed=true;if(st.conversationId)obShow(st.conversationId,it);continue}
+      if(st.state==='running')continue; // Sam is still on it: ask again next time
+      // never reached the server, or it failed: send it again (same id, so it can't double up)
+      try{
+        const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...it.body,clientId:it.clientId,keepGoing:true})});
+        const ct=r.headers.get('content-type')||'';
+        if(ct.includes('application/json')){const d=await r.json().catch(()=>({}));obDrop(it.clientId);changed=true;if(d.error)obNote('A message you sent while offline could not be sent: '+d.error);else if(d.conversationId)obShow(d.conversationId,it);continue}
+        await r.text(); // wait until Sam has finished
+        obDrop(it.clientId);changed=true;const s2=await (await fetch('/api/chat/status?clientId='+encodeURIComponent(it.clientId))).json().catch(()=>({}));if(s2.conversationId)obShow(s2.conversationId,it)
+      }catch{return} // still offline: keep it, try again later
+    }
+  }finally{obBusy=false}
+  if(changed){try{await loadConversations()}catch{}}
+  if(obRead().length)setTimeout(outboxFlush,5000);
+}
+function obShow(convId,it){ // show the reply if the person is looking at that chat (or at a blank new chat)
+  try{const here=String(currentConversationId||'');if(here===String(convId)||(!here&&!(it.body&&it.body.conversationId)&&!$('messages').querySelector('.msg'))){currentConversationId=convId;openConversation(convId).catch(()=>{})}}catch{}}
+function obNote(t){try{addMsg(t,'sam')}catch{}}
+window.addEventListener('online',()=>setTimeout(outboxFlush,800));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(outboxFlush,500)});
+setInterval(()=>{if(obRead().length)outboxFlush()},20000);
 
 async function streamChat(body){
   activeController=new AbortController();
   let r;
   const url=guestMode?'/api/guest/chat':'/api/chat';
   const payload=guestMode?{message:body.message}:{...body,...(pvOpen?{private:true}:{}),model:$('modelPick').value,speed:$('speedPick').value,...(body.mode==='council'||body.council?{councilModels:councilSelection()}:{})};
+  // Plain new messages are kept in the outbox first (not edits or regenerates), so nothing is lost if the connection drops.
+  const safe=!guestMode&&!body.regenerate&&!body.editMessageId;
+  let clientId=null;
+  if(safe){clientId=newClientId();activeClientId=clientId;payload.clientId=clientId;payload.keepGoing=true;obAdd({clientId,at:Date.now(),phase:'queued',body:payload})}
+  const queuedErr=()=>{activeController=null;activeClientId=null;const e=Error('Waiting for a connection');e.queued=true;return e};
+  if(safe&&navigator.onLine===false)throw queuedErr();
   try{r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:activeController.signal})}
-  catch(e){if(e.name==='AbortError')return {answer:'',streamed:true,stopped:true};throw Error('Can\'t reach Ezer\'s server. Check your connection.')}
-  if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(guestMode&&d.code==='GUEST_REQUIRED'){guestEnded();throw Error(d.error)}if(guestMode&&d.code==='GUEST_LIMIT'){guestInfo={...guestInfo,remaining:0};renderGuestBar()}if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);throw Error(d.error||'Something went wrong')}
+  catch(e){if(e.name==='AbortError'){if(clientId)obDrop(clientId);return {answer:'',streamed:true,stopped:true}}if(safe)throw queuedErr();throw Error('Can\'t reach Ezer\'s server. Check your connection.')}
+  if(safe&&(r.headers.get('content-type')||'').includes('application/json')){const dd=await r.clone().json().catch(()=>({}));if(dd.duplicate){obDrop(clientId);activeController=null;activeClientId=null;return {answer:'',streamed:true,stopped:true,duplicate:true,conversationId:dd.conversationId}}}
+
+  if(!r.ok||!r.body){if(clientId)obDrop(clientId);const d=await r.json().catch(()=>({}));if(guestMode&&d.code==='GUEST_REQUIRED'){guestEnded();throw Error(d.error)}if(guestMode&&d.code==='GUEST_LIMIT'){guestInfo={...guestInfo,remaining:0};renderGuestBar()}if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);throw Error(d.error||'Something went wrong')}
   const el=addMsg('','sam');const md=()=>el.querySelector('.md');
   md().classList.add('typing');md().innerHTML='<span class="status-line">Thinking…</span>';
   const reader=r.body.getReader();const dec=new TextDecoder();let buf='',answer='',meta={},fairNote=null,routeNotes=[];
@@ -2264,20 +2437,27 @@ async function streamChat(body){
         if(!ev.startsWith('data: '))continue;
         const d=JSON.parse(ev.slice(6));
         if(guestMode&&d.remaining!==undefined){guestInfo={...guestInfo,remaining:d.remaining,limit:d.limit??guestInfo?.limit,hasChat:true};renderGuestBar()}
-        if(d.error)throw Error(d.error);
+        if(d.error){const ae=Error(d.error);ae.api=true;if(clientId)obDrop(clientId);throw ae}
         if(d.fairUse)fairNote=d.status;if(d.task||d.plugin||d.pluginHint)routeNotes.push(d.status);
         if(d.status&&!answer){md().innerHTML='';const sp=document.createElement('span');sp.className='status-line';sp.textContent=d.status;md().append(sp)}
         if(d.model)setVia(el,d.model);
         if(d.final!=null){answer=d.final;setSamText(el,answer)} // the server rewrote the answer (e.g. started a Sam Upgrade)
         if(d.delta){answer+=d.delta;setSamText(el,answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/,''));md().classList.add('typing');$('chatScroll').scrollTop=$('chatScroll').scrollHeight}
         if(d.conversationId)meta={...meta,conversationId:d.conversationId,mode:d.mode};
+        if(d.start&&clientId)obPatch(clientId,{phase:'sent',conversationId:d.conversationId});
+        if(d.done&&clientId)obDrop(clientId);
         if(d.done)meta={...meta,title:d.title,model:d.model,userMessageId:d.userMessageId,assistantMessageId:d.assistantMessageId,council:d.meta,verification:d.meta&&d.meta.verification,credits:d.credits};
       }
     }
   }catch(e){
-    if(e.name==='AbortError'){if(!answer)el.remove();else{answer+='\n\n_(stopped)_';setSamText(el,answer)}return {...meta,answer,streamed:true,stopped:true,el}}
+    if(e.name==='AbortError'){if(clientId)obDrop(clientId);if(!answer)el.remove();else{answer+='\n\n_(stopped)_';setSamText(el,answer)}return {...meta,answer,streamed:true,stopped:true,el}}
+    if(clientId&&!e.api&&meta.conversationId){ // the connection dropped but the server has the message and keeps working
+      el.remove();activeClientId=null;setTimeout(outboxFlush,3000);
+      const x=Error('Connection lost. Sam is still working on your message.');x.queued=true;x.keptByServer=true;throw x}
+    if(clientId&&!e.api){el.remove();throw queuedErr()}
     if(!answer)el.remove();throw e;
-  }finally{md()&&md().classList.remove('typing');activeController=null}
+
+  }finally{md()&&md().classList.remove('typing');activeController=null;activeClientId=null}
   if(meta.model)setVia(el,meta.model+creditNote(meta.credits));
   showVerify(el,meta.verification);
   if(fairNote){const n=mk('div','msg-note',fairNote);const v=el.querySelector('.via');v?v.after(n):el.append(n)}
@@ -2376,6 +2556,7 @@ async function send(q){
       const draftAssistant=!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam'?$('assistantPick').value:undefined;
       d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(draftAssistant?{assistant:draftAssistant}:{}),...(editId?{editMessageId:editId}:{})});
     }
+    if(d.duplicate){if(d.conversationId)currentConversationId=d.conversationId;await loadConversations();return}
     if(d.conversationId)currentConversationId=d.conversationId;if(d.mode)currentMode=d.mode;const samEl=d.streamed?d.el:addMsg(d.answer,'sam',null,d.model?d.model+creditNote(d.credits):null);
     if(d.image&&samEl){showEdited(samEl,d.image.id);if(d.image.kept===false)samEl.append(mk('div','notice','Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.'))}
     if(!d.streamed){afterCharge(d.credits);if(d.notice&&samEl)samEl.append(mk('div','msg-note',d.notice))}
@@ -2383,8 +2564,11 @@ async function send(q){
     if(d.assistantMessageId&&samEl)decorate(samEl,{id:d.assistantMessageId,role:'assistant',content:d.answer,meta:d.council});
     if(!guestMode){refreshRegen();await loadConversations()}
     if(voiceOn&&d.answer&&!d.stopped)speak(d.answer);
-  }catch(e){if(editId&&currentConversationId)await openConversation(currentConversationId).catch(()=>{});addMsg(e.message,'sam')}
+  }catch(e){
+    if(e.queued){const n=mk('div','msg-note',e.keptByServer?'⏳ Connection lost. Sam is still working on this. His reply will appear here when you\'re back online.':'⏳ Waiting for a connection. This message is saved on your device and will send itself when you\'re back online.');userEl.append(n);setTimeout(()=>outboxFlush(),e.keptByServer?3000:20000);return}
+    if(editId&&currentConversationId)await openConversation(currentConversationId).catch(()=>{});addMsg(e.message,'sam')}
   finally{setBusy(false)}
+
 }
 $('send').onclick=()=>send();$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});$('prompt').addEventListener('input',growPrompt);document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>fillPrompt(b.dataset.q));
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showSection(b.dataset.tab)));
@@ -2417,6 +2601,7 @@ function convItem(c){
     const m=document.createElement('div');m.className='conv-menu';
     const act=(label,fn)=>{const x=document.createElement('button');x.textContent=label;x.onclick=async ev=>{ev.stopPropagation();try{await fn()}catch(err){alert(err.message)}};m.append(x)};
     act('✎ Rename',async()=>{const t=prompt('Rename chat',c.title);if(t===null)return;await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({title:t})});await loadConversations()});
+    act('🔀 Merge…',()=>{m.remove();mergeOpen(c.id)});
     act(c.pinned?'Unpin':'📌 Pin',async()=>{await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({pinned:!c.pinned})});await loadConversations()});
     act(c.archived?'Unarchive':'🗄 Archive',async()=>{await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({archived:!c.archived})});if(String(c.id)===String(currentConversationId)&&!c.archived)createConversation('chat');await loadConversations()});
     act('🗑 Delete',async()=>{if(!confirm('Delete "'+c.title+'"? This can\'t be undone.'))return;await api('/api/conversations/'+c.id,{method:'DELETE'});if(String(c.id)===String(currentConversationId))createConversation('chat');await loadConversations()});
@@ -2436,6 +2621,74 @@ async function loadConversations(){
   rest.forEach(c=>list.append(convItem(c)));
 }
 $('toggleArchived').onclick=()=>{showArchived=!showArchived;$('toggleArchived').textContent=showArchived?'← Back to chats':'🗄 Show archived';loadConversations().catch(e=>alert(e.message))};
+
+// ---- Merge chats (available to every signed-in member) ----
+const MG={all:[],picked:[]};
+function mergeClose(){$('mergeModal').classList.add('hidden')}
+function mergeUpdateBtn(){
+  const n=MG.picked.length,btn=$('mergeGo');
+  btn.disabled=n<2||n>20;
+  btn.textContent=n>=2?`Merge ${n} chats`:'Merge chats';
+  const pickedConvs=MG.picked.map(id=>MG.all.find(c=>c.id===id)).filter(Boolean);
+  const hint=pickedConvs.map(c=>c.title||'Chat').filter(t=>t!=='New chat').slice(0,2).join(' + ').slice(0,80);
+  $('mergeTitleIn').placeholder=hint?`Title (default: ${hint})`:'Merged chat title (optional)';
+  $('mergeMsg').textContent=n>20?'Pick up to 20 chats at a time.':n===1?'Pick at least one more chat to merge.':'';
+}
+function mergeRender(){
+  const q=($('mergeSearch').value||'').trim().toLowerCase(),box=$('mergeList');
+  box.innerHTML='';
+  const items=MG.all.filter(c=>!q||(c.title||'').toLowerCase().includes(q)||(modeNames[c.mode]||'').toLowerCase().includes(q));
+  if(!items.length){box.append(mk('div','muted',MG.all.length?'No chats match that filter.':'You need at least 2 chats to merge.'));mergeUpdateBtn();return}
+  items.forEach(c=>{
+    const idx=MG.picked.indexOf(c.id),on=idx>=0;
+    const row=mk('label','mg-row'+(on?' on':''));
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=on;
+    cb.onchange=()=>{const i=MG.picked.indexOf(c.id);if(cb.checked){if(i<0)MG.picked.push(c.id)}else if(i>=0)MG.picked.splice(i,1);mergeRender()};
+    const txt=mk('span','mg-txt');
+    const t=mk('span','mg-t',(c.pinned?'📌 ':'')+(c.title||'New chat'));t.setAttribute('data-no-tr','');
+    const m=mk('span','mg-m',(modeNames[c.mode]||'Normal chat')+(c.archived?' · Archived':''));
+    txt.append(t,m);row.append(cb,txt);
+    if(on)row.append(mk('span','mg-ord',String(idx+1)));
+    box.append(row);
+  });
+  mergeUpdateBtn();
+}
+async function mergeOpen(preselectId){
+  if(guestMode){alert('Create a free account to merge chats.');return}
+  $('mergeModal').classList.remove('hidden');
+  $('mergeSearch').value='';$('mergeTitleIn').value='';$('mergeOrder').value='chronological';$('mergeKeep').checked=false;
+  $('mergeMsg').textContent='';$('mergeList').innerHTML='<div class="muted">Loading your chats…</div>';$('mergeGo').disabled=true;
+  MG.picked=preselectId?[Number(preselectId)]:[];
+  try{
+    const [a,b]=await Promise.all([api('/api/conversations'),api('/api/conversations?archived=1')]);
+    MG.all=[...(a.conversations||[]),...(b.conversations||[])];
+    MG.picked=MG.picked.filter(id=>MG.all.some(c=>c.id===id));
+    mergeRender();
+    setTimeout(()=>$('mergeSearch').focus(),30);
+  }catch(e){$('mergeList').innerHTML='';$('mergeMsg').textContent=e.message}
+}
+$('sideMergeBtn').onclick=()=>mergeOpen(currentConversationId);
+$('historyMergeBtn').onclick=()=>mergeOpen(null);
+$('mergeClose').onclick=mergeClose;
+$('mergeModal').addEventListener('click',e=>{if(e.target===$('mergeModal'))mergeClose()});
+$('mergeSearch').addEventListener('input',mergeRender);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mergeModal').classList.contains('hidden'))mergeClose()});
+$('mergeGo').onclick=async()=>{
+  if(MG.picked.length<2||MG.picked.length>20)return;
+  const btn=$('mergeGo');btn.disabled=true;$('mergeMsg').textContent='Merging chats…';
+  try{
+    const d=await api('/api/conversations/merge',{method:'POST',body:JSON.stringify({
+      ids:MG.picked,
+      title:$('mergeTitleIn').value.trim(),
+      keepOriginals:$('mergeKeep').checked,
+      order:$('mergeOrder').value
+    })});
+    mergeClose();
+    if(d.conversation?.id)await openConversation(d.conversation.id);
+    else await loadConversations();
+    if($('historySection').classList.contains('active'))loadHistoryView();
+  }catch(e){$('mergeMsg').textContent=e.message;mergeUpdateBtn()}
+};
 
 async function runSearch(){
   const q=$('chatSearch').value.trim();const list=$('conversationList');
@@ -2963,7 +3216,8 @@ function bellRender(){const box=$('bellList');box.innerHTML='';const list=bellDa
       else it.append(mk('div','meta',st==='accepted'?'✓ Accepted':st==='declined'?'Declined':st==='revoked'?(n.kind==='investor_invite'?'Withdrawn':'Withdrawn by the Creator'):st==='expired'?'Expired':''))}
     box.append(it)})}
 // Open a notification's link inside the app (no page reload).
-function bellGo(url){const u=new URL(url,location.origin),q=u.searchParams,tab=q.get('tab'),dm=q.get('dm');
+function bellGo(url){const u=new URL(url,location.origin),q=u.searchParams,tab=q.get('tab'),dm=q.get('dm'),chat=q.get('chat');
+  if(chat&&/^\d+$/.test(chat)){showSection('chat');openConversation(Number(chat)).catch(()=>{});return}
   if(dm&&/^\d+$/.test(dm)){showSection('messages');setTimeout(()=>dmOpen(Number(dm)).catch(()=>{}),500);return}
   if(tab&&SECTIONS.includes(tab)){showSection(tab);const l=q.get('lesson'),a=q.get('app');if(tab==='lessons'&&l)setTimeout(()=>lsOpen(Number(l)),500);if(tab==='appbuilder'&&a)setTimeout(async()=>{await openBuilderApp(Number(a));e44View(true)},600);if(tab==='settings')setTimeout(()=>$('pushCard')?.scrollIntoView({behavior:'smooth'}),400);return}
   if(u.pathname!=='/'&&u.origin===location.origin)location.href=u.pathname+u.search}
@@ -3352,7 +3606,7 @@ async function loadEmail(){try{const d=await api('/api/account/email');const es=
 $('emailSave').onclick=async()=>{$('emailMsg').textContent='';$('emailSave').disabled=true;try{const d=await api('/api/account/email',{method:'POST',body:JSON.stringify({email:$('emailInput').value})});await loadEmail();$('emailMsg').textContent=`We sent a 6-digit code to ${d.email} (valid 15 minutes).`;openCodeModal(d.email)}catch(e){$('emailMsg').textContent=e.message}finally{$('emailSave').disabled=false}};
 $('emailRemove').onclick=async()=>{if(!confirm('Remove your email? You won\'t be able to reset your password by email.'))return;try{await api('/api/account/email',{method:'DELETE'});loadEmail()}catch(e){$('emailMsg').textContent=e.message}};
 // ---- v3.4 redesign: sections, welcome, composer toggles, drawer ----
-const SECTIONS=['plans','mylib','translate','lessons','stocks','docs','messages','chat','history','memory','pinned','library','models','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
+const SECTIONS=['plans','mylib','translate','lessons','stocks','docs','messages','chat','history','memory','pinned','library','models','command','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
 let webOn=false,councilToggleOn=false,lastConvs=[],ownerModeOn=false;
 function showSection(name){
   if(!SECTIONS.includes(name))name='chat';
@@ -3361,6 +3615,7 @@ function showSection(name){
   $('homeNav').classList.toggle('active',name==='chat');if(name==='plans')renderPlans();if(name==='mylib')renderMyLib(true);
   $('profileMenu').classList.add('hidden');closeDrawer();
   if(name==='messages')dmOpenSection();else dmLeave();
+  if(name==='command')window.commandCentre?.open();else window.commandCentre?.close();
   if(name==='memory')loadMemories();if(name==='pinned')loadPins();if(name==='library'||name==='models')loadLibrary();
   if(name==='settings'){loadSettings().then(sbRender);loadCredits();loadEmail();pushLoad();dcCard();shopLoad()}
   if(name==='creator'){loadCreator();dcCreator()}if(name==='market')loadMarket();if(name==='upgrades')loadUpgrades();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();if(name==='productivity')designStudio.load();if(name==='quiz')quizStudio.load();if(name==='stocks')skOpen();else skLeave();if(name==='docs')docsStudio.load();if(name==='code')csLoad();if(name==='lessons')lsLoad();if(name==='translate')trLoad();
@@ -4367,7 +4622,7 @@ const CMDK={items:[],sel:0};
 function cmdkBase(){const go=(t)=>()=>showSection(t),tool=t=>()=>document.querySelector(`.nav-item[data-tool="${t}"]`)?.click();
   return[['Go to','💬','Messages',go('messages')],['Go to','✏️','New Sam chat',()=>$('newChat').click()],['Go to','🗂️','Chat history',go('history')],['Tools','🔬','Research',tool('research')],['Tools','🎓','Study & learning',tool('study')],['Tools','🧠','Quiz Maker',go('quiz')],['Tools','💻','Code Studio',go('code')],
   ['Tools','📄','File analysis',tool('vision')],['Tools','✍️','Creative studio',tool('creative')],['Tools','🖼️','Image Studio',go('images')],['Tools','📈','Stocks (Max)',go('stocks')],['Tools','📄','Docs Studio (essays, CVs, letters)',go('docs')],['Tools','🎨','Design Studio',go('productivity')],['Tools','🧱','Ezer 44 App Builder',go('appbuilder')],['Go to','🧩','Marketplace & accounts',go('market')],
-  ['Go to','🧠','Memory',go('memory')],['Go to','📌','Pinned',go('pinned')],['Go to','⚙️','Settings & themes',go('settings')],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Do','💡','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
+  ['Go to','🧠','Memory',go('memory')],['Go to','📌','Pinned',go('pinned')],['Go to','⚙️','Settings & themes',go('settings')],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Do','🔀','Merge chats',()=>mergeOpen(currentConversationId)],['Do','💡','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
   ...(!$('creatorNav').classList.contains('hidden')?[['Creator','👑','Creator area',go('creator')],['Creator','⚙️','Sam Upgrades',go('upgrades')]]:[])]}
 async function cmdkOpen(){$('cmdk').classList.remove('hidden');$('cmdkIn').value='';CMDK.items=cmdkBase().map(([g,i,t,f])=>({g,i,t,f})).sort((a,b)=>['Go to','Tools','Do','Creator'].indexOf(a.g)-['Go to','Tools','Do','Creator'].indexOf(b.g));cmdkRender();$('cmdkIn').focus();
   const extra=[];try{(lastConvs||[]).slice(0,30).forEach(c=>extra.push({g:'Sam chats',i:'🤖',t:c.title||'Untitled chat',f:()=>openConversation(c.id)}))}catch{}
@@ -4957,4 +5212,5 @@ async function exportVideo(){if(!clips.length)return say('Add a video first.');
 $v('vsExport').onclick=exportVideo;
 })();
 </script>
+<script src="/command-centre.js" defer></script>
 </body></html>

@@ -17,6 +17,7 @@ const files = [
   "eval-kit",
   "restore-drill",
   "profile",
+  "offline-send",
   "library",
   "admin",
   "insights",
@@ -65,6 +66,8 @@ const files = [
   "ui-rendering",
   "admin-page",
   "billing",
+  "schedules",
+  "research-agent",
   "csp",
 ];
 const engines = ["sqlite", ...(process.env.TEST_PG_URL ? ["postgres"] : [])];
