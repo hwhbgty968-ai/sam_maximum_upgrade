@@ -198,14 +198,36 @@ header.nav .wallet{margin-left:0;justify-content:center;border-radius:14px;paddi
 body:not([data-look]){--bg:#0d0a2e;--ink:#f1efff;--muted:#b4aee6;--accent:#7af0d0;--g1:#7af0d0;--g2:#9d7cff;--card:#19145abd}
 body:not([data-look])::before{background:radial-gradient(900px 520px at 10% -8%,#7af0d044,transparent 60%),radial-gradient(820px 480px at 100% 2%,#9d7cff55,transparent 60%)}
 body:not([data-look]) .btn-p{color:#06231c}
+/* ===== d4: store-style template: search bar on top, hero, category tiles, shelves with Play buttons ===== */
+.top{grid-template-columns:minmax(0,1fr)!important}#hero{min-height:340px}
+.tbar{max-width:1100px;margin:18px auto 0;padding:0 20px;display:flex;gap:12px;align-items:center}
+.sbox{flex:1;display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.06)}
+#apx2Q{display:none!important}
+#apx2Tools{margin:0!important;padding:0!important;max-width:none!important}#apx2Tools>div:first-child{justify-content:flex-end;margin-bottom:10px}
+.sbox input{flex:1;min-width:0;height:100%!important;border:0!important;background:transparent!important;padding:0!important;color:var(--ink)!important;font:600 15px var(--body)!important;outline:none}
+#loginBtn{height:48px;border-radius:999px;padding:0 22px;white-space:nowrap}#loginBtn[hidden]{display:none}
+.cats{max-width:1100px;margin:16px auto 0;padding:0 20px}
+#apx2C{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(104px,1fr))!important;gap:10px!important;margin:0!important}#apx2N0{text-align:center}
+#apx2C button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:84px;border-radius:16px!important;font:700 14px var(--body)!important;padding:8px!important}
+#apx2C button::before{font-size:26px;line-height:1;content:"🎮"}
+#apx2C [data-g=racing]::before{content:"🏎️"}#apx2C [data-g=sports]::before{content:"⚽"}#apx2C [data-g=action]::before{content:"🏃"}#apx2C [data-g=puzzle]::before{content:"🧩"}#apx2C [data-g=strategy]::before{content:"♟️"}#apx2C [data-g=skill]::before{content:"⭐"}
+.sh-h{align-items:center}.sh-h .more{margin-left:auto;color:var(--accent);font:700 14px var(--body);text-decoration:none}
+.tile .tt{display:flex;flex-direction:column;gap:6px}.tile .pl{align-self:flex-start;font:800 13px var(--body);padding:5px 14px;border-radius:999px;background:linear-gradient(90deg,var(--g1),var(--g2));color:#07060d}
+#sbSlot{display:flex;flex-direction:column;gap:12px}
+#sbSlot #avShowcase{padding:12px;gap:6px;border-radius:18px}#sbSlot #avCanvas{width:120px!important;height:130px!important}#sbSlot #avName{font-size:18px}#sbSlot #avShowcase .btn-g{height:36px;font-size:13px}
+.promo{border:1px solid var(--line);border-radius:18px;padding:14px;text-align:center;background:rgba(255,255,255,.05)}.promo b{display:block;font:800 16px var(--disp);margin-bottom:8px}.promo a{height:38px;font-size:14px}.promo[hidden]{display:none}
+@media (max-width:640px){#loginBtn{padding:0 14px;height:44px;font-size:14px}.sbox{height:44px;min-width:0}.tbar{gap:8px}}
+@media (max-width:900px){#sbSlot{display:none}.tbar{padding:0 14px}#apx2C{grid-template-columns:repeat(4,1fr)!important}.cats{padding:0 14px}}
+@media (min-width:901px){.tbar,.cats{max-width:1100px}#lookSel{margin-top:0}#sbSlot{margin-top:auto}}
 </style>
 </head>
 <body>
 <header class="nav">
  <a class="brand" href="./" aria-label="The Arcade home"><img src="arcade-logo.svg" alt=""><b>ARCADE</b></a>
- <nav class="links" aria-label="Arcade menu"><a class="ezer-btn blog-btn" href="blog.html" title="Blog: what’s new in the Arcade"><span>Blog</span><i id="blogDot" hidden></i></a><a class="ezer-btn" href="leaderboard.html" title="Leaderboards: the best scores from everyone"><span>🏆 Leaderboards</span></a><a class="ezer-btn" href="shop.html" title="Item shop: spend your coins"><span>🛒 Shop</span></a><a class="ezer-btn" id="dashBtn" href="/arcade-admin" title="Admin dashboard"><span>📊 Dashboard</span></a><a class="ezer-btn back" href="/" title="Back to Ezer" aria-label="Back to Ezer"><span class="ezer-logo" aria-hidden="true">E</span><span>Ezer</span></a></nav>
- <select id="lookSel" aria-label="Look"><option value="">Indigo glow</option><option value="lime">Lime night</option><option value="terminal">Terminal</option><option value="dusk">Dusk</option><option value="arcade">Press start</option><option value="teal">Deep teal</option></select><div class="wallet" title="Shared coins: win them in any game, spend them in every shop"><span class="coin"></span><div><span id="coins">0</span><small>shared coins</small></div></div>
+ <nav class="links" aria-label="Arcade menu"><a class="ezer-btn" href="./" title="Home"><span>🏠 Home</span></a><a class="ezer-btn" href="#allH" title="All games"><span>🎮 All games</span></a><a class="ezer-btn blog-btn" href="blog.html" title="Blog: what’s new in the Arcade"><span>Blog</span><i id="blogDot" hidden></i></a><a class="ezer-btn" href="leaderboard.html" title="Leaderboards: the best scores from everyone"><span>🏆 Leaderboards</span></a><a class="ezer-btn" href="shop.html" title="Item shop: spend your coins"><span>🛒 Shop</span></a><a class="ezer-btn" id="dashBtn" href="/arcade-admin" title="Admin dashboard"><span>📊 Dashboard</span></a><a class="ezer-btn back" href="/" title="Back to Ezer" aria-label="Back to Ezer"><span class="ezer-logo" aria-hidden="true">E</span><span>Ezer</span></a></nav>
+ <div id="sbSlot"></div><select id="lookSel" aria-label="Look"><option value="">Indigo glow</option><option value="lime">Lime night</option><option value="terminal">Terminal</option><option value="dusk">Dusk</option><option value="arcade">Press start</option><option value="teal">Deep teal</option></select><div class="wallet" title="Shared coins: win them in any game, spend them in every shop"><span class="coin"></span><div><span id="coins">0</span><small>shared coins</small></div></div>
 </header>
+<div class="tbar"><label class="sbox" id="sbox"><span aria-hidden="true">🔍</span></label><a class="btn-p" id="loginBtn" href="/">👤 Login</a></div>
 <div class="top">
  <section id="hero" aria-label="Featured games" aria-roledescription="carousel"></section>
  <section id="avShowcase">
@@ -213,6 +235,7 @@ body:not([data-look]) .btn-p{color:#06231c}
   <div class="col"><div class="who">Your avatar</div><div id="avName">Human</div><div id="streakPill" style="display:none"></div><a href="shop.html" class="btn-g">🛒 Customize in the shop</a></div>
  </section>
 </div>
+<div class="cats" id="cats"></div>
 <section id="tourney" style="display:none;max-width:1100px;margin:0 auto 16px;padding:0 4px"><div style="background:rgba(10,12,20,.72);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px 18px;backdrop-filter:blur(6px)">
  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><div><div style="font:800 12px system-ui,sans-serif;letter-spacing:.12em;color:#9aa6bd;text-transform:uppercase">🏆 Weekly tournament</div>
  <div id="tnTitle" style="font:800 24px system-ui,sans-serif;margin:2px 0"></div><div id="tnSub" style="font:600 13px system-ui,sans-serif;color:#9aa6bd"></div></div>
@@ -925,8 +948,8 @@ fetch("/api/arcade/tournament").then(function(r){return r.ok?r.json():null}).the
  function dayIdx(n){var d=new Date(),k=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();return((k*2654435761)>>>0)%n}
  function best(g){var s=g.k?rd(g.k):null;if(!s)return"";try{var b=typeof kitBest==="function"?kitBest(s):null;return b==null||b===0?"":(typeof b==="number"?Math.round(b).toLocaleString("en-GB"):String(b))}catch(e){return""}}
  function fromG(){var out=[];try{(typeof G!=="undefined"?G:[]).forEach(function(g){out.push({id:g.f.replace(".html",""),f:g.f,n:g.n,t:g.t,k:g.k,v:g.v||"",u:""})})}catch(e){}return out}
- function tile(g,badge,sub){return '<a class="tile" data-id="'+esc(g.id)+'" href="'+esc(g.f)+'"><i class="fb" style="background:linear-gradient(160deg,#2a2f66,#7c5cff 60%,#22d3ee)"></i><img src="shots/'+esc(g.id)+'.jpg" alt="" loading="lazy" onerror="this.remove()">'+(badge?'<span class="bd">'+esc(badge)+'</span>':'')+'<span class="lk" hidden>🔒 Premium</span><span class="tt"><b>'+esc(g.n)+'</b><small>'+esc(sub||g.t)+'</small></span></a>'}
- function shelf(id,title,note,tiles){return tiles?'<section class="shelf" id="'+id+'"><div class="sh-h"><h2>'+esc(title)+'</h2>'+(note?'<span>'+esc(note)+'</span>':'')+'</div><div class="rail">'+tiles+'</div></section>':""}
+ function tile(g,badge,sub){return '<a class="tile" data-id="'+esc(g.id)+'" href="'+esc(g.f)+'"><i class="fb" style="background:linear-gradient(160deg,#2a2f66,#7c5cff 60%,#22d3ee)"></i><img src="shots/'+esc(g.id)+'.jpg" alt="" loading="lazy" onerror="this.remove()">'+(badge?'<span class="bd">'+esc(badge)+'</span>':'')+'<span class="lk" hidden>🔒 Premium</span><span class="tt"><b>'+esc(g.n)+'</b><small>'+esc(sub||g.t)+'</small><span class="pl">Play ›</span></span></a>'}
+ function shelf(id,title,note,tiles){return tiles?'<section class="shelf" id="'+id+'"><div class="sh-h"><h2>'+esc(title)+'</h2>'+(note?'<span>'+esc(note)+'</span>':'')+'<a class="more" href="#allH">See all ›</a></div><div class="rail">'+tiles+'</div></section>':""}
  function slides(){
   var daily=L[dayIdx(L.length)],rest=L.filter(function(g){return g!==daily&&g.u}).sort(function(a,b){return Date.parse(b.u)-Date.parse(a.u)}).slice(0,4),
    list=[{g:daily,tag:"Game of the day"}].concat(rest.map(function(g){return{g:g,tag:(Date.now()-Date.parse(g.u))<6048e5?"New · v"+g.v:"Updated"}}));
@@ -948,7 +971,7 @@ fetch("/api/arcade/tournament").then(function(r){return r.ok?r.json():null}).the
   var lp=((rd("arcade.shop.v1")||{}).x||{}).lp||{},rec=Object.keys(lp).filter(function(i){return by[i]}).sort(function(x,y){return lp[y]-lp[x]}).slice(0,8),
    fresh=L.filter(function(g){return g.u}).sort(function(x,y){return Date.parse(y.u)-Date.parse(x.u)}).slice(0,10),
    html=shelf("shRec","Continue playing","games you played lately",rec.map(function(i){return tile(by[i],"",best(by[i])?"Your best: "+best(by[i]):by[i].t)}).join(""))
-   +shelf("shNew","New and updated","the latest from the Arcade",fresh.map(function(g){return tile(g,(Date.now()-Date.parse(g.u))<6048e5?"New":"",g.u?("v"+g.v+" · "+ago(g.u)):g.t)}).join(""));
+   +shelf("shNew","Featured games","newest and updated",fresh.map(function(g){return tile(g,(Date.now()-Date.parse(g.u))<6048e5?"New":"",g.u?("v"+g.v+" · "+ago(g.u)):g.t)}).join(""));
   if(a&&a.free&&a.premium){
    html+=shelf("shFree","Free for everyone","no plan needed",a.free.filter(function(i){return by[i]}).map(function(i){return tile(by[i])}).join(""))
     +shelf("shPrem","Premium games","included with an Ezer plan",a.premium.filter(function(i){return by[i]}).map(function(i){return tile(by[i])}).join(""))}
@@ -961,6 +984,19 @@ fetch("/api/arcade/tournament").then(function(r){return r.ok?r.json():null}).the
   if(!j||!Array.isArray(j.games))return load(fromG());
   load(j.games.map(function(x){return{id:x.id,f:x.file||x.id+".html",n:x.title||x.id,t:x.tagline||"",k:x.saveKey||"",v:x.version||"",u:x.updated||""}}))}).catch(function(){load(fromG())});
  addEventListener("pageshow",function(){if(L.length)drawShelves()});
+})();
+</script><script id="d4s">
+(function(){
+ function $(i){return document.getElementById(i)}
+ function acc(){try{return typeof ACCESS!=="undefined"?ACCESS:null}catch(e){return null}}
+ var slot=$("sbSlot"),av=$("avShowcase");
+ if(slot&&av){slot.appendChild(av);var pr=document.createElement("div");pr.className="promo";pr.id="promo";pr.innerHTML='<b>Play. Compete. Enjoy.</b><a class="btn-p" href="/">Join now ›</a>';slot.appendChild(pr)}
+ var n=0,iv=setInterval(function(){n++;var q=$("apx2Q"),c=$("apx2C"),b=$("sbox"),cc=$("cats");
+  var tl=$("apx2Tools");
+  if(b&&!$("sbQ")){var i=document.createElement("input");i.id="sbQ";i.type="search";i.placeholder="Search for games...";i.setAttribute("aria-label","Search for games");b.appendChild(i);i.addEventListener("input",function(){var o=$("apx2Q");if(o){o.value=i.value;o.dispatchEvent(new Event("input",{bubbles:true}))}})}
+  if(tl&&cc&&!cc.contains(tl))cc.appendChild(tl);
+  var a=acc();if(a){var li=$("loginBtn"),p=$("promo");if(li)li.hidden=!!a.loggedIn;if(p)p.hidden=!!a.loggedIn}
+  if((tl&&a)||n>40)clearInterval(iv)},250);
 })();
 </script><script id="apx">(function(){
  if(window.__apx)return;window.__apx=1;
