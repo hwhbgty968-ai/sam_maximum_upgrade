@@ -2367,13 +2367,14 @@ async function send(q){
       const form=new FormData();
       form.append('image',file);
       form.append('message',q||'Describe this image and explain what is important about it.');
-      form.append('conversationId',currentConversationId||'');if(pvOpen)form.append('private','1');form.append('model',$('modelPick').value);
+      form.append('conversationId',currentConversationId||'');if(!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam')form.append('assistant',$('assistantPick').value);if(pvOpen)form.append('private','1');form.append('model',$('modelPick').value);
       const r=await fetch('/api/analyse-image',{method:'POST',body:form});
       d=await r.json().catch(()=>({}));
       if(r.status===401)throw authExpired(d);
       if(!r.ok)throw Error(d.error||'Image analysis failed.');
     }else{
-      d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(editId?{editMessageId:editId}:{})});
+      const draftAssistant=!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam'?$('assistantPick').value:undefined;
+      d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(draftAssistant?{assistant:draftAssistant}:{}),...(editId?{editMessageId:editId}:{})});
     }
     if(d.conversationId)currentConversationId=d.conversationId;if(d.mode)currentMode=d.mode;const samEl=d.streamed?d.el:addMsg(d.answer,'sam',null,d.model?d.model+creditNote(d.credits):null);
     if(d.image&&samEl){showEdited(samEl,d.image.id);if(d.image.kept===false)samEl.append(mk('div','notice','Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.'))}
@@ -2417,8 +2418,8 @@ function convItem(c){
     const act=(label,fn)=>{const x=document.createElement('button');x.textContent=label;x.onclick=async ev=>{ev.stopPropagation();try{await fn()}catch(err){alert(err.message)}};m.append(x)};
     act('✎ Rename',async()=>{const t=prompt('Rename chat',c.title);if(t===null)return;await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({title:t})});await loadConversations()});
     act(c.pinned?'Unpin':'📌 Pin',async()=>{await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({pinned:!c.pinned})});await loadConversations()});
-    act(c.archived?'Unarchive':'🗄 Archive',async()=>{await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({archived:!c.archived})});if(String(c.id)===String(currentConversationId)&&!c.archived)await createConversation('chat');else await loadConversations()});
-    act('🗑 Delete',async()=>{if(!confirm('Delete "'+c.title+'"? This can\'t be undone.'))return;await api('/api/conversations/'+c.id,{method:'DELETE'});if(String(c.id)===String(currentConversationId))await createConversation('chat');else await loadConversations()});
+    act(c.archived?'Unarchive':'🗄 Archive',async()=>{await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({archived:!c.archived})});if(String(c.id)===String(currentConversationId)&&!c.archived)createConversation('chat');await loadConversations()});
+    act('🗑 Delete',async()=>{if(!confirm('Delete "'+c.title+'"? This can\'t be undone.'))return;await api('/api/conversations/'+c.id,{method:'DELETE'});if(String(c.id)===String(currentConversationId))createConversation('chat');await loadConversations()});
     row.append(m)};
   row.append(b,more);return row;
 }
@@ -2573,19 +2574,20 @@ async function openConversation(id) {
   await loadConversations();
 }
 
+// Start a fresh unsaved chat workspace locally; the conversation is only created on the server once the user sends a prompt.
 async function createConversation(mode = "chat", assistant = null) {
-  const d = await api("/api/conversations", { method: "POST", body: JSON.stringify({ mode, assistant }) });
-  const c = d.conversation || d;
-  if (!c.id) throw Error("Ezer did not return a new conversation ID.");
-  currentConversationId = c.id;
+  currentConversationId = null;
   currentMode = mode;
   stopEditing();
   $("modeLabel").textContent = modeNames[mode] || "Normal chat";
   $("messages").innerHTML = "";
-  if (mode === "chat" && !assistant) showWelcome(true); else addMsg("A new " + (modeNames[mode] || "chat") + " workspace is ready.", "sam");
-  setAssistantPick(c.assistant);syncToggles();
+  if (mode === "chat" && !assistant) showWelcome(true);
+  else { showWelcome(false); addMsg("A new " + (modeNames[mode] || "chat") + " workspace is ready.", "sam"); }
+  setAssistantPick(assistant || "sam");
+  syncToggles();
   showSection('chat');
-  await loadConversations();
+  document.querySelectorAll('#conversationList .conversation-item.active').forEach(x => x.classList.remove('active'));
+  $("prompt").focus();
 }
 
 $("newChat").onclick = () => createConversation("chat").catch(e => addMsg(e.message, "sam"));
@@ -2605,6 +2607,7 @@ document.querySelectorAll("[data-tool]").forEach(b => {
         try {
           await api("/api/conversations/" + currentConversationId, { method: "DELETE" });
           await createConversation(currentMode);
+          await loadConversations();
         } catch (e) { addMsg(e.message, "sam"); }
       }
       return;
@@ -2645,13 +2648,14 @@ async function loadHistory() {
       await openConversation(chats.conversations[0].id);
     } else {
       await createConversation("chat");
+      await loadConversations();
     }
   } catch (e) { addMsg(e.message, "sam"); }
 }
 async function loadMemories(){try{const d=await api('/api/history');renderMemories(d.memories)}catch(e){}}
 function renderMemories(items){$('memoryList').innerHTML='';if(!items.length){$('memoryList').textContent='No saved memories yet.';return}items.forEach(m=>{const row=document.createElement('div');row.className='memory';const span=document.createElement('span');span.textContent=m.content;const del=document.createElement('button');del.textContent='Delete';del.onclick=async()=>{await api('/api/memories/'+m.id,{method:'DELETE'});loadMemories()};row.append(span,del);$('memoryList').append(row)})}
 $('saveMemory').onclick=async()=>{try{await api('/api/memories',{method:'POST',body:JSON.stringify({content:$('memoryInput').value})});$('memoryInput').value='';loadMemories()}catch(e){alert(e.message)}};
-$('clearChat').onclick=async()=>{if(!currentConversationId)return;if(confirm('Delete this conversation?')){try{await api('/api/conversations/'+currentConversationId,{method:'DELETE'});await createConversation(currentMode)}catch(e){addMsg(e.message,'sam')}}};
+$('clearChat').onclick=async()=>{if(!currentConversationId)return;if(confirm('Delete this conversation?')){try{await api('/api/conversations/'+currentConversationId,{method:'DELETE'});await createConversation(currentMode);await loadConversations()}catch(e){addMsg(e.message,'sam')}}};
 function speak(text){if(!('speechSynthesis'in window))return;window.speechSynthesis.cancel();text=text.replace(/```[\s\S]*?```/g,' (code block) ').replace(/[*#`_>]/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1');const u=new SpeechSynthesisUtterance(text);u.rate=1.04;u.pitch=1.08;window.speechSynthesis.speak(u)}
 $('voiceToggle').onclick=()=>{voiceOn=!voiceOn;$('voiceToggle').textContent='🔊 Voice replies: '+(voiceOn?'ON':'OFF')};$('speakTest').onclick=()=>speak("Hello! I'm Sam. Your circuits are looking fabulous today.");
 $('mic').onclick=()=>{if(IN_DESKTOP){alert(IS_MAC?'To talk instead of typing: click in the message box, then press Fn twice (or the 🎙 key). Your Mac types what you say.':'To talk instead of typing: click in the message box, then press the Windows key + H. Windows types what you say.');$('prompt').focus();return}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert('Speech recognition is not supported in this browser. Try a recent Chrome browser.');return}recognition=new SR();recognition.lang='en-GB';recognition.onresult=e=>{$('prompt').value=e.results[0][0].transcript};recognition.onerror=()=>alert('Microphone unavailable. Check browser permission.');recognition.start()};

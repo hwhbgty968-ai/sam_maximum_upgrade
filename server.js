@@ -2053,9 +2053,10 @@ const MODE_PROMPTS = {
 };
 
 // Returns the chat's id: the given one if this user owns it (else null), or a brand-new chat.
-async function getOrCreateConversation(userId, conversationId, mode, store = chats) {
+async function getOrCreateConversation(userId, conversationId, mode, store = chats, assistant = null) {
   if (conversationId) return (await store.ownsConversation(userId, conversationId)) ? conversationId : null;
-  return store.createConversation(userId, mode);
+  const validAssistant = assistant && (await library.resolveAssistant(userId, assistant)) ? assistant : null;
+  return store.createConversation(userId, mode, validAssistant);
 }
 
 async function buildSystemPrompt(userId, mode, { message = "", earlier = "", recalled = [], assistant = null, settings = null, ownerMode = false, privateMode = false, isCreator = false } = {}) {
@@ -2190,7 +2191,7 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
     if (priv && !roles.isOwner(req.user)) return res.status(404).json({ error: "Not found." });
     const store = priv ? chats.privateChats : chats;
     const mode = "vision";
-    const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store);
+    const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store, req.body.assistant || null);
     if (!conversationId) return res.status(404).json({ error: "Chat not found." });
 
     const vision = ai.routeCandidates({ model: req.body.model, speed: req.body.speed || "balanced", mode, message: question, needVision: true, owner: roles.isOwner(req.user) });
@@ -2243,7 +2244,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   const editId = idOf(req.body.editMessageId);
   if ((regenerate || editId) && !idOf(req.body.conversationId)) return res.status(400).json({ error: "Which chat? (conversationId missing)" });
 
-  const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store);
+  const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store, req.body.assistant || null);
   if (!conversationId) return res.status(404).json({ error: "Chat not found." });
 
   let message, historyBefore = null, replaceFromId = null;
