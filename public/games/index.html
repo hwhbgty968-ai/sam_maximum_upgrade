@@ -219,6 +219,15 @@ body:not([data-look]) .btn-p{color:#06231c}
 @media (max-width:640px){#loginBtn{padding:0 14px;height:44px;font-size:14px}.sbox{height:44px;min-width:0}.tbar{gap:8px}}
 @media (max-width:900px){#sbSlot{display:none}.tbar{padding:0 14px}#apx2C{grid-template-columns:repeat(4,1fr)!important}.cats{padding:0 14px}}
 @media (min-width:901px){.tbar,.cats{max-width:1100px}#lookSel{margin-top:0}#sbSlot{margin-top:auto}}
+/* ===== d5: games placed like the mockup: six poster cards per row right under the categories, party and tournament below ===== */
+.shelf{margin-top:22px}.shelf .rail{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;overflow:visible;padding:4px 0}
+.shelf .rail .tile:nth-child(n+7){display:none}
+.shelf .tile{flex:none;aspect-ratio:10/12;border-radius:18px}
+.shelf .tile .tt b{font-size:16px;text-align:center}.shelf .tile .tt{align-items:center;text-align:center;left:8px;right:8px;bottom:10px}.shelf .tile .tt small{display:none}.shelf .tile .pl{align-self:center;width:84%;text-align:center;padding:6px 0}
+.shelf .tile .bd{font-size:10px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(172px,1fr))!important;gap:12px!important}.art{height:110px!important}.art span{font-size:17px!important}.info b{font-size:17px!important}.info p{font-size:12px!important}
+@media (max-width:1180px){.shelf .rail{grid-template-columns:repeat(3,minmax(0,1fr))}.shelf .rail .tile:nth-child(n+7){display:none}}
+@media (max-width:640px){.shelf .rail{grid-template-columns:repeat(2,minmax(0,1fr))}.shelf .rail .tile:nth-child(n+5){display:none}.shelf .tile .tt b{font-size:14px}}
 </style>
 </head>
 <body>
@@ -992,6 +1001,7 @@ fetch("/api/arcade/tournament").then(function(r){return r.ok?r.json():null}).the
  var slot=$("sbSlot"),av=$("avShowcase");
  if(slot&&av){slot.appendChild(av);var pr=document.createElement("div");pr.className="promo";pr.id="promo";pr.innerHTML='<b>Play. Compete. Enjoy.</b><a class="btn-p" href="/">Join now ›</a>';slot.appendChild(pr)}
  var n=0,iv=setInterval(function(){n++;var q=$("apx2Q"),c=$("apx2C"),b=$("sbox"),cc=$("cats");
+  var ah=$("allH"),to=$("tourney"),pa=$("party");if(ah){if(to&&to.nextElementSibling!==pa&&!to.__m){to.__m=1;ah.parentNode.insertBefore(to,ah)}if(pa&&!pa.__m){pa.__m=1;ah.parentNode.insertBefore(pa,ah)}}
   var tl=$("apx2Tools");
   if(b&&!$("sbQ")){var i=document.createElement("input");i.id="sbQ";i.type="search";i.placeholder="Search for games...";i.setAttribute("aria-label","Search for games");b.appendChild(i);i.addEventListener("input",function(){var o=$("apx2Q");if(o){o.value=i.value;o.dispatchEvent(new Event("input",{bubbles:true}))}})}
   if(tl&&cc&&!cc.contains(tl))cc.appendChild(tl);
