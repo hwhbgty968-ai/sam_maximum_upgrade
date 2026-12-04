@@ -2624,12 +2624,19 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   const planId = (await credits.planOf(userId)).id;
   let pickedModel = req.body.model ?? settings.defaultModel;
   let fableDeepCapped = false;
-  if (planId === "free" && String(pickedModel || "") === "fable:fable-5.2-deep") {
-    pickedModel = "fable:fable-5.2";
+  if (planId === "free" && String(pickedModel || "") === "fable:ezer-v1-deep") {
+    pickedModel = "fable:ezer-v1";
     fableDeepCapped = true;
   }
   const effort = ai.effortForPlan(planId, req.body.speed ?? settings.defaultSpeed, { mode: effMode, message });
   if (fableDeepCapped) effort.capped = true;
+  // Ezer v1 costs no credits but runs on the shared free Cloudflare allowance (also used for pictures + the chat backup),
+  // so each plan gets a daily message count. Past it, pick another model or wait for tomorrow.
+  if (/^fable:/.test(String(pickedModel || "")) && !roles.isOwner(req.user)) {
+    const cfgV = await credits.config(), planV = await credits.planOf(userId, cfgV);
+    const useV = await limits.take(userId, "ezerv1", { cfg: cfgV, plan: planV });
+    if (!useV.ok) return res.status(429).json({ error: useV.message + " Pick another model, or try Ezer v1 again tomorrow." });
+  }
   const route = await planRoute(userId, {
     feature, useCouncil, councilModels: req.body.councilModels, owner: roles.isOwner(req.user),
     limit: useCouncil ? { tool: "council" } : mode === "research" ? { tool: "research" } : null,
