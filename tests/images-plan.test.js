@@ -33,7 +33,7 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
     assert.equal(req.body.generationConfig.imageConfig.aspectRatio, "3:2"); assert.equal(req.body.contents[0].parts[0].text, "a red fox");
     await G.run({ prompt: "make it blue", size: "1024x1024", image: { buffer: PNG, mime: "image/png" } });
     assert.equal(req.body.contents[0].parts[1].inlineData.mimeType, "image/png");
-    assert.equal(G.model(null), "gemini-3-pro-image"); process.env.EZER_GEMINI_IMAGE_MODEL = "my-image"; assert.equal(G.model(["x"]), "my-image"); delete process.env.EZER_GEMINI_IMAGE_MODEL;
+    assert.equal(G.model(null), "gemini-nano-banana-2.1"); process.env.EZER_GEMINI_IMAGE_MODEL = "my-image"; assert.equal(G.model(["x"]), "my-image"); delete process.env.EZER_GEMINI_IMAGE_MODEL;
   });
   await t("Gemini errors are honest, free of charge wording, and never leak the key", async () => {
     G._reset(); G.setFetch(async u => /generateContent/.test(u) ? bad(429, { error: { message: "slow down" } }) : ok({ models: [] })); await assert.rejects(() => G.run({ prompt: "x" }), e => e.status === 429 && /No credits were charged/.test(e.message) && /busy/.test(e.message));
@@ -70,13 +70,13 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
   await t("Gemini images: the key's REAL image models are found; a missing model moves on to the next; the real reasons are kept for admins", async () => {
     process.env.GEMINI_API_KEY = "gem-test-key-123456"; G._reset(); const calls = [];
     const list = { models: [{ name: "models/gemini-3.5-flash", supportedGenerationMethods: ["generateContent"] }, { name: "models/gemini-2.5-flash-image", supportedGenerationMethods: ["generateContent"] }, { name: "models/gemini-3-pro-image-preview", supportedGenerationMethods: ["generateContent"] }, { name: "models/imagen-4.0", supportedGenerationMethods: ["predict"] }, { name: "models/text-embedding-9", supportedGenerationMethods: ["embedContent"] }] };
-    G.setFetch(async (url) => { calls.push(String(url)); if (!/generateContent/.test(url)) return ok(list); return /3-pro-image-preview/.test(url) ? bad(404, { error: { message: "model not found" } }) : ok({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: PNG.toString("base64") } }] } }] }); });
-    assert.deepEqual(await G.candidates(null), ["gemini-3-pro-image-preview", "gemini-2.5-flash-image"], "only real image models that can generateContent, best first");
-    const r = await G.run({ prompt: "a fox" }); assert.equal(r.model, "gemini-2.5-flash-image", "404 on the first moved on to the second");
+    G.setFetch(async (url) => { calls.push(String(url)); if (!/generateContent/.test(url)) return ok(list); return /2\.5-flash-image/.test(url) ? bad(404, { error: { message: "model not found" } }) : ok({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: PNG.toString("base64") } }] } }] }); });
+    assert.deepEqual(await G.candidates(null), ["gemini-2.5-flash-image", "gemini-3-pro-image-preview"], "only real image models that can generateContent, cheapest first");
+    const r = await G.run({ prompt: "a fox" }); assert.equal(r.model, "gemini-3-pro-image-preview", "404 on the first moved on to the second");
     assert.equal(calls.filter(c => /generateContent/.test(c)).length, 2);
     // quota: every model says 429 with a quota message → friendly quota text + full detail for admins, and it still moves through the models
     G.setFetch(async u => !/generateContent/.test(u) ? ok(list) : bad(429, { error: { message: "You exceeded your current quota, limit: 0, please check your plan and billing" } }));
-    await assert.rejects(() => G.run({ prompt: "x" }), e => e.status === 429 && /no image quota.*billing/.test(e.message) && /gemini-3-pro-image-preview: 429/.test(e.detail) && /gemini-2.5-flash-image: 429/.test(e.detail));
+    await assert.rejects(() => G.run({ prompt: "x" }), e => e.status === 429 && /no image quota.*billing/.test(e.message) && /gemini-3-pro-image-preview: 429/.test(e.detail) && /gemini-2.5-flash-image: 429/.test(e.detail) && /Add billing to the Google project/.test(e.hint));
     // safety stops straight away (no pointless retries on other models)
     let n = 0; G.setFetch(async u => !/generateContent/.test(u) ? ok(list) : (n++, bad(400, { error: { message: "blocked by safety policy" } })));
     await assert.rejects(() => G.run({ prompt: "x" }), e => e.status === 422); assert.equal(n, 1);
@@ -151,6 +151,7 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
     await assert.rejects(() => S.edit({ userId: U, prompt: "remove the background", size: "1024x1024", file }), e => /openai\(/.test(e.detail) && /quota/.test(e.detail) && !/sk-secret/.test(e.detail));
   });
 
+  const setCf = f => require(repo + "/lib/image-cloudflare.js").setFetch(async (u, o) => /llama-guard/.test(String(u)) ? ok({ success: true, result: { response: "safe" } }) : f(u, o));
   await t("Cloudflare Workers AI: FLUX generate, Bria background removal, img2img edit, 3-provider fallback & zero secret leaks", async () => {
     const S = require(repo + "/lib/image-studio.js");
     const CF = require(repo + "/lib/image-cloudflare.js");
@@ -167,7 +168,7 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
     // 1. Pinned EZER_IMAGE_PROVIDER=cloudflare -> FLUX.1 Schnell JSON base64 generate
     process.env.EZER_IMAGE_PROVIDER = "cloudflare";
     let cfCalls = [];
-    CF.setFetch(async (url, o) => {
+    setCf(async (url, o) => {
       cfCalls.push({ url: String(url), body: o?.body ? JSON.parse(o.body) : null, auth: o?.headers?.Authorization });
       return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ success: true, result: { image: PNG.toString("base64") } }) };
     });
@@ -179,7 +180,7 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
 
     // 2. Background removal -> calls bria/remove-background & downloads returned HTTPS PNG cutout
     cfCalls = [];
-    CF.setFetch(async (url, o) => {
+    setCf(async (url, o) => {
       const u = String(url);
       cfCalls.push({ url: u, body: o?.body ? JSON.parse(o.body) : null });
       if (u.endsWith("/ai/run")) {
@@ -205,7 +206,7 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
     S._setClient({ __fake: true, images: { edit: async () => { throw Object.assign(new Error("org unverified"), { status: 403 }); } } });
     G.setFetch(async u => !/generateContent/.test(u) ? ok({ models: [] }) : bad(429, { error: { message: "limit: 0 quota " + "x".repeat(400) } }));
     let flux2Req = null;
-    CF.setFetch(async (url, o) => {
+    setCf(async (url, o) => {
       if (String(url).includes("flux-2-klein-4b")) {
         flux2Req = { url: String(url), headers: o?.headers, body: o?.body };
         return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ success: true, result: { image: PNG.toString("base64") } }) };
@@ -222,7 +223,7 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
 
     // 4. Bria unavailable on background removal -> falls through cleanly to FLUX.2 edit
     let bgFallbackCalls = [];
-    CF.setFetch(async (url, o) => {
+    setCf(async (url, o) => {
       bgFallbackCalls.push(String(url));
       if (String(url).endsWith("/ai/run")) {
         return { ok: false, status: 400, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ errors: [{ message: "model not available" }] }) };
@@ -240,12 +241,31 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
     // 5. Secret leak check + compact combined detail when all providers fail
     delete process.env.EZER_IMAGE_PROVIDER;
     S._resetCooldown();
-    CF.setFetch(async () => ({ ok: false, status: 401, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ errors: [{ message: "Invalid token cf_secret_token_1234567890 for acct_secret_id_1234567890" }] }) }));
+    setCf(async () => ({ ok: false, status: 401, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ errors: [{ message: "Invalid token cf_secret_token_1234567890 for acct_secret_id_1234567890" }] }) }));
     await assert.rejects(() => S.edit({ userId: U, prompt: "test edit", size: "1024x1024", file }), e => e.status === 503 && /flux-2-klein-4b/.test(e.detail) && !/cf_secret_token/.test(e.detail) && !/acct_secret_id/.test(e.detail));
 
     delete process.env.EZER_IMAGE_PROVIDER;
     delete process.env.CLOUDFLARE_API_TOKEN;
     delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  });
+
+  await t("Cloudflare: free first for new square pictures; unsafe or unchecked descriptions never reach a picture model", async () => {
+    const S = require(repo + "/lib/image-studio.js"), CF = require(repo + "/lib/image-cloudflare.js");
+    const U = await db.insert("INSERT INTO users(username,password_hash) VALUES('imgsafe','h')");
+    process.env.CLOUDFLARE_API_TOKEN = "cf_secret_token_1234567890"; process.env.CLOUDFLARE_ACCOUNT_ID = "acct_secret_id_1234567890";
+    process.env.OPENAI_API_KEY = "sk-test-dddddddddddddddddddd"; delete process.env.EZER_IMAGE_PROVIDER; S._resetCooldown();
+    let paid = 0, made = 0, verdict = "safe";
+    const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]);
+    S._setClient({ __fake: true, images: { generate: async () => { paid++; return { data: [{ b64_json: PNG.toString("base64") }] }; } } });
+    CF.setFetch(async u => /llama-guard/.test(String(u)) ? ok({ success: true, result: { response: verdict } })
+      : (made++, { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ result: { image: jpg.toString("base64") } }) }));
+    const a = await S.generate({ userId: U, prompt: "a laptop", size: "1024x1024" });
+    assert.deepEqual([a.provider, a.mime_type, paid, made], ["cloudflare", "image/jpeg", 0, 1]);
+    verdict = "unsafe\nS12"; await assert.rejects(() => S.generate({ userId: U, prompt: "something bad", size: "1024x1024" }), e => e.status === 422);
+    await assert.rejects(() => S.generate({ userId: U, prompt: "a naked person", size: "1024x1024" }), e => e.status === 422);
+    assert.deepEqual([paid, made], [0, 1]);
+    verdict = "no idea"; assert.equal((await S.generate({ userId: U, prompt: "a laptop", size: "1024x1024" })).provider, "openai"); assert.equal(made, 1);
+    delete process.env.CLOUDFLARE_API_TOKEN; delete process.env.CLOUDFLARE_ACCOUNT_ID;
   });
 
   await db.close();
