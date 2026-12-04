@@ -268,6 +268,93 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
     delete process.env.CLOUDFLARE_API_TOKEN; delete process.env.CLOUDFLARE_ACCOUNT_ID;
   });
 
+  await t("speed & quality upgrades: Gemini/Bria cooldowns skip dead hops, HD quality gated to Max & routes to HD models, style enrichment, smart edit prompts", async () => {
+    const S = require(repo + "/lib/image-studio.js"), CF = require(repo + "/lib/image-cloudflare.js");
+    const U = await db.insert("INSERT INTO users(username,password_hash) VALUES('imgspd','h')");
+    const file = { buffer: PNG, originalname: "logo.png", mimetype: "image/png" };
+
+    // 1. HD quality plan gating: Premium blocked from HD, Max & Admin allowed
+    assert.equal(L.imageCheck(prem, "generate", "1024x1024", "fast"), null);
+    assert.match(L.imageCheck(prem, "generate", "1024x1024", "hd").message, /HD quality.*Max/);
+    assert.equal(L.imageCheck(max, "generate", "1024x1024", "hd"), null);
+    assert.equal(L.imageCheck(max, "edit", "1024x1024", "hd"), null);
+    assert.equal(L.imageCheck(adm, "edit", "1536x1024", "hd"), null);
+
+    // 2. Style prompt enrichment preserves clean user prompt while enriching model prompt
+    assert.equal(S.applyStyle("a neon owl", "auto"), "a neon owl");
+    assert.match(S.applyStyle("a neon owl", "logo"), /vector logo/i);
+    assert.match(CF.fluxEditPrompt("remove the book and replace with a banana"), /zero ghosting.*untouched/i);
+    assert.match(CF.fluxEditPrompt("enhance sharpness and lighting"), /sharpness.*faithful/i);
+
+    // 3. Gemini 429 quota cooldown skips Gemini on subsequent edits (instant Cloudflare routing)
+    process.env.OPENAI_API_KEY = "sk-test-eeeeeeeeeeeeeeeeeeee";
+    process.env.GEMINI_API_KEY = "gem-test-key-123456";
+    process.env.CLOUDFLARE_API_TOKEN = "cf_secret_token_1234567890";
+    process.env.CLOUDFLARE_ACCOUNT_ID = "acct_secret_id_1234567890";
+    delete process.env.EZER_IMAGE_PROVIDER;
+    S._resetCooldown(); G._reset();
+    let oaiCount = 0, gemCount = 0, cfModels = [], cfPrompts = [];
+    S._setClient({ __fake: true, images: { edit: async () => { oaiCount++; throw Object.assign(new Error("org unverified"), { status: 403 }); } } });
+    G.setFetch(async u => { if (!/generateContent/.test(u)) return ok({ models: [{ name: "models/gemini-2.5-flash-image", supportedGenerationMethods: ["generateContent"] }] }); gemCount++; return bad(429, { error: { message: "quota exceeded limit: 0" } }); });
+    setCf(async (url, o) => {
+      const u = String(url);
+      cfModels.push(u);
+      if (o?.body instanceof FormData) cfPrompts.push(String(o.body.get("prompt") || ""));
+      return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ success: true, result: { image: PNG.toString("base64") } }) };
+    });
+
+    const e1 = await S.edit({ userId: U, prompt: "make it brighter", size: "1024x1024", file, quality: "fast" });
+    assert.equal(e1.provider, "cloudflare");
+    assert.equal(e1.via_model, "@cf/black-forest-labs/flux-2-klein-4b");
+    assert.equal(typeof e1.elapsed_ms, "number");
+    assert.equal(oaiCount, 1); assert.equal(gemCount, 1);
+    assert.equal(S.providers().openai, false); assert.equal(S.providers().gemini, false);
+
+    // Second edit goes straight to Cloudflare (0 OpenAI, 0 Gemini calls!) and HD uses flux-2-klein-9b
+    const e2 = await S.edit({ userId: U, prompt: "remove the book and replace with a banana", size: "1024x1024", file, quality: "hd" });
+    assert.equal(e2.provider, "cloudflare");
+    assert.equal(e2.via_model, "@cf/black-forest-labs/flux-2-klein-9b");
+    assert.equal(e2.quality, "hd");
+    assert.equal(oaiCount, 1, "OpenAI skipped during cooldown");
+    assert.equal(gemCount, 1, "Gemini skipped during cooldown");
+    assert.match(cfPrompts[1], /zero ghosting/i);
+
+    // 4. HD generation routes to flux-2-dev (20 steps) and keeps user prompt clean while sending styled prompt
+    let genForm = null;
+    setCf(async (url, o) => {
+      if (String(url).includes("flux-2-dev")) {
+        genForm = o.body;
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ success: true, result: { image: PNG.toString("base64") } }) };
+      }
+      return bad(404, {});
+    });
+    const gHd = await S.generate({ userId: U, prompt: "Ezer crown icon", size: "1024x1024", quality: "hd", style: "logo" });
+    assert.equal(gHd.via_model, "@cf/black-forest-labs/flux-2-dev");
+    assert.equal(gHd.prompt, "Ezer crown icon");
+    assert.equal(gHd.quality, "hd");
+    assert.equal(gHd.style, "logo");
+    assert.equal(genForm.get("steps"), "20");
+    assert.match(genForm.get("prompt"), /vector logo/i);
+
+    // 5. Bria cooldown skips dead Bria on repeat background-removal requests
+    S._resetCooldown();
+    process.env.EZER_IMAGE_PROVIDER = "cloudflare";
+    let briaCalls = 0, fluxCalls = 0;
+    setCf(async (url) => {
+      if (String(url).endsWith("/ai/run")) { briaCalls++; return bad(400, { errors: [{ message: "not enabled" }] }); }
+      fluxCalls++;
+      return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ success: true, result: { image: PNG.toString("base64") } }) };
+    });
+    await S.edit({ userId: U, prompt: "remove the background", size: "1024x1024", file });
+    await S.edit({ userId: U, prompt: "remove the background", size: "1024x1024", file });
+    assert.equal(briaCalls, 1, "Bria not retried during 30-min cooldown");
+    assert.equal(fluxCalls, 2);
+
+    delete process.env.EZER_IMAGE_PROVIDER;
+    delete process.env.CLOUDFLARE_API_TOKEN;
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  });
+
   await db.close();
   done("images-plan.js");
 })();

@@ -1483,31 +1483,46 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 </div>
 </div>
 <div id="photoPane">
-<p class="muted">Create and edit images with Sam, then keep your creations in your private Ezer gallery. Image generation requires a configured image provider and may use paid provider credits.</p>
+<p class="muted">Create and edit photos in seconds with Fast or HD quality, style presets, instant downloads, and 1-click chained edits — right here or inside Sam chat.</p>
 <div id="imageProviderStatus" class="notice">Checking image provider…</div>
 <div class="studio-grid">
   <div class="studio-card">
-    <h3>Generate an image</h3>
+    <h3>✨ Create an image</h3>
     <div class="studio-form">
       <textarea id="imagePrompt" class="field" maxlength="2000" placeholder="Describe the image you want Sam to create…"></textarea>
-      <select id="imageSize" class="pick"><option value="1024x1024">Square</option><option value="1536x1024">Landscape</option><option value="1024x1536">Portrait</option></select>
-      <button id="imageGenerate" class="primary">Generate image</button>
-      <div id="imageGenerateMsg" class="studio-message"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
+        <label style="font-size:12px">Shape<select id="imageSize" class="pick"><option value="1024x1024">Square 1:1</option><option value="1536x1024">Landscape 3:2</option><option value="1024x1536">Portrait 2:3</option></select></label>
+        <label style="font-size:12px">Style<select id="imageStyle" class="pick"><option value="auto">Auto</option><option value="photo">Photorealistic</option><option value="logo">Logo &amp; Vector</option><option value="illustration">Illustration</option><option value="3d">3D Render</option><option value="anime">Anime</option><option value="cinematic">Cinematic</option><option value="minimal">Minimalist</option></select></label>
+        <label style="font-size:12px">Speed &amp; Quality<select id="imageQuality" class="pick"><option value="fast">⚡ Fast (2–4s)</option><option value="hd">✨ HD Quality</option></select></label>
+      </div>
+      <button type="button" id="imageGenerate" class="primary">✨ Generate image</button>
+      <div id="imageGenerateMsg" class="studio-message" role="status"></div>
+      <div id="imageGenPreview" class="hidden" style="margin-top:6px"></div>
     </div>
   </div>
-  <div class="studio-card">
-    <h3>Edit an image</h3>
-    <p class="muted">Choose an image and describe the change you want.</p>
+  <div id="imageEditCard" class="studio-card">
+    <h3>🪄 Edit a photo</h3>
+    <p class="muted">Upload, drag &amp; drop, paste (Ctrl/Cmd+V), or pick any image from your gallery below.</p>
     <div class="studio-form">
       <input id="imageEditFile" class="field" type="file" accept="image/png,image/jpeg,image/webp">
-      <textarea id="imageEditPrompt" class="field" maxlength="2000" placeholder="What should change?"></textarea>
-      <button id="imageEdit" class="secondary">Edit selected image</button>
-      <div id="imageEditMsg" class="studio-message"></div>
+      <div id="imageEditSourceBar" class="hidden" style="display:flex;align-items:center;gap:10px;padding:6px 8px;border:1px solid var(--border);border-radius:10px">
+        <img id="imageEditThumb" alt="Selected photo" style="width:52px;height:52px;object-fit:cover;border-radius:8px;background:repeating-conic-gradient(rgba(128,128,128,.18) 0% 25%,transparent 0% 50%) 50%/12px 12px">
+        <span id="imageEditSourceName" class="muted" style="flex:1;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+        <button type="button" id="imageEditClear" class="secondary" style="padding:4px 8px;font-size:12px">Clear</button>
+      </div>
+      <div id="imageEditPresets" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      <textarea id="imageEditPrompt" class="field" maxlength="2000" placeholder="What should change? (e.g. remove the background, replace the sky with sunset, enhance clarity)"></textarea>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end">
+        <label style="font-size:12px">Speed &amp; Quality<select id="imageEditQuality" class="pick"><option value="fast">⚡ Fast (2–4s)</option><option value="hd">✨ HD Quality</option></select></label>
+        <button type="button" id="imageEdit" class="primary">🪄 Edit photo</button>
+      </div>
+      <div id="imageEditMsg" class="studio-message" role="status"></div>
+      <div id="imageEditPreview" class="hidden" style="margin-top:6px"></div>
     </div>
   </div>
 </div>
 <div class="studio-card">
-  <div class="row"><h3 style="margin:0">Your image gallery</h3><button id="imageRefresh" class="secondary" style="flex:0 0 auto">Refresh</button></div>
+  <div class="row"><h3 style="margin:0">Your image gallery</h3><button type="button" id="imageRefresh" class="secondary" style="flex:0 0 auto">Refresh</button></div>
   <div id="imageGallery" class="studio-gallery"><p class="muted">Your generated images will appear here.</p></div>
 </div>
 </div>
@@ -2602,8 +2617,33 @@ $('removeDoc').onclick=clearImagePreview;
 // Is this an instruction to change a picture (not a question about it)?
 const EDIT_ASK=/^(please |sam,? |can you |could you |just )*(remove|replace|change|make|add|erase|delete|strip|clear|cut\s*out|isolate|brighten|darken|enhance|sharpen|restore|crop|extend|turn|recolou?r|colou?r|edit|upscale|blur|clean\s*up|take\s+(?:out|off)|fix|retouch|relight|swap|put)\b|\b(remove|erase|delete|strip|clear|blur|change)\s+(the\s+)?(background|bg|watermark)\b|\b(transparent|no|white|black)\s+(background|bg)\b|\b(cut\s*out|sticker|black and white|grayscale|cartoon|anime|pixel art)\b/i;
 const wantsEdit=q=>EDIT_ASK.test(q)&&!/\b(quiz|notes|plan|list|essay|summary|answers?|questions?|timetable|table|flashcards|story|poem|caption|text|translat\w*|explanation|homework|worksheet)\b/i.test(q);
-// A follow-up only counts straight after an edited picture, and has to talk about the picture.
-function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)&&/\b(it|this|that|background|bg|picture|photo|image|colou?r|version|bright\w*|dark\w*|realistic|object|left|right|transparent|cut\s*out|sticker|white|black)\b/i.test(q)?id:null}
+// Is this a clear request to create a brand-new image/photo/logo directly in Sam chat?
+const CREATE_IMG_ASK=/^(please |sam,? |can you |could you |just )*(generate|create|draw|paint|sketch|render|design|make)\s+(me\s+)?(an?\s+|some\s+)?(new\s+|hd\s+|high[\s-]?quality\s+|realistic\s+|photorealistic\s+|cute\s+|cool\s+|minimalist\s+|modern\s+|3d\s+|anime\s+|cartoon\s+|cinematic\s+)?(image|picture|photo|photograph|illustration|artwork|drawing|painting|portrait|logo|icon|wallpaper|avatar|sticker|render)\b/i;
+const NOT_IMG_ASK=/\b(video|clip|movie|code|html|css|svg|script|chart|graph|diagram|mermaid|slide|slides|deck|presentation|essay|story|poem|quiz|notes|plan|table|spreadsheet|app|website|game|caption|prompt\s+for)\b/i;
+const wantsCreateImage=q=>q.length>=8&&q.length<600&&CREATE_IMG_ASK.test(q)&&!NOT_IMG_ASK.test(q);
+function inferImageSize(q){if(/\b(landscape|wide|widescreen|16:9|banner|desktop wallpaper)\b/i.test(q))return '1536x1024';if(/\b(portrait|vertical|tall|9:16|phone wallpaper|mobile wallpaper)\b/i.test(q))return '1024x1536';return '1024x1024'}
+// Resize oversized phone/4K uploads on-device (<=1536px) so photo edits upload and process much faster.
+async function optimizeUploadImage(file){
+  if(!file||!isImgFile(file))return file;
+  if(file.size<1400000&&file.type!=='image/bmp')return file;
+  try{
+    const bmp=typeof createImageBitmap==='function'?await createImageBitmap(file):null;
+    if(!bmp)return file;
+    const maxDim=1536,scale=Math.min(1,maxDim/Math.max(bmp.width,bmp.height));
+    if(scale===1&&file.size<2200000){bmp.close();return file}
+    const w=Math.max(1,Math.round(bmp.width*scale)),h=Math.max(1,Math.round(bmp.height*scale));
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const ctx=c.getContext('2d');ctx.drawImage(bmp,0,0,w,h);bmp.close();
+    const keepPng=file.type==='image/png'&&file.size<3500000;
+    const outType=keepPng?'image/png':'image/jpeg';
+    const blob=await new Promise(res=>c.toBlob(res,outType,keepPng?undefined:0.9));
+    if(!blob||blob.size>=file.size)return file;
+    const base=(file.name||'photo').replace(/\.[^.]+$/,'');
+    return new File([blob],base+(outType==='image/png'?'.png':'.jpg'),{type:outType});
+  }catch{return file}
+}
+// A follow-up only counts straight after an edited or created picture, and has to talk about the picture.
+function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)&&/\b(it|this|that|background|bg|picture|photo|image|colou?r|version|bright\w*|dark\w*|realistic|object|left|right|transparent|cut\s*out|sticker|white|black|sky|logo|text|add|remove|replace)\b/i.test(q)?id:null}
 // "send it to me" / "show it" / "I mean on this chat" right after a picture: show that picture here, don't draft a message.
 const SHOW_ASK=/^(?:please |sam,? |can you |could you |just |i (?:mean|meant) |and )*(?:(?:send|show|give|post|share|display)\s+(?:me\s+)?(?:it|that|this|the (?:edited |new |final )?(?:photo|picture|pic|image|edit|result))(?:\s+(?:to me|back|again|here))?(?:\s+(?:in|on) (?:this|the) chat)?|(?:send|show|give)\s+me\s+(?:it|that|this|the (?:edited |new |final )?(?:photo|picture|pic|image|edit|result))|(?:on|in|here in|here on) (?:this|the) chat)(?:\s+please)?\s*[.!?]*$/i;
 function recentPicture(q){if(q.length>80||!SHOW_ASK.test(q.trim()))return null;const sams=[...$('messages').querySelectorAll('.msg.sam')].slice(-6).reverse();const el=sams.find(m=>m.dataset.image);return el?el.dataset.image:null}
@@ -2616,7 +2656,8 @@ $('prompt').addEventListener('paste',e=>{
   const dt=new DataTransfer();dt.items.add(f);$('imageUpload').files=dt.files;showImagePreview();
 });
 function imgExt(mime){return mime==='image/jpeg'||mime==='image/jpg'?'.jpg':mime==='image/webp'?'.webp':'.png'}
-function showEdited(el,id,mime){
+function fmtSec(ms){return ms&&ms>0?(ms/1000).toFixed(1)+'s':''}
+function showEdited(el,id,mime,info){
   if(!el||el.dataset.image)return;
   el.dataset.image=id;
   const src='/api/images/'+encodeURIComponent(id)+'/content';
@@ -2626,8 +2667,8 @@ function showEdited(el,id,mime){
   const frame=mk('div','edited-photo-frame');
   frame.style.cssText='display:inline-block;padding:6px;border-radius:14px;border:1px solid var(--border);background:repeating-conic-gradient(rgba(128,128,128,.18) 0% 25%,transparent 0% 50%) 50%/16px 16px;max-width:100%';
   const img=document.createElement('img');
-  img.src=src;img.alt='Edited photo';
-  img.style.cssText='display:block;max-width:100%;max-height:400px;border-radius:10px;object-fit:contain';
+  img.src=src;img.alt=info&&info.kind==='generate'?'Generated image':'Edited photo';
+  img.style.cssText='display:block;max-width:100%;max-height:420px;border-radius:10px;object-fit:contain';
   frame.append(img);
   const bar=mk('div','edited-photo-actions');
   bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center';
@@ -2637,7 +2678,26 @@ function showEdited(el,id,mime){
   const open=mk('a','secondary','↗ Open full size');
   open.href=src;open.target='_blank';open.rel='noopener';
   open.style.cssText='display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:8px 12px;border-radius:10px;font-size:13.5px';
-  bar.append(dl,open);wrap.append(frame,bar);el.append(wrap);
+  bar.append(dl,open);
+  const metaBits=[];
+  if(info&&info.quality==='hd')metaBits.push('✨ HD');
+  if(info&&info.elapsedMs)metaBits.push('⚡ '+fmtSec(info.elapsedMs));
+  if(metaBits.length){const badge=mk('span','muted',metaBits.join(' · '));badge.style.cssText='font-size:12px;padding:2px 6px';bar.append(badge)}
+  const chips=mk('div','edited-photo-chips');
+  chips.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center';
+  const quick=[
+    {label:'✂️ Remove bg',prompt:'remove the background',quality:'fast'},
+    {label:'✨ Enhance',prompt:'enhance sharpness, lighting, and clarity',quality:'fast'},
+    {label:'💎 HD redo',prompt:'enhance and refine this image in crisp high detail while keeping the exact subject',quality:'hd'}
+  ];
+  quick.forEach(item=>{
+    const b=mk('button','secondary',item.label);
+    b.type='button';
+    b.style.cssText='padding:5px 10px;border-radius:999px;font-size:12px';
+    b.addEventListener('click',()=>{if(!$('send').disabled)send(item.prompt,{forceSourceId:id,quality:item.quality})});
+    chips.append(b);
+  });
+  wrap.append(frame,bar,chips);el.append(wrap);
   $('chatScroll').scrollTop=$('chatScroll').scrollHeight;
 }
 const compose=document.querySelector('.compose');
@@ -2656,20 +2716,22 @@ compose.addEventListener('drop',e=>{
 });
 
 
-async function send(q){
+async function send(q,opts){
   if($('send').disabled)return;
+  opts=opts||{};
   q=(q||$('prompt').value).trim();
   let file=$('imageUpload').files[0];
   if(!q&&!file)return;
   let doc=null;if(file&&!isImgFile(file)){doc=file;file=null}
   if(file){lastChatImageFile=file;lastChatImageConv=currentConversationId}
-  const sourceId=!file&&!doc&&!pvOpen&&!guestMode?followUpImage(q):null;
+  const sourceId=opts.forceSourceId||(!file&&!doc&&!pvOpen&&!guestMode?followUpImage(q):null);
   const reusedFile=!file&&!doc&&!sourceId&&!pvOpen&&!guestMode?followUpUploadedFile(q):null;
   const editFile=file||reusedFile;
   const editing=!pvOpen&&!guestMode&&(sourceId||(editFile&&wantsEdit(q)));
+  const creating=!editing&&!file&&!doc&&!pvOpen&&!guestMode&&wantsCreateImage(q);
   $('prompt').value='';
   let editId=null;
-  if(editingEl&&!file&&!doc&&!sourceId&&!reusedFile){editId=Number(editingEl.dataset.id);let n=editingEl;while(n){const next=n.nextElementSibling;n.remove();n=next}}
+  if(editingEl&&!file&&!doc&&!sourceId&&!reusedFile&&!creating){editId=Number(editingEl.dataset.id);let n=editingEl;while(n){const next=n.nextElementSibling;n.remove();n=next}}
   stopEditing();
   const messageImageUrl=file?URL.createObjectURL(file):null;
   const userEl=addMsg(doc?'📄 '+doc.name+(q?'\n'+q:''):q,'user',messageImageUrl);
@@ -2692,14 +2754,23 @@ async function send(q){
     if(editing){
       pendingEditEl=addMsg('','sam');
       const mdEl=pendingEditEl.querySelector('.md');
-      if(mdEl){mdEl.innerHTML='';mdEl.append(mk('span','status-line','✨ Editing your photo…'))}
+      if(mdEl){mdEl.innerHTML='';mdEl.append(mk('span','status-line',opts.quality==='hd'?'💎 Editing your photo in HD…':'✨ Editing your photo…'))}
       const form=new FormData();
-      if(editFile)form.append('image',editFile);else form.append('sourceId',sourceId);
+      if(editFile){const optFile=await optimizeUploadImage(editFile);form.append('image',optFile)}else form.append('sourceId',sourceId);
       form.append('prompt',q);form.append('conversationId',currentConversationId||'');
+      if(opts.quality)form.append('quality',opts.quality);
       const r=await fetch('/api/chat/image-edit',{method:'POST',body:form});
       d=await r.json().catch(()=>({}));
       if(r.status===401)throw authExpired(d);
       if(!r.ok){const err=Error(d.error||'Image editing failed.');err.code=d.code;throw err}
+    }else if(creating){
+      pendingEditEl=addMsg('','sam');
+      const mdEl=pendingEditEl.querySelector('.md');
+      if(mdEl){mdEl.innerHTML='';mdEl.append(mk('span','status-line','🎨 Creating your image…'))}
+      const r=await fetch('/api/chat/image-generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:q,size:inferImageSize(q),quality:opts.quality||'fast',conversationId:currentConversationId||null})});
+      d=await r.json().catch(()=>({}));
+      if(r.status===401)throw authExpired(d);
+      if(!r.ok){const err=Error(d.error||'Image generation failed.');err.code=d.code;throw err}
     }else if(file){
       const form=new FormData();
       form.append('image',file);
@@ -2719,9 +2790,9 @@ async function send(q){
     if(d.streamed){samEl=d.el}
     else if(pendingEditEl){samEl=pendingEditEl;setSamText(samEl,d.answer||'');if(d.model)setVia(samEl,d.model+creditNote(d.credits))}
     else{samEl=addMsg(d.answer,'sam',null,d.model?d.model+creditNote(d.credits):null)}
-    if(d.image&&samEl){showEdited(samEl,d.image.id,d.image.mime_type);if(d.image.kept===false)samEl.append(mk('div','notice','Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.'))}
+    if(d.image&&samEl){showEdited(samEl,d.image.id,d.image.mime_type,{kind:creating?'generate':'edit',quality:d.image.quality,elapsedMs:d.image.elapsed_ms});if(d.image.kept===false)samEl.append(mk('div','notice','Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.'))}
     if(!d.streamed){afterCharge(d.credits);if(d.notice&&samEl)samEl.append(mk('div','msg-note',d.notice))}
-    if(d.userMessageId)decorate(userEl,{id:d.userMessageId,role:'user',content:editing?'[Image edit] '+q:file?'[Image] '+(q||''):sendText});
+    if(d.userMessageId)decorate(userEl,{id:d.userMessageId,role:'user',content:editing?'[Image edit] '+q:creating?'[Image] '+q:file?'[Image] '+(q||''):sendText});
     if(d.assistantMessageId&&samEl)decorate(samEl,{id:d.assistantMessageId,role:'assistant',content:d.answer,meta:d.council});
     if(!guestMode){refreshRegen();await loadConversations()}
     if(voiceOn&&d.answer&&!d.stopped)speak(d.answer);
@@ -2865,7 +2936,7 @@ async function runSearch(){
 $('chatSearch').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadConversations().catch(()=>{}),250)};
 
 // ---- message actions: copy, pin, regenerate, edit, council answers ----
-function decorate(el,m){if(m&&m.meta&&m.meta.image)showEdited(el,m.meta.image,m.meta.mime);decorateMsg(el,m)}
+function decorate(el,m){if(m&&m.meta&&m.meta.image)showEdited(el,m.meta.image,m.meta.mime,{kind:m.meta.kind,quality:m.meta.quality,elapsedMs:m.meta.elapsedMs});decorateMsg(el,m)}
 function showVerify(el,v){if(!el)return;const old=el.querySelector('.verify');if(old)old.remove();if(!v||!v.status)return;const n=document.createElement('div');n.className='verify v-'+v.status;n.textContent=(v.status==='sourced'?'✓ ':'⚠ ')+v.label;n.title=v.detail||'';n.tabIndex=0;n.onclick=()=>{n.dataset.open=n.dataset.open?'':'1';n.textContent=(v.status==='sourced'?'✓ ':'⚠ ')+v.label+(n.dataset.open?' — '+v.detail:'')};const via=el.querySelector('.via');via?via.after(n):el.append(n)}
 function decorateMsg(el,m){
   if(!el||!m||!m.id)return;
@@ -4004,21 +4075,82 @@ document.querySelectorAll('[data-task]').forEach(b=>b.onclick=async()=>{
   }catch(e){addMsg(e.message,'sam')}});
 
 // ---------------- Ezer Image Generation Studio ----------------
-let imageStudioData=null;
+let imageStudioData=null,imageEditSourceId=null,imageEditThumbUrl=null,imageStudioCanEdit=false;
+const IMAGE_EDIT_PRESETS=[
+  {label:'✂️ Remove background',prompt:'remove the background'},
+  {label:'✨ Enhance & sharpen',prompt:'enhance sharpness, clarity, and balanced lighting'},
+  {label:'💡 Studio lighting',prompt:'relight with clean professional studio lighting and crisp contrast'},
+  {label:'🎨 Cartoon style',prompt:'turn this photo into a vibrant stylized cartoon illustration'},
+  {label:'🖤 Black & white',prompt:'convert into a crisp high-contrast black and white photograph'}
+];
+function initImageEditPresets(){
+  const box=$('imageEditPresets');
+  if(!box||box.childElementCount)return;
+  IMAGE_EDIT_PRESETS.forEach(p=>{
+    const b=mk('button','secondary',p.label);
+    b.type='button';b.style.cssText='padding:4px 9px;border-radius:999px;font-size:12px';
+    b.addEventListener('click',()=>{$('imageEditPrompt').value=p.prompt;$('imageEditPrompt').focus()});
+    box.append(b);
+  });
+}
+function setStudioEditSource({file,sourceId,label}){
+  if(imageEditThumbUrl&&imageEditThumbUrl.startsWith('blob:'))URL.revokeObjectURL(imageEditThumbUrl);
+  imageEditThumbUrl=null;
+  const bar=$('imageEditSourceBar'),thumb=$('imageEditThumb'),name=$('imageEditSourceName');
+  if(file){
+    imageEditSourceId=null;
+    const dt=new DataTransfer();dt.items.add(file);$('imageEditFile').files=dt.files;
+    imageEditThumbUrl=URL.createObjectURL(file);
+    thumb.src=imageEditThumbUrl;name.textContent=file.name||'Selected photo';bar.classList.remove('hidden');
+  }else if(sourceId){
+    imageEditSourceId=sourceId;
+    $('imageEditFile').value='';
+    thumb.src='/api/images/'+encodeURIComponent(sourceId)+'/content';
+    name.textContent=label||'Gallery photo #'+sourceId;bar.classList.remove('hidden');
+  }else{
+    imageEditSourceId=null;$('imageEditFile').value='';thumb.removeAttribute('src');name.textContent='';bar.classList.add('hidden');
+  }
+}
+function renderStudioResultPreview(containerId,asset){
+  const box=$(containerId);if(!box||!asset||!asset.id)return;
+  box.innerHTML='';box.classList.remove('hidden');
+  const src='/api/images/'+encodeURIComponent(asset.id)+'/content';
+  const frame=mk('div','edited-photo-frame');
+  frame.style.cssText='display:inline-block;padding:6px;border-radius:12px;border:1px solid var(--border);background:repeating-conic-gradient(rgba(128,128,128,.18) 0% 25%,transparent 0% 50%) 50%/14px 14px;max-width:100%';
+  const img=document.createElement('img');img.src=src;img.alt=asset.prompt||'Generated photo';
+  img.style.cssText='display:block;max-width:100%;max-height:280px;border-radius:8px;object-fit:contain';
+  frame.append(img);
+  const bar=mk('div','studio-toolbar');bar.style.cssText='margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+  const dl=mk('a','primary','⬇ Download photo');dl.href=src+'?download=1';dl.download='ezer-photo-'+asset.id+imgExt(asset.mime_type);dl.style.cssText='text-decoration:none;padding:6px 12px;border-radius:9px;font-size:13px;font-weight:600';
+  bar.append(dl);
+  if(imageStudioCanEdit){
+    const ed=mk('button','secondary','🪄 Edit this photo');ed.type='button';ed.style.cssText='padding:6px 11px;font-size:13px';
+    ed.addEventListener('click',()=>{setStudioEditSource({sourceId:asset.id,label:(asset.prompt||'Photo').slice(0,48)});$('imageEditPrompt').focus();$('imageEditCard').scrollIntoView({behavior:'smooth',block:'nearest'})});
+    bar.append(ed);
+  }
+  box.append(frame,bar);
+}
 async function loadImageStudio(){
+  initImageEditPresets();
   const status=$('imageProviderStatus'),gallery=$('imageGallery');
   if(status)status.textContent='Checking image provider…';
   try{
     const [s,g]=await Promise.all([api('/api/images/status'),api('/api/images')]);
     imageStudioData=g.images||[];
-    status.textContent=s.configured?'Connected: '+s.model+' · Images are stored in Ezer’s server storage.':'Image generation is not connected. The Ezer Creator needs to add EZER_IMAGE_API_KEY, a working OPENAI_API_KEY or GEMINI_API_KEY in the server environment.';
+    status.textContent=s.configured?'Connected: '+s.model+' · Fast 2–4s creation & editing · Images saved to your private gallery.':'Image generation is not connected. The Ezer Creator needs to add EZER_IMAGE_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, or CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID.';
     // Plan rules: what this member's plan includes (enforced on the server too).
     const R=s.rules||{},sz=R.sizes||[];
+    imageStudioCanEdit=!!R.edit;
     [...$('imageSize').options].forEach(o=>{o.disabled=!sz.includes(o.value);if(o.disabled&&!/Max/.test(o.textContent))o.textContent=o.textContent.replace(/ \(.*\)$/,'')+' (Max)'});
     if(sz.length&&!sz.includes($('imageSize').value))$('imageSize').value=sz[0];
+    ['imageQuality','imageEditQuality'].forEach(selId=>{
+      const sel=$(selId);if(!sel)return;
+      [...sel.options].forEach(o=>{if(o.value==='hd'){o.disabled=!R.hd;o.textContent=R.hd?'✨ HD Quality':'✨ HD Quality (Max)'}});
+      if(!R.hd&&sel.value==='hd')sel.value='fast';
+    });
     $('imageGenerate').disabled=!R.generate;$('imageEdit').disabled=!R.edit;$('imageEditFile').disabled=!R.edit;$('imageEditPrompt').disabled=!R.edit;
     const lim=s.limit==null?'no daily limit':s.limit+' a day ('+Math.max(0,s.limit-(s.usedToday||0))+' left today)';
-    const note=!R.generate?'Making pictures is part of Premium and Max. Upgrade to use Image Studio.':(s.plan?s.plan.label+': ':'')+(R.edit?'every size and photo edits':'square pictures; photo edits and other sizes are Max')+' · '+lim+(s.creditsEach?' · '+s.creditsEach+' credits each, from your plan':'');
+    const note=!R.generate?'Making pictures is part of Premium and Max. Upgrade to use Image Studio.':(s.plan?s.plan.label+': ':'')+(R.edit?'Fast & HD, every size, and photo edits':'Fast square pictures + 8 styles; HD, other sizes, and photo edits are Max')+' · '+lim+(s.creditsEach?' · '+s.creditsEach+' credits each, from your plan':'');
     let n=$('imagePlanNote');if(!n){n=document.createElement('div');n.id='imagePlanNote';n.className='muted';n.style.cssText='margin:6px 0 10px';status.after(n)}n.textContent=note;
     renderImageGallery(imageStudioData);
   }catch(e){if(status)status.textContent=e.message;if(gallery)gallery.textContent='Could not load your image gallery.'}
@@ -4032,35 +4164,70 @@ function renderImageGallery(images){
     cap.textContent=(item.prompt||'Generated image').slice(0,120)+' · '+new Date(item.created_at.replace(' ','T')+'Z').toLocaleDateString('en-GB');
     actions.className='studio-toolbar';
     const dl=mk('a','secondary','⬇ Download');dl.href='/api/images/'+encodeURIComponent(item.id)+'/content?download=1';dl.download='ezer-photo-'+item.id+imgExt(item.mime_type);dl.style.textDecoration='none';
-    del.className='secondary danger';del.textContent='Delete';del.onclick=async()=>{if(!confirm('Delete this image from your Ezer gallery?'))return;try{await api('/api/images/'+item.id,{method:'DELETE'});loadImageStudio()}catch(e){alert(e.message)}};
-    actions.append(dl,del);fig.append(img,cap,actions);box.append(fig);
+    actions.append(dl);
+    if(imageStudioCanEdit){
+      const ed=mk('button','secondary','🪄 Edit');ed.type='button';
+      ed.addEventListener('click',()=>{setStudioEditSource({sourceId:item.id,label:(item.prompt||'Gallery photo').slice(0,48)});$('imageEditPrompt').focus();$('imageEditCard').scrollIntoView({behavior:'smooth',block:'nearest'})});
+      actions.append(ed);
+    }
+    del.type='button';del.className='secondary danger';del.textContent='Delete';del.addEventListener('click',async()=>{if(!confirm('Delete this image from your Ezer gallery?'))return;try{await api('/api/images/'+item.id,{method:'DELETE'});loadImageStudio()}catch(e){alert(e.message)}});
+    actions.append(del);fig.append(img,cap,actions);box.append(fig);
   });
 }
-$('imageGenerate').onclick=async()=>{
+$('imageEditFile').addEventListener('change',()=>{const f=$('imageEditFile').files[0];if(f)setStudioEditSource({file:f})});
+$('imageEditClear').addEventListener('click',()=>setStudioEditSource({}));
+const editCard=$('imageEditCard');
+if(editCard){
+  editCard.addEventListener('dragover',e=>{e.preventDefault();editCard.style.outline='2px dashed var(--accent)'});
+  editCard.addEventListener('dragleave',()=>{editCard.style.outline=''});
+  editCard.addEventListener('drop',e=>{
+    e.preventDefault();editCard.style.outline='';
+    const f=[...(e.dataTransfer?.files||[])].find(isImgFile);
+    if(f)setStudioEditSource({file:f});
+  });
+  editCard.addEventListener('paste',e=>{
+    const item=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
+    if(!item)return;const f=item.getAsFile();if(f)setStudioEditSource({file:f});
+  });
+}
+$('imageGenerate').addEventListener('click',async()=>{
   const msg=$('imageGenerateMsg'),button=$('imageGenerate');msg.textContent='';
   if(!$('imagePrompt').value.trim()){msg.textContent='Describe the image first.';return}
-  button.disabled=true;button.textContent='Generating…';
-  try{const d=await api('/api/images/generate',{method:'POST',body:JSON.stringify({prompt:$('imagePrompt').value,size:$('imageSize').value})});msg.textContent=d.image&&d.image.kept===false?'Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.':'Image generated and saved to your gallery.';afterCharge(d.credits);loadCredits();await loadImageStudio()}
+  const q=$('imageQuality').value||'fast';
+  button.disabled=true;button.textContent=q==='hd'?'Creating HD…':'Creating…';
+  try{
+    const d=await api('/api/images/generate',{method:'POST',body:JSON.stringify({prompt:$('imagePrompt').value,size:$('imageSize').value,style:$('imageStyle').value,quality:q})});
+    const sec=d.image&&d.image.elapsed_ms?' in '+fmtSec(d.image.elapsed_ms):'';
+    msg.textContent=d.image&&d.image.kept===false?'Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.':'Done'+sec+' — saved to your gallery.';
+    if(d.image)renderStudioResultPreview('imageGenPreview',d.image);
+    afterCharge(d.credits);loadCredits();await loadImageStudio();
+  }
   catch(e){msg.textContent=e.message}
-  finally{button.disabled=false;button.textContent='Generate image'}
-};
-$('imageEdit').onclick=async()=>{
+  finally{button.disabled=false;button.textContent='✨ Generate image'}
+});
+$('imageEdit').addEventListener('click',async()=>{
   const msg=$('imageEditMsg'),button=$('imageEdit'),file=$('imageEditFile').files[0];
   msg.textContent='';
-  if(!file){msg.textContent='Choose a PNG, JPEG or WebP image first.';return}
+  if(!file&&!imageEditSourceId){msg.textContent='Choose, drop, paste, or pick an image to edit first.';return}
   if(!$('imageEditPrompt').value.trim()){msg.textContent='Describe the changes you want.';return}
-  const fd=new FormData();fd.append('image',file);fd.append('prompt',$('imageEditPrompt').value);fd.append('size',$('imageSize').value);
-  button.disabled=true;button.textContent='Editing…';
+  const q=$('imageEditQuality').value||'fast';
+  const fd=new FormData();
+  if(file){const optFile=await optimizeUploadImage(file);fd.append('image',optFile)}else fd.append('sourceId',imageEditSourceId);
+  fd.append('prompt',$('imageEditPrompt').value);fd.append('size',$('imageSize').value);fd.append('quality',q);
+  button.disabled=true;button.textContent=q==='hd'?'Editing HD…':'Editing…';
   try{
     const r=await fetch('/api/images/edit',{method:'POST',body:fd});
     const d=await r.json().catch(()=>({}));
     if(r.status===401)throw authExpired(d);
     if(!r.ok)throw Error(d.error||'Image editing failed.');
-    msg.textContent=d.image&&d.image.kept===false?'Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.':'Edited image saved to your gallery.';afterCharge(d.credits);loadCredits();await loadImageStudio();
+    const sec=d.image&&d.image.elapsed_ms?' in '+fmtSec(d.image.elapsed_ms):'';
+    msg.textContent=d.image&&d.image.kept===false?'Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.':'Edited'+sec+' — saved to your gallery.';
+    if(d.image)renderStudioResultPreview('imageEditPreview',d.image);
+    afterCharge(d.credits);loadCredits();await loadImageStudio();
   }catch(e){msg.textContent=e.message}
-  finally{button.disabled=false;button.textContent='Edit selected image'}
-};
-$('imageRefresh').onclick=loadImageStudio;
+  finally{button.disabled=false;button.textContent='🪄 Edit photo'}
+});
+$('imageRefresh').addEventListener('click',loadImageStudio);
 
 // ---------------- Ezer Productivity Centre ----------------
 let workspaceState={projects:[],tasks:[],notes:[]};
