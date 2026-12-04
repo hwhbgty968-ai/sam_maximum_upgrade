@@ -308,6 +308,74 @@ process.env.EZER_V1_DISCOVER = "off"; // unit tests never call Cloudflare for re
     assert.equal(existing[0].content, "You are Sam. running on Ezer v1", "never added twice");
   });
 
+  await t("neuron persistence, graceful 80% Fast-8B downshift, vision routing, and Deep live status callback", async () => {
+    fable._resetHealth();
+    // 1. Vision routing: image_url parts route to Cloudflare Llama 3.2 Vision model
+    const visionModels = [];
+    const vf = mkFakeFactory((opts, body) => {
+      visionModels.push(body.model);
+      return { choices: [{ message: { content: "I see a red apple." }, finish_reason: "stop" }] };
+    });
+    ai.init({ CLOUDFLARE_API_TOKEN: "cf_secret_tok_9999", CLOUDFLARE_ACCOUNT_ID: "acct_secret_9999" }, vf);
+    const vRes = await ai.complete({
+      messages: [{ role: "user", content: [{ type: "text", text: "What is this?" }, { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } }] }],
+      candidates: ai.routeCandidates({ model: "fable:ezer-v1", needVision: true, message: "What is this?" })
+    });
+    assert.equal(vRes.text, "I see a red apple.");
+    assert.equal(visionModels[0], "@cf/meta/llama-3.2-11b-vision-instruct");
+
+    // 2. Live onStatus callback during Deep draft-and-check pass
+    const statuses = [];
+    let deepCalls = 0;
+    const df = mkFakeFactory(async (opts, body) => {
+      deepCalls++;
+      if (!body.stream) return { choices: [{ message: { content: "draft working " + "x".repeat(2000) }, finish_reason: "stop" }] };
+      return {
+        async *[Symbol.asyncIterator]() {
+          yield { choices: [{ delta: { content: "Verified final answer." }, finish_reason: "stop" }] };
+        }
+      };
+    });
+    ai.init({ CLOUDFLARE_API_TOKEN: "cf_secret_tok_9999", CLOUDFLARE_ACCOUNT_ID: "acct_secret_9999" }, df);
+    let out = "";
+    await ai.stream({
+      messages: [{ role: "user", content: "Solve 3x + 7 = 22 and prove the solution step by step." }],
+      candidates: ai.routeCandidates({ model: "fable:ezer-v1-deep", speed: "deep", message: "Solve 3x + 7 = 22" }),
+      onStatus: s => statuses.push(s),
+      onDelta: d => { out += d; }
+    });
+    assert.equal(out, "Verified final answer.");
+    assert.ok(deepCalls >= 2, "Deep ran draft + final");
+    assert.ok(statuses.some(s => /drafting and double-checking/i.test(s)), "live status emitted during draft pass");
+
+    // 3. Persistence across restart + graceful downshift at >=80% budget
+    await fable.persistUsage();
+    const before = fable.allowance().used;
+    assert.ok(before > 0);
+    fable._resetHealth();
+    assert.equal(fable.allowance().used, 0);
+    await fable.loadUsage();
+    assert.equal(fable.allowance().used, before, "neuron usage restored from DB after restart");
+
+    // Simulate >=80% budget -> downshifts Balanced to Fast 8B instead of hard-failing
+    const tightBudget = String(Math.ceil(before / 0.85));
+    const al = fable.allowance({ EZER_V1_NEURON_BUDGET: tightBudget });
+    assert.equal(al.downshifted, true);
+    assert.equal(al.exhausted, false);
+    const downModels = [];
+    const dsf = mkFakeFactory((opts, body) => {
+      downModels.push(body.model);
+      return { choices: [{ message: { content: "fast saver reply" }, finish_reason: "stop" }] };
+    });
+    ai.init({ CLOUDFLARE_API_TOKEN: "cf_secret_tok_9999", CLOUDFLARE_ACCOUNT_ID: "acct_secret_9999", EZER_V1_NEURON_BUDGET: tightBudget }, dsf);
+    await ai.complete({
+      messages: [{ role: "user", content: "Explain gravity simply." }],
+      candidates: ai.routeCandidates({ model: "fable:ezer-v1", speed: "balanced", message: "Explain gravity simply." })
+    });
+    assert.equal(downModels[0], "@cf/meta/llama-3.1-8b-instruct-fast");
+    fable._resetHealth();
+  });
+
   await db.close();
   done("fable");
 })();
