@@ -1,0 +1,185 @@
+// Unit tests for Ezer Fable 5.2 (zero-credit native AI model engine + custom weights plug-in + dataset builder).
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const repo = process.argv[2] || path.join(__dirname, "..");
+const { t, done } = require("./_env")("fable");
+process.env.SESSION_SECRET = "x".repeat(40);
+const { db, init } = require(repo + "/lib/db.js");
+const ai = require(repo + "/lib/ai.js");
+const fable = require(repo + "/lib/fable.js");
+const credits = require(repo + "/lib/credits.js");
+const plans = require(repo + "/lib/plans.js");
+const dataset = require(repo + "/training/fable-5.2/build_dataset.js");
+
+function mkFakeFactory(handler) {
+  const calls = [];
+  const makeClient = opts => ({
+    baseURL: opts.baseURL,
+    apiKey: opts.apiKey,
+    chat: {
+      completions: {
+        async create(body, reqOpts) {
+          calls.push({ opts, body });
+          return handler(opts, body, reqOpts);
+        }
+      }
+    }
+  });
+  makeClient.calls = calls;
+  return makeClient;
+}
+
+(async () => {
+  await init();
+
+  await t("activation: off when unconfigured; activates on Cloudflare OR custom FABLE_BASE_URL", () => {
+    assert.equal(fable.isConfigured({}), false);
+    assert.equal(fable.isConfigured({ CLOUDFLARE_API_TOKEN: "cf_tok_1234567890" }), false);
+    assert.equal(fable.isConfigured({ CLOUDFLARE_API_TOKEN: "cf_tok_1234567890", CLOUDFLARE_ACCOUNT_ID: "acct_1234567890" }), true);
+    assert.equal(fable.isConfigured({ FABLE_BASE_URL: "https://router.huggingface.co/v1" }), true);
+  });
+
+  await t("specialist routing: fast -> Llama 8B, balanced -> Llama 70B (or Qwen Coder for code), deep -> DeepSeek-R1 + fallback", async () => {
+    const factory = mkFakeFactory((opts, body) => {
+      if (body.model === "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b") {
+        throw Object.assign(new Error("model busy"), { status: 503 });
+      }
+      if (body.model === "@cf/qwen/qwq-32b") {
+        return { choices: [{ message: { content: "<think>hidden chain of thought</think>\nFinal reasoned answer: 42." }, finish_reason: "stop" }] };
+      }
+      return { choices: [{ message: { content: "ok from " + body.model }, finish_reason: "stop" }] };
+    });
+
+    const enabled = ai.init({ CLOUDFLARE_API_TOKEN: "cf_secret_tok_9999", CLOUDFLARE_ACCOUNT_ID: "acct_secret_9999" }, factory);
+    assert.deepEqual(enabled, ["fable"]);
+    const listed = ai.listModels();
+    assert.ok(listed.some(m => m.id === "fable:fable-5.2" && /0 credits/.test(m.label)));
+
+    // 1. Fast tier
+    const rFast = await ai.complete({
+      messages: [{ role: "user", content: "hey" }],
+      candidates: ai.routeCandidates({ model: "fable:fable-5.2-fast", speed: "auto", message: "hey" })
+    });
+    assert.equal(rFast.provider, "fable");
+    assert.equal(rFast.model, "fable-5.2-fast");
+    assert.equal(rFast.tier, "fast");
+    assert.equal(factory.calls[0].body.model, "@cf/meta/llama-3.1-8b-instruct-fast");
+    assert.match(factory.calls[0].body.messages[0].content, /Fable 5\.2/);
+
+    // 2. Balanced general -> Llama 3.3 70B
+    await ai.complete({
+      messages: [{ role: "user", content: "Explain photosynthesis clearly." }],
+      candidates: ai.routeCandidates({ model: "fable:fable-5.2", speed: "balanced", message: "Explain photosynthesis clearly." })
+    });
+    assert.equal(factory.calls[1].body.model, "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+
+    // 3. Balanced coding -> Qwen 2.5 Coder 32B
+    await ai.complete({
+      messages: [{ role: "user", content: "Fix this JavaScript function: ```js\nfunction add(a,b){return a-b}\n```" }],
+      candidates: ai.routeCandidates({ model: "fable:fable-5.2", speed: "balanced", message: "Fix this JavaScript function" })
+    });
+    assert.equal(factory.calls[2].body.model, "@cf/qwen/qwen2.5-coder-32b-instruct");
+
+    // 4. Deep reasoning -> tries DeepSeek-R1, falls back to QwQ-32B, strips <think> tags cleanly
+    const rDeep = await ai.complete({
+      messages: [{ role: "user", content: "Prove that sqrt(2) is irrational." }],
+      candidates: ai.routeCandidates({ model: "fable:fable-5.2-deep", speed: "deep", message: "Prove that sqrt(2) is irrational." })
+    });
+    assert.equal(rDeep.tier, "deep");
+    assert.equal(rDeep.text, "Final reasoned answer: 42.");
+  });
+
+  await t("streaming <think> filter strips tags cleanly even when split across chunks", async () => {
+    const chunks = ["<thi", "nk>secret ", "reasoning ", "here</th", "ink>\n\nHello ", "from ", "Fable 5.2!"];
+    const factory = mkFakeFactory(async () => ({
+      async *[Symbol.asyncIterator]() {
+        for (const c of chunks) yield { choices: [{ delta: { content: c }, finish_reason: null }] };
+        yield { choices: [{ delta: {}, finish_reason: "stop" }] };
+      }
+    }));
+    ai.init({ CLOUDFLARE_API_TOKEN: "cf_secret_tok_9999", CLOUDFLARE_ACCOUNT_ID: "acct_secret_9999" }, factory);
+    let streamed = "";
+    const r = await ai.stream({
+      messages: [{ role: "user", content: "hi" }],
+      candidates: ai.routeCandidates({ model: "fable:fable-5.2-deep", speed: "deep", message: "hi" }),
+      onDelta: d => { streamed += d; }
+    });
+    assert.equal(streamed, "Hello from Fable 5.2!");
+    assert.equal(r.text, "Hello from Fable 5.2!");
+  });
+
+  await t("custom fine-tuned weights (FABLE_BASE_URL) run first with Cloudflare automatic fallback", async () => {
+    let customFail = false;
+    const factory = mkFakeFactory((opts, body) => {
+      if (opts.baseURL === "https://router.huggingface.co/v1") {
+        if (customFail) throw Object.assign(new Error("endpoint cold"), { status: 503 });
+        return { choices: [{ message: { content: "custom weights: " + body.model }, finish_reason: "stop" }] };
+      }
+      return { choices: [{ message: { content: "cf fallback: " + body.model }, finish_reason: "stop" }] };
+    });
+    ai.init({
+      FABLE_BASE_URL: "https://router.huggingface.co/v1",
+      FABLE_MODEL_ID: "ezer-ai/fable-5.2",
+      FABLE_API_KEY: "hf_secret_1234567890",
+      CLOUDFLARE_API_TOKEN: "cf_secret_tok_9999",
+      CLOUDFLARE_ACCOUNT_ID: "acct_secret_9999"
+    }, factory);
+
+    const r1 = await ai.complete({
+      messages: [{ role: "user", content: "Who are you?" }],
+      candidates: ai.routeCandidates({ model: "fable:fable-5.2", speed: "balanced", message: "Who are you?" })
+    });
+    assert.equal(r1.text, "custom weights: ezer-ai/fable-5.2");
+
+    customFail = true;
+    const r2 = await ai.complete({
+      messages: [{ role: "user", content: "Who are you?" }],
+      candidates: ai.routeCandidates({ model: "fable:fable-5.2", speed: "balanced", message: "Who are you?" })
+    });
+    assert.equal(r2.text, "cf fallback: @cf/meta/llama-3.3-70b-instruct-fp8-fast");
+  });
+
+  await t("0 Ezer Credits billing: even a Free user with 0 credits left can chat unlimited on Fable 5.2", async () => {
+    const cfg = await credits.config();
+    assert.equal(credits.quote(cfg, { feature: "chat", candidates: [{ provider: "fable", model: "fable-5.2-fast", tier: "fast" }] }), 0);
+    assert.equal(credits.quote(cfg, { feature: "chat", candidates: [{ provider: "fable", model: "fable-5.2", tier: "balanced" }] }), 0);
+    assert.equal(credits.quote(cfg, { feature: "chat", candidates: [{ provider: "fable", model: "fable-5.2-deep", tier: "deep" }] }), 0);
+
+    const u = await db.insert("INSERT INTO users(username,password_hash,plan) VALUES('fablezero','h','free')");
+    await credits.grant(u, -500, "drain monthly allowance");
+    assert.equal((await credits.summary(u)).balance, 0);
+
+    const charge = await credits.begin(u, { feature: "chat", quoteCredits: 0, description: "Chat · fable-5.2" });
+    assert.equal(charge.ok, true, "0-credit Fable 5.2 allowed even at 0 balance");
+    const bill = await charge.finish({ charged: 0, model: "fable-5.2", tier: "balanced" });
+    assert.equal(bill.charged, 0);
+    assert.equal(bill.balance, 0);
+  });
+
+  await t("plan registry grades fable_model and Colab fine-tuning dataset builder outputs valid ChatML JSONL", () => {
+    assert.ok(plans.FEATURE_BY_ID.fable_model, "fable_model must be registered in lib/plans.js");
+    assert.equal(plans.FEATURE_BY_ID.fable_model.minPlan, "free");
+
+    const tmp = path.join(os.tmpdir(), `fable-ds-${Date.now()}.jsonl`);
+    const { count } = dataset.writeDataset(tmp);
+    assert.ok(count >= 12, "dataset has starter examples");
+    const lines = fs.readFileSync(tmp, "utf8").trim().split("\n");
+    assert.equal(lines.length, count);
+    for (const line of lines) {
+      const obj = JSON.parse(line);
+      assert.equal(obj.messages.length, 3);
+      assert.deepEqual(obj.messages.map(m => m.role), ["system", "user", "assistant"]);
+      assert.ok(obj.messages[2].content.length > 10);
+    }
+    fs.unlinkSync(tmp);
+
+    // Verify Colab notebook is valid JSON with code cells
+    const nb = JSON.parse(fs.readFileSync(repo + "/training/fable-5.2/train_fable_colab.ipynb", "utf8"));
+    assert.ok(Array.isArray(nb.cells) && nb.cells.length >= 6);
+  });
+
+  await db.close();
+  done("fable");
+})();
