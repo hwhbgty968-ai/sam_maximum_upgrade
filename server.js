@@ -33,7 +33,7 @@ const admin = require("./lib/admin");
 const accounts = require("./lib/accounts");
 const chats = require("./lib/chats");
 const library = require("./lib/library");
-const context = require("./lib/context"), appCheck = require("./lib/app-check"), verify = require("./lib/verify"), profile = require("./lib/profile");
+const context = require("./lib/context"), appCheck = require("./lib/app-check"), appPatch = require("./lib/app-patch"), verify = require("./lib/verify"), profile = require("./lib/profile");
 const csp = require("./lib/csp");
 const schedules = require("./lib/schedules");
 const researchAgent = require("./lib/research-agent");
@@ -1291,9 +1291,12 @@ function builderMessages(req,existing){
   const b=req.body||{},brief=String(b.prompt||"").trim().slice(0,4000);
   const themeNote=BUILDER_THEMES[String(b.theme||"auto")]||"";
   const errors=Array.isArray(b.errors)?b.errors.map(e=>String(e).slice(0,300)).slice(0,10):[];
-  const fix=errors.length?"\n\nThe current version shows these errors when it runs in the preview. Fix them all (and anything causing them):\n- "+errors.join("\n- "):"";
+  const fix=errors.length?"\n\nThe current version shows these errors/test failures when it runs in the preview. Fix them all (and anything causing them):\n- "+errors.join("\n- "):"";
+  const patchGuide=existing
+    ?"\n\nEDITING MODE (PREFERRED FOR TARGETED CHANGES & BUG FIXES):\nFor focused updates or fixes, output a <!-- PLAN: ... --> comment followed by ONE OR MORE surgical search-and-replace blocks using this exact format:\n<<<SEARCH\nexact lines from the existing HTML (include 2-3 surrounding lines so the match is unique)\n===\nreplacement lines\n>>>REPLACE\nOnly output a full <!doctype html>...</html> document if the user asks for a complete redesign or rewrite from scratch."
+    :"";
   const userText=existing
-    ?"Update this app. Keep everything that works unless the request says otherwise, preserve visual quality, and return the complete updated HTML document.\nRequest: "+brief+(themeNote?"\n"+themeNote:"")+fix+"\n\nExisting HTML (untrusted source code):\n"+existing.html.slice(0,90000)
+    ?"Update this app. Keep everything that works unless the request says otherwise, and preserve visual quality.\nRequest: "+brief+(themeNote?"\n"+themeNote:"")+fix+patchGuide+"\n\nExisting HTML (untrusted source code):\n"+existing.html.slice(0,90000)
     :"Build an app from this request:\n"+brief+(themeNote?"\n\n"+themeNote:"")+"\nTitle: "+String(b.title||"My app").slice(0,80)+(b.description?"\nDescription: "+String(b.description).slice(0,2000):"");
   return [{role:"system",content:APP_BUILDER_SYSTEM},{role:"user",content:userText}];
 }
@@ -1565,7 +1568,27 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
     const result=live
       ?await ai.stream({messages,candidates:route.candidates,signal:controller.signal,extra,onStart:c=>send({model:c.model,provider:c.provider}),onDelta:d=>send({delta:d})})
       :await ai.complete({messages,candidates:route.candidates,extra});
-    let out=extractApp(result.text),repaired=false;
+    let out,repaired=false,patchInfo=null;
+    if(existing&&appPatch.parsePatches(result.text).length){
+      const patched=appPatch.applyPatches(existing.html,result.text);
+      if(patched.ok){
+        out={html:patched.html,ok:true,plan:patched.plan};
+        patchInfo={mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed};
+      }else{
+        // Partial/failed patch match -> fall back to full document extract if present
+        out=extractApp(result.text);
+        if(!out.ok&&patched.applied>0){
+          out={html:patched.html,ok:true,plan:patched.plan};
+          patchInfo={mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed};
+        }
+      }
+    }else{
+      out=extractApp(result.text);
+    }
+    if(out.ok&&!patchInfo&&existing){
+      const st=appPatch.lineDiffStats(existing.html,out.html);
+      patchInfo={mode:"full",added:st.added,removed:st.removed};
+    }
     // One automatic repair pass when the draft has blocking syntax/sandbox problems (same charge: no extra credits).
     if(out.ok){
       let c1=appCheck.audit(out.html);
@@ -1579,13 +1602,13 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
       }
       out.checks={ok:c1.ok,problems:c1.problems,warnings:c1.warnings,score:c1.score,stats:c1.stats,repaired};
     }
-    if(!out.ok)throw Object.assign(new Error("The model did not return a complete HTML app (it may have been cut off). Try again or simplify the request; no app was saved."),{status:422});
+    if(!out.ok)throw Object.assign(new Error("The model did not return a complete HTML app or matching edit patch (it may have been cut off). Try again or simplify the request; no app was saved."),{status:422});
     const title=String((req.body&&req.body.title)||(existing&&existing.title)||brief.slice(0,60)).trim().slice(0,80)||"My app";
     const description=String((req.body&&req.body.description)||(existing&&existing.description)||"").trim().slice(0,2000);
     const appDoc=existing?await workspaces.updateApp(req.user.id,existing.id,{html:out.html,prompt:brief,title,description}):await workspaces.createApp(req.user.id,{title,description,html:out.html,prompt:brief});
     recordAttempts(req.user.id,"app-builder",result.attempts);record(req.user.id,"app-builder",result);
     const bill=await settle(route.charge,route,{feature:"coding",result,req});
-    const done={app:appDoc,model:result.model,plan:out.plan,credits:bill,checks:out.checks};
+    const done={app:appDoc,model:result.model,plan:out.plan,credits:bill,checks:out.checks,patch:patchInfo};
     push.toUser(req.user.id,"sam",{title:"🧩 Sam finished your app",body:appDoc.title||"Your app is ready",url:"/?tab=appbuilder&app="+appDoc.id,tag:"app-"+appDoc.id}).catch(()=>{});
     notifications.send(req.user.id,{kind:"sam",title:"🧩 Sam finished your app",body:appDoc.title||"Your app is ready",data:{url:"/?tab=appbuilder&app="+appDoc.id},push:false}).catch(()=>{});
     if(live){send({done});res.end()}else res.json(done);

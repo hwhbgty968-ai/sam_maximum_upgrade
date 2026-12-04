@@ -1611,12 +1611,19 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
   <div class="studio-card">
     <div class="builder-head"><h3 id="builderPreviewTitle">Live preview</h3><span id="builderQuality" class="pill hidden" style="margin-right:auto;margin-left:8px;font-size:12px"></span><div class="builder-tabs"><button id="bTabPreview" class="on">▶ Preview</button><button id="bTabCode">&lt;/&gt; Code</button><button id="bTabData">🗄 Data</button></div></div>
     <div id="builderStatus" class="builder-status hidden"><span class="dot"></span><span id="builderStatusText">Sam is building…</span></div>
-    <div class="builder-devices"><button data-dev="" class="on">🖥 Desktop</button><button data-dev="tablet">Tablet</button><button data-dev="phone">📱 Phone</button><button id="builderSelect" title="Click a part of the app, then tell Sam how to change it">🎯 Select to edit</button><button id="builderReload">↻ Restart</button><button id="builderFull">⛶ Play full screen</button></div>
-    <div id="builderCodeBar" class="hidden" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">
+    <div class="builder-devices"><button data-dev="" class="on">🖥 Desktop</button><button data-dev="tablet">Tablet</button><button data-dev="phone">📱 Phone</button><button id="builderSelect" title="Click a part of the app, then tell Sam how to change it">🎯 Select to edit</button><button id="builderSmokeTest" type="button" title="Run automated runtime checks on the live preview">🧪 Smoke test</button><button id="builderReload">↻ Restart</button><button id="builderFull">⛶ Play full screen</button></div>
+    <div id="builderSmokeBox" class="hidden" style="margin:6px 0;padding:8px 12px;border-radius:10px;border:1px solid var(--line2);background:var(--bg2);font-size:12.5px"></div>
+    <div id="builderCodeBar" class="hidden" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0">
+      <div id="builderFileTabs" style="display:flex;gap:4px;flex-wrap:wrap;margin-right:auto">
+        <button type="button" class="secondary on" data-vfile="html" style="padding:4px 9px;font-size:12px">index.html</button>
+        <button type="button" class="secondary" data-vfile="css" style="padding:4px 9px;font-size:12px">styles.css</button>
+        <button type="button" class="secondary" data-vfile="js" style="padding:4px 9px;font-size:12px">app.js</button>
+        <button type="button" class="secondary" data-vfile="full" style="padding:4px 9px;font-size:12px">Full HTML</button>
+      </div>
       <button id="builderEditCode" class="secondary" type="button" style="padding:5px 10px;font-size:12.5px">✏️ Edit code</button>
       <button id="builderSaveCode" class="primary hidden" type="button" style="padding:5px 10px;font-size:12.5px">💾 Apply &amp; Save</button>
       <button id="builderCancelCode" class="secondary hidden" type="button" style="padding:5px 10px;font-size:12.5px">Cancel</button>
-      <button id="builderCopyCode" class="secondary" type="button" style="padding:5px 10px;font-size:12.5px">📋 Copy HTML</button>
+      <button id="builderCopyCode" class="secondary" type="button" style="padding:5px 10px;font-size:12.5px">📋 Copy</button>
       <span id="builderCodeMsg" class="muted" style="font-size:12px"></span>
     </div>
     <div id="builderStage" class="builder-stage"><iframe id="builderPreview" class="builder-preview" title="App Builder preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><pre id="builderCode" class="builder-code hidden"></pre><textarea id="builderCodeEdit" class="builder-code hidden" spellcheck="false" aria-label="Edit app HTML source" style="width:100%;min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;resize:vertical;border:1px solid var(--line2);padding:12px"></textarea><div id="builderData" class="e44-data hidden"></div></div>
@@ -5399,10 +5406,11 @@ let currentBuilderApp=null,builderCtl=null,builderErrs=[],builderBuilding=false,
 const BUILDER_REPORTER='<script>(function(){function s(m){try{parent.postMessage({ezerPreview:1,error:String(m).slice(0,300)},"*")}catch(e){}}window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""))});window.addEventListener("unhandledrejection",function(e){s("Unhandled promise: "+((e.reason&&e.reason.message)||e.reason))});var ce=console.error;console.error=function(){s([].slice.call(arguments).join(" "));ce&&ce.apply(console,arguments)}})()<\/script>';
 // Ezer 44: window.ezer.db inside the preview (calls go through this page to the app's own database), and the
 // "Select to edit" picker. Both only post plain data; this page checks every message came from the preview frame.
-const BUILDER_SDK='<script>(function(){var n=0,w={};window.addEventListener("message",function(e){var d=e.data;if(!d)return;if(d.ezerReply&&w[d.id]){var p=w[d.id];delete w[d.id];d.error?p[1](new Error(d.error)):p[0](d.result)}if("ezerSelect" in d)sel(!!d.ezerSelect)});function call(op,a){return new Promise(function(res,rej){var id=++n;w[id]=[res,rej];parent.postMessage({ezerCall:1,id:id,op:op,args:a},"*");setTimeout(function(){if(w[id]){delete w[id];rej(new Error("Ezer didn\'t answer"))}},15000)})}window.ezer={db:{list:function(c){return call("list",[c])},add:function(c,d){return call("add",[c,d])},update:function(c,i,p){return call("update",[c,i,p])},remove:function(c,i){return call("remove",[c,i])}}};var on=false,box=null;function path(el){var p=[];while(el&&el.nodeType===1&&p.length<5){var s=el.tagName.toLowerCase();if(el.id)s+="#"+el.id;else if(el.className&&typeof el.className==="string")s+="."+el.className.trim().split(/\\s+/).slice(0,2).join(".");p.unshift(s);el=el.parentElement}return p.join(" > ")}function mv(e){if(!on)return;if(!box){box=document.createElement("div");box.style.cssText="position:fixed;pointer-events:none;border:2px solid #3ab0e6;background:rgba(58,176,230,.15);z-index:2147483647;border-radius:4px;transition:all .05s"}if(!box.parentNode)document.documentElement.appendChild(box);var r=e.target.getBoundingClientRect();box.style.left=r.left+"px";box.style.top=r.top+"px";box.style.width=r.width+"px";box.style.height=r.height+"px"}function ck(e){if(!on)return;e.preventDefault();e.stopPropagation();var t=e.target;parent.postMessage({ezerPick:1,path:path(t),tag:t.tagName.toLowerCase(),text:(t.innerText||t.value||t.alt||"").trim().slice(0,120)},"*");sel(false)}function sel(v){on=v;document.documentElement.style.cursor=v?"crosshair":"";if(!v&&box&&box.parentNode)box.remove()}document.addEventListener("mousemove",mv,true);document.addEventListener("click",ck,true)})()<\/script>';
+const BUILDER_SDK='<script>(function(){var n=0,w={};function runSmoke(){var checks=[];var body=document.body;var hasContent=!!(body&&((body.innerText||"").trim().length>0||document.querySelector("canvas,svg")));checks.push({name:"Renders visible content",ok:hasContent,detail:hasContent?"DOM rendered":"Page body appears empty"});var ctrls=document.querySelectorAll("button,input,select,textarea,a,canvas").length;checks.push({name:"Interactive elements present",ok:ctrls>0,detail:ctrls+" interactive element"+(ctrls===1?"":"s")});var ov=(document.documentElement.scrollWidth||0)>(window.innerWidth||0)+12;checks.push({name:"No horizontal overflow",ok:!ov,detail:ov?"Content wider than viewport ("+document.documentElement.scrollWidth+"px vs "+window.innerWidth+"px)":"Fits viewport cleanly"});var canvases=[].slice.call(document.querySelectorAll("canvas"));if(canvases.length){var badC=canvases.some(function(c){return c.width===0||c.height===0});checks.push({name:"Canvas initialised",ok:!badC,detail:badC?"A canvas has 0 width or height":"Canvas sized properly"})}var btns=[].slice.call(document.querySelectorAll("button"));var unlabeled=btns.filter(function(b){return!(b.innerText||b.getAttribute("aria-label")||b.getAttribute("title")||"").trim()}).length;checks.push({name:"Accessible buttons",ok:unlabeled===0,detail:unlabeled?unlabeled+" button(s) missing label":"All buttons labelled"});parent.postMessage({ezerSmokeResult:1,checks:checks},"*")}window.addEventListener("message",function(e){var d=e.data;if(!d)return;if(d.ezerReply&&w[d.id]){var p=w[d.id];delete w[d.id];d.error?p[1](new Error(d.error)):p[0](d.result)}if("ezerSelect" in d)sel(!!d.ezerSelect);if(d.ezerSmokeTest)runSmoke()});function call(op,a){return new Promise(function(res,rej){var id=++n;w[id]=[res,rej];parent.postMessage({ezerCall:1,id:id,op:op,args:a},"*");setTimeout(function(){if(w[id]){delete w[id];rej(new Error("Ezer didn\'t answer"))}},15000)})}window.ezer={db:{list:function(c){return call("list",[c])},add:function(c,d){return call("add",[c,d])},update:function(c,i,p){return call("update",[c,i,p])},remove:function(c,i){return call("remove",[c,i])}}};var on=false,box=null;function path(el){var p=[];while(el&&el.nodeType===1&&p.length<5){var s=el.tagName.toLowerCase();if(el.id)s+="#"+el.id;else if(el.className&&typeof el.className==="string")s+="."+el.className.trim().split(/\\s+/).slice(0,2).join(".");p.unshift(s);el=el.parentElement}return p.join(" > ")}function mv(e){if(!on)return;if(!box){box=document.createElement("div");box.style.cssText="position:fixed;pointer-events:none;border:2px solid #3ab0e6;background:rgba(58,176,230,.15);z-index:2147483647;border-radius:4px;transition:all .05s"}if(!box.parentNode)document.documentElement.appendChild(box);var r=e.target.getBoundingClientRect();box.style.left=r.left+"px";box.style.top=r.top+"px";box.style.width=r.width+"px";box.style.height=r.height+"px"}function ck(e){if(!on)return;e.preventDefault();e.stopPropagation();var t=e.target;parent.postMessage({ezerPick:1,path:path(t),tag:t.tagName.toLowerCase(),text:(t.innerText||t.value||t.alt||"").trim().slice(0,120)},"*");sel(false)}function sel(v){on=v;document.documentElement.style.cursor=v?"crosshair":"";if(!v&&box&&box.parentNode)box.remove()}document.addEventListener("mousemove",mv,true);document.addEventListener("click",ck,true)})()<\/script>';
 window.addEventListener('message',e=>{
   const f=$('builderPreview');if(!f||e.source!==f.contentWindow||!e.data)return;const d=e.data;
   if(d.ezerPick){builderPicked={path:String(d.path||'').slice(0,300),tag:String(d.tag||'').slice(0,20),text:String(d.text||'').slice(0,120)};$('builderPickText').textContent='<'+builderPicked.tag+'>'+(builderPicked.text?' "'+builderPicked.text+'"':'');$('builderPick').classList.remove('hidden');$('builderSelect').classList.remove('on');$('builderPrompt').focus();return}
+  if(d.ezerSmokeResult&&Array.isArray(d.checks)){renderSmokeReport(d.checks);return}
   if(!d.ezerCall)return;const reply=(result,error)=>{try{f.contentWindow.postMessage({ezerReply:1,id:d.id,result,error},'*')}catch{}};
   const app=currentBuilderApp,a=Array.isArray(d.args)?d.args:[];if(!app)return reply(null,'Save the app first: the database works once Sam has finished building.');
   const base='/api/app-builder/apps/'+app.id+'/data/'+encodeURIComponent(String(a[0]||''));
@@ -5424,7 +5432,51 @@ window.addEventListener('message',e=>{
   const m=String(e.data.error||'').slice(0,300);if(!m||builderErrs.includes(m)||builderErrs.length>=10)return;
   builderErrs.push(m);const li=document.createElement('li');li.textContent=m;$('builderErrors').append(li);$('builderConsole').classList.remove('hidden');
 });
-let builderEditingCode=false;
+let builderEditingCode=false,builderVFile='html',builderFiles={html:'',css:'',js:'',full:''};
+function splitAppVirtualFiles(raw){
+  raw=String(raw||'');const cssParts=[],jsParts=[];
+  let stripped=raw.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi,(m,a,b)=>{cssParts.push(b.replace(/^\n|\n$/g,''));return cssParts.length===1?'<!-- EZER_CSS -->':''});
+  stripped=stripped.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi,(m,a,b)=>{if(/\bsrc\s*=/i.test(a)||/type\s*=\s*["']?application\/(?:ld\+)?json/i.test(a))return m;jsParts.push(b.replace(/^\n|\n$/g,''));return jsParts.length===1?'<!-- EZER_JS -->':''});
+  return {html:stripped.trim(),css:cssParts.join('\n\n/* --- */\n\n').trim(),js:jsParts.join('\n\n// ---\n\n').trim(),full:raw};
+}
+function bundleAppVirtualFiles(f){
+  let out=String(f.html||'').trim();const css=String(f.css||'').trim(),js=String(f.js||'').trim();
+  const sTag=css?'<style>\n'+css+'\n</style>':'',jTag=js?'<script>\n'+js+'\n<\/script>':'';
+  if(out.includes('<!-- EZER_CSS -->'))out=out.replace('<!-- EZER_CSS -->',sTag);else if(sTag)out=/<\/head>/i.test(out)?out.replace(/<\/head>/i,sTag+'\n</head>'):sTag+'\n'+out;
+  if(out.includes('<!-- EZER_JS -->'))out=out.replace('<!-- EZER_JS -->',jTag);else if(jTag)out=/<\/body>/i.test(out)?out.replace(/<\/body>/i,jTag+'\n</body>'):/<\/html>/i.test(out)?out.replace(/<\/html>/i,jTag+'\n</html>'):out+'\n'+jTag;
+  return out;
+}
+function builderSyncVirtual(html){builderFiles=splitAppVirtualFiles(html);builderRenderCodePane()}
+function builderRenderCodePane(){
+  document.querySelectorAll('#builderFileTabs [data-vfile]').forEach(b=>b.classList.toggle('on',b.dataset.vfile===builderVFile));
+  const content=builderFiles[builderVFile]||'';
+  $('builderCode').textContent=content;
+  if(builderEditingCode)$('builderCodeEdit').value=content;
+}
+document.querySelectorAll('#builderFileTabs [data-vfile]').forEach(b=>b.onclick=()=>{
+  if(builderEditingCode){builderFiles[builderVFile]=$('builderCodeEdit').value;if(builderVFile==='full')builderFiles=splitAppVirtualFiles(builderFiles.full);else builderFiles.full=bundleAppVirtualFiles(builderFiles)}
+  builderVFile=b.dataset.vfile;builderRenderCodePane();
+});
+function renderSmokeReport(checks){
+  const box=$('builderSmokeBox');if(!box)return;
+  const all=[{name:'Zero runtime errors',ok:builderErrs.length===0,detail:builderErrs.length?builderErrs[0]:'No JS errors'},...checks];
+  const passed=all.filter(c=>c.ok).length,failed=all.filter(c=>!c.ok);
+  box.innerHTML='';box.classList.remove('hidden');
+  const head=mk('div',null,'');head.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+  head.append(mk('b',null,(failed.length?'⚠️ ':'✅ ')+'Smoke test: '+passed+'/'+all.length+' checks passed'));
+  if(failed.length&&currentBuilderApp&&!builderBuilding){
+    const fx=mk('button','primary','🛠 Fix failures with Sam');fx.type='button';fx.style.cssText='padding:4px 10px;font-size:12px;margin-left:auto';
+    fx.onclick=()=>{box.classList.add('hidden');builderRun({appId:currentBuilderApp.id,prompt:'Fix the failing smoke test checks cleanly with surgical edits.',errors:failed.map(f=>f.name+': '+f.detail)},'🧪 Fix smoke test failures')};
+    head.append(fx);
+  }
+  const cl=mk('button','secondary','×');cl.type='button';cl.style.cssText='padding:2px 8px;font-size:12px'+(failed.length?'':';margin-left:auto');cl.onclick=()=>box.classList.add('hidden');head.append(cl);
+  box.append(head);
+  const row=mk('div',null,'');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap;margin-top:6px';
+  all.forEach(c=>{const s=mk('span','muted',(c.ok?'✓ ':'✗ ')+c.name);s.title=c.detail||'';if(!c.ok)s.style.color='#f87171';row.append(s)});
+  box.append(row);
+}
+function runBuilderSmokeTest(){if(!currentBuilderApp||builderBuilding)return;builderTab(false);try{$('builderPreview').contentWindow.postMessage({ezerSmokeTest:1},'*')}catch{}}
+if($('builderSmokeTest'))$('builderSmokeTest').onclick=runBuilderSmokeTest;
 function builderSetCodeEdit(on){
   builderEditingCode=!!on&&!!currentBuilderApp&&!builderBuilding;
   $('builderCode').classList.toggle('hidden',builderEditingCode||!$('bTabCode').classList.contains('on'));
@@ -5432,7 +5484,7 @@ function builderSetCodeEdit(on){
   $('builderEditCode').classList.toggle('hidden',builderEditingCode);
   $('builderSaveCode').classList.toggle('hidden',!builderEditingCode);
   $('builderCancelCode').classList.toggle('hidden',!builderEditingCode);
-  if(builderEditingCode){$('builderCodeEdit').value=currentBuilderApp.html||'';$('builderCodeMsg').textContent='Cmd/Ctrl+S to save as a new version.';$('builderCodeEdit').focus()}
+  if(builderEditingCode){builderRenderCodePane();$('builderCodeMsg').textContent='Cmd/Ctrl+S to save as a new version.';$('builderCodeEdit').focus()}
 }
 function builderShowQuality(checks){
   const el=$('builderQuality');if(!el)return;
@@ -5442,16 +5494,18 @@ function builderShowQuality(checks){
   const notes=[...(checks.problems||[]),...(checks.warnings||[])];
   el.title=notes.length?notes.join('\n'):'All syntax, responsive, and sandbox checks passed!';
 }
-function builderTab(code){$('bTabData').classList.remove('on');$('builderData').classList.add('hidden');$('bTabCode').classList.toggle('on',code);$('bTabPreview').classList.toggle('on',!code);$('builderCodeBar').classList.toggle('hidden',!code||!currentBuilderApp||builderBuilding);if(!code)builderEditingCode=false;$('builderCode').classList.toggle('hidden',!code||builderEditingCode);$('builderCodeEdit').classList.toggle('hidden',!code||!builderEditingCode);$('builderPreview').classList.toggle('hidden',code)}
+function builderTab(code){$('bTabData').classList.remove('on');$('builderData').classList.add('hidden');$('bTabCode').classList.toggle('on',code);$('bTabPreview').classList.toggle('on',!code);$('builderCodeBar').classList.toggle('hidden',!code||!currentBuilderApp||builderBuilding);if(!code)builderEditingCode=false;if(code&&currentBuilderApp&&!builderBuilding)builderRenderCodePane();$('builderCode').classList.toggle('hidden',!code||builderEditingCode);$('builderCodeEdit').classList.toggle('hidden',!code||!builderEditingCode);$('builderPreview').classList.toggle('hidden',code)}
 $('builderEditCode').onclick=()=>builderSetCodeEdit(true);
-$('builderCancelCode').onclick=()=>{builderSetCodeEdit(false);$('builderCodeMsg').textContent=''};
-$('builderCopyCode').onclick=async()=>{const txt=builderEditingCode?$('builderCodeEdit').value:$('builderCode').textContent;try{await navigator.clipboard.writeText(txt);$('builderCopyCode').textContent='✓ Copied';setTimeout(()=>{$('builderCopyCode').textContent='📋 Copy HTML'},1600)}catch{}};
+$('builderCancelCode').onclick=()=>{if(currentBuilderApp)builderSyncVirtual(currentBuilderApp.html);builderSetCodeEdit(false);$('builderCodeMsg').textContent=''};
+$('builderCopyCode').onclick=async()=>{const txt=builderEditingCode?$('builderCodeEdit').value:(builderFiles[builderVFile]||$('builderCode').textContent);try{await navigator.clipboard.writeText(txt);$('builderCopyCode').textContent='✓ Copied';setTimeout(()=>{$('builderCopyCode').textContent='📋 Copy'},1600)}catch{}};
 async function builderSaveManualCode(){
   if(!currentBuilderApp||!builderEditingCode)return;
+  builderFiles[builderVFile]=$('builderCodeEdit').value;
+  const fullHtml=builderVFile==='full'?builderFiles.full:bundleAppVirtualFiles(builderFiles);
   const btn=$('builderSaveCode'),msg=$('builderCodeMsg');btn.disabled=true;msg.textContent='Saving…';
   try{
-    const d=await api('/api/app-builder/apps/'+currentBuilderApp.id+'/html',{method:'PUT',body:JSON.stringify({html:$('builderCodeEdit').value,title:$('builderTitle').value,description:$('builderDescription').value})});
-    currentBuilderApp=d.app;$('builderCode').textContent=d.app.html;builderClearErrors();previewBuilderHtml(d.app.html);builderShowQuality(d.checks);
+    const d=await api('/api/app-builder/apps/'+currentBuilderApp.id+'/html',{method:'PUT',body:JSON.stringify({html:fullHtml,title:$('builderTitle').value,description:$('builderDescription').value})});
+    currentBuilderApp=d.app;builderSyncVirtual(d.app.html);builderClearErrors();previewBuilderHtml(d.app.html);builderShowQuality(d.checks);
     builderSetCodeEdit(false);msg.textContent='✅ Saved as a new version.';
   }catch(e){msg.textContent='⚠️ '+e.message}finally{btn.disabled=false}
 }
@@ -5515,7 +5569,7 @@ document.querySelectorAll('.builder-devices [data-dev]').forEach(b=>b.onclick=()
 $('builderReload').onclick=()=>{if(currentBuilderApp&&!builderBuilding){builderClearErrors();previewBuilderHtml(currentBuilderApp.html)}};
 $('builderFull').onclick=()=>{builderTab(false);const st=$('builderStage');(st.requestFullscreen||st.webkitRequestFullscreen||(()=>{})).call(st);setTimeout(()=>$('builderPreview').focus(),300)};
 function builderStatus(t){$('builderStatus').classList.toggle('hidden',!t);if(t)$('builderStatusText').textContent=t}
-function builderPhase(code){const l=code.toLowerCase();if(l.lastIndexOf('</html>')>=0)return'Finishing up…';const sc=l.lastIndexOf('<script'),st=l.lastIndexOf('<style'),bd=l.lastIndexOf('<body');if(sc>Math.max(st,bd))return'Writing the logic (JavaScript)…';if(bd>st)return'Building the page layout (HTML)…';if(st>=0)return'Designing the look (CSS)…';if(/<!--\s*plan/i.test(code))return'Planning every feature…';return'Starting…'}
+function builderPhase(code){const l=code.toLowerCase();if(/<<<\s*search/i.test(code))return'Applying surgical code edits…';if(l.lastIndexOf('</html>')>=0)return'Finishing up…';const sc=l.lastIndexOf('<script'),st=l.lastIndexOf('<style'),bd=l.lastIndexOf('<body');if(sc>Math.max(st,bd))return'Writing the logic (JavaScript)…';if(bd>st)return'Building the page layout (HTML)…';if(st>=0)return'Designing the look (CSS)…';if(/<!--\s*plan/i.test(code))return'Planning every feature…';return'Starting…'}
 function builderShowPlan(lines){const box=$('builderPlan');box.innerHTML='';if(!lines||!lines.length){box.textContent='No plan was given.';return}const b=mk('b',null,'Sam\'s build plan');const ul=document.createElement('ul');lines.forEach(l=>ul.append(mk('li',null,l)));box.append(b,ul)}
 function planFrom(code){const m=code.match(/<!--\s*PLAN:([\s\S]*?)(-->|$)/i);return m?m[1].split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,'').trim()).filter(Boolean):null}
 function builderSetBusy(b){builderBuilding=b;$('builderGenerate').disabled=b;$('builderGenerate').textContent='Building…';if(!b)setTimeout(builderMode,0);$('builderStop').classList.toggle('hidden',!b);$('builderFix').disabled=b;document.querySelectorAll('#builderChips button').forEach(x=>x.disabled=b)}
@@ -5554,10 +5608,12 @@ async function builderRun(body,said){
   }catch(e){if(e.name==='AbortError'){err='Stopped. Nothing was saved; your last version is unchanged.'}else{err=e.message;errCode=e.code||null}}
   code.classList.remove('typing');builderStatus=_bs;builderSetBusy(false);builderStatus('');bStat.classList.remove('live');
   if(!done){msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';bStat.textContent='✗ '+msg.textContent;appendUpgradeNudge(bubble,errCode);bcScroll();if(currentBuilderApp)previewBuilderHtml(currentBuilderApp.html);return false}
-  currentBuilderApp=done.app;builderTab(false);previewBuilderHtml(done.app.html);builderShowQuality(done.checks);if(done.plan&&done.plan.length)builderShowPlan(done.plan);
+  currentBuilderApp=done.app;builderSyncVirtual(done.app.html);$('builderSmokeBox')?.classList.add('hidden');builderTab(false);previewBuilderHtml(done.app.html);builderShowQuality(done.checks);if(done.plan&&done.plan.length)builderShowPlan(done.plan);
   $('builderPreviewTitle').textContent=done.app.title;$('builderTitle').value=done.app.title;$('builderDuplicate').disabled=$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=false;builderPublishUI();
-  msg.textContent='Built with '+(done.model||'Sam')+' and saved. Play it on the right, or ask for changes. Earlier versions are kept.';if(done.checks){if(done.checks.repaired)msg.textContent+=' Sam spotted and fixed a code problem before saving.';if(done.checks.problems&&done.checks.problems.length)msg.textContent+=' Heads-up: '+done.checks.problems.slice(0,2).join(' ')}if(done.plan&&done.plan.length)bPlan(done.plan);else bText.textContent='Done.';bStat.textContent='✓ Done with '+(done.model||'Sam')+' and saved. Try it on the right, then tell me what to change.';bcScroll();loadCredits();loadBuilderList();
-  // Let the app run for a few seconds; if it throws errors, Sam fixes them once on his own (if switched on).
+  const patchSummary=done.patch?.mode==='patch'?` ⚡ Surgical edit (${done.patch.applied} patch${done.patch.applied===1?'':'es'} · +${done.patch.added}/-${done.patch.removed} lines).`:'';
+  msg.textContent='Built with '+(done.model||'Sam')+' and saved.'+patchSummary+' Play it on the right, or ask for changes.';if(done.checks){if(done.checks.repaired)msg.textContent+=' Sam spotted and fixed a code problem before saving.';if(done.checks.problems&&done.checks.problems.length)msg.textContent+=' Heads-up: '+done.checks.problems.slice(0,2).join(' ')}if(done.plan&&done.plan.length)bPlan(done.plan);else bText.textContent='Done.';bStat.textContent='✓ Done with '+(done.model||'Sam')+(patchSummary||' and saved')+'. Try it on the right, then tell me what to change.';bcScroll();loadCredits();loadBuilderList();
+  // Run automated smoke test + auto-fix loop after preview settles
+  setTimeout(()=>{if(currentBuilderApp&&currentBuilderApp.id===done.app.id&&!builderBuilding){try{$('builderPreview').contentWindow.postMessage({ezerSmokeTest:1},'*')}catch{}}},1800);
   setTimeout(()=>{if(builderErrs.length&&$('builderAutoFix').checked&&!builderAutoFixed&&!builderBuilding){builderAutoFixed=true;msg.textContent='The app showed errors, so Sam is fixing them automatically…';builderFixNow()}},3500);
   return true;
 }
@@ -5582,7 +5638,7 @@ async function loadBuilderList(){
 }
 async function openBuilderApp(id){
   const msg=$('builderMsg');msg.textContent='';
-  try{const d=await api('/api/app-builder/apps/'+id);currentBuilderApp=d.app;builderClearErrors();builderShowQuality(null);builderSetCodeEdit(false);builderTab(false);$('builderCode').textContent=d.app.html;$('builderTitle').value=d.app.title;$('builderDescription').value=d.app.description||'';$('builderPrompt').value='';$('builderPreviewTitle').textContent=d.app.title;previewBuilderHtml(d.app.html);builderPublishUI();$('builderPublishBox').classList.add('hidden');$('builderDuplicate').disabled=$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=false;$('builderVersionList').innerHTML='';msg.textContent='Opened saved app. Describe a change, edit code directly, or use a quick change.';builderMode();
+  try{const d=await api('/api/app-builder/apps/'+id);currentBuilderApp=d.app;builderSyncVirtual(d.app.html);$('builderSmokeBox')?.classList.add('hidden');builderClearErrors();builderShowQuality(null);builderSetCodeEdit(false);builderTab(false);$('builderTitle').value=d.app.title;$('builderDescription').value=d.app.description||'';$('builderPrompt').value='';$('builderPreviewTitle').textContent=d.app.title;previewBuilderHtml(d.app.html);builderPublishUI();$('builderPublishBox').classList.add('hidden');$('builderDuplicate').disabled=$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=false;$('builderVersionList').innerHTML='';msg.textContent='Opened saved app. Describe a change, edit code directly, or use a quick change.';builderMode();
     bcReset('Opened "'+d.app.title+'". Tell me what to change.');api('/api/app-builder/apps/'+id+'/versions').then(v=>{if(!currentBuilderApp||currentBuilderApp.id!==d.app.id)return;const c=$('builderChat');const intro=c.firstChild;(v.versions||[]).slice().reverse().forEach((x,i)=>{if(x.prompt){c.insertBefore(Object.assign(bcAdd('me',x.prompt)),intro);c.insertBefore(bcAdd('sam','✓ Saved as version '+(i+1)+'.'),intro)}});c.append(intro);bcScroll()}).catch(()=>{})}
   catch(e){msg.textContent=e.message}
 }
