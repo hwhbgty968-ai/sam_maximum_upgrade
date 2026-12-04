@@ -39,6 +39,7 @@ const schedules = require("./lib/schedules");
 const researchAgent = require("./lib/research-agent");
 const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
+const videoStudio = require("./lib/video-studio");
 const upgrades = require("./lib/self-upgrade");
 const creatorConfirm = require("./lib/creator-confirm");
 const { requireFresh, requireFreshIf } = creatorConfirm;
@@ -1682,6 +1683,14 @@ app.post("/api/chat/image-edit",requireAuth,imageLimiter,(req,res,next)=>upload.
 }));
 app.get("/api/images/:id/content",requireAuth,wrap(async(req,res)=>{const a=await imageStudio.get(req.user.id,idOf(req.params.id));if(!a)return res.status(404).json({error:"Image not found."});try{const data=await imageStudio.read(a);const ext=a.mime_type==="image/jpeg"||a.mime_type==="image/jpg"?".jpg":a.mime_type==="image/webp"?".webp":".png";const headers={"Content-Type":a.mime_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};if(req.query.download==="1"||req.query.download==="true")headers["Content-Disposition"]=`attachment; filename="ezer-photo-${a.id}${ext}"`;res.set(headers);res.send(data)}catch(e){res.status(410).json({error:"This picture is no longer stored. It was made before pictures were saved permanently, or picture storage was full."})}}));
 app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageStudio.remove(req.user.id,idOf(req.params.id)))return res.status(404).json({error:"Image not found."});res.json({ok:true})}));
+
+// ---------------- Prompt-to-Video Studio ----------------
+app.get("/api/video/presets", requireAuth, (req, res) => res.json({ styles: videoStudio.STYLES, shapes: videoStudio.SHAPES, durations: videoStudio.DURATIONS, ideas: videoStudio.PROMPT_IDEAS }));
+app.post("/api/video/storyboard", requireAuth, chatLimiter, api(async (req, res) => {
+  const b = req.body || {};
+  const sb = await videoStudio.generateStoryboard({ prompt: b.prompt, style: b.style, shape: b.shape, duration: b.duration, ai });
+  res.json({ storyboard: sb });
+}));
 
 // ---------------- Sam Upgrades (Creator only) ----------------
 // Sam reads Ezer's own code and proposes upgrades; changes reach Ezer only through a GitHub pull request the

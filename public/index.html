@@ -1437,7 +1437,28 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <h2>Photo &amp; Video Studio</h2>
 <div class="vs-tabs" role="tablist"><button type="button" id="vsTabPhoto" class="primary" role="tab" aria-selected="true">Photos</button><button type="button" id="vsTabVideo" class="secondary" role="tab" aria-selected="false">Videos</button></div>
 <div id="videoPane" class="hidden">
-<p class="muted">Free video editing that runs on your own device: nothing is uploaded. AI video generation, automatic captions and AI enhancement are not available, because no free provider can do them.</p>
+<p class="muted">Create a kinetic motion video straight from a prompt with Sam, or edit your own video clips locally on your device.</p>
+<div class="studio-card" style="margin-bottom:14px">
+  <h3>✨ Generate a video from a prompt</h3>
+  <div class="studio-form">
+    <textarea id="vpPrompt" class="field" maxlength="1000" placeholder="Describe the video you want Sam to create… (e.g. A bold 15-second launch trailer for a futuristic AI app, or Explain photosynthesis in 4 steps)"></textarea>
+    <div id="vpIdeas" style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+      <label>Style<select id="vpStyle" class="pick"><option value="cinematic" selected>Cinematic</option><option value="neon">Neon Futuristic</option><option value="educational">Study Explainer</option><option value="minimal">Minimal Kinetic</option><option value="warm">Warm Sunset</option></select></label>
+      <label>Shape<select id="vpShape" class="pick"><option value="16:9" selected>Wide 16:9</option><option value="9:16">Tall 9:16 (Shorts / Reels)</option><option value="1:1">Square 1:1</option></select></label>
+      <label>Length<select id="vpDur" class="pick"><option value="6">6 seconds</option><option value="10" selected>10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option></select></label>
+    </div>
+    <div class="vs-actions">
+      <button type="button" id="vpGo" class="primary">✨ Generate video</button>
+      <button type="button" id="vpCancel" class="secondary hidden">Cancel</button>
+    </div>
+    <progress id="vpProgress" class="hidden" max="100" value="0" style="width:100%"></progress>
+    <div id="vpMsg" class="studio-message" role="status"></div>
+    <canvas id="vpCanvas" width="640" height="360" class="hidden" aria-label="Generated video preview" style="display:block;max-width:100%;max-height:50vh;margin:6px auto;background:#000;border-radius:10px"></canvas>
+    <div id="vpResult" class="vs-actions"></div>
+  </div>
+</div>
+<h3 style="margin:6px 0 10px">🎬 Clip editor (runs on your device)</h3>
 <div class="studio-grid">
 <div class="studio-card"><h3>Your clips</h3><div class="studio-form">
 <label>Add video files (they play in the order listed)<input id="vsFiles" class="field" type="file" accept="video/*" multiple></label>
@@ -5494,6 +5515,140 @@ async function exportVideo(){if(!clips.length)return say('Add a video first.');
   catch(err){say(err.message||'The export failed.');try{if(recorder&&recorder.state!=='inactive')recorder.stop()}catch{}}
   finally{current&&current.pause();if(music){music.pause();URL.revokeObjectURL(music.src)}audio&&audio.close().catch(()=>{});job=null;$v('vsExport').disabled=false;$v('vsCancel').classList.add('hidden');$v('vsProgress').classList.add('hidden')}}
 $v('vsExport').onclick=exportVideo;
+
+// ---- Prompt-to-Video Studio: Sam builds a multi-scene storyboard, browser renders kinetic 30fps MP4/WebM ----
+const vpCanvas=$v('vpCanvas'),vg=vpCanvas&&vpCanvas.getContext('2d');
+let vpJob=null,vpResultUrl='';
+const vpSay=t=>{if($v('vpMsg'))$v('vpMsg').textContent=t};
+const VP_IDEAS=[
+  {label:'🚀 Launch trailer',prompt:'A bold 15-second launch trailer for an AI workspace that helps students and creators build faster',style:'cinematic',dur:'15'},
+  {label:'🎓 Study explainer',prompt:'Explain how photosynthesis turns sunlight, water, and carbon dioxide into glucose in 4 simple steps',style:'educational',dur:'15'},
+  {label:'⚡ Motivational short',prompt:'Short punchy motivational video about showing up every day and building momentum',style:'minimal',dur:'10'},
+  {label:'🌌 Sci-fi intro',prompt:'Futuristic neon title sequence welcoming viewers to a space station orbiting Europa',style:'neon',dur:'10'},
+  {label:'🌅 Travel vibe',prompt:'Warm golden-hour montage celebrating coastal road trips, ocean waves, and slow mornings',style:'warm',dur:'10'}
+];
+if($v('vpIdeas')){
+  VP_IDEAS.forEach(x=>{const b=node('button',{type:'button',className:'secondary',textContent:x.label});b.style.cssText='padding:4px 9px;font-size:12px';
+    b.onclick=()=>{$v('vpPrompt').value=x.prompt;$v('vpStyle').value=x.style;$v('vpDur').value=x.dur;$v('vpPrompt').focus()};$v('vpIdeas').append(b)});
+}
+function wrapLines(ctx,text,maxW){
+  const words=String(text||'').split(/\s+/).filter(Boolean),lines=[];let cur='';
+  for(const w of words){const nxt=cur?cur+' '+w:w;if(ctx.measureText(nxt).width>maxW&&cur){lines.push(cur);cur=w}else cur=nxt}
+  if(cur)lines.push(cur);return lines;
+}
+function drawStoryboardFrame(ctx,w,h,sb,t,total){
+  const pal=sb.palette||{bg1:'#070b18',bg2:'#162447',accent:'#4cc3e6',text:'#ffffff'};
+  let acc=0,sc=sb.scenes[0],idx=0,localT=0;
+  for(let i=0;i<sb.scenes.length;i++){const d=Math.max(1,Number(sb.scenes[i].duration)||3);if(t<acc+d||i===sb.scenes.length-1){sc=sb.scenes[i];idx=i;localT=Math.max(0,t-acc);break}acc+=d}
+  const sd=Math.max(1,Number(sc.duration)||3),p=Math.min(1,localT/sd);
+  const fade=Math.min(1,localT/.45)*Math.min(1,Math.max(0,(sd-localT)/.35));
+  // Animated gradient backdrop
+  const ang=t*.35+idx*1.1;
+  const grd=ctx.createLinearGradient(w*(.5+.4*Math.cos(ang)),0,w*(.5-.4*Math.cos(ang)),h);
+  grd.addColorStop(0,pal.bg1);grd.addColorStop(1,pal.bg2);
+  ctx.fillStyle=grd;ctx.fillRect(0,0,w,h);
+  // Motion layer: glowing orbs / waves / stars
+  ctx.save();
+  const motion=sc.motion||'zoom';
+  if(motion==='waves'){
+    ctx.strokeStyle=pal.accent;ctx.globalAlpha=.22;ctx.lineWidth=Math.max(2,h*.005);
+    for(let k=0;k<4;k++){ctx.beginPath();for(let x=0;x<=w;x+=24){const y=h*(.28+k*.16)+Math.sin(x*.008+t*2.2+k)*h*.05;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke()}
+  }else if(motion==='stars'){
+    ctx.fillStyle=pal.accent;
+    for(let k=0;k<36;k++){const sx=((k*197.3+t*(18+k%9)*3)%(w+40))-20,sy=((k*83.7+Math.sin(t+k)*12)%h+h)%h,r=1.5+(k%4);ctx.globalAlpha=.18+.35*Math.abs(Math.sin(t*1.5+k));ctx.beginPath();ctx.arc(sx,sy,r,0,Math.PI*2);ctx.fill()}
+  }else{
+    for(let k=0;k<3;k++){const cx=w*(.25+k*.25+Math.sin(t*.7+k*2)*.08),cy=h*(.35+Math.cos(t*.6+k*1.7)*.15),rad=Math.min(w,h)*(.22+.06*Math.sin(t+k));
+      const rg=ctx.createRadialGradient(cx,cy,0,cx,cy,rad);rg.addColorStop(0,pal.accent);rg.addColorStop(1,'transparent');
+      ctx.globalAlpha=.18;ctx.fillStyle=rg;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill()}
+  }
+  ctx.restore();
+  // Subtle vignette
+  const vig=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.2,w/2,h/2,Math.max(w,h)*.75);
+  vig.addColorStop(0,'transparent');vig.addColorStop(1,'rgba(0,0,0,0.45)');ctx.fillStyle=vig;ctx.fillRect(0,0,w,h);
+  // Kinetic typography
+  ctx.save();
+  const scale=motion==='zoom'?(0.96+p*.07):motion==='pulse'?(1+Math.sin(p*Math.PI)*.04):1;
+  const shiftX=motion==='pan'?((p-.5)*w*.04):0;
+  ctx.translate(w/2+shiftX,h/2);ctx.scale(scale,scale);ctx.globalAlpha=Math.max(0,Math.min(1,fade));
+  // Scene pill badge
+  const pill=`SCENE ${idx+1} / ${sb.scenes.length}`;
+  const pf=Math.round(Math.min(w,h)*.024);ctx.font=`700 ${pf}px system-ui,-apple-system,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle=pal.accent;ctx.fillText(pill,0,-h*.18);
+  // Heading
+  const hf=Math.round(Math.min(w,h)*(w<h?.078:.082));ctx.font=`800 ${hf}px system-ui,-apple-system,sans-serif`;ctx.fillStyle=pal.text;
+  const hLines=wrapLines(ctx,sc.heading,w*.84).slice(0,3);
+  const hStart=-((hLines.length-1)*hf*1.12)/2-h*.02;
+  hLines.forEach((l,i)=>ctx.fillText(l,0,hStart+i*hf*1.12));
+  // Caption
+  if(sc.caption){
+    const cf=Math.round(Math.min(w,h)*(w<h?.036:.038));ctx.font=`500 ${cf}px system-ui,-apple-system,sans-serif`;ctx.fillStyle=pal.text;ctx.globalAlpha*=0.86;
+    const cLines=wrapLines(ctx,sc.caption,w*.8).slice(0,3);
+    const cStart=h*.14;cLines.forEach((l,i)=>ctx.fillText(l,0,cStart+i*cf*1.32));
+  }
+  ctx.restore();
+  // Progress bar + Ezer watermark
+  ctx.fillStyle='rgba(255,255,255,0.16)';ctx.fillRect(w*.06,h-h*.045,w*.88,Math.max(4,h*.007));
+  ctx.fillStyle=pal.accent;ctx.fillRect(w*.06,h-h*.045,w*.88*Math.min(1,t/Math.max(1,total)),Math.max(4,h*.007));
+}
+if($v('vpCancel'))$v('vpCancel').onclick=()=>{if(vpJob)vpJob.cancelled=true};
+if($v('vpGo'))$v('vpGo').onclick=async()=>{
+  const prompt=String($v('vpPrompt').value||'').trim();
+  if(prompt.length<3)return vpSay('Describe the video you want Sam to create first.');
+  if(!window.MediaRecorder||!vpCanvas||!vpCanvas.captureStream)return vpSay('This browser cannot record video. Try Chrome, Edge, Firefox, or Safari on desktop.');
+  const run=vpJob={cancelled:false};
+  $v('vpGo').disabled=true;$v('vpCancel').classList.remove('hidden');$v('vpProgress').classList.remove('hidden');$v('vpProgress').value=5;$v('vpResult').replaceChildren();
+  vpSay('Writing your video storyboard with Sam…');
+  let recorder=null;
+  try{
+    const r=await fetch('/api/video/storyboard',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,style:$v('vpStyle').value,shape:$v('vpShape').value,duration:Number($v('vpDur').value)||10})});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Could not generate storyboard.');
+    if(run.cancelled)throw Error('Cancelled.');
+    const sb=d.storyboard,dim=sb.dimensions||{w:1280,h:720},total=Number(sb.duration)||10;
+    vpCanvas.width=dim.w;vpCanvas.height=dim.h;vpCanvas.classList.remove('hidden');
+    const type=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+    drawStoryboardFrame(vg,dim.w,dim.h,sb,0,total);
+    const stream=vpCanvas.captureStream(30),parts=[];
+    recorder=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:4500000});
+    recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+    recorder.start(250);
+    vpSay(`Rendering "${sb.title}" (${total}s)… keep this tab open.`);
+    const t0=performance.now();
+    await new Promise(ok=>{
+      const tick=()=>{
+        if(run.cancelled)return ok();
+        const elapsed=(performance.now()-t0)/1000;
+        drawStoryboardFrame(vg,dim.w,dim.h,sb,Math.min(elapsed,total),total);
+        $v('vpProgress').value=Math.min(99,10+89*(elapsed/total));
+        if(elapsed>=total)return ok();
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    if(recorder.state!=='inactive'){const stopped=new Promise(ok=>{recorder.onstop=ok});recorder.stop();await stopped}
+    if(run.cancelled){vpSay('Video generation cancelled.');return}
+    const mime=(recorder.mimeType||type||'video/webm').split(';')[0],ext=mime.includes('mp4')?'mp4':'webm';
+    const blob=new Blob(parts,{type:mime});
+    if(vpResultUrl)URL.revokeObjectURL(vpResultUrl);
+    vpResultUrl=URL.createObjectURL(blob);
+    const fname=(String(sb.title||'ezer-video').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'ezer-video')+'.'+ext;
+    const dl=node('a',{className:'primary',href:vpResultUrl,download:fname,textContent:'⬇ Download video ('+ext.toUpperCase()+')'});
+    const editBtn=node('button',{type:'button',className:'secondary',textContent:'🎬 Load into clip editor ↓'});
+    editBtn.onclick=async()=>{
+      const clipUrl=URL.createObjectURL(blob);
+      try{const v=await openVideo(clipUrl);clips.push({name:fname,url:clipUrl,video:v,w:v.videoWidth||dim.w,h:v.videoHeight||dim.h,length:Number.isFinite(v.duration)?v.duration:total,from:0,to:Number.isFinite(v.duration)?Math.floor(v.duration*10)/10||total:total});renderClips();preview();vpSay('Added to the clip editor below — you can add music, extra captions, or trim it!')}
+      catch(e){URL.revokeObjectURL(clipUrl);vpSay('Could not load into clip editor: '+e.message)}
+    };
+    const vid=node('video',{controls:true,src:vpResultUrl});vid.style.cssText='width:100%;max-height:50vh;margin-top:6px;border-radius:10px';
+    $v('vpResult').replaceChildren(dl,editBtn,vid);
+    $v('vpProgress').value=100;
+    vpSay(`✅ Done! Generated "${sb.title}" (${sb.scenes.length} scenes${sb.via==='ai'?' · directed by Sam':''}).`);
+  }catch(err){
+    if(recorder&&recorder.state!=='inactive'){try{recorder.stop()}catch{}}
+    vpSay(err.message==='Cancelled.'?'Video generation cancelled.':('⚠️ '+(err.message||'Video generation failed.')));
+  }finally{
+    vpJob=null;$v('vpGo').disabled=false;$v('vpCancel').classList.add('hidden');$v('vpProgress').classList.add('hidden');
+  }
+};
 })();
 </script>
 <script src="/command-centre.js" defer></script>
