@@ -72,6 +72,7 @@ const files = [
   "backup_name",
   "ui-rendering",
   "shortcuts",
+  "my-avatar",
   "ai-backup",
   "admin-page",
   "billing",
