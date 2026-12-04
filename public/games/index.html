@@ -141,12 +141,34 @@ body::after{content:"";position:fixed;left:-25%;right:-25%;bottom:-6vh;height:46
 @media (prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
 @media (max-width:640px){body::after{height:34vh;opacity:.4}}
 </style>
+<style id="tp">
+/* ===== top section: search and Login bar, a smaller game of the day, small category buttons ===== */
+.tbar{max-width:1100px;margin:14px auto 6px;padding:0 4px;display:flex;gap:12px;align-items:center;position:relative;z-index:3}
+.sbox{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:48px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(20,18,50,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.sbox:focus-within{border-color:#4cc3e6;box-shadow:0 0 0 3px rgba(76,195,230,.25)}
+.sbox input{flex:1;min-width:0;height:100%;border:0;background:transparent;color:#eef0ff;font:600 15px var(--body);outline:none}
+#loginBtn{flex:none;display:inline-flex;align-items:center;gap:6px;height:48px;padding:0 22px;border-radius:999px;background:linear-gradient(90deg,#8b78ff,#4cc3e6);color:#07060d;font:800 15px var(--body);text-decoration:none;white-space:nowrap;box-shadow:0 10px 26px rgba(139,120,255,.4)}#loginBtn[hidden]{display:none}
+#loginBtn,.sbox,.sbox input{text-shadow:none!important}header{margin-top:12px}
+#apx2Q{display:none!important}
+#fx{margin:10px auto 12px}
+#gotd{min-height:170px;border-radius:22px}#gotd .in{padding:18px 24px}#gotd h3{font-size:clamp(24px,3.6vw,34px);margin:8px 0 4px}#gotd p{margin:0 0 10px;font-size:14px}.pbtn{height:38px;padding:0 20px;font-size:15px}
+.cats{max-width:1100px;margin:0 auto 14px;padding:0 4px}
+#apx2Tools{margin:0!important;padding:0!important;max-width:none!important}#apx2Tools>div:first-child{justify-content:flex-end;margin-bottom:8px}
+#apx2C{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(88px,1fr))!important;gap:8px!important;margin:0!important}
+#apx2C button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:58px;border-radius:14px!important;font:700 12.5px var(--body)!important;padding:6px 4px!important}
+#apx2C button::before{font-size:20px;line-height:1;content:"🎮"}
+#apx2C [data-g=racing]::before{content:"🏎️"}#apx2C [data-g=sports]::before{content:"⚽"}#apx2C [data-g=action]::before{content:"🏃"}#apx2C [data-g=puzzle]::before{content:"🧩"}#apx2C [data-g=strategy]::before{content:"♟️"}#apx2C [data-g=skill]::before{content:"⭐"}#apx2C [data-g=recent]::before{content:"🕘"}
+@media (max-width:640px){.tbar{gap:8px}.sbox{height:44px}#loginBtn{height:44px;padding:0 14px;font-size:14px}#gotd{min-height:150px}#apx2C{grid-template-columns:repeat(4,1fr)!important}}
+</style>
 </head>
 <body>
+<div class="tbar"><label class="sbox"><span aria-hidden="true">🔍</span><input id="sbQ" type="search" placeholder="Search for games..." aria-label="Search for games"></label><a class="btn-p" id="loginBtn" href="/">👤 Login</a></div>
 <header>
  <div><a class="ezer-btn" href="/" title="Back to Ezer" aria-label="Back to Ezer"><span class="ezer-logo" aria-hidden="true">E</span><span>Back to Ezer</span></a><a class="ezer-btn blog-btn" href="blog.html" title="Blog: what’s new in the Arcade" style="margin-left:8px;padding:0 14px"><span>Blog</span><i id="blogDot" hidden></i></a><a class="ezer-btn" href="leaderboard.html" title="Leaderboards: the best scores from everyone" style="margin-left:8px;padding:0 14px"><span>🏆 Leaderboards</span></a><a class="ezer-btn" href="shop.html" title="Item shop: spend your coins" style="margin-left:8px;padding:0 14px"><span>🛒 Shop</span></a><a class="ezer-btn" id="dashBtn" href="/arcade-admin" title="Admin dashboard" style="margin-left:8px;padding:0 14px"><span>📊 Dashboard</span></a><h1 style="margin-top:12px">THE ARCADE</h1><p class="sub">Every game, one wallet. Coins you win in any game spend in every shop.</p></div>
  <div class="wallet"><span class="coin"></span><div><span id="coins">0</span><small>shared coins</small></div></div>
 </header>
+<section class="fx" id="fx" hidden><div id="gotd" aria-label="Game of the day"></div></section>
+<div class="cats" id="cats"></div>
 <section id="avShowcase" style="max-width:1100px;margin:0 auto 14px;padding:0 4px;display:flex;align-items:center;gap:16px;justify-content:center;flex-wrap:wrap">
  <canvas id="avCanvas" width="220" height="240" style="width:170px;height:186px;border-radius:16px;background:rgba(10,6,24,.5);border:1px solid rgba(255,255,255,.08)"></canvas>
  <div style="min-width:160px"><div style="font:800 13px var(--body,sans-serif);letter-spacing:.1em;color:#9aa6bd;text-transform:uppercase">Your avatar</div>
@@ -159,7 +181,7 @@ body::after{content:"";position:fixed;left:-25%;right:-25%;bottom:-6vh;height:46
  <div style="display:flex;gap:8px;flex-wrap:wrap"><a id="tnPlay" class="ezer-btn" style="padding:0 14px"><span>Play it</span></a><a id="tnBoard" class="ezer-btn" style="padding:0 14px"><span>Full board</span></a></div></div>
  <div id="tnTop" style="margin-top:10px"></div><div id="tnMe" style="font:700 14px system-ui,sans-serif;margin-top:8px"></div><div id="tnLast" style="font:600 12px system-ui,sans-serif;color:#9aa6bd;margin-top:6px"></div></div></section>
 <section class="party" id="party" hidden aria-live="polite"></section>
-<section class="fx" id="fx" hidden><div id="gotd" aria-label="Game of the day"></div></section>
+<section class="fx" id="cont" hidden><h2>Continue playing</h2><div class="rl" id="contRow"></div></section>
 <section class="fx" id="cont" hidden><h2>Continue playing</h2><div class="rl" id="contRow"></div></section>
 <main class="grid" id="grid"></main>
 <div class="up-modal" id="upModal"><div class="up-card"><div style="font-size:42px">🔒</div><h3>Premium game</h3><p id="upText">This game is part of Ezer Premium. Upgrade your plan to play it, and every other premium game.</p><a class="p" href="/#upgrade">Upgrade on Ezer</a><button type="button" onclick="document.getElementById('upModal').classList.remove('on')">Maybe later</button></div></div>
@@ -869,6 +891,14 @@ fetch("/api/arcade/tournament").then(function(r){return r.ok?r.json():null}).the
   if(rec.length){var row=$("contRow");row.innerHTML=rec.map(function(i){return '<button type="button" data-id="'+esc(i)+'" style="background-image:url(shots/'+esc(i)+'.jpg)"><b>'+esc(by[i].title||i)+'</b></button>'}).join("");
    [].forEach.call(row.querySelectorAll("button"),function(b){b.onclick=function(){open(b.dataset.id)}});$("cont").hidden=false}
  }).catch(function(){});
+})();</script>
+<script id="tps">(function(){
+ function $(i){return document.getElementById(i)}
+ var q=$("sbQ");if(q)q.addEventListener("input",function(){var o=$("apx2Q");if(o){o.value=q.value;o.dispatchEvent(new Event("input",{bubbles:true}))}});
+ var c=$("cont"),g=$("grid");if(c&&g)g.parentNode.insertBefore(c,g);
+ var n=0,iv=setInterval(function(){n++;var t=$("apx2Tools"),cc=$("cats");if(t&&cc&&!cc.contains(t))cc.appendChild(t);
+  var a;try{a=typeof ACCESS!=="undefined"?ACCESS:null}catch(e){a=null}var l=$("loginBtn");if(a&&l)l.hidden=!!a.loggedIn;
+  if((t&&a)||n>40)clearInterval(iv)},250);
 })();</script>
 <script id="apx">(function(){
  if(window.__apx)return;window.__apx=1;
