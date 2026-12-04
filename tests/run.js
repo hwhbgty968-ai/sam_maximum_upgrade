@@ -9,6 +9,7 @@ const files = [
   "chats",
   "context",
   "images-plan",
+  "image-cloudflare",
   "db-retry",
   "image-store",
   "app-check",
