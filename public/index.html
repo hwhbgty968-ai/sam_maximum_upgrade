@@ -2089,7 +2089,7 @@ const langFlag=c=>LANG_FLAGS[c]||'🌐';
 const TR_SKIP='script,style,svg,code,pre,textarea,[contenteditable],[data-no-tr],#messages,#conversationList,.msg,.brand-name,.pname,#welcomeUser,#helloName,#accountName,#easyName,#avatarInitial';
 const TR_ATTRS=['placeholder','title','aria-label','label'];
 const trSeen=new WeakMap(),trOrigTitle=document.title,trPackLoaded=new Set();
-let trDict={},trAskVis=new Set(),trNever=new Set(),trBusy=false,trTimer=null,trWait=0,trFails=0,trGen=0,trAbort=null,trToastT=null;
+let trDict={},trAskVis=new Set(),trNever=new Set(),trMissed=new Map(),trBusy=false,trTimer=null,trWait=0,trFails=0,trGen=0,trAbort=null,trToastT=null;
 const trNorm=s=>s.replace(/\s+/g,' ').trim();
 function trLoadDict(){try{trDict=JSON.parse(localStorage.getItem('ezer.tr.'+currentLang)||'{}')||{}}catch(e){trDict={}}}
 function trSaveDict(lang){try{localStorage.setItem('ezer.tr.'+lang,JSON.stringify(trDict))}catch(e){}}
@@ -2170,6 +2170,7 @@ async function trFetch(){
       trFails=0;
       Object.assign(trDict,d.translations||{});
       (d.unknown||[]).forEach(k=>{trNever.add(k);trAskVis.delete(k)});
+      (d.failed||[]).forEach(k=>{const n=(trMissed.get(k)||0)+1;trMissed.set(k,n);if(n>=3)trNever.add(k)});
       batch.forEach(k=>trAskVis.delete(k));
       trSaveDict(lang);
     }
@@ -2177,8 +2178,10 @@ async function trFetch(){
     if(e.name==='AbortError')return;
     if(gen===trGen&&lang===currentLang){
       trFails++;
-      if(trFails>=3){trWait=Date.now()+15000;trSetStatus('Could not finish translating right now — retrying shortly.',true,false)}
-      else{trWait=Date.now()+3000;setTimeout(()=>trSoon(0),3100)}
+      // Always book the next try (it used to say "retrying" and then wait for you to click something).
+      const wait=trFails<3?3000:Math.min(15000*(trFails-2),60000);trWait=Date.now()+wait;
+      if(trFails<8){setTimeout(()=>{if(gen===trGen)trSoon(0)},wait+100);if(trFails>=3)trSetStatus('Could not finish translating right now — retrying shortly.',true,false)}
+      else trSetStatus('Some words couldn\'t be translated just now. Pick the language again to retry.',true,false)
     }
   }finally{if(gen===trGen)trBusy=false}
   if(gen!==trGen||lang!==currentLang)return;
@@ -2228,7 +2231,7 @@ function applyLanguage(lang,save){
   try{localStorage.setItem('sam.lang',currentLang)}catch(e){}
   trGen++;if(trAbort){try{trAbort.abort()}catch(e){}trAbort=null}trBusy=false;
   document.documentElement.lang=currentLang;document.body.classList.toggle('rtl-text',RTL_LANGS.includes(currentLang));
-  trAskVis=new Set();trNever=new Set();trWait=0;trFails=0;trLoadDict();langLabel();
+  trAskVis=new Set();trNever=new Set();trMissed.clear();trWait=0;trFails=0;trLoadDict();langLabel();
   if(currentLang==='en'){trSetStatus('',false,false);trWalk(true)}
   else{trWalk(false);if(!trAskVis.size&&trPackLoaded.has(currentLang)){const meta=UI_LANG_NAMED.find(l=>l[0]===currentLang);trSetStatus('✓ '+langFlag(currentLang)+' '+(meta?meta[1]:currentLang.toUpperCase()),false,true)}}
   if(save&&!guestMode&&myUsername){const patch={uiLanguage:currentLang,language:currentLang==='en'?'auto':currentLang};api('/api/settings',{method:'PUT',body:JSON.stringify(patch)}).then(d=>{samSettings=d.settings;const s=$('setLang');if(s)s.value=d.settings.language||'auto'}).catch(e=>{const m=$('settingsMsg');if(m)m.textContent='Your language could not be saved: '+e.message})}}

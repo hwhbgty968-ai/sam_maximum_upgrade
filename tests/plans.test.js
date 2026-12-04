@@ -47,6 +47,11 @@ async function mkUser(username, { plan = "free", role = "user" } = {}) {
     assert.ok(byId.lesson_recorder.max[0].includes(String(lessons.MAX_MINUTES.max)));
     assert.ok(byId.app_builder.free[0].includes(String(limits.DEFAULT_LIMITS.free.appbuilder)));
     assert.ok(byId.app_builder.max[0].includes(String(limits.DEFAULT_LIMITS.max.appbuilder)));
+    assert.ok(byId.video_studio.free[0].includes(String(limits.DEFAULT_LIMITS.free.videos)));
+    assert.ok(byId.video_studio.max[0].includes(String(limits.DEFAULT_LIMITS.max.videos)));
+    assert.equal(byId.custom_connections.free[0], "Not included");
+    assert.ok(byId.custom_connections.premium[0].includes("3"));
+    assert.ok(byId.custom_connections.max[0].includes("25"));
 
     // includeArcade: false omits Arcade category cleanly for public /pricing
     const noArc = plans.catalog({ creditsConfig: cfg, dailyLimits: cfg.dailyLimits, includeArcade: false });
@@ -92,6 +97,20 @@ async function mkUser(username, { plan = "free", role = "user" } = {}) {
     assert.equal(premConn.requiredPlan, "max");
     assert.equal((await plans.checkCap(uMax, "connected_accounts", 20)).ok, true);
     assert.equal((await plans.checkCap(uInv, "connected_accounts", 20)).ok, true);
+
+    // Custom connections (webhooks/APIs/MCP): Free=0, Premium=3, Max/Investor=25, Owner=unlimited
+    const freeCC = await plans.checkCap(uFree, "custom_connections", 0);
+    assert.equal(freeCC.ok, false);
+    assert.equal(freeCC.code, "PLAN_REQUIRED");
+    assert.equal(freeCC.requiredPlan, "premium");
+    assert.equal((await plans.checkCap(uPrem, "custom_connections", 2)).ok, true);
+    const premCC = await plans.checkCap(uPrem, "custom_connections", 3);
+    assert.equal(premCC.ok, false);
+    assert.equal(premCC.requiredPlan, "max");
+    assert.equal((await plans.checkCap(uMax, "custom_connections", 24)).ok, true);
+    assert.equal((await plans.checkCap(uMax, "custom_connections", 25)).ok, false);
+    assert.equal((await plans.checkCap(uInv, "custom_connections", 24)).ok, true);
+    assert.equal((await plans.checkCap(uOwner, "custom_connections", 100)).ok, true);
 
     // Research Agent search steps: Free=3, Premium=5, Max=5
     assert.equal(plans.tierLimit("free", "research_steps"), 3);
