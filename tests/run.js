@@ -58,6 +58,7 @@ const files = [
   "workspaces",
   "private",
   "upgrades",
+  "upgrade-agent",
   "creator-safety",
   "import",
   "search",

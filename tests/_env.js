@@ -14,6 +14,7 @@ module.exports = function setup(label) {
   const engine = process.argv[3] || process.env.TEST_ENGINE || "sqlite";
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sam" + label + "-"));
   process.env.DATA_DIR = dir;
+  process.env.UPGRADE_AGENT = process.env.UPGRADE_AGENT || "off"; // tests script one-shot model replies; agent mode has its own test
   if (engine === "postgres") process.env.DATABASE_URL = createPgDb(label); else delete process.env.DATABASE_URL;
   let pass = 0, fail = 0;
   const t = async (n, f) => {
