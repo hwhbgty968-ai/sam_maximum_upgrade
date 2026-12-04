@@ -25,7 +25,14 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   for (const u of ["/api/settings", "/api/credits", "/api/app-builder/apps", "/api/plugins", "/api/assistants", "/api/schedules", "/api/agents/research"]) { r = await a("GET", u); check("GET " + u, r.status < 500 && r.status !== 404, r.status + " " + JSON.stringify(r.data)); }
   r = await a("POST", "/api/schedules", { phrase: "every weekday at 8am, summarise the BBC tech news", timezone: "Europe/London" }); check("Free plan cannot create scheduled tasks", r.status === 403, r.status + " " + JSON.stringify(r.data));
   r = await a("DELETE", `/api/conversations/${id}`); check("delete chat", r.status === 200, JSON.stringify(r.data));
+  const m1 = (await a("POST", "/api/conversations", { mode: "chat" })).data.id;
+  const m2 = (await a("POST", "/api/conversations", { mode: "chat" })).data.id;
+  r = await a("POST", "/api/conversations/merge", { ids: [m1, m2], title: "Merged CI chat" });
+  check("any member can merge their own chats", r.status === 200 && r.data.conversation?.title === "Merged CI chat" && r.data.mergedCount === 2, r.status + " " + JSON.stringify(r.data));
+  const mergedId = r.data?.conversation?.id;
   await b("POST", "/api/register", { username: name + "b", password: "ci-password-123", age: 20 });
+  const bm = (await b("POST", "/api/conversations", { mode: "chat" })).data.id;
+  r = await b("POST", "/api/conversations/merge", { ids: [bm, mergedId] }); check("can't merge another user's chat", r.status === 404, r.status);
   r = await b("GET", `/api/conversations/${id}`); check("another user can't open it", r.status === 404 || r.status === 403, r.status);
   r = await b("GET", "/api/upgrades"); check("Sam Upgrades hidden from non-Creators", r.status === 404 || r.status === 403, r.status);
   await investorChecks(a, name);

@@ -454,6 +454,19 @@ app.post(P + "/conversations", guard, wrap(async (req, res) => {
   res.json({ id, title: "New chat", mode, assistant });
 }));
 
+// Merge 2–20 of the user's chats into one conversation (available to all signed-in members).
+app.post(P + "/conversations/merge", guard, wrap(async (req, res) => {
+  try {
+    const b = req.body || {};
+    const out = await chats.mergeConversations(req.user.id, b.ids, {
+      title: b.title,
+      keepOriginals: b.keepOriginals === true,
+      order: b.order === "selected" ? "selected" : "chronological"
+    });
+    res.json(out);
+  } catch (e) { if (e.status && e.status < 500) return res.status(e.status).json({ error: e.message }); throw e; }
+}));
+
 app.get(P + "/conversations/:id", guard, wrap(async (req, res) => {
   const id = idOf(req.params.id);
   const c = id && await chats.getConversation(req.user.id, id);
@@ -1153,6 +1166,7 @@ app.post("/api/creator/push", requireAuth, requireOwner, authLimiter, api(async 
 }));
 // Creator: run the real-provider evaluation kit (a few cents of the live keys). Starts in the background; poll for the report.
 let evalJob = null;
+const chatRuns = new Map(), CHAT_STALE_MS = 10 * 60 * 1000;
 app.post("/api/creator/eval", requireAuth, requireOwner, authLimiter, api(async (req, res) => {
   if (evalJob && evalJob.state === "running") return res.status(409).json({ error: "An evaluation is already running.", job: { state: evalJob.state, startedAt: evalJob.startedAt } });
   const only = Array.isArray(req.body?.providers) ? req.body.providers.filter(p => typeof p === "string" && ai.PROVIDERS[p]) : null;
@@ -1531,7 +1545,7 @@ async function imageRequest(req,res,operation,after){
     const bill=await charge.finish({charged:cfg.costs.imageGeneration,model:asset.via_model||imageStudio.model(),tier:"image",description:operation==="edit"?"Edited image":"Generated image"});
     logUsage({userId:req.user.id,provider:asset.provider||"openai",model:asset.via_model||imageStudio.model(),mode:"image-"+operation,estimated:true,ok:true});
     res.status(201).json({image:asset,credits:bill,...(after?await after(asset,prompt):{})});
-  }catch(e){await charge.cancel().catch(()=>{});logUsage({userId:req.user.id,provider:imageStudio.providers().openai?"openai":"gemini",model:imageStudio.activeModel(),mode:"image-"+operation,estimated:true,ok:false});logError({requestId:req.id,userId:req.user.id,route:"/api/images/"+operation,error:e});res.status(e.status||502).json({error:e.status?e.message:"Image generation failed. Check the image provider key, billing and availability."})}
+  }catch(e){await charge.cancel().catch(()=>{});logUsage({userId:req.user.id,provider:imageStudio.providers().openai?"openai":"gemini",model:imageStudio.activeModel(),mode:"image-"+operation,estimated:true,ok:false});logError({requestId:req.id,userId:req.user.id,route:"/api/images/"+operation,error:e,detail:e.detail});res.status(e.status||502).json({error:(e.status?e.message:"Image generation failed. Check the image provider key, billing and availability.")+(e.detail&&admin.isAdmin(req.user)?" [Admin only: "+e.detail+"]":""),...(e.detail&&admin.isAdmin(req.user)?{detail:e.detail}:{})}) }
 }
 app.post("/api/images/generate",requireAuth,imageLimiter,wrap(async(req,res)=>imageRequest(req,res,"generate")));
 app.post("/api/images/edit",requireAuth,imageLimiter,(req,res,next)=>upload.single("image")(req,res,e=>e?res.status(400).json({error:e.message}):next()),wrap(async(req,res)=>{if(!req.file)return res.status(400).json({error:"Choose an image to edit."});return imageRequest(req,res,"edit")}));
@@ -2055,9 +2069,10 @@ const MODE_PROMPTS = {
 };
 
 // Returns the chat's id: the given one if this user owns it (else null), or a brand-new chat.
-async function getOrCreateConversation(userId, conversationId, mode, store = chats) {
+async function getOrCreateConversation(userId, conversationId, mode, store = chats, assistant = null) {
   if (conversationId) return (await store.ownsConversation(userId, conversationId)) ? conversationId : null;
-  return store.createConversation(userId, mode);
+  const validAssistant = assistant && (await library.resolveAssistant(userId, assistant)) ? assistant : null;
+  return store.createConversation(userId, mode, validAssistant);
 }
 
 async function buildSystemPrompt(userId, mode, { message = "", earlier = "", recalled = [], assistant = null, settings = null, ownerMode = false, privateMode = false, isCreator = false } = {}) {
@@ -2192,7 +2207,7 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
     if (priv && !roles.isOwner(req.user)) return res.status(404).json({ error: "Not found." });
     const store = priv ? chats.privateChats : chats;
     const mode = "vision";
-    const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store);
+    const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store, req.body.assistant || null);
     if (!conversationId) return res.status(404).json({ error: "Chat not found." });
 
     const vision = ai.routeCandidates({ model: req.body.model, speed: req.body.speed || "balanced", mode, message: question, needVision: true, owner: roles.isOwner(req.user) });
@@ -2245,7 +2260,19 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   const editId = idOf(req.body.editMessageId);
   if ((regenerate || editId) && !idOf(req.body.conversationId)) return res.status(400).json({ error: "Which chat? (conversationId missing)" });
 
-  const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store);
+  // Offline-safe sending: the app gives each message an id (clientId). A retry of the same message never doubles up:
+  // if it already ran or is still running we just say so, and a retry of a failed one reuses the same chat.
+  const clientId = /^[A-Za-z0-9_-]{8,64}$/.test(String(req.body.clientId || "")) && !regenerate && !editId ? (priv ? "p:" : "") + req.body.clientId : null;
+  let reuseConv = null;
+  if (clientId) {
+    const prev = await db.get("SELECT conversation_id, state, created_at FROM chat_requests WHERE user_id=? AND client_id=?", userId, clientId);
+    if (prev) {
+      const age = Date.now() - new Date(String(prev.created_at).replace(" ", "T") + "Z").getTime();
+      if (prev.state === "done" || (prev.state === "running" && age < CHAT_STALE_MS)) return res.json({ duplicate: true, state: prev.state, conversationId: prev.conversation_id });
+      reuseConv = prev.conversation_id; // failed, or the server restarted mid-reply: try again in the same chat
+    }
+  }
+  const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId) || reuseConv, mode, store, req.body.assistant || null);
   if (!conversationId) return res.status(404).json({ error: "Chat not found." });
 
   let message, historyBefore = null, replaceFromId = null;
@@ -2297,13 +2324,23 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
   const charge = route.charge;
 
-  // Stop calling the AI if the browser disconnects or the user presses Stop.
+  // Stop calling the AI if the user presses Stop. If the connection merely drops (phone locked, Wi-Fi gone), the app has
+  // asked us to keep going (keepGoing + clientId): Sam finishes, saves the reply, and the person finds it when they're back.
   const controller = new AbortController();
-  res.on("close", () => { if (!res.writableFinished) controller.abort(); });
+  const runKey = clientId ? `${userId}:${clientId}` : null;
+  const keepGoing = !!runKey && req.body.keepGoing === true && [...chatRuns.keys()].filter(k => k.startsWith(userId + ":")).length < 3;
+  let gone = false;
+  res.on("close", () => { if (!res.writableFinished) { if (keepGoing && !controller.signal.aborted) gone = true; else controller.abort(); } });
+  if (runKey) {
+    chatRuns.set(runKey, controller);
+    try { await db.run("DELETE FROM chat_requests WHERE user_id=? AND client_id=? AND state<>'running'", userId, clientId); await db.run("INSERT INTO chat_requests(user_id, client_id, conversation_id, state) VALUES(?,?,?, 'running')", userId, clientId, conversationId); }
+    catch (e) { chatRuns.delete(runKey); await charge.cancel().catch(() => {}); return res.json({ duplicate: true, state: "running", conversationId }); }
+  }
+  const finishRun = state => { if (runKey) { chatRuns.delete(runKey); db.run("UPDATE chat_requests SET state=? WHERE user_id=? AND client_id=?", state, userId, clientId).catch(() => {}); } };
 
   res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
   res.flushHeaders();
-  const send = obj => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(obj)}\n\n`); };
+  const send = obj => { if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(obj)}\n\n`); };
   send({ start: true, conversationId, mode, private: priv || undefined });
   if (auto) send({ auto: auto.label, status: `Auto-selected: ${auto.label}` });
   if (route.fairUseNote) send({ status: route.fairUseNote, fairUse: true });
@@ -2405,9 +2442,12 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     const saved = await save(answer, modelLabel, meta);
     const bill = await settle(charge, route, { feature, result, req });
     send({ done: true, conversationId, mode, title: saved.title, model: modelLabel, meta, userMessageId: saved.userMessageId || (regenerate ? historyBefore : undefined), assistantMessageId: saved.assistantMessageId, credits: bill });
+    finishRun("done");
+    if (gone && !priv) push.toUser(userId, "sam", { title: "💬 Sam replied", body: String(saved.title || answer).slice(0, 100), url: "/?chat=" + conversationId, tag: "reply-" + conversationId }).catch(() => {});
     res.end();
   } catch (e) {
     if (controller.signal.aborted) {
+      finishRun("done");
       // User pressed Stop: keep whatever was written so far.
       if (partial) await save(partial + "\n\n_(stopped)_", started?.model, null).catch(err => logError({ requestId: req.id, userId, route: "/api/chat (save stopped reply)", error: err }));
       // Stopped: credits only if part of an answer was written (at most the quoted price).
@@ -2420,6 +2460,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     if (e.attempts?.length) recordAttempts(userId, mode, e.attempts); else record(userId, mode, started || {}, false);
     // Plain-English cause (overloaded, rate limited, quota, bad key…). Admins also see each provider's result.
     const msg = ai.describeFailure(e, { isAdmin: admin.isAdmin(req.user) });
+    finishRun("failed");
     send({ error: `${msg} (ref: ${req.id})`, errorKind: e.kind || null });
     res.end();
   }
@@ -2615,6 +2656,21 @@ app.post("/api/agents/research", requireAuth, chatLimiter, wrap(async (req, res)
   });
   res.end();
 }));
+
+// Offline-safe chat: the Stop button (the connection alone no longer cancels), and "did my message get answered?".
+app.post("/api/chat/stop", requireAuth, api(async (req, res) => {
+  const id = String(req.body?.clientId || ""), c = chatRuns.get(`${req.user.id}:${id}`) || chatRuns.get(`${req.user.id}:p:${id}`);
+  if (c) c.abort();
+  res.json({ stopped: !!c });
+}));
+app.get("/api/chat/status", requireAuth, api(async (req, res) => {
+  const id = String(req.query.clientId || ""), priv = isPrivateReq(req);
+  const r = /^[A-Za-z0-9_-]{8,64}$/.test(id) ? await db.get("SELECT state, conversation_id, created_at FROM chat_requests WHERE user_id=? AND client_id=?", req.user.id, (priv ? "p:" : "") + id) : null;
+  if (!r) return res.json({ state: "unknown" });
+  const stale = r.state === "running" && Date.now() - new Date(String(r.created_at).replace(" ", "T") + "Z").getTime() > CHAT_STALE_MS;
+  res.json({ state: stale ? "failed" : r.state, conversationId: r.conversation_id });
+}));
+setInterval(() => db.run("DELETE FROM chat_requests WHERE created_at < datetime('now', '-7 days')").catch(() => {}), 6 * 3600 * 1000).unref();
 
 // Unknown API routes return JSON, not the HTML page (which used to cause confusing errors).
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
