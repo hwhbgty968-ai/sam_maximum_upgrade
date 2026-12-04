@@ -1241,7 +1241,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <div class="auto-wrap engine-wrap"><button id="engineBtn" class="cbtn boxed" type="button" title="Search engine" aria-haspopup="true" aria-expanded="false"><span id="engineLabel">Google</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <div id="engineMenu" class="auto-menu hidden" role="menu" aria-label="Search engine"></div></div>
 <button id="searchPower" class="cbtn on" type="button" role="switch" aria-checked="true" title="Allow Sam to search the web">Search on</button>
-<button id="openCanvasBtn" class="cbtn" type="button" title="Open side-by-side Canvas editor"><span class="lbl">📝 Canvas</span></button>
+<button id="openCanvasBtn" class="cbtn" type="button" title="Open side-by-side Canvas editor"><span aria-hidden="true">📝</span><span class="lbl"> Canvas</span></button>
 <span class="grow"></span>
 <button id="mic" class="cbtn" title="Speak" aria-label="Speak"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
 <button id="liveVoiceBtn" class="cbtn live-voice-btn" type="button" title="Sam Live: hands-free voice and camera conversation" aria-label="Sam Live Voice"><span class="lv-dot" aria-hidden="true"></span><span class="lbl">Live</span></button>
@@ -2041,6 +2041,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 @media(max-width:600px){.drawer-side-by-side{grid-template-columns:1fr}}
 /* ---- Sam Live Voice + Camera ---- */
 .live-voice-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:linear-gradient(135deg,rgba(58,176,230,.18),rgba(138,108,255,.2));border:1px solid rgba(90,209,238,.35);color:var(--text);font-weight:600}
+.live-voice-btn .lbl{display:inline !important}
 .live-voice-btn:hover{background:linear-gradient(135deg,rgba(58,176,230,.3),rgba(138,108,255,.32))}
 .lv-dot{width:8px;height:8px;border-radius:50%;background:#38bdf8;box-shadow:0 0 0 0 rgba(56,189,248,.7);animation:lvPulseDot 2s infinite}
 @keyframes lvPulseDot{0%{box-shadow:0 0 0 0 rgba(56,189,248,.65)}70%{box-shadow:0 0 0 7px rgba(56,189,248,0)}100%{box-shadow:0 0 0 0 rgba(56,189,248,0)}}
@@ -2081,14 +2082,14 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 .lv-btn{padding:11px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
 .lv-btn:hover{background:rgba(255,255,255,.18)}
 .lv-btn.on{background:rgba(56,189,248,.28);border-color:#38bdf8}
-.lv-btn.danger{background:#ef4444;border-color:#ef4444;color:#fff}
-.lv-btn.danger:hover{background:#dc2626}
+#liveVoiceModal .lv-btn.danger{background:#dc2626;border-color:#dc2626;color:#ffffff}
+#liveVoiceModal .lv-btn.danger:hover{background:#b91c1c;color:#ffffff}
 /* ---- ChatGPT-style Canvas inside Workbench ---- */
 #chatSection.split.canvas-wide{grid-template-columns:minmax(0,1fr) clamp(380px,46%,680px)}
 .wb-canvas-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .wb-canvas-title{flex:1;min-width:140px;padding:6px 10px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);color:var(--text);font-weight:600;font-size:13.5px}
-.wb-canvas-ed{width:100%;min-height:360px;flex:1;resize:vertical;padding:14px 16px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.6;tab-size:2;box-sizing:border-box}
-.wb-canvas-prev{padding:16px 18px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);color:var(--text);font-size:14px;line-height:1.65;overflow:auto;flex:1}
+.wb-canvas-ed{width:100%;min-height:300px;flex:1 0 300px;resize:vertical;padding:14px 16px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.6;tab-size:2;box-sizing:border-box}
+.wb-canvas-prev{padding:16px 18px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);color:var(--text);font-size:14px;line-height:1.65;overflow:visible;flex:1 0 auto}
 .wb-canvas-prev pre{overflow:auto}
 .wb-canvas-ai{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .wb-canvas-ai button{font-size:12px;padding:5px 10px}
@@ -5560,10 +5561,10 @@ if($('openCanvasBtn'))$('openCanvasBtn').addEventListener('click',()=>{
   if(!WB.canvas.content){const last=wbSam().slice(-1)[0];if(last&&last._raw){openChatCanvas(last._raw);return}}
   WB.canvas.active=true;WB.hidden.canvas=false;wbSync();
 });
-function wbSync(){const k=wbKind();WB.kind=k;if(k&&k!=='canvas'&&innerWidth<=900&&WB.hidden[k]===undefined)WB.hidden[k]=true;const show=!!k&&!WB.hidden[k];$('chatSection').classList.toggle('split',show&&innerWidth>900);$('chatSection').classList.toggle('canvas-wide',show&&k==='canvas'&&innerWidth>900);$('workbench').classList.toggle('hidden',!show);$('wbOpen').classList.toggle('hidden',!k||show);
-  if(k){$('wbTitle').textContent=WB_INFO[k][0];$('wbSub').textContent=WB_INFO[k][1];$('wbOpenLbl').textContent=WB_INFO[k][0].replace(/^\S+\s/,'')}if(show)wbRender()}
+function wbSync(forceRender=true){const prevK=WB.kind,wasShow=!$('workbench').classList.contains('hidden');const k=wbKind();WB.kind=k;if(k&&k!=='canvas'&&innerWidth<=900&&WB.hidden[k]===undefined)WB.hidden[k]=true;const show=!!k&&!WB.hidden[k];$('chatSection').classList.toggle('split',show&&innerWidth>900);$('chatSection').classList.toggle('canvas-wide',show&&k==='canvas'&&innerWidth>900);$('workbench').classList.toggle('hidden',!show);$('wbOpen').classList.toggle('hidden',!k||show);
+  if(k){$('wbTitle').textContent=WB_INFO[k][0];$('wbSub').textContent=WB_INFO[k][1];$('wbOpenLbl').textContent=WB_INFO[k][0].replace(/^\S+\s/,'')}if(show&&(forceRender||k!==prevK||!wasShow))wbRender()}
 $('wbClose').onclick=()=>{if(WB.kind==='canvas'){WB.hidden.canvas=true}else if(WB.kind)WB.hidden[WB.kind]=true;wbSync()};$('wbOpen').onclick=()=>{if(WB.kind)WB.hidden[WB.kind]=false;wbSync()};
-addEventListener('resize',()=>{clearTimeout(WB.rt);WB.rt=setTimeout(wbSync,200)});
+addEventListener('resize',()=>{clearTimeout(WB.rt);WB.rt=setTimeout(()=>wbSync(WB.kind!=='canvas'),200)});
 new MutationObserver(()=>{if(!WB.kind||WB.kind==='canvas')return;clearTimeout(WB.t);WB.t=setTimeout(()=>{if(!$('workbench').classList.contains('hidden')&&WB.kind!=='canvas')wbRender()},450)}).observe($('messages'),{childList:true,subtree:true,characterData:true});
 const _setAssistantPick=setAssistantPick;setAssistantPick=function(r){_setAssistantPick(r);WB.draft=-1;WB.img=0;setTimeout(wbSync,0)};$('assistantPick').addEventListener('change',wbSync);
 function wbSam(){return[...$('messages').querySelectorAll('.msg.sam')].filter(m=>m.querySelector('.md')&&(m._raw||'').length>0)}
