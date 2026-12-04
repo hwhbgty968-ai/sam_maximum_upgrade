@@ -39,6 +39,7 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   check("Free plan capped at 2 custom assistants (PLAN_REQUIRED)", r.status === 403 && r.data?.code === "PLAN_REQUIRED", r.status + " " + JSON.stringify(r.data));
   r = await a("GET", "/api/video/presets"); check("GET /api/video/presets", r.status === 200 && Array.isArray(r.data?.ideas), r.status);
   r = await a("POST", "/api/video/storyboard", { prompt: "Launch trailer for Ezer", style: "cinematic", shape: "16:9", duration: 10 }); check("POST /api/video/storyboard returns storyboard", r.status === 200 && Array.isArray(r.data?.storyboard?.scenes), r.status + " " + JSON.stringify(r.data));
+  r = await a("POST", "/api/app-builder/enhance", { prompt: "study timer", theme: "dark_saas" }); check("POST /api/app-builder/enhance expands prompt", r.status === 200 && typeof r.data?.enhanced === "string" && r.data.enhanced.length > 30, r.status + " " + JSON.stringify(r.data));
   r = await a("POST", "/api/schedules", { phrase: "every weekday at 8am, summarise the BBC tech news", timezone: "Europe/London" }); check("Free plan cannot create scheduled tasks", r.status === 403, r.status + " " + JSON.stringify(r.data));
   r = await a("DELETE", `/api/conversations/${id}`); check("delete chat", r.status === 200, JSON.stringify(r.data));
   const m1 = (await a("POST", "/api/conversations", { mode: "chat" })).data.id;

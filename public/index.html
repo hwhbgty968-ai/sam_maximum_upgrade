@@ -1581,9 +1581,10 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
   <h1 class="e44-hi">Hi <span id="e44Name"></span><span class="e44-dot">.</span><br>What will you build next?</h1>
   <div class="e44-box">
     <textarea id="e44Prompt" rows="3" maxlength="4000" placeholder="Describe the app you want to build…" aria-label="Describe the app you want to build"></textarea>
-    <div class="e44-bar"><div class="e44-mwrap"><button id="e44Plus" class="e44-mbtn e44-sq" title="Start from a template" aria-label="Start from a template">+</button></div><div class="e44-mwrap"><button id="e44Auto" class="e44-mbtn" title="Which AI builds it"><span aria-hidden="true">⬡</span> <span id="e44AutoLbl">Auto</span></button></div>
+    <div class="e44-bar"><div class="e44-mwrap"><button id="e44Plus" class="e44-mbtn e44-sq" title="Start from a template" aria-label="Start from a template">+</button></div><div class="e44-mwrap"><button id="e44Auto" class="e44-mbtn" title="Which AI builds it"><span aria-hidden="true">⬡</span> <span id="e44AutoLbl">Auto</span></button></div><div class="e44-mwrap"><button id="e44Theme" class="e44-mbtn" title="Visual style"><span aria-hidden="true">🎨</span> <span id="e44ThemeLbl">Style</span></button></div><button id="e44Enhance" class="e44-mbtn" type="button" title="Expand your idea into a detailed build spec">✨ Enhance</button>
       <span class="grow"></span><div class="e44-mwrap"><button id="e44Mode" class="e44-mbtn" title="Build now, plan first, or just discuss"><span id="e44ModeLbl">Build</span> ▾</button></div><button id="e44Mic" class="e44-icon" title="Speak your idea" aria-label="Speak">🎙</button><button id="e44Send" class="e44-send" title="Send" aria-label="Send">↑</button></div>
   </div>
+  <div id="e44QuickTemplates" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:760px;margin-top:-12px"></div>
   <div id="e44Quota" class="e44-quota hidden"></div>
   <div class="e44-phone"><div class="e44-phone-ic" aria-hidden="true">📱</div><div class="e44-phone-t"><b id="e44PhoneT">Build in the moment, wherever you are</b><span id="e44PhoneS">Install Ezer on your phone and keep building your apps from anywhere.</span></div><button id="e44PhoneBtn" class="e44-outline">Install the app</button></div>
   <div id="e44AppsWrap" class="e44-appswrap hidden"><h3>Your apps</h3><div id="e44Apps" class="e44-apps"></div></div>
@@ -1601,20 +1602,27 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
       <h3>Sam helper</h3>
       <div id="builderPlan" class="builder-plan muted">Sam's build plan (every feature he's going to make) shows here while he builds.</div>
       <p class="muted" style="margin:10px 0 6px">Quick changes for the open app:</p>
-      <div class="builder-chips" id="builderChips"><button data-ask="Make it look much more polished and professional: better colours, layout, animations and effects.">✨ Better graphics</button><button data-ask="Make it work great on phones: add large on-screen touch controls and make the layout fit small screens.">📱 Touch controls</button><button data-ask="Add sound effects using the Web Audio API, with a mute button.">🔊 Add sound</button><button data-ask="Make it more challenging: add levels, difficulty that increases over time, and more variety.">📈 Harder / levels</button><button data-ask="Add a best-score / high-score table saved in localStorage (wrapped in try/catch).">🏆 High scores</button><button data-ask="Test every feature carefully, find anything broken or unfinished, and fix it.">🧪 Find & fix bugs</button></div>
+      <div class="builder-chips" id="builderChips"><button data-ask="Upgrade the visual design to a sleek, modern production standard: crisp typography, cohesive colour tokens, dark/light mode toggle, smooth micro-animations, and empty states.">✨ Polish UI &amp; theme</button><button data-ask="Make it work great on phones: responsive layout, large tap targets, and on-screen touch controls where helpful.">📱 Mobile friendly</button><button data-ask="Persist all user data in the Ezer database (window.ezer.db) with loading states, error toasts, and instant updates.">🗄 Add database</button><button data-ask="Add search, filtering, and one-click JSON/CSV export for user data.">🔍 Search &amp; export</button><button data-ask="Add crisp Web Audio API sound effects with a mute toggle button.">🔊 Add sound</button><button data-ask="Audit every interactive flow, edge case, and layout detail, fix any bugs or dead buttons, and ensure zero console errors.">🧪 Audit &amp; fix bugs</button></div>
       <label class="builder-auto"><input type="checkbox" id="builderAutoFix" checked> Auto-fix: if the finished app shows errors, Sam fixes them once automatically</label>
     </div>
     <h3 style="margin-top:20px">Your apps</h3><div id="builderApps" class="studio-list"></div>
   </div>
   <div class="studio-card">
-    <div class="builder-head"><h3 id="builderPreviewTitle">Live preview</h3><div class="builder-tabs"><button id="bTabPreview" class="on">▶ Preview</button><button id="bTabCode">&lt;/&gt; Code</button><button id="bTabData">🗄 Data</button></div></div>
+    <div class="builder-head"><h3 id="builderPreviewTitle">Live preview</h3><span id="builderQuality" class="pill hidden" style="margin-right:auto;margin-left:8px;font-size:12px"></span><div class="builder-tabs"><button id="bTabPreview" class="on">▶ Preview</button><button id="bTabCode">&lt;/&gt; Code</button><button id="bTabData">🗄 Data</button></div></div>
     <div id="builderStatus" class="builder-status hidden"><span class="dot"></span><span id="builderStatusText">Sam is building…</span></div>
     <div class="builder-devices"><button data-dev="" class="on">🖥 Desktop</button><button data-dev="tablet">Tablet</button><button data-dev="phone">📱 Phone</button><button id="builderSelect" title="Click a part of the app, then tell Sam how to change it">🎯 Select to edit</button><button id="builderReload">↻ Restart</button><button id="builderFull">⛶ Play full screen</button></div>
-    <div id="builderStage" class="builder-stage"><iframe id="builderPreview" class="builder-preview" title="App Builder preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><pre id="builderCode" class="builder-code hidden"></pre><div id="builderData" class="e44-data hidden"></div></div>
+    <div id="builderCodeBar" class="hidden" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">
+      <button id="builderEditCode" class="secondary" type="button" style="padding:5px 10px;font-size:12.5px">✏️ Edit code</button>
+      <button id="builderSaveCode" class="primary hidden" type="button" style="padding:5px 10px;font-size:12.5px">💾 Apply &amp; Save</button>
+      <button id="builderCancelCode" class="secondary hidden" type="button" style="padding:5px 10px;font-size:12.5px">Cancel</button>
+      <button id="builderCopyCode" class="secondary" type="button" style="padding:5px 10px;font-size:12.5px">📋 Copy HTML</button>
+      <span id="builderCodeMsg" class="muted" style="font-size:12px"></span>
+    </div>
+    <div id="builderStage" class="builder-stage"><iframe id="builderPreview" class="builder-preview" title="App Builder preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><pre id="builderCode" class="builder-code hidden"></pre><textarea id="builderCodeEdit" class="builder-code hidden" spellcheck="false" aria-label="Edit app HTML source" style="width:100%;min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;resize:vertical;border:1px solid var(--line2);padding:12px"></textarea><div id="builderData" class="e44-data hidden"></div></div>
     <div id="builderConsole" class="builder-console hidden"><div class="builder-console-head"><b>⚠️ Errors in the app</b><button id="builderFix" class="primary">🛠 Fix with Sam</button></div><ul id="builderErrors"></ul></div>
     <p class="muted" style="font-size:12px">The app runs in an isolated frame. It can't see your Ezer account; it can only use its own database through Ezer.</p>
     <div id="builderPublishBox" class="e44-publish hidden"></div>
-    <div class="studio-toolbar"><button id="builderPublish" class="primary" disabled>🌍 Publish</button><button id="builderDownload" class="secondary" disabled>Download HTML</button><button id="builderVersions" class="secondary" disabled>Version history</button><button id="builderDelete" class="secondary danger" disabled>Delete app</button></div>
+    <div class="studio-toolbar"><button id="builderPublish" class="primary" disabled>🌍 Publish</button><button id="builderDuplicate" class="secondary" type="button" disabled>📑 Duplicate</button><button id="builderDownload" class="secondary" disabled>Download HTML</button><button id="builderVersions" class="secondary" disabled>Version history</button><button id="builderDelete" class="secondary danger" disabled>Delete app</button></div>
     <div id="builderVersionList" class="studio-list"></div>
   </div>
 </div>
@@ -2635,6 +2643,9 @@ async function optimizeUploadImage(file){
 }
 // A follow-up only counts straight after an edited or created picture, and has to talk about the picture.
 function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)&&/\b(it|this|that|background|bg|picture|photo|image|colou?r|version|bright\w*|dark\w*|realistic|object|left|right|transparent|cut\s*out|sticker|white|black|sky|logo|text|add|remove|replace)\b/i.test(q)?id:null}
+// "send it to me" / "show it" / "I mean on this chat" right after a picture: show that picture here, don't draft a message.
+const SHOW_ASK=/^(?:please |sam,? |can you |could you |just |i (?:mean|meant) |and )*(?:(?:send|show|give|post|share|display)\s+(?:me\s+)?(?:it|that|this|the (?:edited |new |final )?(?:photo|picture|pic|image|edit|result))(?:\s+(?:to me|back|again|here))?(?:\s+(?:in|on) (?:this|the) chat)?|(?:send|show|give)\s+me\s+(?:it|that|this|the (?:edited |new |final )?(?:photo|picture|pic|image|edit|result))|(?:on|in|here in|here on) (?:this|the) chat)(?:\s+please)?\s*[.!?]*$/i;
+function recentPicture(q){if(q.length>80||!SHOW_ASK.test(q.trim()))return null;const sams=[...$('messages').querySelectorAll('.msg.sam')].slice(-6).reverse();const el=sams.find(m=>m.dataset.image);return el?el.dataset.image:null}
 function followUpUploadedFile(q){return lastChatImageFile&&lastChatImageConv===currentConversationId&&q.length<300&&wantsEdit(q)?lastChatImageFile:null}
 $('prompt').addEventListener('paste',e=>{
   const item=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
@@ -2724,6 +2735,8 @@ async function send(q,opts){
   const messageImageUrl=file?URL.createObjectURL(file):null;
   const userEl=addMsg(doc?'📄 '+doc.name+(q?'\n'+q:''):q,'user',messageImageUrl);
   if(file||doc)clearImagePreview();
+  const shownPic=!file&&!doc&&!pvOpen&&!guestMode?recentPicture(q):null;
+  if(shownPic){const el=addMsg('Here it is.','sam');showEdited(el,shownPic,'image/png');return}
   setBusy(true);
   let pendingEditEl=null;
   try{
@@ -5437,7 +5450,45 @@ window.addEventListener('message',e=>{
   const m=String(e.data.error||'').slice(0,300);if(!m||builderErrs.includes(m)||builderErrs.length>=10)return;
   builderErrs.push(m);const li=document.createElement('li');li.textContent=m;$('builderErrors').append(li);$('builderConsole').classList.remove('hidden');
 });
-function builderTab(code){$('bTabData').classList.remove('on');$('builderData').classList.add('hidden');$('bTabCode').classList.toggle('on',code);$('bTabPreview').classList.toggle('on',!code);$('builderCode').classList.toggle('hidden',!code);$('builderPreview').classList.toggle('hidden',code)}
+let builderEditingCode=false;
+function builderSetCodeEdit(on){
+  builderEditingCode=!!on&&!!currentBuilderApp&&!builderBuilding;
+  $('builderCode').classList.toggle('hidden',builderEditingCode||!$('bTabCode').classList.contains('on'));
+  $('builderCodeEdit').classList.toggle('hidden',!builderEditingCode||!$('bTabCode').classList.contains('on'));
+  $('builderEditCode').classList.toggle('hidden',builderEditingCode);
+  $('builderSaveCode').classList.toggle('hidden',!builderEditingCode);
+  $('builderCancelCode').classList.toggle('hidden',!builderEditingCode);
+  if(builderEditingCode){$('builderCodeEdit').value=currentBuilderApp.html||'';$('builderCodeMsg').textContent='Cmd/Ctrl+S to save as a new version.';$('builderCodeEdit').focus()}
+}
+function builderShowQuality(checks){
+  const el=$('builderQuality');if(!el)return;
+  if(!checks||typeof checks.score!=='number'){el.classList.add('hidden');return}
+  el.classList.remove('hidden');
+  el.textContent=(checks.ok?'✅ ':'⚠️ ')+'Quality '+checks.score+'/100'+(checks.repaired?' · auto-repaired':'');
+  const notes=[...(checks.problems||[]),...(checks.warnings||[])];
+  el.title=notes.length?notes.join('\n'):'All syntax, responsive, and sandbox checks passed!';
+}
+function builderTab(code){$('bTabData').classList.remove('on');$('builderData').classList.add('hidden');$('bTabCode').classList.toggle('on',code);$('bTabPreview').classList.toggle('on',!code);$('builderCodeBar').classList.toggle('hidden',!code||!currentBuilderApp||builderBuilding);if(!code)builderEditingCode=false;$('builderCode').classList.toggle('hidden',!code||builderEditingCode);$('builderCodeEdit').classList.toggle('hidden',!code||!builderEditingCode);$('builderPreview').classList.toggle('hidden',code)}
+$('builderEditCode').onclick=()=>builderSetCodeEdit(true);
+$('builderCancelCode').onclick=()=>{builderSetCodeEdit(false);$('builderCodeMsg').textContent=''};
+$('builderCopyCode').onclick=async()=>{const txt=builderEditingCode?$('builderCodeEdit').value:$('builderCode').textContent;try{await navigator.clipboard.writeText(txt);$('builderCopyCode').textContent='✓ Copied';setTimeout(()=>{$('builderCopyCode').textContent='📋 Copy HTML'},1600)}catch{}};
+async function builderSaveManualCode(){
+  if(!currentBuilderApp||!builderEditingCode)return;
+  const btn=$('builderSaveCode'),msg=$('builderCodeMsg');btn.disabled=true;msg.textContent='Saving…';
+  try{
+    const d=await api('/api/app-builder/apps/'+currentBuilderApp.id+'/html',{method:'PUT',body:JSON.stringify({html:$('builderCodeEdit').value,title:$('builderTitle').value,description:$('builderDescription').value})});
+    currentBuilderApp=d.app;$('builderCode').textContent=d.app.html;builderClearErrors();previewBuilderHtml(d.app.html);builderShowQuality(d.checks);
+    builderSetCodeEdit(false);msg.textContent='✅ Saved as a new version.';
+  }catch(e){msg.textContent='⚠️ '+e.message}finally{btn.disabled=false}
+}
+$('builderSaveCode').onclick=builderSaveManualCode;
+$('builderCodeEdit').addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();builderSaveManualCode()}});
+$('builderDuplicate').onclick=async()=>{
+  if(!currentBuilderApp||builderBuilding)return;
+  $('builderDuplicate').disabled=true;
+  try{const d=await api('/api/app-builder/apps/'+currentBuilderApp.id+'/duplicate',{method:'POST',body:JSON.stringify({})});await loadBuilderList();await openBuilderApp(d.app.id);$('builderMsg').textContent='📑 Duplicated into "'+d.app.title+'".'}
+  catch(e){$('builderMsg').textContent='⚠️ '+e.message}finally{$('builderDuplicate').disabled=!currentBuilderApp}
+};
 $('bTabData').onclick=()=>{builderTab(false);$('builderPreview').classList.add('hidden');$('bTabPreview').classList.remove('on');$('bTabData').classList.add('on');$('builderData').classList.remove('hidden');builderLoadData()};
 let builderDataCol=null;
 async function builderLoadData(){const box=$('builderData');if(!currentBuilderApp){box.textContent='Open or build an app first. If the app saves anything with ezer.db, it shows up here.';return}
@@ -5467,8 +5518,25 @@ $('builderPublish').onclick=()=>{const box=$('builderPublishBox'),a=currentBuild
   go.onclick=async()=>{go.disabled=true;try{const d=await api('/api/app-builder/apps/'+a.id+'/publish',{method:'POST',body:JSON.stringify({slug:inp.value,publicWrite:cb.checked})});Object.assign(a,{slug:d.slug,published:1,public_write:cb.checked?1:0});box.classList.add('hidden');builderPublishUI();$('builderPublish').click()}catch(e){m.textContent=e.message}finally{go.disabled=false}};r3.append(go);
   if(url){const un=mk('button','secondary danger','Unpublish');un.onclick=async()=>{if(!confirm('Take this app offline? The link stops working (you can publish again).'))return;try{await api('/api/app-builder/apps/'+a.id+'/unpublish',{method:'POST'});a.published=0;box.classList.add('hidden');builderPublishUI()}catch(e){m.textContent=e.message}};r3.append(un)}
   r3.append(m);box.append(r3)};
-const E44_TEMPLATES=[['✅ To-do list','A clean to-do list app: add, tick off, edit and delete tasks, filter all/active/done, saved in the Ezer database so it remembers.'],['📅 Booking page','A booking page for a small business: pick a service, date and time slot, enter name and email, and save the booking in the Ezer database. Show taken slots as unavailable. Nice hero section.'],['💬 Guestbook','A guestbook / comment wall: visitors post a name and message, everyone sees all messages newest first, stored in the Ezer database, with a delete button on your own messages.'],['📊 Poll','A live poll app: a question with 4 options, people vote once (remember in localStorage), results as animated bars from the Ezer database.'],['⛷️ Ski game','A 3D-looking downhill skiing game on canvas: steer left/right (keys and touch), dodge trees and rocks, collect flags, speed increases, score and best score saved in the Ezer database as a top-10 leaderboard with names.'],['🛍️ Shop','A small online shop catalogue: product grid with images drawn in CSS, categories, search, a basket with totals, and orders saved in the Ezer database (no real payments).'],['🔥 Habit tracker','A habit tracker: add habits, tick days on a weekly grid, streaks, progress ring, saved in the Ezer database.'],['🧠 Quiz game','A multiple-choice quiz game with 10 questions, timer, score, and a high-score table with names saved in the Ezer database.'],['👤 Portfolio','A multi-page personal portfolio website with Home, Projects and Contact pages (hash routing), a contact form that saves messages in the Ezer database, and smooth animations.']];
-E44_TEMPLATES.forEach(([n,p])=>{const b=mk('button',null,n);b.onclick=()=>{if(builderBuilding)return;if(currentBuilderApp)$('builderNew').click();$('builderTitle').value=n.replace(/^\S+\s/,'');$('builderPrompt').value=p;$('builderPrompt').focus()};$('e44Templates').append(b)});$('bTabPreview').onclick=()=>builderTab(false);
+const E44_TEMPLATES=[
+  ['📊 SaaS Dashboard','A sleek dark analytics dashboard with 4 KPI cards, interactive SVG revenue & user growth charts with hover tooltips, a filterable activity table, and a quick-add metric form saved in the Ezer database.'],
+  ['📋 Kanban Board','A drag-and-drop Kanban project board with Backlog, In Progress, Review, and Done columns, priority badges, search filter, card details modal, and full persistence in the Ezer database.'],
+  ['🍅 Study & Pomodoro','A Pomodoro focus timer & study planner: 25/5/15 min presets, ambient focus ring animation, Web Audio chime, daily study goals, and completed session history saved in the Ezer database.'],
+  ['💸 Expense Tracker','A personal budget & expense tracker with category breakdown SVG donut chart, monthly budget progress bar, search/filter, CSV export, and transactions saved in the Ezer database.'],
+  ['🃏 Flashcard Studio','A spaced-repetition flashcard app: create decks and 3D flip cards, track Easy/Good/Hard mastery stats, quiz mode, and decks saved in the Ezer database.'],
+  ['🧾 Invoice Builder','A clean invoice generator: company & client details, dynamic line items with automatic subtotal/VAT/total calculation, print-to-PDF layout, and saved invoices in the Ezer database.'],
+  ['✅ To-do list','A clean to-do list app: add, tick off, edit and delete tasks, filter all/active/done, saved in the Ezer database so it remembers.'],
+  ['📅 Booking page','A booking page for a small business: pick a service, date and time slot, enter name and email, and save the booking in the Ezer database. Show taken slots as unavailable. Nice hero section.'],
+  ['💬 Guestbook','A guestbook / comment wall: visitors post a name and message, everyone sees all messages newest first, stored in the Ezer database, with a delete button on your own messages.'],
+  ['📊 Poll','A live poll app: a question with 4 options, people vote once (remember in localStorage), results as animated bars from the Ezer database.'],
+  ['⛷️ Ski game','A 3D-looking downhill skiing game on canvas: steer left/right (keys and touch), dodge trees and rocks, collect flags, speed increases, score and best score saved in the Ezer database as a top-10 leaderboard with names.'],
+  ['🛍️ Shop','A small online shop catalogue: product grid with images drawn in CSS, categories, search, a basket with totals, and orders saved in the Ezer database (no real payments).'],
+  ['🔥 Habit tracker','A habit tracker: add habits, tick days on a weekly grid, streaks, progress ring, saved in the Ezer database.'],
+  ['🧠 Quiz game','A multiple-choice quiz game with 10 questions, timer, score, and a high-score table with names saved in the Ezer database.'],
+  ['👤 Portfolio','A multi-page personal portfolio website with Home, Projects and Contact pages (hash routing), a contact form that saves messages in the Ezer database, and smooth animations.']
+];
+E44_TEMPLATES.forEach(([n,p],idx)=>{const b=mk('button',null,n);b.onclick=()=>{if(builderBuilding)return;if(currentBuilderApp)$('builderNew').click();$('builderTitle').value=n.replace(/^\S+\s/,'');$('builderPrompt').value=p;$('builderPrompt').focus()};$('e44Templates').append(b);
+  if(idx<6&&$('e44QuickTemplates')){const qb=mk('button','e44-mbtn',n);qb.type='button';qb.style.cssText='font-size:13px;padding:6px 11px';qb.onclick=()=>{$('e44Prompt').value=p;$('e44Prompt').dataset.title=n.replace(/^\S+\s/,'');e44Grow();$('e44Prompt').focus()};$('e44QuickTemplates').append(qb)}});$('bTabPreview').onclick=()=>builderTab(false);
 document.querySelectorAll('.builder-devices [data-dev]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.builder-devices [data-dev]').forEach(x=>x.classList.toggle('on',x===b));$('builderStage').className='builder-stage '+b.dataset.dev});
 $('builderReload').onclick=()=>{if(currentBuilderApp&&!builderBuilding){builderClearErrors();previewBuilderHtml(currentBuilderApp.html)}};
 $('builderFull').onclick=()=>{builderTab(false);const st=$('builderStage');(st.requestFullscreen||st.webkitRequestFullscreen||(()=>{})).call(st);setTimeout(()=>$('builderPreview').focus(),300)};
@@ -5488,7 +5556,7 @@ async function builderRun(body,said){
   builderTab(true);builderStatus('Connecting to Sam…');const _bs=builderStatus;builderStatus=t=>{_bs(t);if(t)bStat.textContent=t};
   let text='',lastRender=0,shownPreview=false,done=null,err=null,errCode=null;
   try{
-    const r=await fetch('/api/app-builder/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true,speed:E44.speed}),signal:builderCtl.signal});
+    const r=await fetch('/api/app-builder/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true,speed:E44.speed,theme:E44.theme}),signal:builderCtl.signal});
     if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);const e2=Error(d.error||'Something went wrong');e2.code=d.code;throw e2}
     const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
     for(;;){
@@ -5512,8 +5580,8 @@ async function builderRun(body,said){
   }catch(e){if(e.name==='AbortError'){err='Stopped. Nothing was saved; your last version is unchanged.'}else{err=e.message;errCode=e.code||null}}
   code.classList.remove('typing');builderStatus=_bs;builderSetBusy(false);builderStatus('');bStat.classList.remove('live');
   if(!done){msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';bStat.textContent='✗ '+msg.textContent;appendUpgradeNudge(bubble,errCode);bcScroll();if(currentBuilderApp)previewBuilderHtml(currentBuilderApp.html);return false}
-  currentBuilderApp=done.app;builderTab(false);previewBuilderHtml(done.app.html);if(done.plan&&done.plan.length)builderShowPlan(done.plan);
-  $('builderPreviewTitle').textContent=done.app.title;$('builderTitle').value=done.app.title;$('builderDownload').disabled=false;$('builderVersions').disabled=false;$('builderDelete').disabled=false;builderPublishUI();
+  currentBuilderApp=done.app;builderTab(false);previewBuilderHtml(done.app.html);builderShowQuality(done.checks);if(done.plan&&done.plan.length)builderShowPlan(done.plan);
+  $('builderPreviewTitle').textContent=done.app.title;$('builderTitle').value=done.app.title;$('builderDuplicate').disabled=$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=false;builderPublishUI();
   msg.textContent='Built with '+(done.model||'Sam')+' and saved. Play it on the right, or ask for changes. Earlier versions are kept.';if(done.checks){if(done.checks.repaired)msg.textContent+=' Sam spotted and fixed a code problem before saving.';if(done.checks.problems&&done.checks.problems.length)msg.textContent+=' Heads-up: '+done.checks.problems.slice(0,2).join(' ')}if(done.plan&&done.plan.length)bPlan(done.plan);else bText.textContent='Done.';bStat.textContent='✓ Done with '+(done.model||'Sam')+' and saved. Try it on the right, then tell me what to change.';bcScroll();loadCredits();loadBuilderList();
   // Let the app run for a few seconds; if it throws errors, Sam fixes them once on his own (if switched on).
   setTimeout(()=>{if(builderErrs.length&&$('builderAutoFix').checked&&!builderAutoFixed&&!builderBuilding){builderAutoFixed=true;msg.textContent='The app showed errors, so Sam is fixing them automatically…';builderFixNow()}},3500);
@@ -5522,7 +5590,7 @@ async function builderRun(body,said){
 function builderFixNow(){if(!currentBuilderApp||!builderErrs.length)return;builderRun({appId:currentBuilderApp.id,prompt:'Fix the errors shown in the preview so the app works properly.',errors:builderErrs.slice()},'🛠 Fix these errors: '+builderErrs.slice(0,3).join(' · '))}
 $('builderFix').onclick=()=>builderFixNow();
 function builderMode(){const ed=!!currentBuilderApp;$('builderFormTitle').textContent=ed?'Change "'+currentBuilderApp.title+'"':'Build a new app';$('builderNew').classList.toggle('hidden',!ed);$('builderGenerate').textContent=builderBuilding?'Building…':'Send to Sam ➤';$('builderPrompt').placeholder=ed?'Message Sam: what should change or be added? (Enter to send)':'Message Sam: describe the app… (Enter to send, Shift+Enter for a new line)'}
-$('builderNew').onclick=()=>{if(builderBuilding)return;currentBuilderApp=null;bcReset();builderClearErrors();$('builderTitle').value='';$('builderDescription').value='';$('builderPrompt').value='';$('builderCode').textContent='';renderSandboxedFrame($('builderPreview'),'');$('builderPreviewTitle').textContent='Live preview';$('builderPlan').textContent="Sam's build plan shows here while he builds.";$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true;builderPublishUI();builderPicked=null;$('builderPick').classList.add('hidden');builderMode();$('builderPrompt').focus()};
+$('builderNew').onclick=()=>{if(builderBuilding)return;currentBuilderApp=null;bcReset();builderClearErrors();builderShowQuality(null);builderSetCodeEdit(false);$('builderTitle').value='';$('builderDescription').value='';$('builderPrompt').value='';$('builderCode').textContent='';renderSandboxedFrame($('builderPreview'),'');$('builderPreviewTitle').textContent='Live preview';$('builderPlan').textContent="Sam's build plan shows here while he builds.";$('builderDuplicate').disabled=$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true;builderPublishUI();builderPicked=null;$('builderPick').classList.add('hidden');builderMode();$('builderPrompt').focus()};
 $('builderStop').onclick=()=>{if(builderCtl)builderCtl.abort()};
 document.querySelectorAll('#builderChips button').forEach(b=>b.onclick=()=>{if(!currentBuilderApp){$('builderMsg').textContent='Build or open an app first, then use quick changes.';return}builderAutoFixed=false;builderRun({appId:currentBuilderApp.id,prompt:b.dataset.ask},b.textContent+' — '+b.dataset.ask)});
 async function loadBuilderList(){
@@ -5540,7 +5608,7 @@ async function loadBuilderList(){
 }
 async function openBuilderApp(id){
   const msg=$('builderMsg');msg.textContent='';
-  try{const d=await api('/api/app-builder/apps/'+id);currentBuilderApp=d.app;builderClearErrors();builderTab(false);$('builderCode').textContent=d.app.html;$('builderTitle').value=d.app.title;$('builderDescription').value=d.app.description||'';$('builderPrompt').value='';$('builderPreviewTitle').textContent=d.app.title;previewBuilderHtml(d.app.html);builderPublishUI();$('builderPublishBox').classList.add('hidden');$('builderDownload').disabled=false;$('builderVersions').disabled=false;$('builderDelete').disabled=false;$('builderVersionList').innerHTML='';msg.textContent='Opened saved app. Describe a change, or use a quick change.';builderMode();
+  try{const d=await api('/api/app-builder/apps/'+id);currentBuilderApp=d.app;builderClearErrors();builderShowQuality(null);builderSetCodeEdit(false);builderTab(false);$('builderCode').textContent=d.app.html;$('builderTitle').value=d.app.title;$('builderDescription').value=d.app.description||'';$('builderPrompt').value='';$('builderPreviewTitle').textContent=d.app.title;previewBuilderHtml(d.app.html);builderPublishUI();$('builderPublishBox').classList.add('hidden');$('builderDuplicate').disabled=$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=false;$('builderVersionList').innerHTML='';msg.textContent='Opened saved app. Describe a change, edit code directly, or use a quick change.';builderMode();
     bcReset('Opened "'+d.app.title+'". Tell me what to change.');api('/api/app-builder/apps/'+id+'/versions').then(v=>{if(!currentBuilderApp||currentBuilderApp.id!==d.app.id)return;const c=$('builderChat');const intro=c.firstChild;(v.versions||[]).slice().reverse().forEach((x,i)=>{if(x.prompt){c.insertBefore(Object.assign(bcAdd('me',x.prompt)),intro);c.insertBefore(bcAdd('sam','✓ Saved as version '+(i+1)+'.'),intro)}});c.append(intro);bcScroll()}).catch(()=>{})}
   catch(e){msg.textContent=e.message}
 }
@@ -5577,16 +5645,19 @@ $('builderDelete').onclick=async()=>{
 };
 async function loadAppBuilder(){e44View(!!currentBuilderApp||builderBuilding);e44Phone();loadLimits();await loadBuilderList();builderMode();if(!currentBuilderApp){renderSandboxedFrame($('builderPreview'),'');$('builderPreviewTitle').textContent='Live preview';$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true}}
 // ---------------- Ezer 44: home screen (like Base44) + workspace ----------------
-const E44={mode:'build',speed:(()=>{try{return localStorage.getItem('e44.speed')||'best'}catch{return'best'}})(),talk:[]};
+const E44={mode:'build',speed:(()=>{try{return localStorage.getItem('e44.speed')||'best'}catch{return'best'}})(),theme:(()=>{try{return localStorage.getItem('e44.theme')||'auto'}catch{return'auto'}})(),talk:[]};
 const E44_MODES={build:['Build','Sam builds it right away'],plan:['Plan first','Sam writes a plan, you approve it, then he builds'],discuss:['Discuss','Talk the idea through, no code yet']};
 const E44_SPEEDS={best:['Auto','The best coding model available'],fast:['Fast','Quicker drafts, simpler apps']};
+const E44_THEMES={auto:['Auto','Sam picks the best visual style'],modern:['Modern Light','Crisp white cards & indigo accents'],dark_saas:['Dark SaaS','Deep slate & glowing cyan/violet'],playful:['Playful','Vibrant colours & lively motion'],minimal:['Minimal','Editorial monochrome precision'],glass:['Glass','Frosted translucent cards & gradients']};
 function e44View(work){$('appbuilderSection').classList.toggle('e44-work',!!work);$('appbuilderSection').classList.toggle('e44-home',!work);if(!work){e44Grid();$('e44Name').textContent=(myUsername||'there').replace(/^./,c=>c.toUpperCase());setTimeout(()=>$('e44Prompt').focus(),50)}}
 function e44Menu(btn,items,cur,onPick){document.querySelectorAll('.e44-pop').forEach(x=>x.remove());const m=mk('div','e44-pop');Object.entries(items).forEach(([k,[l,d]])=>{const b=mk('button',k===cur?'on':null);b.type='button';b.append(mk('b',null,l),mk('small',null,d));b.onclick=e=>{e.stopPropagation();m.remove();onPick(k)};m.append(b)});btn.parentElement.append(m)}
 document.addEventListener('click',e=>{if(!e.target.closest('.e44-pop,.e44-mbtn'))document.querySelectorAll('.e44-pop').forEach(x=>x.remove())});
-function e44Labels(){$('e44ModeLbl').textContent=E44_MODES[E44.mode][0];$('e44AutoLbl').textContent=E44_SPEEDS[E44.speed][0];$('e44WorkMode').textContent=E44_MODES[E44.mode][0]+' ▾'}
+function e44Labels(){$('e44ModeLbl').textContent=E44_MODES[E44.mode][0];$('e44AutoLbl').textContent=E44_SPEEDS[E44.speed][0];if($('e44ThemeLbl'))$('e44ThemeLbl').textContent=E44_THEMES[E44.theme]?.[0]||'Style';$('e44WorkMode').textContent=E44_MODES[E44.mode][0]+' ▾'}
 $('e44Mode').onclick=e=>{e.stopPropagation();e44Menu($('e44Mode'),E44_MODES,E44.mode,k=>{E44.mode=k;e44Labels()})};
 $('e44WorkMode').onclick=e=>{e.stopPropagation();e44Menu($('e44WorkMode'),E44_MODES,E44.mode,k=>{E44.mode=k;e44Labels()})};
 $('e44Auto').onclick=e=>{e.stopPropagation();e44Menu($('e44Auto'),E44_SPEEDS,E44.speed,k=>{E44.speed=k;try{localStorage.setItem('e44.speed',k)}catch{}e44Labels()})};
+if($('e44Theme'))$('e44Theme').onclick=e=>{e.stopPropagation();e44Menu($('e44Theme'),E44_THEMES,E44.theme,k=>{E44.theme=k;try{localStorage.setItem('e44.theme',k)}catch{}e44Labels()})};
+if($('e44Enhance'))$('e44Enhance').onclick=async()=>{const t=$('e44Prompt'),raw=t.value.trim();if(raw.length<3){t.focus();return}const btn=$('e44Enhance');btn.disabled=true;btn.textContent='✨ Enhancing…';try{const d=await api('/api/app-builder/enhance',{method:'POST',body:JSON.stringify({prompt:raw,theme:E44.theme})});if(d.enhanced){t.value=d.enhanced;e44Grow();t.focus()}}catch(e){alert(e.message)}finally{btn.disabled=false;btn.textContent='✨ Enhance'}};
 $('e44Plus').onclick=e=>{e.stopPropagation();const t={};E44_TEMPLATES.forEach(([n,p],i)=>t['t'+i]=[n,p.slice(0,70)+'…']);e44Menu($('e44Plus'),t,null,k=>{const [n,p]=E44_TEMPLATES[+k.slice(1)];$('e44Prompt').value=p;$('e44Prompt').dataset.title=n.replace(/^\S+\s/,'');e44Grow();$('e44Prompt').focus()})};
 function e44Grow(){const t=$('e44Prompt');t.style.height='';t.style.height=Math.min(Math.max(t.scrollHeight,110),320)+'px';$('e44Send').classList.toggle('ready',!!t.value.trim())}
 $('e44Prompt').addEventListener('input',e44Grow);
