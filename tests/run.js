@@ -74,6 +74,7 @@ const files = [
   "funnel",
   "public-pages",
   "referrals",
+  "growth-value",
 ];
 const engines = ["sqlite", ...(process.env.TEST_PG_URL ? ["postgres"] : [])];
 let failed = 0;

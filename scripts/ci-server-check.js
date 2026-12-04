@@ -16,8 +16,11 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   let r = await a("GET", "/api/status"); check("status", r.status === 200 && r.data.loggedIn === false, JSON.stringify(r.data));
   r = await a("GET", "/features"); check("logged-out /features loads with SEO title", r.status === 200 && /<title>.*Features.*Ezer/i.test(String(r.data)), r.status);
   r = await a("GET", "/pricing"); check("logged-out /pricing loads with real plan prices", r.status === 200 && /£5\.99/.test(String(r.data)) && /£11\.99/.test(String(r.data)), r.status);
-  r = await a("GET", "/robots.txt"); check("robots.txt allows /features and /pricing", r.status === 200 && /Allow: \/features/.test(String(r.data)) && /Allow: \/pricing/.test(String(r.data)), r.status);
-  r = await a("GET", "/sitemap.xml"); check("sitemap.xml lists /features and /pricing", r.status === 200 && /\/features<\/loc>/.test(String(r.data)) && /\/pricing<\/loc>/.test(String(r.data)), r.status);
+  for (const [p, re] of [["/study", /Study/i], ["/app-builder", /App Builder/i], ["/research", /Research/i]]) {
+    r = await a("GET", p); check(`logged-out ${p} loads with SEO title`, r.status === 200 && re.test(String(r.data)), r.status);
+  }
+  r = await a("GET", "/robots.txt"); check("robots.txt allows SEO landing pages", r.status === 200 && /Allow: \/features/.test(String(r.data)) && /Allow: \/pricing/.test(String(r.data)) && /Allow: \/study/.test(String(r.data)) && /Allow: \/app-builder/.test(String(r.data)) && /Allow: \/research/.test(String(r.data)), r.status);
+  r = await a("GET", "/sitemap.xml"); check("sitemap.xml lists SEO landing pages", r.status === 200 && /\/features<\/loc>/.test(String(r.data)) && /\/pricing<\/loc>/.test(String(r.data)) && /\/study<\/loc>/.test(String(r.data)) && /\/app-builder<\/loc>/.test(String(r.data)) && /\/research<\/loc>/.test(String(r.data)), r.status);
   r = await a("POST", "/api/register", { username: name, password: "ci-password-123", age: 20 }); check("sign up", r.status === 200, JSON.stringify(r.data));
   r = await a("GET", "/api/status"); check("logged in", r.data.loggedIn === true, JSON.stringify(r.data));
   r = await a("POST", "/api/conversations", { mode: "chat" }); const id = r.data && r.data.id; check("new chat", r.status === 200 && !!id, JSON.stringify(r.data));
@@ -113,9 +116,9 @@ async function investorChecks(creator, name) {
   }
   check(`an Investor is refused by all ${locked.length} routes that change things or belong to the Creator`, !bad.length, bad.join(" | "));
   r = await inv("GET", "/api/admin/backup/download"); check("an Investor can't download the database backup", r.status === 403, r.status);
-  // Founders tab and Arcade time numbers: the Creator and admins only, never Investors.
-  for (const u of ["/api/admin/insights", "/api/admin/arcade-insights"]) { r = await inv("GET", u); check(`an Investor can't open ${u} (Founders numbers)`, r.status === 403, r.status); r = await adm("GET", u); check(`an admin can open ${u}`, r.status === 200, r.status); }
-  check("the Founders routes are not on the Investor list", !view.some(v => /insights/.test(v.path)));
+  // Founders tab, unit economics, and Arcade time numbers: the Creator and admins only, never Investors.
+  for (const u of ["/api/admin/insights", "/api/admin/economics", "/api/admin/arcade-insights"]) { r = await inv("GET", u); check(`an Investor can't open ${u} (Founders numbers)`, r.status === 403, r.status); r = await adm("GET", u); check(`an admin can open ${u}`, r.status === 200, r.status); }
+  check("the Founders routes are not on the Investor list", !view.some(v => /insights|economics/.test(v.path)));
   r = await inv("GET", "/api/admin/reports?status=open"); const rep = (r.data.reports || [])[0];
   check("reports: an Investor sees the report but never the private conversation", r.status === 200 && !!rep && rep.evidence === null && rep.snapshot === null && rep.evidenceHidden === true && !/PRIVATE-/.test(JSON.stringify(r.data)), JSON.stringify(r.data).slice(0, 300));
   r = await adm("GET", "/api/admin/reports?status=open"); check("reports: an admin still sees it (they can act on it)", /PRIVATE-MESSAGE/.test(JSON.stringify(r.data)), JSON.stringify(r.data).slice(0, 200));

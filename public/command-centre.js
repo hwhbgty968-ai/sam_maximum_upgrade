@@ -22,7 +22,11 @@
     const text = await r.text();
     let data = {};
     try { data = text ? JSON.parse(text) : {}; } catch { data = { error: text }; }
-    if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+    if (!r.ok) {
+      const err = new Error(data.error || `Request failed (${r.status})`);
+      err.code = data.code;
+      throw err;
+    }
     return data;
   }
 
@@ -58,9 +62,18 @@
   function renderQuota(q) {
     const el = $("ccQuota");
     if (!el || !q) return;
-    if (q.unlimited) el.textContent = `Active tasks: ${q.active} (Creator — unlimited)`;
-    else if (q.limit === 0) el.textContent = `Free plan: scheduled tasks require Premium (up to 3) or Max (up to 20).`;
-    else el.textContent = `Active tasks: ${q.active} / ${q.limit} (${q.planLabel})`;
+    el.replaceChildren();
+    if (q.unlimited) {
+      el.textContent = `Active tasks: ${q.active} (Creator — unlimited)`;
+    } else if (q.limit === 0) {
+      el.append(mk("span", null, "Free plan: scheduled tasks require Premium (up to 3) or Max (up to 20). "));
+      const btn = mk("button", "link-btn", "See Premium & Max plans →");
+      btn.type = "button";
+      btn.addEventListener("click", () => { if (typeof window.showSection === "function") window.showSection("plans"); });
+      el.append(btn);
+    } else {
+      el.textContent = `Active tasks: ${q.active} / ${q.limit} (${q.planLabel})`;
+    }
   }
 
   async function loadRunHistory(taskId, box) {
@@ -208,9 +221,19 @@
     }
   }
 
-  function setTaskMsg(msg) {
+  function setTaskMsg(msg, code = null) {
     const el = $("ccTaskMsg");
-    if (el) el.textContent = msg || "";
+    if (!el) return;
+    el.replaceChildren();
+    if (!msg) return;
+    el.append(mk("span", null, msg));
+    if (code === "PLAN_LIMIT" || code === "TASK_LIMIT" || code === "NO_CREDITS") {
+      el.append(document.createTextNode(" "));
+      const btn = mk("button", "link-btn", "Upgrade plan →");
+      btn.type = "button";
+      btn.addEventListener("click", () => { if (typeof window.showSection === "function") window.showSection("plans"); });
+      el.append(btn);
+    }
   }
 
   async function loadTasks() {
@@ -449,7 +472,7 @@
         setTaskMsg("Scheduled! Sam will run it automatically and notify you.");
         await loadTasks();
       } catch (err) {
-        setTaskMsg(err.message);
+        setTaskMsg(err.message, err.code);
       } finally {
         btn.disabled = false;
       }
@@ -478,7 +501,7 @@
         setTaskMsg("Scheduled task created.");
         await loadTasks();
       } catch (err) {
-        setTaskMsg(err.message);
+        setTaskMsg(err.message, err.code);
       } finally {
         btn.disabled = false;
       }

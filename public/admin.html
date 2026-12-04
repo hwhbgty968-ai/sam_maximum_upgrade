@@ -112,6 +112,13 @@ body.view-only #app input:disabled,body.view-only #app select:disabled,body.view
       <div class="panel"><table id="fFunnelTable"></table></div>
       <h3>Top entry pages (30 days)</h3>
       <div class="panel"><table id="fFunnelPages"></table></div>
+      <h3>Unit economics, retention &amp; viral growth</h3>
+      <p class="muted" id="fEconNote">Real Stripe MRR/ARR (separate from manual/comped plans), 30-day AI cost &amp; margin (using <code>MODEL_PRICES</code>), D1/D7/D30 cohort retention, referrals, and viral shares.</p>
+      <div id="fEconCards" class="cards"></div>
+      <h3>Plans &amp; 30-day AI cost breakdown</h3>
+      <div class="panel"><table id="fEconPlans"></table></div>
+      <h3>User retention cohorts</h3>
+      <div class="panel"><table id="fEconRetention"></table></div>
     </section>
 
     <section id="s-arcadef" class="section admin-do">
@@ -766,7 +773,7 @@ async function loadArcade() {
   table("aTop", ["Member", "Time played", "Days played"], d.top.map(r => [r.username, hm(r.hours), String(r.days)]));
 }
 async function loadFounders() {
-  const d = await api("/api/admin/insights");
+  const [d, e] = await Promise.all([api("/api/admin/insights"), api("/api/admin/economics")]);
   $("fSince").textContent = d.trackingSince ? " on " + d.trackingSince : " (nothing recorded yet)";
   const hm = durH, mm = minutes => durH(minutes / 60);
   const c = $("fCards"); c.innerHTML = "";
@@ -811,6 +818,37 @@ async function loadFounders() {
     ]);
     const pages = (f.byPage30d || []).map(p => [p.page, n(p.visits)]);
     table("fFunnelPages", ["Page", "Daily unique visits (30d)"], pages.length ? pages : [["—", "0"]]);
+  }
+  if (e) {
+    const gbp = v => v == null ? "—" : "£" + Number(v).toFixed(2);
+    const pct = v => v == null ? "—" : v + "%";
+    const ec = $("fEconCards"); ec.innerHTML = "";
+    const rev = e.revenue || {}, cost = e.costs30d || {}, ret = e.retention || {}, refs = e.referrals || {}, vir = e.viral || {}, pl = e.plans || {};
+    ec.append(
+      card("Active Stripe MRR", gbp(rev.activeMrrGbp), `ARR ${gbp(rev.activeArrGbp)} · ${n(pl.payingStripeTotal || 0)} paying (${n(pl.trialingStripeTotal || 0)} trialing, ${gbp(rev.trialingMrrGbp)} potential)`),
+      card("All paid-tier MRR", gbp(rev.totalPlanMrrGbp), `Incl. manual/comped plans · Free→Paid ${pct(rev.freeToPaidConversionPct)}`),
+      card("30d AI cost & margin", cost.grossMarginPct == null ? gbp(cost.totalCostGbp) : `${cost.grossMarginPct}% margin`, cost.marginNote || `£${Number(cost.totalCostGbp || 0).toFixed(2)} ($${Number(cost.totalCostUsd || 0).toFixed(2)}) · ${n(cost.creditsUsed30d || 0)} credits used`),
+      card("D1 / D7 / D30 retention", `${pct(ret.d1?.percent)} / ${pct(ret.d7?.percent)} / ${pct(ret.d30?.percent)}`, "Active after signup (time + chat messages)"),
+      card("Referrals", `${n(refs.rewarded || 0)} rewarded`, `${n(refs.pending || 0)} pending · ${n(refs.creditsAwarded || 0)} bonus credits awarded`),
+      card("Viral shares & apps", `${n(vir.activeShareLinks || 0)} chats · ${n(vir.publishedApps || 0)} apps`, `${n(vir.totalShareViews || 0)} shared chat views`)
+    );
+    const countMap = pl.counts || {};
+    const planRows = (cost.byPlan || []).map(b => [
+      b.plan,
+      n(countMap[b.plan] || 0),
+      b.plan === "premium" || b.plan === "max"
+        ? `${n(pl.stripeActive?.[b.plan] || 0)} active / ${n(pl.stripeTrialing?.[b.plan] || 0)} trial / ${n(pl.manualPaid?.[b.plan] || 0)} manual`
+        : "—",
+      n(b.requests),
+      n((b.inputTokens || 0) + (b.outputTokens || 0)),
+      b.unpricedRequests ? `$${Number(b.pricedCostUsd || 0).toFixed(2)} (+${n(b.unpricedRequests)} unpriced)` : `$${Number(b.pricedCostUsd || 0).toFixed(2)} (£${Number(b.pricedCostGbp || 0).toFixed(2)})`
+    ]);
+    table("fEconPlans", ["Plan bucket", "Members", "Stripe status", "30d AI reqs", "30d tokens", "30d priced AI cost"], planRows);
+    const retRows = ["d1", "d7", "d30"].map(k => {
+      const c = ret[k] || {};
+      return [c.label || k, n(c.eligible || 0), n(c.retained || 0), pct(c.percent)];
+    });
+    table("fEconRetention", ["Cohort", "Eligible members", "Retained", "Retention %"], retRows);
   }
 }
 const loaders = { investors: loadInvestors, founders: loadFounders, arcadef: loadArcade, testing: loadTesting, reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };

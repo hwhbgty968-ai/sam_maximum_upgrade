@@ -769,8 +769,24 @@ let shareTpl = null;
 app.get("/s/:token", publicChatLimiter, wrap(async (req, res) => {
   shareTpl = shareTpl || require("fs").readFileSync(path.join(__dirname, "public", "share.html"), "utf8");
   const v = await shares.view(req.params.token), e = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const title = v ? v.title : "Shared chat", desc = v ? `A chat with Sam (Ezer's AI assistant), shared by @${v.by}.` : "This shared chat isn't available.";
-  const html = shareTpl.replace(/\{\{TITLE\}\}/g, e(title)).replace(/\{\{DESC\}\}/g, e(desc));
+  const base = siteUrl(req);
+  const canonical = `${base}/s/${encodeURIComponent(req.params.token)}`;
+  const ogImage = `${base}/icons/icon-512.png`;
+  const title = v ? v.title : "Shared chat";
+  const desc = v ? `A chat with Sam (Ezer's AI assistant), shared by @${v.by}.` : "This shared chat isn't available.";
+  const refUrl = v?.refCode ? `/?ref=${encodeURIComponent(v.refCode)}&source=share` : "/?source=share";
+  const footNote = v?.refCode
+    ? `Made with Ezer · Invited by @${v.by} (+${referrals.REFERRED_BONUS} bonus credits when you sign up, verify & send your first message).`
+    : "Sam is Ezer's AI assistant: homework, research, code, ideas and more.";
+  const ctaText = v?.refCode ? "Try Sam free →" : "Chat with Sam free →";
+  const html = shareTpl
+    .replace(/\{\{TITLE\}\}/g, e(title))
+    .replace(/\{\{DESC\}\}/g, e(desc))
+    .replace(/\{\{CANONICAL\}\}/g, e(canonical))
+    .replace(/\{\{OG_IMAGE\}\}/g, e(ogImage))
+    .replace(/\{\{REF_URL\}\}/g, e(refUrl))
+    .replace(/\{\{FOOT_NOTE\}\}/g, e(footNote))
+    .replace(/\{\{CTA_TEXT\}\}/g, e(ctaText));
   csp.sendEnforcedHtml(res, html, { status: v ? 200 : 404, headers: { "X-Robots-Tag": "noindex" } });
 }));
 
@@ -1100,7 +1116,40 @@ app.get("/api/public-apps/:slug/data/:col", publicLimiter, api(async (req, res) 
 app.post("/api/public-apps/:slug/data/:col", publicLimiter, api(async (req, res) => { const a = await pubApp(req, res); if (!a) return; if (!a.public_write) return res.status(403).json({ error: "This app is read-only." }); const v = visitorOf(req); if (!v) return res.status(400).json({ error: "Missing visitor ID." }); res.json({ record: await appdata.add(a, req.params.col, req.body?.data, { visitor: v }) }); }));
 app.patch("/api/public-apps/:slug/data/:col/:rid", publicLimiter, api(async (req, res) => { const a = await pubApp(req, res); if (a) res.json({ record: await appdata.update(a, req.params.col, req.params.rid, req.body?.data, { visitor: visitorOf(req) }) }); }));
 app.delete("/api/public-apps/:slug/data/:col/:rid", publicLimiter, api(async (req, res) => { const a = await pubApp(req, res); if (a) res.json(await appdata.remove(a, req.params.col, req.params.rid, { visitor: visitorOf(req) })); }));
-app.get("/a/:slug", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "app-host.html")));
+let appHostTpl = null;
+function renderAppHostHtml(req, appRow, ownerUsername, refCode) {
+  appHostTpl = appHostTpl || require("fs").readFileSync(path.join(__dirname, "public", "app-host.html"), "utf8");
+  const e = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const base = siteUrl(req);
+  const slug = appRow?.slug || req.params?.slug || "";
+  const canonical = slug ? `${base}/a/${encodeURIComponent(slug)}` : `${base}/`;
+  const ogImage = `${base}/icons/icon-512.png`;
+  const title = appRow ? appRow.title : "Ezer App";
+  const desc = appRow
+    ? `Interactive web app "${appRow.title}" built${ownerUsername ? " by @" + ownerUsername : ""} with Ezer 44 App Builder. Try Sam and build your own app free.`
+    : "Interactive web apps built and hosted with Ezer 44 App Builder.";
+  const refUrl = refCode ? `/?ref=${encodeURIComponent(refCode)}&source=app` : "/?source=app";
+  const ctaText = refCode ? "Made with Ezer ✦ Try Sam free →" : "Made with Ezer ✦";
+  return appHostTpl
+    .replace(/\{\{TITLE\}\}/g, e(title))
+    .replace(/\{\{DESC\}\}/g, e(desc))
+    .replace(/\{\{CANONICAL\}\}/g, e(canonical))
+    .replace(/\{\{OG_IMAGE\}\}/g, e(ogImage))
+    .replace(/\{\{REF_URL\}\}/g, e(refUrl))
+    .replace(/\{\{CTA_TEXT\}\}/g, e(ctaText));
+}
+app.get("/a/:slug", publicLimiter, wrap(async (req, res) => {
+  const a = await appdata.bySlug(req.params.slug);
+  let ownerUsername = null, refCode = null;
+  if (a) {
+    const u = await db.get("SELECT username, disabled FROM users WHERE id=?", a.user_id).catch(() => null);
+    if (u && !u.disabled) {
+      ownerUsername = u.username;
+      refCode = await referrals.getOrCreateCode(a.user_id).catch(() => null);
+    }
+  }
+  csp.sendEnforcedHtml(res, renderAppHostHtml(req, a, ownerUsername, refCode));
+}));
 app.get("/sandbox-frame", (req, res) => {
   res.removeHeader("Content-Security-Policy-Report-Only");
   res.setHeader("Content-Security-Policy", csp.SANDBOX_FRAME_CSP);
@@ -2080,6 +2129,7 @@ app.post("/api/admin/users/:id/reset-link", adminOnly, wrap(async (req, res) => 
 // Founders and Arcade time numbers: Creator and admins only, never Investors (Ryder's rule). Keep these adminOnly.
 app.get("/api/admin/arcade-insights", adminOnly, wrap(async (req, res) => res.json(await admin.arcadeInsights())));
 app.get("/api/admin/insights", adminOnly, wrap(async (req, res) => res.json(await admin.insights())));
+app.get("/api/admin/economics", adminOnly, wrap(async (req, res) => res.json(await admin.unitEconomics())));
 app.post("/api/heartbeat", requireAuth, api(async (req, res) => res.json({ ok: await admin.heartbeat(req.user.id, req.body?.seconds) })));
 app.get("/api/admin/usage", adminView, wrap(async (req, res) => res.json(await admin.usageReport(req.query.days))));
 app.get("/api/admin/errors", adminView, wrap(async (req, res) => res.json({ errors: await admin.recentErrors(req.query.limit) })));
@@ -2364,7 +2414,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   const effMode = auto?.mode || mode;
   const convAssistant = await store.conversationAssistant(userId, conversationId);
   const assistant = (await library.resolveAssistant(userId, (auto?.assistant && !convAssistant) ? auto.assistant : convAssistant)) || (await library.resolveAssistant(userId, null));
-  const explicitSearch = mode === "web" || mode === "research" || effMode === "research" || /\b(search|look up|google|find online|news)\b/i.test(asked);
+  const explicitSearch = mode === "web" || mode === "research" || effMode === "research" || /\b(search\s+(?:the\s+)?(?:web|online|internet|google|for\b)|look up|google|find online|news)\b/i.test(asked);
   // Auto-detect picked web search, but a connected plugin (e.g. Weather) answers this better: use the plugin, skip the search.
   const pluginFirst = !explicitSearch && effMode === "web" && (await plugins.willHandle(req.user, asked)).length > 0;
   const asksSearch = explicitSearch || (effMode === "web" && !pluginFirst);
@@ -2764,15 +2814,30 @@ app.get("/pricing", wrap(async (req, res) => {
     trialDays: billing.TRIAL_DAYS
   }));
 }));
-app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /features\nAllow: /pricing\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
-app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/features", "/pricing", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
+app.get("/study", wrap(async (req, res) => {
+  funnel.recordVisit(req, "/study").catch(() => {});
+  const cfg = await credits.config();
+  csp.sendEnforcedHtml(res, publicPages.renderStudyPage({ baseUrl: siteUrl(req), creditsConfig: cfg, dailyLimits: cfg.dailyLimits }));
+}));
+app.get("/app-builder", wrap(async (req, res) => {
+  funnel.recordVisit(req, "/app-builder").catch(() => {});
+  const cfg = await credits.config();
+  csp.sendEnforcedHtml(res, publicPages.renderAppBuilderPage({ baseUrl: siteUrl(req), creditsConfig: cfg, dailyLimits: cfg.dailyLimits }));
+}));
+app.get("/research", wrap(async (req, res) => {
+  funnel.recordVisit(req, "/research").catch(() => {});
+  const cfg = await credits.config();
+  csp.sendEnforcedHtml(res, publicPages.renderResearchPage({ baseUrl: siteUrl(req), creditsConfig: cfg, dailyLimits: cfg.dailyLimits }));
+}));
+app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /features\nAllow: /pricing\nAllow: /study\nAllow: /app-builder\nAllow: /research\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
+app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/features", "/pricing", "/study", "/app-builder", "/research", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
 app.get(["/connect", "/connect.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "connect.html")));
 app.get(["/download", "/download.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "download.html")));
 app.get(["/invite", "/invite.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "invite.html")));
 app.get("/verify-email.html", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "verify-email.html")));
 app.get("/tab-guide.html", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "tab-guide.html")));
 app.get("/offline.html", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "offline.html")));
-app.get("/app-host.html", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "app-host.html")));
+app.get("/app-host.html", (req, res) => csp.sendEnforcedHtml(res, renderAppHostHtml(req, null, null, null)));
 app.get(["/", "/index.html"], (req, res) => {
   funnel.recordVisit(req, "/").catch(() => {});
   csp.sendEnforcedFile(res, path.join(__dirname, "public", "index.html"));
