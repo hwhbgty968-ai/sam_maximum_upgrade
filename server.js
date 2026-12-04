@@ -2630,6 +2630,11 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   const planId = (await credits.planOf(userId)).id;
   let pickedModel = req.body.model ?? settings.defaultModel;
   let fableDeepCapped = false;
+  // "Ezer Ultra" (Creator only): Ezer's research in front, Gemini 4 Neon (your own Google key) answering.
+  let ultra = false;
+  if (String(pickedModel || "") === "ultra:ezer") {
+    if (roles.isOwner(req.user)) { ultra = true; pickedModel = "gemini-pro:gemini-4-neon"; } else pickedModel = "auto";
+  }
   if (planId === "free" && String(pickedModel || "") === "fable:ezer-v1-deep") {
     pickedModel = "fable:ezer-v1";
     fableDeepCapped = true;
@@ -2718,10 +2723,10 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     }
     // Ezer v1 is a small open model, so for factual questions it reads Wikipedia (and the free web search when the question is
     // about something current) first. No credits. Off when Search is off; never logged in Private Mode.
-    if (!webContext && searchOn && /^fable:/.test(String(pickedModel || "")) && ezerResearch.wantsKnowledge(asked)) {
-      send({ status: "Ezer v1 is checking Wikipedia…" });
+    if (!webContext && searchOn && (ultra || /^fable:/.test(String(pickedModel || ""))) && ezerResearch.wantsKnowledge(asked)) {
+      send({ status: (ultra ? "Ezer Ultra" : "Ezer v1") + " is checking Wikipedia…" });
       const rn = await ezerResearch.gather(asked, { webSearch: q => search.buildWebContext(q, {}) }).catch(() => null);
-      if (rn) { webContext = rn.text; send({ status: "Ezer v1 read " + rn.sources.length + " source" + (rn.sources.length === 1 ? "" : "s"), plugin: "web-search" }); }
+      if (rn) { webContext = rn.text; send({ status: (ultra ? "Ezer Ultra" : "Ezer v1") + " read " + rn.sources.length + " source" + (rn.sources.length === 1 ? "" : "s"), plugin: "web-search" }); }
     }
     // Other connected plugins Sam can use for this message (weather, Wikipedia, calculator…). Council and regenerate use them too.
     let pluginBlock = "";
