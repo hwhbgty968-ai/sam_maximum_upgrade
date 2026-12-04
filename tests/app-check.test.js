@@ -14,5 +14,18 @@ const C = require(repo + "/lib/app-check.js");
     assert.match(C.check("<!doctype html><html><body><script>1</script></body></html>").problems.join(), /viewport/);
     assert.equal(C.check(page("1").replace("<body>", '<body><script type="application/json">{not js}</script>')).ok, true);
   });
+  await t("audit catches external stylesheets, unguarded localStorage, sandbox SecurityError traps, and scores quality", () => {
+    const clean = C.audit('<!doctype html><html><head><title>App</title><meta name="viewport" content="width=device-width"><style>body{margin:0}</style></head><body><script>try{localStorage.getItem("k")}catch{}</script></body></html>');
+    assert.equal(clean.ok, true);
+    assert.equal(clean.score, 100);
+    assert.deepEqual(clean.warnings, []);
+
+    const badCss = C.audit('<!doctype html><html><head><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter"></head><body><script>localStorage.setItem("a","1");document.cookie="x=1";</script></body></html>');
+    assert.equal(badCss.ok, false);
+    assert.match(badCss.problems.join(" "), /fonts\.googleapis\.com/);
+    assert.match(badCss.warnings.join(" "), /localStorage/);
+    assert.match(badCss.warnings.join(" "), /document\.cookie/);
+    assert.ok(badCss.score < 70);
+  });
   done("app-check.js");
 })();
