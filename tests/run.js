@@ -18,6 +18,7 @@ const files = [
   "eval-kit",
   "sam-smarter",
   "effort",
+  "plan-update",
   "restore-drill",
   "profile",
   "offline-send",

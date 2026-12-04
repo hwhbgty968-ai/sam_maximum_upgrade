@@ -31,8 +31,10 @@ const C = require(repo + "/lib/credits.js"), L = require(repo + "/lib/limits.js"
     assert.equal(await L.usedToday(free, "appbuilder"), 2);
   });
   await t("parallel requests can't sneak past the limit", async () => {
-    const c = await ctx(free); const r = await Promise.all(Array.from({ length: 8 }, () => L.take(free, "research", c)));
-    assert.equal(r.filter(x => x.ok).length, 2);
+    const c = await ctx(free); const r = await Promise.all(Array.from({ length: 8 }, () => L.take(free, "appbuilder", c)));
+    assert.equal(r.filter(x => x.ok).length, 0, "the day's builds are already used");
+    const p = await ctx(max); const m = await Promise.all(Array.from({ length: 25 }, () => L.take(max, "council", p)));
+    assert.equal(m.filter(x => x.ok).length, 20);
   });
   await t("admin can change limits (blank = unlimited, 0 = not included); bad values rejected", async () => {
     const cfg = await C.config();
