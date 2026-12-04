@@ -187,7 +187,7 @@ const guestChatLimiter = rateLimit({
 
 const upload = multer({
   storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => cb(null, /^image\/(jpeg|png|webp|gif)$/.test(file.mimetype))
+  fileFilter: (req, file, cb) => cb(null, /^image\/(jpe?g|png|webp|gif)$/i.test(file.mimetype || "") || /\.(jpe?g|png|webp|gif)$/i.test(file.originalname || ""))
 });
 
 // Chat imports (ChatGPT/Claude/Gemini/DeepSeek exports): any file type, up to IMPORT_MAX_MB (default 60).
