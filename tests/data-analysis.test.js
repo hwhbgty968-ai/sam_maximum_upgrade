@@ -24,7 +24,19 @@ const A = require(repo + "/lib/data-analysis.js"), D = require(repo + "/lib/docu
   });
   await t("small CSV: summary + raw rows; text files are unchanged", async () => {
     const r = await D.extract({ buffer: Buffer.from(csv), filename: "c.csv" }); assert.match(r.text, /DATA SUMMARY[\s\S]*RAW DATA[\s\S]*Tea, green/); assert.ok(!r.truncated);
+    assert.ok(r.chart && r.chart.labels.length >= 2 && r.chart.values.length === r.chart.labels.length);
     assert.equal((await D.extract({ buffer: Buffer.from("hello there"), filename: "a.txt" })).text, "hello there");
+  });
+  await t("chartSpec builds line charts for date+number and bar charts for category+number", () => {
+    const line = A.chartSpec(csv);
+    assert.equal(line.type, "line");
+    assert.deepEqual(line.labels, ["2026-01-03", "2026-01-09", "2026-02-01"]);
+    assert.deepEqual(line.values, [2.5, 1.2, 3.3]);
+    const bar = A.chartSpec("Region,Sales\nNorth,120\nSouth,85\nNorth,30\nWest,200\n");
+    assert.equal(bar.type, "bar");
+    assert.equal(bar.labels[0], "North");
+    assert.equal(bar.values[0], 150);
+    assert.equal(A.chartSpec("just text\nno table"), null);
   });
   done("data-analysis");
 })();
