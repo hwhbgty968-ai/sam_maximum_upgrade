@@ -43,6 +43,8 @@ const researchAgent = require("./lib/research-agent");
 const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
 const videoStudio = require("./lib/video-studio");
+const flashcards = require("./lib/flashcards");
+const canvas = require("./lib/canvas");
 const upgrades = require("./lib/self-upgrade");
 const creatorConfirm = require("./lib/creator-confirm");
 const { requireFresh, requireFreshIf } = creatorConfirm;
@@ -3160,8 +3162,174 @@ app.get("/research", wrap(async (req, res) => {
   const cfg = await credits.config();
   csp.sendEnforcedHtml(res, publicPages.renderResearchPage({ baseUrl: siteUrl(req), creditsConfig: cfg, dailyLimits: cfg.dailyLimits }));
 }));
-app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /features\nAllow: /pricing\nAllow: /study\nAllow: /app-builder\nAllow: /research\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
-app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/features", "/pricing", "/study", "/app-builder", "/research", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
+
+// ---------------- Spaced-Repetition Flashcards & Exam Trainer ----------------
+app.get("/api/flashcards", requireAuth, api(async (req, res) => {
+  res.json({ decks: await flashcards.listDecks(req.user.id) });
+}));
+app.post("/api/flashcards/decks", requireAuth, api(async (req, res) => {
+  const count = await flashcards.countDecks(req.user.id);
+  const cap = await plans.checkCap(req.user, "flashcard_decks", count);
+  if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  const deck = await flashcards.createDeck(req.user.id, req.body || {});
+  res.status(201).json({ deck });
+}));
+app.get("/api/flashcards/decks/:id", requireAuth, api(async (req, res) => {
+  const deck = await flashcards.getDeck(req.user.id, idOf(req.params.id));
+  if (!deck) return res.status(404).json({ error: "Deck not found." });
+  res.json({ deck });
+}));
+app.delete("/api/flashcards/decks/:id", requireAuth, api(async (req, res) => {
+  if (!(await flashcards.deleteDeck(req.user.id, idOf(req.params.id)))) return res.status(404).json({ error: "Deck not found." });
+  res.json({ ok: true });
+}));
+app.post("/api/flashcards/decks/:id/cards", requireAuth, api(async (req, res) => {
+  const card = await flashcards.addCard(req.user.id, idOf(req.params.id), req.body || {});
+  res.status(201).json({ card });
+}));
+app.delete("/api/flashcards/cards/:id", requireAuth, api(async (req, res) => {
+  if (!(await flashcards.deleteCard(req.user.id, idOf(req.params.id)))) return res.status(404).json({ error: "Flashcard not found." });
+  res.json({ ok: true });
+}));
+app.post("/api/flashcards/cards/:id/review", requireAuth, api(async (req, res) => {
+  const card = await flashcards.reviewCard(req.user.id, idOf(req.params.id), req.body?.rating);
+  res.json({ card });
+}));
+app.post("/api/flashcards/generate", requireAuth, chatLimiter, api(async (req, res) => {
+  const b = req.body || {};
+  const source = String(b.source || b.topic || "").trim().slice(0, 8000);
+  if (source.length < 4) return res.status(400).json({ error: "Enter a topic or paste study notes (at least 4 characters)." });
+  const count = Math.max(3, Math.min(20, Number(b.count) || 8));
+  let deckId = idOf(b.deckId);
+  if (!deckId) {
+    const existingCount = await flashcards.countDecks(req.user.id);
+    const cap = await plans.checkCap(req.user, "flashcard_decks", existingCount);
+    if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  }
+  if (!ai.isConfigured()) return res.status(503).json({ error: "No AI provider is configured." });
+  const settings = await library.getSettings(req.user.id);
+  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: "balanced", mode: "chat", message: source });
+  const route = await planRoute(req.user.id, { feature: "chat", candidates, limit: { tool: "studio" } });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
+  let result;
+  try {
+    result = await ai.complete({
+      candidates: route.candidates,
+      messages: [
+        { role: "system", content: "You create crisp, high-yield spaced-repetition flashcards. Return ONLY a JSON array of objects: [{\"front\":\"question or term\",\"back\":\"clear concise answer\",\"hint\":\"optional short hint\"}]. No prose outside the JSON array." },
+        { role: "user", content: `Generate ${count} flashcards for:\n\n${source}` }
+      ]
+    });
+  } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  const cards = flashcards.parseGeneratedCards(result.text, count);
+  if (!cards.length) { await route.charge.cancel().catch(() => {}); return res.status(502).json({ error: "Sam couldn't build flashcards from that text. Try a clearer topic or shorter notes." }); }
+  const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  if (!deckId) {
+    const deck = await flashcards.createDeck(req.user.id, { title: String(b.title || source.slice(0, 60)).trim(), subject: String(b.subject || "").trim() });
+    deckId = deck.id;
+  }
+  for (const c of cards) await flashcards.addCard(req.user.id, deckId, c);
+  res.status(201).json({ deck: await flashcards.getDeck(req.user.id, deckId), added: cards.length, credits: bill });
+}));
+
+// ---------------- Ezer Canvas (Split-Screen Doc & Code Co-Editor) ----------------
+app.get("/api/canvas", requireAuth, api(async (req, res) => {
+  res.json({ docs: await canvas.listDocs(req.user.id) });
+}));
+app.post("/api/canvas", requireAuth, api(async (req, res) => {
+  const count = await canvas.countDocs(req.user.id);
+  const cap = await plans.checkCap(req.user, "canvas_docs", count);
+  if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  const doc = await canvas.createDoc(req.user.id, req.body || {});
+  res.status(201).json({ doc });
+}));
+app.get("/api/canvas/:id", requireAuth, api(async (req, res) => {
+  const doc = await canvas.getDoc(req.user.id, idOf(req.params.id));
+  if (!doc) return res.status(404).json({ error: "Canvas document not found." });
+  res.json({ doc });
+}));
+app.put("/api/canvas/:id", requireAuth, api(async (req, res) => {
+  const doc = await canvas.saveDoc(req.user.id, idOf(req.params.id), req.body || {});
+  if (!doc) return res.status(404).json({ error: "Canvas document not found." });
+  res.json({ doc });
+}));
+app.get("/api/canvas/:id/versions", requireAuth, api(async (req, res) => {
+  const access = await plans.checkAccess(req.user, "premium", "ezer_canvas");
+  if (!access.ok) return res.status(access.status).json({ error: "Canvas version history is included on Premium and Max. Upgrade to restore earlier versions.", code: access.code, requiredPlan: "premium" });
+  const versions = await canvas.listVersions(req.user.id, idOf(req.params.id));
+  if (!versions) return res.status(404).json({ error: "Canvas document not found." });
+  res.json({ versions });
+}));
+app.delete("/api/canvas/:id", requireAuth, api(async (req, res) => {
+  if (!(await canvas.deleteDoc(req.user.id, idOf(req.params.id)))) return res.status(404).json({ error: "Canvas document not found." });
+  res.json({ ok: true });
+}));
+app.post("/api/canvas/:id/ai-edit", requireAuth, chatLimiter, api(async (req, res) => {
+  const docId = idOf(req.params.id);
+  const cur = await canvas.getDoc(req.user.id, docId);
+  if (!cur) return res.status(404).json({ error: "Canvas document not found." });
+  const instruction = String(req.body?.instruction || "").trim().slice(0, 1000);
+  if (instruction.length < 2) return res.status(400).json({ error: "Tell Sam what to change." });
+  if (!ai.isConfigured()) return res.status(503).json({ error: "No AI provider is configured." });
+  const currentContent = typeof req.body?.content === "string" ? req.body.content.slice(0, canvas.MAX_CONTENT) : cur.content;
+  const hasSel = Number.isInteger(req.body?.selectionStart) && Number.isInteger(req.body?.selectionEnd) && req.body.selectionEnd > req.body.selectionStart;
+  const selectedText = hasSel ? currentContent.slice(req.body.selectionStart, req.body.selectionEnd) : "";
+  const settings = await library.getSettings(req.user.id);
+  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: "balanced", mode: cur.kind === "code" ? "coding" : "chat", message: instruction });
+  const route = await planRoute(req.user.id, { feature: cur.kind === "code" ? "coding" : "chat", candidates });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
+  let result;
+  try {
+    const sys = hasSel
+      ? `You are Sam inside Ezer Canvas (${cur.kind === "code" ? (cur.language || "code") : "document"}). Rewrite ONLY the user's highlighted selection according to their instruction. Return ONLY the replacement text/code with no surrounding commentary or markdown fences.`
+      : `You are Sam inside Ezer Canvas (${cur.kind === "code" ? (cur.language || "code") : "document"}). Apply the user's edit cleanly and return ONLY the complete updated ${cur.kind === "code" ? "code" : "document"} with no commentary.`;
+    const userPrompt = hasSel
+      ? `Instruction: ${instruction}\n\nHighlighted selection to replace:\n${selectedText}\n\nSurrounding context (do not repeat outside the selection):\n${currentContent.slice(Math.max(0, req.body.selectionStart - 400), Math.min(currentContent.length, req.body.selectionEnd + 400))}`
+      : `Instruction: ${instruction}\n\nCurrent ${cur.kind}:\n${currentContent}`;
+    result = await ai.complete({ candidates: route.candidates, messages: [{ role: "system", content: sys }, { role: "user", content: userPrompt }] });
+  } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  const cleaned = canvas.cleanAiOutput(result.text, cur.kind);
+  const diff = hasSel
+    ? canvas.applySelectionEdit(currentContent, cleaned, req.body.selectionStart, req.body.selectionEnd)
+    : { content: cleaned, linesBefore: currentContent.split("\n").length, linesAfter: cleaned.split("\n").length };
+  const updated = await canvas.saveDoc(req.user.id, docId, { content: diff.content, snapshotNote: "Before AI: " + instruction.slice(0, 80) });
+  const bill = await settle(route.charge, route, { feature: cur.kind === "code" ? "coding" : "chat", result, req });
+  res.json({ doc: updated, linesBefore: diff.linesBefore, linesAfter: diff.linesAfter, credits: bill });
+}));
+
+// ---------------- Public App & Game Remix Gallery (/explore) ----------------
+async function listPublicExploreApps(query = "", limit = 48) {
+  const q = String(query || "").trim().toLowerCase();
+  const rows = await db.all(
+    "SELECT a.id, a.user_id, a.title, a.slug, a.prompt, a.updated_at, u.username FROM workspace_apps a LEFT JOIN users u ON u.id=a.user_id WHERE a.published=1 AND COALESCE(u.disabled,0)=0 ORDER BY a.updated_at DESC, a.id DESC LIMIT ?",
+    Math.min(100, Math.max(1, Number(limit) || 48))
+  );
+  const filtered = q ? rows.filter(r => String(r.title || "").toLowerCase().includes(q) || String(r.prompt || "").toLowerCase().includes(q) || String(r.username || "").toLowerCase().includes(q)) : rows;
+  const out = [];
+  for (const r of filtered) {
+    const refCode = r.user_id ? await referrals.getOrCreateCode(r.user_id).catch(() => null) : null;
+    out.push({ id: r.id, title: r.title, slug: r.slug, prompt: r.prompt, username: r.username || null, refCode, updatedAt: r.updated_at });
+  }
+  return out;
+}
+app.get("/api/explore", publicLimiter, wrap(async (req, res) => {
+  res.json({ apps: await listPublicExploreApps(req.query.q || "", 48) });
+}));
+app.post("/api/explore/:slug/remix", requireAuth, api(async (req, res) => {
+  const src = await appdata.bySlug(req.params.slug);
+  if (!src) return res.status(404).json({ error: "That published app wasn't found." });
+  const title = (String(src.title || "App").slice(0, 90) + " (Remix)").trim();
+  const cloned = await workspaces.saveApp(req.user.id, { title, prompt: `Remixed from /a/${src.slug}`, html: src.html });
+  res.status(201).json({ app: cloned });
+}));
+app.get("/explore", publicLimiter, wrap(async (req, res) => {
+  funnel.recordVisit(req, "/explore").catch(() => {});
+  const q = String(req.query.q || "").trim().slice(0, 120);
+  const apps = await listPublicExploreApps(q, 48);
+  csp.sendEnforcedHtml(res, publicPages.renderExplorePage({ baseUrl: siteUrl(req), apps, query: q }));
+}));
+app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /features\nAllow: /pricing\nAllow: /study\nAllow: /app-builder\nAllow: /research\nAllow: /explore\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
+app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/features", "/pricing", "/study", "/app-builder", "/research", "/explore", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
 app.get(["/connect", "/connect.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "connect.html")));
 app.get(["/download", "/download.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "download.html")));
 app.get(["/invite", "/invite.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "invite.html")));

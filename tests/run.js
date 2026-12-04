@@ -90,6 +90,7 @@ const files = [
   "video-studio",
   "app-patch",
   "fable",
+  "flashcards-canvas-explore",
 ];
 const engines = ["sqlite", ...(process.env.TEST_PG_URL ? ["postgres"] : [])];
 let failed = 0;
