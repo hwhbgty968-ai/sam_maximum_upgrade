@@ -576,7 +576,11 @@ function bikeGeo(sk){const g=new GB(),F=sk.bike,dark=[.12,.12,.13],sil=[.72,.72,
  g.box(0,1.06,.16,.13,.05,.27,dark);g.seg([0,.92,.22],[0,.6,.3],.045,[.85,.7,.15]);g.cyl([0,.38,.05],'x',.1,.03,[.3,.3,.32],10);return g}
 // the rider: joints placed every frame, so he pedals, stands in attack position, soaks up landings and tucks for flips
 function ik(a,c,l1,l2,bend){const dx=c[0]-a[0],dy=c[1]-a[1],dz=c[2]-a[2],d=Math.min(l1+l2-.001,Math.hypot(dx,dy,dz))||.001,m=(d*d+l1*l1-l2*l2)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-m*m)),t=m/d;return[a[0]+dx*t+bend[0]*h,a[1]+dy*t+bend[1]*h,a[2]+dz*t+bend[2]*h]}
-function riderGeo(g,sk,b,K){const J=sk.jersey,skin=[.86,.66,.5],pants=[.18,.18,.22],shoe=[.1,.1,.1],ped=!b.air&&K.up&&b.crash<=0?1:0,flipping=Math.abs(b.flip-Math.round(b.flip/TAU)*TAU)>.3?1:0;
+function riderGeo(g,sk,b,K){
+ if(window.EzerAvatar&&EzerAvatar.verts){const ped0=!b.air&&K.up&&b.crash<=0,fl=Math.abs(b.flip-Math.round(b.flip/TAU)*TAU)>.3,comp=Math.min(1,Math.max(0,b.comp||0));
+  const A=EzerAvatar.verts({pose:b.crash>0?'dead':b.air?(fl?{lt:1.5,rt:1.5,lk:1.9,rk:1.9,la:1.0,ra:1.0,le:1.4,re:1.4,lean:.3}:'ollie'):{lt:.55+comp*.5,rt:.45+comp*.5,lk:.9+comp*.5,rk:.85+comp*.5,la:.9,ra:.9,le:.5,re:.5,lean:.5+comp*.2},h:1.7,ry:Math.PI,oy:b.crash>0?.55:.36,oz:.1});
+  if(A){for(const x of A)g.a.push(x);return}}
+ const J=sk.jersey,skin=[.86,.66,.5],pants=[.18,.18,.22],shoe=[.1,.1,.1],ped=!b.air&&K.up&&b.crash<=0?1:0,flipping=Math.abs(b.flip-Math.round(b.flip/TAU)*TAU)>.3?1:0;
  const comp=b.comp||0,tuck=flipping*.5+b.tab*.3,seat=ped&&b.v<9?1:0,hip=[0,lerp(1.2,1.07,seat)-comp*.22-tuck*.12,lerp(.12,.2,seat)],ca=b.crank||0;
  const feet=[[-.13,.38+Math.sin(ca)*.17*ped,.05+Math.cos(ca)*.17],[.13,.38-Math.sin(ca)*.17*ped,.05-Math.cos(ca)*.17]];
  feet.forEach((f,i)=>{const sx=i?1:-1,h=[sx*.1,hip[1],hip[2]],kn=ik(h,f,.44,.46,[sx*.08,.2,-.97]);g.seg(h,kn,.15,pants,.13);g.seg(kn,f,.11,pants,.09);g.box(f[0],f[1]-.03,f[2]-.05,.1,.06,.26,shoe)});

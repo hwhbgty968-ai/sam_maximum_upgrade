@@ -1,5 +1,6 @@
 /* Ezer Arcade — universal character. Loaded into every game; shows the Shop character you have equipped. */
 (function(){
+try{if(!window.__ezI18n){var _cs=document.currentScript;var _s=document.createElement('script');_s.src=(_cs&&_cs.src?_cs.src.replace(/avatar-hud\.js.*$/,''):'/games/')+'i18n.js';document.head.appendChild(_s)}if(!window.EzerSettings){var _t=document.createElement('script');_t.src=(_cs&&_cs.src?_cs.src.replace(/avatar-hud\.js.*$/,''):'/games/')+'settings.js';document.head.appendChild(_t)}}catch(e){}
 const TAU=Math.PI*2;
 // ---- tiny hand-rolled WebGL layer: one lit + fogged shader, a sky shader, column-major matrices
 const M4={
@@ -586,7 +587,7 @@ function snapshot(cfg,o){o=o||{};const S=o.size||384;
   R.draw(m,M4.RY(ang));if(R.end)R.end();
   const out=document.createElement('canvas');out.width=out.height=S;out.getContext('2d').drawImage(cv,0,0);
   if(R.free)R.free(m);return out}catch(e){return null}}
-window.Avatar={build:buildAvatar,snapshot,Turntable,SKINS,OUTFITS,TYPES:Object.keys(BUILDERS),ACCESSORIES:['none','cap','headphones','glasses','crown','gx20','halo','glowcrown','wings','cape','tophat','partyhat','bowtie','scarf','backpack','jetpack','antlers','flower','bandana','shades']};
+window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFITS,TYPES:Object.keys(BUILDERS),ACCESSORIES:['none','cap','headphones','glasses','crown','gx20','halo','glowcrown','wings','cape','tophat','partyhat','bowtie','scarf','backpack','jetpack','antlers','flower','bandana','shades']};
 })();
 
 })();
@@ -600,7 +601,20 @@ window.Avatar={build:buildAvatar,snapshot,Turntable,SKINS,OUTFITS,TYPES:Object.k
   [['skin','light'],['outfit','blue'],['accessory','none']].forEach(function(p){if(typeof a[p[0]]!=='string')a[p[0]]=p[1]});return a}
  // games can read the equipped character: EzerAvatar.get() -> {type,skin,outfit,accessory}; EzerAvatar.build(cfg) -> mesh builder (GB)
  var SPR={};
- window.EzerAvatar={get:cfg,build:function(c){return Avatar.build(c||cfg())},on:function(f){window.addEventListener('ezer-avatar',function(){f(cfg())})},
+ var VC={};
+ // verts({pose,frame,h,ry,rx,ox,oy,oz}) -> flat array (pos3,normal3,colour3 per vertex) of YOUR character for 3D games' own renderers: h = height, ry = turn about Y (0 faces +z), rx = tilt forward, offset after scaling
+ function verts(o){o=o||{};if(window.__ezNoChar)return null;var c=cfg(),f=o.pose==='run'?(((o.frame||0)%16)+16)%16:0,k=[c.type,c.skin,c.outfit,c.accessory,typeof o.pose==='string'?o.pose:'',f].join('|');
+  var a;
+  if(o.pose&&typeof o.pose==='object'){try{var rk=[c.type,c.skin,c.outfit,c.accessory,'raw'].join('|');if(!VC[rk])VC[rk]=Avatar.build(c).f32();a=Avatar.poseMesh(VC[rk].slice(),Object.assign(Avatar.poseOf(''),o.pose))}catch(e){return null}}
+  else{if(!VC[k]){try{var raw=Avatar.build(c).f32();VC[k]=o.pose?Avatar.poseMesh(raw,Avatar.poseOf(o.pose,f)):raw}catch(e){return null}}a=VC[k]}
+  var n=a.length/9,out=new Array(a.length),s=(o.h||1.8)/1.85,cy=Math.cos(o.ry||0),sy=Math.sin(o.ry||0),cx=Math.cos(o.rx||0),sx=Math.sin(o.rx||0),ox=o.ox||0,oy=o.oy||0,oz=o.oz||0;
+  for(var i=0;i<n;i++){var j=i*9;
+   var x=a[j],y=a[j+1],z=a[j+2],nx=a[j+3],ny=a[j+4],nz=a[j+5],t;
+   t=y*cx-z*sx;z=y*sx+z*cx;y=t;t=ny*cx-nz*sx;nz=ny*sx+nz*cx;ny=t;
+   t=x*cy+z*sy;z=-x*sy+z*cy;x=t;t=nx*cy+nz*sy;nz=-nx*sy+nz*cy;nx=t;
+   out[j]=x*s+ox;out[j+1]=y*s+oy;out[j+2]=z*s+oz;out[j+3]=nx;out[j+4]=ny;out[j+5]=nz;out[j+6]=a[j+6];out[j+7]=a[j+7];out[j+8]=a[j+8]}
+  return out}
+ window.EzerAvatar={verts:verts,get:cfg,build:function(c){return Avatar.build(c||cfg())},on:function(f){window.addEventListener('ezer-avatar',function(){f(cfg())})},
   // sprite(view): a canvas picture of your character, view 'side' (faces right), 'left', 'front' or 'back'; null if this device cannot draw it
   sprite:function(view,pose,frame){view=view||'side';pose=pose||'';frame=pose==='run'?(((frame||0)%16)+16)%16:0;var c=cfg(),k=[c.type,c.skin,c.outfit,c.accessory,view,pose,frame].join('|');if(!(k in SPR)){var s=null;try{s=window.Avatar&&Avatar.snapshot(c,{view:view,size:384,pose:pose,frame:frame})}catch(e){}SPR[k]=s}return SPR[k]},
   // draw(g,x,y,h,opts): draws it on a 2D context with its lowest point at x,y and about h pixels tall when standing; opts {view, pose, t, rot, flip, alpha}

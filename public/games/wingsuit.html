@@ -496,13 +496,13 @@ function buildChunk(k){const g=new GB(),trees=[],cables=[],coins=[],arches=[],s0
  for(let s=s0+40;s<s0+CH;s+=120){const off=(hs(s,3)-.5)*60;for(let i=0;i<6;i++){const ss=s+i*9,x=cen(ss)+off+Math.sin(i*.8)*6;coins.push({x,y:ht(x,-ss)+11,z:-ss,got:false})}}
  return{k,mesh:R.mesh(g.f32()),trees,cables,coins,arches}}
 function ensureChunks(s){const k0=Math.floor(s/CH)-1,k1=k0+6;for(const[k,c]of chunks)if(k<k0||k>k1){R.free(c.mesh);chunks.delete(k)}for(let k=Math.max(0,k0);k<=k1;k++)if(!chunks.has(k))chunks.set(k,buildChunk(k))}
-function suit(){const sk=Kit.skinObj();if(suitFor===sk.id)return suitMesh;if(suitMesh)R.free(suitMesh);const g=new GB(),S=sk.suit,Wn=sk.wing;
- g.seg([0,0,-.55],[0,0,.45],.42,S,.34);g.sph([0,.06,-.84],.19,sk.helm);g.box(0,.04,-1.0,.24,.09,.06,[.06,.08,.12]);g.box(0,.2,-.08,.32,.15,.52,[.14,.14,.17]);
- for(const sx of[-1,1]){g.seg([sx*.18,0,-.45],[sx*.62,0,-.25],.12,S);g.seg([sx*.62,0,-.25],[sx*1.12,0,-.04],.1,S);
+function suit(){const sk=Kit.skinObj(),AK=window.EzerAvatar&&EzerAvatar.verts&&!window.__ezNoChar?JSON.stringify(EzerAvatar.get()):'';if(suitFor===sk.id+AK)return suitMesh;if(suitMesh)R.free(suitMesh);const g=new GB(),S=sk.suit,Wn=sk.wing,AV=AK?EzerAvatar.verts({pose:{lt:.05,rt:-.05,lk:.05,rk:.05,la:.12,ra:.12,le:0,re:0},h:2.5,rx:Math.PI/2,ry:Math.PI,oz:1.45}):null;
+ if(AV)for(const x of AV)g.a.push(x);else{g.seg([0,0,-.55],[0,0,.45],.42,S,.34);g.sph([0,.06,-.84],.19,sk.helm);g.box(0,.04,-1.0,.24,.09,.06,[.06,.08,.12]);g.box(0,.2,-.08,.32,.15,.52,[.14,.14,.17]);}
+ for(const sx of[-1,1]){if(!AV){g.seg([sx*.18,0,-.45],[sx*.62,0,-.25],.12,S);g.seg([sx*.62,0,-.25],[sx*1.12,0,-.04],.1,S);}
   g.tri([sx*.2,0,-.5],[sx*1.12,-.02,-.04],[sx*.2,0,.5],Wn);g.tri([sx*.2,.012,-.25],[sx*.82,.005,-.12],[sx*.2,.012,.3],Wn.map(v=>v*.82));
-  g.seg([sx*.12,0,.45],[sx*.3,0,1.0],.16,S,.13);g.seg([sx*.3,0,1.0],[sx*.4,0,1.45],.13,S,.1);g.box(sx*.42,0,1.53,.12,.1,.2,[.1,.1,.12])}
+  if(!AV){g.seg([sx*.12,0,.45],[sx*.3,0,1.0],.16,S,.13);g.seg([sx*.3,0,1.0],[sx*.4,0,1.45],.13,S,.1);g.box(sx*.42,0,1.53,.12,.1,.2,[.1,.1,.12])}}
  g.tri([-.12,0,.5],[.12,0,.5],[-.38,0,1.4],Wn);g.tri([.12,0,.5],[.38,0,1.4],[-.38,0,1.4],Wn);
- suitMesh=R.mesh(g.f32());suitFor=sk.id;return suitMesh}
+ suitMesh=R.mesh(g.f32());suitFor=sk.id+AK;return suitMesh}
 
 function reset(sd){seed=sd%1000+.5;for(const c of chunks.values())R.free(c.mesh);chunks.clear();
  const DH=[60,150,300][Kit.save.drop??1];Pl={x:cen(0),y:ht(cen(0),0)+DH,z:0,yaw:0,pitch:-.25,v:30,dead:false,chute:null,landed:false,roll:0,rollV:0,flip:0,flipV:0,tricks:0};heli={x:Pl.x,y:Pl.y+4.5,z:Pl.z+6};bank=0;ensureChunks(0);

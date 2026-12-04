@@ -540,6 +540,8 @@ function build(){for(const k of['hill','glow','jump'])if(M[k]&&k!=='jump'){R.fre
 function jumperGeo(g,sk,j){const su=sk.suit,pose=j.pose,sp=pose==='fly'?.33:0,ski=(sx,yaw,pz)=>g.seg([sx-Math.sin(yaw)*1.25,.03,pz-Math.cos(yaw)*1.25],[sx+Math.sin(yaw)*1.05,.03,pz+Math.cos(yaw)*1.05],.11,sk.ski,.11);
  // skis open into a V in the air; the body lies forward over them. On the ground the knees and hips fold.
  const lf=pose==='tele'?-.35:0,rf=pose==='tele'?.3:0;ski(-.14-sp*.35,sp*.42,lf);ski(.14+sp*.35,-sp*.42,rf);
+ if(window.EzerAvatar&&EzerAvatar.verts){const fly=pose==='fly',P=pose==='crouch'?{lt:1.25,rt:1.25,lk:1.9,rk:1.9,la:.9,ra:.9,le:.8,re:.8,lean:.85}:pose==='push'?{lt:.5,rt:.5,lk:.8,rk:.8,la:.7,ra:.7,le:.6,re:.6,lean:.4}:pose==='tele'?{lt:.8,rt:-.3,lk:1.3,rk:.5,la:1.6,ra:-1.6,le:.3,re:.3,lean:.3}:fly?{lt:.03,rt:-.03,lk:.03,rk:.03,la:.1,ra:.1}:{lt:.1,rt:.1,lk:.1,rk:.1,la:.1,ra:.1,lean:.15};
+  const A=EzerAvatar.verts({pose:P,h:1.75,ry:Math.PI,rx:fly?Math.PI/2:0,oy:fly?.5:.06,oz:fly?.9:0});if(A){for(const x of A)g.a.push(x);return}}
  const bend=pose==='crouch'?1:pose==='push'?.35:pose==='tele'?.55:.06,hipY=lerp(.98,.5,bend),hipZ=lerp(-.25,.12,bend)+(pose==='fly'?-.55:0),hy=pose==='fly'?.36:hipY;
  for(const[sx,fz]of[[-.14-sp*.2,lf],[.14+sp*.2,rf]]){const knee=[sx,lerp(.5,.42,bend)*(pose==='fly'?.5:1),fz+lerp(-.12,-.34,bend)+(pose==='fly'?-.2:0)];g.seg([sx,.08,fz],knee,.13,su,.15);g.seg(knee,[sx*.7,hy,hipZ],.16,su,.17)}
  const lean=pose==='fly'?1.42:lerp(.25,1.2,bend),sh=[0,hy+Math.cos(lean)*.6,hipZ-Math.sin(lean)*.6];g.seg([0,hy,hipZ],sh,.34,su,.38);

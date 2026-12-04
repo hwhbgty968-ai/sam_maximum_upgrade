@@ -546,7 +546,14 @@ function build(){const g=new GB(),r=mulberry(11);
 // the diver is rebuilt every frame from a few joints, blended between standing, crouching, laid out and tucked
 const POSE={lay:{ch:[0,.5],hd:[0,.76],ha:[0,1.12],kn:[0,-.46],ft:[0,-.94]},tuck:{ch:[.1,.42],hd:[.27,.5],ha:[.38,.02],kn:[.36,.16],ft:[.3,-.24]},
  stand:{ch:[0,.5],hd:[0,.76],ha:[.05,-.08],kn:[0,-.46],ft:[0,-.94]},crouch:{ch:[.13,.38],hd:[.22,.6],ha:[-.32,.12],kn:[.27,-.4],ft:[0,-.78]}};
-function diverGeo(g){const sk=Kit.skinObj(),mix=(A,B,t)=>{const o={};for(const k in A)o[k]=[lerp(A[k][0],B[k][0],t),lerp(A[k][1],B[k][1],t)];return o};
+function diverGeo(g){const sk=Kit.skinObj();
+ if(window.EzerAvatar&&EzerAvatar.verts){const rdy=S.phase==='ready'||S.phase==='charge',c=S.c||0,a=clamp(S.at/.22,0,1),u=S.u||0;
+  const L=(x,y,t)=>x+(y-x)*t;let P;
+  if(rdy)P={lt:.9*c,rt:.9*c,lk:1.4*c,rk:1.4*c,la:.45*c,ra:.45*c,le:.5*c,re:.5*c,lean:.28*c};
+  else{const th=1.9*u,kn=2.0*u,ar=L(L(0,3.0,a),1.0,u);P={lt:th,rt:th,lk:kn,rk:kn,la:ar,ra:ar,le:1.7*u,re:1.7*u,lean:0}}
+  const A=EzerAvatar.verts({pose:P,h:1.9,ry:Math.PI/2,oy:rdy?-.94:-.94+(1-u)*0});
+  if(A){for(const x of A)g.a.push(x);return}}
+ const mix=(A,B,t)=>{const o={};for(const k in A)o[k]=[lerp(A[k][0],B[k][0],t),lerp(A[k][1],B[k][1],t)];return o};
  let P;if(S.phase==='ready'||S.phase==='charge')P=mix(POSE.stand,POSE.crouch,S.c);else P=mix(mix(POSE.stand,POSE.lay,clamp(S.at/.22,0,1)),POSE.tuck,S.u);
  const v=(q,z=0)=>[q[0],q[1],z];
  g.seg([0,-.05,0],v(P.ch),.3,sk.suit,.34);g.sph([0,-.02,0],.17,sk.suit);g.seg(v(P.ch),v(P.hd),.12,sk.skin);

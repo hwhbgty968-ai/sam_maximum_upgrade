@@ -229,6 +229,26 @@ addEventListener("storage",function(e){if(e.key===KEY){ST=load();apply(ST)}});
 #apx2C [data-g=racing]::before{content:"🏎️"}#apx2C [data-g=sports]::before{content:"⚽"}#apx2C [data-g=action]::before{content:"🏃"}#apx2C [data-g=puzzle]::before{content:"🧩"}#apx2C [data-g=strategy]::before{content:"♟️"}#apx2C [data-g=skill]::before{content:"⭐"}#apx2C [data-g=recent]::before{content:"🕘"}
 @media (max-width:640px){.tbar{gap:8px}.sbox{height:44px}#loginBtn{height:44px;padding:0 14px;font-size:14px}#gotd{min-height:150px}#apx2C{grid-template-columns:repeat(4,1fr)!important}}
 </style>
+<script src="i18n.js"></script><script src="settings.js"></script><style id="setcss">
+#bgBtn{font-size:22px}
+#bgPop{width:min(380px,calc(100vw - 28px))!important;max-height:calc(100vh - 92px);overflow:auto}
+#bgPop h3.sh{margin:16px 0 8px;font:800 12px var(--body,system-ui,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:#8b78ff}
+#bgPop h3.sh:first-of-type{margin-top:4px}
+#bgPop .sr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+#bgPop .sr span{flex:1}
+#bgPop select,#bgPop input[type=text]{background:rgba(255,255,255,.08);color:#e8edf5;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:7px 9px;font:inherit;max-width:190px}
+#bgPop select option{color:#111}
+#bgPop input[type=range]{width:150px}
+#bgPop .sw{position:relative;width:42px;height:24px;flex:none}
+#bgPop .sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
+#bgPop .sw i{position:absolute;inset:0;border-radius:99px;background:rgba(255,255,255,.18);transition:.15s}
+#bgPop .sw i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s}
+#bgPop .sw input:checked+i{background:linear-gradient(90deg,#8b78ff,#4cc3e6)}
+#bgPop .sw input:checked+i::after{left:21px}
+#bgPop .sb{padding:9px 12px;border-radius:12px;border:0;background:rgba(255,255,255,.1);color:#e8edf5;font:700 13px var(--body,system-ui,sans-serif);cursor:pointer;margin:4px 6px 4px 0}
+#bgPop .sb.d{background:rgba(255,80,90,.22)}
+#bgPop .sm{color:#9aa6bd;font-weight:600;font-size:12px;margin:6px 0 0}
+</style>
 </head>
 <body>
 <div class="tbar"><label class="sbox"><span aria-hidden="true">🔍</span><input id="sbQ" type="search" placeholder="Search for games..." aria-label="Search for games"></label><a class="btn-p" id="loginBtn" href="/">👤 Login</a><a id="acct" hidden href="/" title="Your Ezer account"><b id="acctName"></b><i id="acctPlan"></i></a></div>
@@ -1302,5 +1322,61 @@ run();addEventListener("pageshow",function(e){if(e.persisted)run()});document.ad
  function boot(){applyA11();install();ensure();homeBar();tools()}
  if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
  setInterval(function(){install();ensure();homeBar();tools()},400);
-})();</script></body>
+})();</script><script id="setui">document.addEventListener("DOMContentLoaded",function(){try{
+var E=window.EzerSettings,I=window.__ezI18n,b=document.getElementById("bgBtn"),pop=document.getElementById("bgPop");if(!E||!b||!pop)return;
+b.textContent="⚙️";b.title="Settings";b.setAttribute("aria-label","Settings");pop.setAttribute("aria-label","Settings");
+var old=document.createElement("div");while(pop.firstChild)old.appendChild(pop.firstChild);
+var h=document.createElement("h4");h.textContent="Settings";var wrap=document.createElement("div");pop.appendChild(h);pop.appendChild(wrap);
+function sec(t){var e=document.createElement("h3");e.className="sh";e.textContent=t;wrap.appendChild(e)}
+function row(label,ctl){var r=document.createElement("div");r.className="sr";var s=document.createElement("span");s.textContent=label;r.appendChild(s);r.appendChild(ctl);wrap.appendChild(r);return r}
+function tog(key,label){var w=document.createElement("label");w.className="sw";var i=document.createElement("input");i.type="checkbox";i.checked=!!E.get()[key];i.setAttribute("aria-label",label);i.onchange=function(){E.set(key,i.checked?1:0)};var k=document.createElement("i");w.appendChild(i);w.appendChild(k);row(label,w)}
+function note(t){var p=document.createElement("p");p.className="sm";p.textContent=t;wrap.appendChild(p)}
+function btn(t,fn,d){var x=document.createElement("button");x.type="button";x.className="sb"+(d?" d":"");x.textContent=t;x.onclick=fn;return x}
+// language
+sec("Language");
+if(I){var ls=document.createElement("select");ls.setAttribute("data-noi18n","");ls.setAttribute("aria-label","Language");I.langs.forEach(function(l){var o=document.createElement("option");o.value=l[0];o.textContent=l[1];if(l[0]===I.lang)o.selected=true;ls.appendChild(o)});ls.onchange=function(){I.set(ls.value)};row("Language",ls);var old2=document.getElementById("lngSel");if(old2)old2.remove()}
+// sound
+sec("Sound");
+var vr=document.createElement("input");vr.type="range";vr.min=0;vr.max=100;vr.value=E.get().vol;vr.setAttribute("aria-label","Volume");vr.oninput=function(){E.set("vol",+vr.value)};row("Volume (sound and music)",vr);
+tog("mute","Mute everything");
+// graphics
+sec("Graphics");
+var gs=document.createElement("select");[["","Game default"],["high","High"],["low","Low (faster)"]].forEach(function(o){var x=document.createElement("option");x.value=o[0];x.textContent=o[1];gs.appendChild(x)});
+try{gs.value=localStorage.getItem("arcade.gfx")||""}catch(e){}
+gs.onchange=function(){try{if(gs.value)localStorage.setItem("arcade.gfx",gs.value);else localStorage.removeItem("arcade.gfx")}catch(e){}};row("Graphics quality",gs);
+note("Takes effect the next time you open a game.");
+// character
+sec("My character");
+tog("char","Show my character in games");tog("portrait","Show the little character in the corner");
+// accessibility
+sec("Accessibility");
+tog("reduce","Reduce motion");tog("big","Bigger text");tog("contrast","High contrast");
+// controls
+sec("Controls");
+tog("left","Left-handed touch controls");tog("bigTouch","Bigger touch buttons");
+note("Touch buttons only show when you play on a phone or tablet.");
+// player
+sec("Player");
+var ni=document.createElement("input");ni.type="text";ni.maxLength=16;ni.setAttribute("data-noi18n","");ni.setAttribute("aria-label","Player name");try{ni.value=localStorage.getItem("arcade.name")||""}catch(e){}
+ni.onchange=function(){var v=ni.value.trim();try{if(v)localStorage.setItem("arcade.name",v);else localStorage.removeItem("arcade.name")}catch(e){}};row("Player name",ni);
+tog("fps","Show FPS counter");
+// background
+sec("Background colour");wrap.appendChild(old);
+// backup + reset
+sec("Backup my saves");
+var bk=document.createElement("div");
+bk.appendChild(btn("⬇ Download backup",function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([E.backup()],{type:"application/json"}));a.download="ezer-arcade-backup.json";document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}));
+var fi=document.createElement("input");fi.type="file";fi.accept="application/json,.json";fi.hidden=true;fi.onchange=function(){var f=fi.files&&fi.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var m=E.restore(String(r.result));alert(m);location.reload()};r.readAsText(f)};
+bk.appendChild(btn("⬆ Restore backup",function(){fi.click()}));bk.appendChild(fi);wrap.appendChild(bk);
+note("A backup holds your coins, skins, records and settings, so you can move them to another device.");
+sec("Reset");
+var rs=document.createElement("div");
+rs.appendChild(btn("Reset these settings",function(){if(confirm("Put every setting back to normal?")){E.reset();location.reload()}}));
+var gsel=document.createElement("select");gsel.setAttribute("data-noi18n","");var ids=E.gameKeys();if(!ids.length){var z=document.createElement("option");z.textContent="no game saves yet";gsel.appendChild(z)}ids.forEach(function(g){var o=document.createElement("option");o.value=g;o.textContent=g;gsel.appendChild(o)});
+var rg=document.createElement("div");rg.style.cssText="display:flex;gap:6px;align-items:center;margin-top:6px";rg.appendChild(gsel);
+rg.appendChild(btn("Erase this game's save",function(){if(gsel.value&&confirm("Erase the save for "+gsel.value+"? This cannot be undone.")){E.eraseGame(gsel.value);location.reload()}},1));
+wrap.appendChild(rs);wrap.appendChild(rg);
+var ra=document.createElement("div");ra.appendChild(btn("Erase ALL game progress",function(){if(confirm("Erase ALL coins, skins and records on this device? Download a backup first. This cannot be undone.")){E.eraseAll();location.reload()}},1));wrap.appendChild(ra);
+}catch(e){}});</script>
+</body>
 </html>

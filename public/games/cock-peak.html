@@ -909,6 +909,16 @@ const SK={parts:[]};
  for(let i=0;i<3;i++){const n=add(par,node(mesh(taper(.2-i*.03,.18-i*.03,.2,.1,.09,W(1-i*.08))),null,{p:[0,i?-.19:.52,i?0:.1]}),'g');SK.scarf.push(n);par=n}
  SK.shadow=node(MESH.disc,[.08,.16,.3,.3]);SK.shadow.alpha=true;
 })();
+/* the Shop character as the skier: the rig keeps doing the tricks and the lean, and the character rides along on it */
+(function(){let cur='',av=null,tries=0;
+ function put(){try{if(!window.EzerAvatar||!EzerAvatar.verts)return false;
+  const k=JSON.stringify(EzerAvatar.get());if(k===cur&&av)return true;
+  const A=EzerAvatar.verts({pose:{lt:.55,rt:.55,lk:.95,rk:.95,la:.65,ra:.65,le:.9,re:.9,lean:.3},h:1.78,ry:Math.PI,oy:.07});if(!A)return false;
+  [SK.torso,SK.thighL,SK.thighR,SK.shinL,SK.shinR,SK.pelvis].forEach(n=>{if(n)n.vis=false});
+  if(av){const i=SK.body.kids.indexOf(av);if(i>=0)SK.body.kids.splice(i,1)}
+  av=node(mesh({a:A}),null,{p:[0,0,0]});SK.body.kids.push(av);cur=k;return true}catch(e){return false}}
+ const t=setInterval(()=>{tries++;if(put()||tries>60)clearInterval(t)},300);
+ window.addEventListener('ezer-avatar',put)})();
 const HATS={};
 const FIXEDC={b:'#2b3038',gl:'#262a31',pole:'#aeb8c4'};
 (()=>{const g=t=>{const G=new Geo();
