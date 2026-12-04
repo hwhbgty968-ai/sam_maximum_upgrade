@@ -1108,12 +1108,14 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <div class="nav-group"><button type="button" class="nav-title" aria-expanded="true"><svg class="ic lead" aria-hidden="true"><use href="#i-sparkle"/></svg><span>Create</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item" data-tab="images"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg>Photo &amp; Video Studio</button>
 <button class="nav-item" data-tab="docs"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Docs Studio</button>
+<button class="nav-item" data-tab="canvas"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Ezer Canvas</button>
 <button class="nav-item" data-tab="translate"><svg class="ic" aria-hidden="true"><use href="#i-translate"/></svg>Translate</button>
 <button class="nav-item" data-tool="creative"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg>Creative studio</button>
 </div>
 <div class="nav-group"><button type="button" class="nav-title" aria-expanded="true"><svg class="ic lead" aria-hidden="true"><use href="#i-book"/></svg><span>Learn</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item" data-tab="lessons"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Lessons</button>
 <button class="nav-item" data-tab="quiz"><svg class="ic" aria-hidden="true"><use href="#i-quiz"/></svg>Quiz Maker</button>
+<button class="nav-item" data-tab="flashcards"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>Flashcards</button>
 <button class="nav-item" data-tool="homework"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>Homework coach</button>
 <button class="nav-item" data-tool="study"><svg class="ic" aria-hidden="true"><use href="#i-school"/></svg>Study &amp; learning</button>
 </div>
@@ -1578,6 +1580,107 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <h2>Quiz Maker</h2>
 <p class="muted">Tell Sam the topic and level: he writes the quiz while you watch, then you can play it, flip through flashcards, print a worksheet with the answers, or keep asking for changes ("make it harder", "add 5 more on volcanoes").</p>
 <div id="quizStudio" class="studio-app"></div>
+</section>
+
+<section id="flashcardsSection" class="section page">
+<h2>Spaced-Repetition Flashcards &amp; Exam Trainer</h2>
+<p class="muted">Review with real SM-2 spaced repetition (Again / Hard / Good / Easy), test yourself in timed Exam Mode, or let Sam build a deck from any topic or pasted notes.</p>
+<div class="studio-grid" style="margin-bottom:14px">
+  <div class="studio-card">
+    <h3>✨ Generate a deck with Sam</h3>
+    <div class="studio-form">
+      <input id="fcGenTitle" class="field" maxlength="120" placeholder="Deck title (e.g. GCSE Biology: Cells)">
+      <textarea id="fcGenSource" class="field" maxlength="8000" placeholder="Enter a topic or paste your class notes / worksheet text…"></textarea>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center">
+        <select id="fcGenCount" class="pick"><option value="6">6 cards</option><option value="10" selected>10 cards</option><option value="15">15 cards</option><option value="20">20 cards</option></select>
+        <button type="button" id="fcGenBtn" class="primary">✨ Generate deck</button>
+      </div>
+      <div id="fcGenMsg" class="studio-message" role="status"></div>
+    </div>
+  </div>
+  <div class="studio-card">
+    <h3>➕ New empty deck</h3>
+    <div class="studio-form">
+      <input id="fcNewTitle" class="field" maxlength="120" placeholder="Deck title">
+      <input id="fcNewSubj" class="field" maxlength="80" placeholder="Subject (optional, e.g. Physics)">
+      <button type="button" id="fcNewBtn" class="secondary">Create deck</button>
+      <div id="fcNewMsg" class="studio-message" role="status"></div>
+    </div>
+  </div>
+</div>
+<div class="studio-card" style="margin-bottom:14px">
+  <div class="row"><h3 style="margin:0">Your decks</h3><button type="button" id="fcRefresh" class="secondary" style="flex:0 0 auto">Refresh</button></div>
+  <div id="fcDeckList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:10px"></div>
+</div>
+<div id="fcStudyWrap" class="studio-card hidden">
+  <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+    <h3 id="fcActiveTitle" style="margin:0;flex:1"></h3>
+    <span id="fcProgress" class="muted" style="font-size:13px"></span>
+    <button type="button" id="fcExamToggle" class="secondary">⏱️ Exam mode</button>
+    <button type="button" id="fcCloseDeck" class="secondary">Close</button>
+  </div>
+  <div id="fcCardStage" style="min-height:190px;padding:24px;border-radius:16px;border:1px solid var(--border);background:var(--surface2,var(--surface));display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;gap:10px;margin-bottom:12px">
+    <div id="fcCardLabel" class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.08em">Question — click to flip</div>
+    <div id="fcCardBody" style="font-size:19px;font-weight:600;max-width:640px;white-space:pre-wrap"></div>
+    <div id="fcCardHint" class="muted hidden" style="font-size:13.5px"></div>
+  </div>
+  <div id="fcRateBar" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:14px">
+    <button type="button" class="secondary danger" data-rate="again">Again (10m)</button>
+    <button type="button" class="secondary" data-rate="hard">Hard</button>
+    <button type="button" class="primary" data-rate="good">Good</button>
+    <button type="button" class="secondary" data-rate="easy">Easy</button>
+  </div>
+  <details style="margin-top:8px">
+    <summary style="cursor:pointer;font-weight:600">Add a card manually</summary>
+    <div class="studio-form" style="margin-top:8px">
+      <input id="fcAddFront" class="field" maxlength="600" placeholder="Front (question / term)">
+      <textarea id="fcAddBack" class="field" maxlength="1200" placeholder="Back (answer / definition)"></textarea>
+      <input id="fcAddHint" class="field" maxlength="300" placeholder="Hint (optional)">
+      <button type="button" id="fcAddCardBtn" class="secondary">Add card</button>
+    </div>
+  </details>
+</div>
+</section>
+
+<section id="canvasSection" class="section page">
+<h2>Ezer Canvas</h2>
+<p class="muted">Split-screen Document &amp; Code co-editor. Write or paste anything on the left, highlight a section (or leave unselected for the whole file), and let Sam refine it live on the right.</p>
+<div class="studio-card" style="margin-bottom:12px">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <select id="cvDocSelect" class="pick" style="min-width:200px;flex:1"></select>
+    <button type="button" id="cvNewDoc" class="primary">+ New Doc</button>
+    <button type="button" id="cvNewCode" class="secondary">+ New Code</button>
+    <button type="button" id="cvSave" class="secondary">💾 Save</button>
+    <button type="button" id="cvExport" class="secondary">⬇ Export</button>
+    <button type="button" id="cvVersionsBtn" class="secondary">🕘 History</button>
+    <button type="button" id="cvDelete" class="secondary danger">Delete</button>
+  </div>
+  <div id="cvStatus" class="studio-message" role="status" style="margin-top:6px"></div>
+</div>
+<div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:14px;align-items:start">
+  <div class="studio-card">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <input id="cvTitle" class="field" maxlength="140" placeholder="Document title…" style="flex:1;min-width:160px">
+      <select id="cvKind" class="pick" style="width:auto"><option value="doc">Document</option><option value="code">Code</option></select>
+      <span id="cvStats" class="muted" style="font-size:12px">0 words · 0 lines</span>
+    </div>
+    <textarea id="cvEditor" class="field" style="min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px;line-height:1.55;resize:vertical" placeholder="Start writing or paste code/notes here…"></textarea>
+  </div>
+  <div class="studio-card">
+    <h3 style="margin-top:0">✨ Sam Co-Editor</h3>
+    <div id="cvSelBadge" class="muted" style="font-size:12.5px;margin-bottom:8px">Editing: entire document (highlight text on the left to edit just that part)</div>
+    <div id="cvQuickChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
+    <div class="studio-form">
+      <textarea id="cvPrompt" class="field" rows="3" maxlength="1000" placeholder="Tell Sam what to change (e.g. tighten the intro, fix the bug, convert to bullet points)…"></textarea>
+      <button type="button" id="cvRunAi" class="primary">✨ Apply with Sam</button>
+      <div id="cvAiMsg" class="studio-message" role="status"></div>
+    </div>
+    <div id="cvVersionsBox" class="hidden" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+      <h4 style="margin:0 0 8px">Version History</h4>
+      <div id="cvVersionsList" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto"></div>
+    </div>
+  </div>
+</div>
 </section>
 
 <section id="appbuilderSection" class="section page e44-home">
@@ -4364,13 +4467,14 @@ async function loadEmail(){try{const d=await api('/api/account/email');const es=
 $('emailSave').onclick=async()=>{$('emailMsg').textContent='';$('emailSave').disabled=true;try{const d=await api('/api/account/email',{method:'POST',body:JSON.stringify({email:$('emailInput').value})});await loadEmail();$('emailMsg').textContent=`We sent a 6-digit code to ${d.email} (valid 15 minutes).`;openCodeModal(d.email)}catch(e){$('emailMsg').textContent=e.message}finally{$('emailSave').disabled=false}};
 $('emailRemove').onclick=async()=>{if(!confirm('Remove your email? You won\'t be able to reset your password by email.'))return;try{await api('/api/account/email',{method:'DELETE'});loadEmail()}catch(e){$('emailMsg').textContent=e.message}};
 // ---- v3.4 redesign: sections, welcome, composer toggles, drawer ----
-const SECTIONS=['plans','mylib','translate','lessons','stocks','docs','messages','chat','history','memory','pinned','library','models','command','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
+const SECTIONS=['plans','mylib','translate','lessons','stocks','docs','canvas','flashcards','messages','chat','history','memory','pinned','library','models','command','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
 let webOn=false,councilToggleOn=false,lastConvs=[],ownerModeOn=false;
 function showSection(name){
   if(!SECTIONS.includes(name))name='chat';
   document.querySelectorAll('.nav-item[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
   SECTIONS.forEach(n=>$(n+'Section').classList.toggle('active',n===name));
   $('homeNav').classList.toggle('active',name==='chat');if(name==='plans')renderPlans();if(name==='mylib')renderMyLib(true);
+  if(name==='flashcards')loadFlashcards();if(name==='canvas')loadCanvas();
   $('profileMenu').classList.add('hidden');closeDrawer();
   if(name==='messages')dmOpenSection();else dmLeave();
   if(name==='command')window.commandCentre?.open();else window.commandCentre?.close();
@@ -6450,6 +6554,244 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     vpJob=null;$v('vpGo').disabled=false;$v('vpCancel').classList.add('hidden');$v('vpProgress').classList.add('hidden');
   }
 };
+})();
+
+// ---------------- Spaced-Repetition Flashcards & Exam Trainer ----------------
+let fcActiveDeck=null,fcQueue=[],fcIdx=0,fcFlipped=false,fcExamMode=false,fcExamScore=0,fcExamTotal=0;
+async function loadFlashcards(){
+  const list=$('fcDeckList');if(!list)return;
+  list.textContent='Loading decks…';
+  try{
+    const d=await api('/api/flashcards');
+    const decks=d.decks||[];
+    list.innerHTML='';
+    if(!decks.length){list.append(mk('p','muted','No flashcard decks yet. Generate one with Sam above or create an empty deck!'));return}
+    decks.forEach(dk=>{
+      const card=mk('div','studio-card');card.style.cssText='padding:12px;margin:0;display:flex;flex-direction:column;gap:8px';
+      const head=mk('div','row');head.style.cssText='justify-content:space-between;align-items:center;gap:6px';
+      head.append(mk('strong',null,dk.title),mk('span','muted',dk.due?`${dk.due} due`:'All caught up'));
+      const sub=mk('div','muted',`${dk.total} cards · ${dk.masteryPct}% mastered${dk.subject?' · '+dk.subject:''}`);sub.style.fontSize='12.5px';
+      const bar=mk('div','plan-meter');const fill=document.createElement('span');fill.style.width=(dk.masteryPct||0)+'%';bar.append(fill);
+      const acts=mk('div','row');acts.style.cssText='gap:6px';
+      const study=mk('button','primary','Study');study.type='button';study.style.padding='6px 12px';study.addEventListener('click',()=>openFlashcardDeck(dk.id));
+      const del=mk('button','secondary danger','Delete');del.type='button';del.style.padding='6px 10px';
+      del.addEventListener('click',async()=>{if(!confirm(`Delete deck "${dk.title}"?`))return;await api('/api/flashcards/decks/'+dk.id,{method:'DELETE'});if(fcActiveDeck?.id===dk.id)$('fcStudyWrap').classList.add('hidden');loadFlashcards()});
+      acts.append(study,del);card.append(head,sub,bar,acts);list.append(card);
+    });
+  }catch(e){list.textContent=e.message}
+}
+async function openFlashcardDeck(id){
+  try{
+    const d=await api('/api/flashcards/decks/'+id);
+    fcActiveDeck=d.deck;fcExamMode=false;fcExamScore=0;fcExamTotal=0;
+    $('fcActiveTitle').textContent=fcActiveDeck.title;
+    $('fcExamToggle').textContent='⏱️ Exam mode';
+    const now=new Date().toISOString();
+    const due=(fcActiveDeck.cards||[]).filter(c=>!c.due_at||c.due_at<=now);
+    fcQueue=due.length?due:[...(fcActiveDeck.cards||[])];
+    fcIdx=0;fcFlipped=false;
+    $('fcStudyWrap').classList.remove('hidden');
+    renderFlashcardStage();
+  }catch(e){alert(e.message)}
+}
+function renderFlashcardStage(){
+  const label=$('fcCardLabel'),body=$('fcCardBody'),hint=$('fcCardHint'),rate=$('fcRateBar'),prog=$('fcProgress');
+  if(!fcQueue.length){
+    prog.textContent='0 cards';label.textContent='Empty deck';body.textContent='Add cards below or generate cards with Sam.';hint.classList.add('hidden');rate.classList.add('hidden');return;
+  }
+  if(fcIdx>=fcQueue.length){
+    prog.textContent='Session complete!';
+    label.textContent=fcExamMode?'Exam finished':'All due cards reviewed';
+    body.textContent=fcExamMode?`🎉 Score: ${fcExamScore} / ${fcExamTotal} (${fcExamTotal?Math.round(fcExamScore/fcExamTotal*100):100}%)`:'🎉 Great work! All cards in this session are reviewed.';
+    hint.classList.add('hidden');rate.classList.add('hidden');loadFlashcards();return;
+  }
+  const c=fcQueue[fcIdx];
+  prog.textContent=`${fcExamMode?'Exam · ':''}Card ${fcIdx+1} of ${fcQueue.length}`;
+  label.textContent=fcFlipped?'Answer — rate how well you knew it':'Question — click card to flip';
+  body.textContent=fcFlipped?c.back:c.front;
+  if(!fcFlipped&&c.hint){hint.textContent='💡 Hint: '+c.hint;hint.classList.remove('hidden')}else hint.classList.add('hidden');
+  rate.classList.toggle('hidden',!fcFlipped);
+}
+if($('fcCardStage'))$('fcCardStage').addEventListener('click',()=>{if(fcIdx<fcQueue.length){fcFlipped=!fcFlipped;renderFlashcardStage()}});
+document.querySelectorAll('#fcRateBar [data-rate]').forEach(b=>b.addEventListener('click',async()=>{
+  const c=fcQueue[fcIdx];if(!c)return;
+  const rating=b.dataset.rate;
+  if(fcExamMode){fcExamTotal++;if(rating==='good'||rating==='easy')fcExamScore++}
+  try{await api('/api/flashcards/cards/'+c.id+'/review',{method:'POST',body:JSON.stringify({rating})})}catch{}
+  fcIdx++;fcFlipped=false;renderFlashcardStage();
+}));
+if($('fcExamToggle'))$('fcExamToggle').addEventListener('click',()=>{
+  if(!fcActiveDeck)return;
+  fcExamMode=!fcExamMode;fcExamScore=0;fcExamTotal=0;fcIdx=0;fcFlipped=false;
+  fcQueue=[...(fcActiveDeck.cards||[])].sort(()=>Math.random()-0.5);
+  $('fcExamToggle').textContent=fcExamMode?'Exit exam mode':'⏱️ Exam mode';
+  renderFlashcardStage();
+});
+if($('fcCloseDeck'))$('fcCloseDeck').addEventListener('click',()=>{$('fcStudyWrap').classList.add('hidden');fcActiveDeck=null});
+if($('fcRefresh'))$('fcRefresh').addEventListener('click',loadFlashcards);
+if($('fcNewBtn'))$('fcNewBtn').addEventListener('click',async()=>{
+  const msg=$('fcNewMsg');msg.textContent='';
+  try{
+    const d=await api('/api/flashcards/decks',{method:'POST',body:JSON.stringify({title:$('fcNewTitle').value,subject:$('fcNewSubj').value})});
+    $('fcNewTitle').value='';$('fcNewSubj').value='';msg.textContent='Deck created!';
+    await loadFlashcards();openFlashcardDeck(d.deck.id);
+  }catch(e){msg.textContent=e.message}
+});
+if($('fcGenBtn'))$('fcGenBtn').addEventListener('click',async()=>{
+  const msg=$('fcGenMsg'),btn=$('fcGenBtn');msg.textContent='';
+  if(!$('fcGenSource').value.trim()){msg.textContent='Enter a topic or paste study notes first.';return}
+  btn.disabled=true;btn.textContent='Generating…';
+  try{
+    const d=await api('/api/flashcards/generate',{method:'POST',body:JSON.stringify({title:$('fcGenTitle').value,source:$('fcGenSource').value,count:Number($('fcGenCount').value)||10})});
+    msg.textContent=`✅ Created "${d.deck.title}" with ${d.added} flashcards!`;
+    $('fcGenTitle').value='';$('fcGenSource').value='';
+    afterCharge(d.credits);loadCredits();await loadFlashcards();openFlashcardDeck(d.deck.id);
+  }catch(e){msg.textContent=e.message}
+  finally{btn.disabled=false;btn.textContent='✨ Generate deck'}
+});
+if($('fcAddCardBtn'))$('fcAddCardBtn').addEventListener('click',async()=>{
+  if(!fcActiveDeck)return;
+  try{
+    await api('/api/flashcards/decks/'+fcActiveDeck.id+'/cards',{method:'POST',body:JSON.stringify({front:$('fcAddFront').value,back:$('fcAddBack').value,hint:$('fcAddHint').value})});
+    $('fcAddFront').value='';$('fcAddBack').value='';$('fcAddHint').value='';
+    await openFlashcardDeck(fcActiveDeck.id);loadFlashcards();
+  }catch(e){alert(e.message)}
+});
+
+// ---------------- Ezer Canvas (Split-Screen Doc & Code Co-Editor) ----------------
+let cvDocs=[],cvCur=null;
+const CV_CHIPS=[
+  {label:'✂️ Shorten',prompt:'Make this tighter and more concise while keeping every key point.'},
+  {label:'✨ Polish',prompt:'Improve clarity, flow, and phrasing without changing the meaning.'},
+  {label:'🎓 Formal',prompt:'Rewrite in a clear, polished academic / professional tone.'},
+  {label:'📋 Bullets',prompt:'Convert this into crisp, well-structured bullet points.'},
+  {label:'🐛 Fix bugs',prompt:'Find and fix any bugs or edge cases in this code cleanly.'},
+  {label:'💬 Comments',prompt:'Add concise, helpful comments explaining the non-obvious parts.'}
+];
+function initCanvasChips(){
+  const box=$('cvQuickChips');if(!box||box.childElementCount)return;
+  CV_CHIPS.forEach(c=>{
+    const b=mk('button','secondary',c.label);b.type='button';b.style.cssText='padding:4px 9px;border-radius:999px;font-size:12px';
+    b.addEventListener('click',()=>{$('cvPrompt').value=c.prompt;runCanvasAi()});
+    box.append(b);
+  });
+}
+function updateCanvasStats(){
+  const txt=$('cvEditor')?.value||'';
+  const words=txt.trim()?txt.trim().split(/\s+/).length:0;
+  const lines=txt?txt.split('\n').length:0;
+  if($('cvStats'))$('cvStats').textContent=`${words} words · ${lines} lines`;
+  const ed=$('cvEditor');
+  if(ed&&$('cvSelBadge')){
+    const n=Math.max(0,(ed.selectionEnd||0)-(ed.selectionStart||0));
+    $('cvSelBadge').textContent=n>0?`Editing selected ${n} characters`:'Editing: entire document (highlight text on the left to edit just that part)';
+  }
+}
+async function loadCanvas(selectId=null){
+  initCanvasChips();
+  const sel=$('cvDocSelect');if(!sel)return;
+  try{
+    const d=await api('/api/canvas');
+    cvDocs=d.docs||[];
+    sel.innerHTML='';
+    if(!cvDocs.length){
+      const opt=document.createElement('option');opt.value='';opt.textContent='No Canvas docs yet — click + New Doc';sel.append(opt);
+      cvCur=null;$('cvTitle').value='';$('cvEditor').value='';updateCanvasStats();return;
+    }
+    cvDocs.forEach(doc=>{const o=document.createElement('option');o.value=doc.id;o.textContent=`${doc.kind==='code'?'💻':'📄'} ${doc.title}`;sel.append(o)});
+    const target=selectId||(cvCur&&cvDocs.some(x=>x.id===cvCur.id)?cvCur.id:cvDocs[0].id);
+    sel.value=String(target);
+    await openCanvasDoc(target);
+  }catch(e){if($('cvStatus'))$('cvStatus').textContent=e.message}
+}
+async function openCanvasDoc(id){
+  if(!id)return;
+  const d=await api('/api/canvas/'+id);
+  cvCur=d.doc;
+  $('cvTitle').value=cvCur.title||'';
+  $('cvKind').value=cvCur.kind||'doc';
+  $('cvEditor').value=cvCur.content||'';
+  $('cvVersionsBox').classList.add('hidden');
+  updateCanvasStats();
+}
+async function createCanvas(kind){
+  $('cvStatus').textContent='';
+  try{
+    const d=await api('/api/canvas',{method:'POST',body:JSON.stringify({title:kind==='code'?'Untitled Script':'Untitled Document',kind,content:''})});
+    await loadCanvas(d.doc.id);$('cvTitle').focus();
+  }catch(e){$('cvStatus').textContent=e.message}
+}
+async function runCanvasAi(){
+  const msg=$('cvAiMsg'),btn=$('cvRunAi');msg.textContent='';
+  if(!cvCur){await createCanvas($('cvKind')?.value||'doc');if(!cvCur)return}
+  const instruction=($('cvPrompt').value||'').trim();
+  if(!instruction){msg.textContent='Tell Sam what to change first.';return}
+  const ed=$('cvEditor');
+  const payload={instruction,content:ed.value};
+  if(ed.selectionEnd>ed.selectionStart){payload.selectionStart=ed.selectionStart;payload.selectionEnd=ed.selectionEnd}
+  btn.disabled=true;btn.textContent='✨ Sam is editing…';
+  try{
+    const d=await api('/api/canvas/'+cvCur.id+'/ai-edit',{method:'POST',body:JSON.stringify(payload)});
+    cvCur=d.doc;ed.value=cvCur.content||'';updateCanvasStats();
+    msg.textContent=`✅ Updated (${d.linesBefore} → ${d.linesAfter} lines).`;
+    afterCharge(d.credits);loadCredits();
+  }catch(e){msg.textContent=e.message}
+  finally{btn.disabled=false;btn.textContent='✨ Apply with Sam'}
+}
+if($('cvEditor'))['input','select','keyup','mouseup'].forEach(ev=>$('cvEditor').addEventListener(ev,updateCanvasStats));
+if($('cvDocSelect'))$('cvDocSelect').addEventListener('change',e=>{if(e.target.value)openCanvasDoc(Number(e.target.value))});
+if($('cvNewDoc'))$('cvNewDoc').addEventListener('click',()=>createCanvas('doc'));
+if($('cvNewCode'))$('cvNewCode').addEventListener('click',()=>createCanvas('code'));
+if($('cvSave'))$('cvSave').addEventListener('click',async()=>{
+  if(!cvCur)return createCanvas($('cvKind')?.value||'doc');
+  try{
+    const d=await api('/api/canvas/'+cvCur.id,{method:'PUT',body:JSON.stringify({title:$('cvTitle').value,kind:$('cvKind').value,content:$('cvEditor').value,snapshotNote:'Manual save'})});
+    cvCur=d.doc;$('cvStatus').textContent='✅ Saved.';loadCanvas(cvCur.id);
+  }catch(e){$('cvStatus').textContent=e.message}
+});
+if($('cvExport'))$('cvExport').addEventListener('click',()=>{
+  const name=(($('cvTitle').value||'ezer-canvas').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40)||'ezer-canvas')+($('cvKind').value==='code'?'.txt':'.md');
+  const blob=new Blob([$('cvEditor').value||''],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+});
+if($('cvVersionsBtn'))$('cvVersionsBtn').addEventListener('click',async()=>{
+  if(!cvCur)return;
+  const box=$('cvVersionsBox'),list=$('cvVersionsList');
+  if(!box.classList.contains('hidden')){box.classList.add('hidden');return}
+  try{
+    const d=await api('/api/canvas/'+cvCur.id+'/versions');
+    list.innerHTML='';
+    (d.versions||[]).forEach(v=>{
+      const row=mk('div','row');row.style.cssText='justify-content:space-between;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:8px;gap:8px';
+      row.append(mk('span',null,(v.note||'Snapshot')+' · '+v.chars+' chars'));
+      const rest=mk('button','secondary','Restore');rest.type='button';rest.style.padding='4px 8px';
+      rest.addEventListener('click',()=>{$('cvEditor').value=v.content||'';updateCanvasStats();$('cvStatus').textContent='Restored version (click Save to keep).'});
+      row.append(rest);list.append(row);
+    });
+    if(!list.childElementCount)list.append(mk('span','muted','No snapshots yet.'));
+    box.classList.remove('hidden');
+  }catch(e){$('cvStatus').textContent=e.message}
+});
+if($('cvDelete'))$('cvDelete').addEventListener('click',async()=>{
+  if(!cvCur||!confirm(`Delete "${cvCur.title}"?`))return;
+  await api('/api/canvas/'+cvCur.id,{method:'DELETE'});cvCur=null;loadCanvas();
+});
+if($('cvRunAi'))$('cvRunAi').addEventListener('click',runCanvasAi);
+
+// ---------------- Public /explore 1-click Remix handoff ----------------
+(function handleExploreRemix(){
+  const slug=new URLSearchParams(location.search).get('remix');
+  if(!slug)return;
+  const run=async()=>{
+    try{
+      const d=await api('/api/explore/'+encodeURIComponent(slug)+'/remix',{method:'POST'});
+      const u=new URL(location.href);u.searchParams.delete('remix');history.replaceState({},'',u);
+      showSection('appbuilder');
+      if(typeof loadBuilderApps==='function')await loadBuilderApps();
+      if(d.app&&typeof openBuilderApp==='function')openBuilderApp(d.app.id);
+    }catch{}
+  };
+  setTimeout(run,900);
 })();
 </script>
 <script src="/command-centre.js" defer></script>
