@@ -95,7 +95,8 @@ const idOf = v => { const n = Number(v); return Number.isSafeInteger(n) && n > 0
 
 // Behind Render/Heroku/etc. the app sits behind a proxy. Without this, secure cookies are never
 // set (everyone gets "Please log in first") and every user shares one rate-limit bucket.
-if (IS_PROD || process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
+// Behind Cloudflare + Render (2 proxy hops in production), trust 2 hops so req.ip is the real visitor IP.
+if (IS_PROD || process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || 2);
 
 // Pop-ups (Connect, logins) need to talk back to the Ezer window, so pop-ups keep their link to it.
 app.use(helmet({ contentSecurityPolicy: false, crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" } }));
