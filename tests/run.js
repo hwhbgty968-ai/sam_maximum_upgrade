@@ -10,6 +10,7 @@ const files = [
   "context",
   "images-plan",
   "db-retry",
+  "show-picture",
   "image-store",
   "app-check",
   "verify",
