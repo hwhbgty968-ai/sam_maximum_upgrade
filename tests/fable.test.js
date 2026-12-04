@@ -253,6 +253,61 @@ process.env.EZER_V1_DISCOVER = "off"; // unit tests never call Cloudflare for re
     r = await c.chat.completions.create({ model: "ezer-v1-deep", messages: hard }); assert.equal(r.choices[0].message.content, "OK");
   });
 
+  await t("Ezer v1 hardening: unavailable models are skipped and remembered; plan-gated 403 moves on, a wrong key stops", async () => {
+    fable._resetHealth(); fable._resetDiscovery();
+    const env = { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), EZER_V1_REFINE: "off" };
+    const tried = [];
+    let f = mkFakeFactory(async (o, body) => { tried.push(body.model); if (/glm-5\.3$/.test(body.model)) throw Object.assign(new Error("This model requires a paid Workers plan"), { status: 403 }); return { choices: [{ message: { content: "ok" } }] }; });
+    const d = fable.createClient({ env, makeClient: f, fetchImpl: async () => ({ ok: true, json: async () => ({ result: [{ name: "@cf/zai-org/glm-5.3" }, { name: "@cf/openai/gpt-oss-120b" }] }) }) });
+    const r1 = await d.chat.completions.create({ model: "ezer-v1-deep", messages: [{ role: "user", content: "hello" }] });
+    assert.equal(r1.choices[0].message.content, "ok"); assert.equal(tried[0], "@cf/zai-org/glm-5.3"); assert.ok(fable.isDead("@cf/zai-org/glm-5.3"), "remembered as unavailable");
+    tried.length = 0; await d.chat.completions.create({ model: "ezer-v1-deep", messages: [{ role: "user", content: "hello again" }] });
+    assert.ok(!tried.includes("@cf/zai-org/glm-5.3"), "not retried on the next message");
+    // a genuinely bad key (401) stops at once instead of trying every model
+    fable._resetHealth(); let n = 0;
+    f = mkFakeFactory(async () => { n++; throw Object.assign(new Error("Authentication error"), { status: 401 }); });
+    const bad = fable.createClient({ env, makeClient: f });
+    await assert.rejects(() => bad.chat.completions.create({ model: "ezer-v1", messages: [{ role: "user", content: "hi" }] }), e => e.status === 401); assert.equal(n, 1);
+    // when every model is marked dead they are all tried again rather than failing for an hour
+    fable._resetHealth(); for (const m of fable.CF_BACKENDS.balanced) fable.markDead(m, 404);
+    f = mkFakeFactory(async () => ({ choices: [{ message: { content: "back" } }] }));
+    const again = fable.createClient({ env, makeClient: f });
+    assert.equal((await again.chat.completions.create({ model: "ezer-v1", messages: [{ role: "user", content: "hi" }] })).choices[0].message.content, "back");
+    fable._resetHealth();
+  });
+
+  await t("Ezer v1 hardening: daily free-allowance guard (default 7000 of 10,000 neurons) stops it before it starves pictures; 0 turns it off", async () => {
+    fable._resetHealth();
+    const env = { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), EZER_V1_REFINE: "off", EZER_V1_NEURON_BUDGET: "100" };
+    const big = "x".repeat(40000); // ~10k tokens of output
+    const f = mkFakeFactory(async () => ({ choices: [{ message: { content: big } }] }));
+    const c = fable.createClient({ env, makeClient: f });
+    assert.equal(fable.allowance(env).exhausted, false);
+    await c.chat.completions.create({ model: "ezer-v1", messages: [{ role: "user", content: "hi" }] });
+    assert.ok(fable.allowance(env).used > 100 && fable.allowance(env).exhausted, "one big answer uses the tiny test budget");
+    await assert.rejects(() => c.chat.completions.create({ model: "ezer-v1", messages: [{ role: "user", content: "hi" }] }), e => e.status === 429 && /00:00 UTC/.test(e.message) && /Pick another model/.test(e.message));
+    assert.equal(f.calls.length, 1, "no request is sent once the allowance is used up");
+    const off = { ...env, EZER_V1_NEURON_BUDGET: "0" };
+    assert.equal(fable.allowance(off).exhausted, false); assert.equal(fable.budget({}), 7000);
+    // your own fine-tuned weights are not limited by the Cloudflare allowance
+    const own = mkFakeFactory(async () => ({ choices: [{ message: { content: "mine" } }] }));
+    const cc = fable.createClient({ env: { ...env, FABLE_BASE_URL: "https://example.com/v1", FABLE_MODEL_ID: "my-model" }, makeClient: own });
+    assert.equal((await cc.chat.completions.create({ model: "ezer-v1", messages: [{ role: "user", content: "hi" }] })).choices[0].message.content, "mine");
+    assert.ok(fable.neuronsFor("@cf/openai/gpt-oss-120b", 1e6, 1e6) > 99000 && fable.neuronsFor("@cf/openai/gpt-oss-120b", 1e6, 1e6) < 100100);
+    fable._resetHealth();
+  });
+
+  await t("Ezer v1 hardening: task-shaped prompts (code, maths, writing, study) and nothing extra for small talk", async () => {
+    const dir = m => fable.injectIdentity([{ role: "user", content: m }])[0].content;
+    assert.match(dir("Write a python function to reverse a list"), /complete, working code/);
+    assert.match(dir("Solve for x: 2x + 3 = 11"), /verify the result/);
+    assert.match(dir("write me a cover letter for a barista job"), /For writing/);
+    assert.match(dir("explain how photosynthesis works"), /For explaining and studying/);
+    assert.equal(dir("hey"), fable.FABLE_SYSTEM_DIRECTIVE);
+    const existing = fable.injectIdentity([{ role: "system", content: "You are Sam. running on Ezer v1" }, { role: "user", content: "x" }]);
+    assert.equal(existing[0].content, "You are Sam. running on Ezer v1", "never added twice");
+  });
+
   await db.close();
   done("fable");
 })();
