@@ -540,12 +540,42 @@ function Turntable(canvas,cfg){
  frame();
  return{set(c){cfgNow=Object.assign(cfgNow,c);const k=JSON.stringify(cfgNow);if(k!==cur){cur=k;rebuild()}},stop(){cancelAnimationFrame(raf)},cfg(){return cfgNow}};
 }
-// ---- a still picture of the equipped character with a see-through background, for 2D games to draw as their player ----
+// ---- poses: the character's own limbs are bent by moving the vertices near each hip and shoulder, so one body gives every look a run, jump, slide, hang and fall ----
+// swing(p,piv,a): rotate the point (y,z) about a pivot; a positive angle swings the lower end forward (+z), the way a leg does when it steps
+function poseMesh(a,P){const n=a.length/9,K=.5,HY=.95,SY=1.42;
+ const rot=(o,py,pz,ang)=>{if(!ang)return;const c=Math.cos(ang),sn=Math.sin(ang);
+  let dy=a[o+1]-py,dz=a[o+2]-pz;a[o+1]=py+dy*c+dz*sn;a[o+2]=pz+dz*c-dy*sn;
+  dy=a[o+4];dz=a[o+5];a[o+4]=dy*c+dz*sn;a[o+5]=dz*c-dy*sn};
+ for(let i=0;i<n;i++){const o=i*9,x=a[o],y=a[o+1],z=a[o+2];if(Math.abs(z)>.3)continue;const left=x<0,ax=Math.abs(x);
+  const wl=Math.max(0,Math.min(1,(.98-y)/.16)); // legs: everything below the hips, fading in towards the belt
+  if(wl>0&&ax<.3){const th=left?P.lt:P.rt,kn=left?P.lk:P.rk;
+   if(y<K+.06){const wk=Math.max(0,Math.min(1,(K+.06-y)/.12));rot(o,K,0,-kn*wk)} // knee: the shin folds back
+   rot(o,HY,0,th*wl)}
+  else if(ax>.2&&y>.7&&y<1.62){const wa=Math.max(0,Math.min(1,(ax-.2)/.1)),al=left?P.la:P.ra;rot(o,SY,0,al*wa)} // arms swing about the shoulders
+ }
+ // lean the whole body about the feet, then stand it on the lowest point so every pose touches the ground the same way
+ if(P.lean)for(let i=0;i<n;i++)rot(i*9,0,0,-P.lean);
+ let lo=1e9;for(let i=0;i<n;i++)lo=Math.min(lo,a[i*9+1]);for(let i=0;i<n;i++)a[i*9+1]-=lo;return a}
+function poseOf(name,f){const T=Math.PI*2,ph=(f||0)/8*T,B={lt:0,lk:0,rt:0,rk:0,la:0,ra:0,lean:0};
+ const set=o=>Object.assign(B,o);
+ switch(name){
+  case'run':return set({lt:Math.sin(ph)*.85,lk:.15+(1+Math.sin(ph+1.9))*.55,rt:Math.sin(ph+Math.PI)*.85,rk:.15+(1+Math.sin(ph+Math.PI+1.9))*.55,la:-Math.sin(ph)*.8,ra:Math.sin(ph)*.8,lean:.14});
+  case'air':return set({lt:.9,lk:1.4,rt:-.25,rk:.9,la:2.2,ra:-1.6,lean:.05});
+  case'slide':return set({lt:1.35,lk:.15,rt:1.25,rk:.25,la:-1.1,ra:-.8,lean:-.12});
+  case'hang':return set({lt:.22,lk:.35,rt:.05,rk:.2,la:3.05,ra:3.0});
+  case'swing':return set({lt:.5,lk:.8,rt:.2,rk:.5,la:2.6,ra:2.9,lean:.08});
+  case'skate':return set({lt:.6,lk:.95,rt:.5,rk:.8,la:.5,ra:-.4,lean:.2});
+  case'ollie':return set({lt:.9,lk:1.3,rt:.7,rk:1.1,la:1.0,ra:-.6,lean:.1});
+  case'dead':return set({lt:1.0,lk:.2,rt:-.6,rk:.3,la:2.5,ra:-2.0});
+  case'cheer':return set({lt:.1,lk:.3,rt:-.1,rk:.2,la:2.9,ra:2.8});
+  case'slump':return set({la:.25,ra:.2,lean:.22,lt:.05,rt:.05});
+ }return B}
+// ---- a picture of the equipped character with a see-through background, for 2D games to draw as their player ----
 let SNAP=null;
 function snapshot(cfg,o){o=o||{};const S=o.size||256;
  try{if(!SNAP){const cv=document.createElement('canvas');cv.width=cv.height=S;cv.__ezAlpha=true;const R=glInit(cv);if(!R)return null;SNAP={cv,R}}
-  const R=SNAP.R,cv=SNAP.cv,m=R.mesh(buildAvatar(cfg).f32());
-  const ang={side:Math.PI/2,left:-Math.PI/2,front:0,back:Math.PI}[o.view||'side'];
+  const R=SNAP.R,cv=SNAP.cv,raw=buildAvatar(cfg).f32(),m=R.mesh(o.pose?poseMesh(raw,poseOf(o.pose,o.frame)):raw);
+  const ang={side:Math.PI/2,left:-Math.PI/2,front:0,back:Math.PI,three:Math.PI/3}[o.view||'side'];
   const V=M4.mul(M4.persp(.5,1,.1,50),M4.look([0,1,6.2],[0,.95,0]));
   R.frame({w:S,h:S,V,eye:[0,1,6.2],sun:[.4,.9,.5],fog:[0,0,0],fogr:[200,400],amb:.66,lc:[1,.98,.95],alpha0:true,noPP:true});
   R.draw(m,M4.RY(ang));if(R.end)R.end();
@@ -567,26 +597,38 @@ window.Avatar={build:buildAvatar,snapshot,Turntable,SKINS,OUTFITS,TYPES:Object.k
  var SPR={};
  window.EzerAvatar={get:cfg,build:function(c){return Avatar.build(c||cfg())},on:function(f){window.addEventListener('ezer-avatar',function(){f(cfg())})},
   // sprite(view): a canvas picture of your character, view 'side' (faces right), 'left', 'front' or 'back'; null if this device cannot draw it
-  sprite:function(view){view=view||'side';var c=cfg(),k=[c.type,c.skin,c.outfit,c.accessory,view].join('|');if(!(k in SPR)){var s=null;try{s=window.Avatar&&Avatar.snapshot(c,{view:view,size:256})}catch(e){}SPR[k]=s}return SPR[k]},
-  // draw(g,x,y,h,opts): draws it on a 2D context with its feet at x,y and about h pixels tall; opts {view,rot,flip,alpha}; false means draw your own player instead
-  draw:function(g,x,y,h,o){o=o||{};if(window.__ezNoChar)return false;var s=window.EzerAvatar.sprite(o.view||'side');if(!s)return false;var z=h/1.9*3.16;g.save();g.translate(x,y);if(o.rot)g.rotate(o.rot);if(o.flip)g.scale(-1,1);if(o.alpha!=null)g.globalAlpha=o.alpha;g.drawImage(s,-z/2,-.8165*z,z,z);g.restore();return true}};
+  sprite:function(view,pose,frame){view=view||'side';pose=pose||'';frame=pose==='run'?(((frame||0)%8)+8)%8:0;var c=cfg(),k=[c.type,c.skin,c.outfit,c.accessory,view,pose,frame].join('|');if(!(k in SPR)){var s=null;try{s=window.Avatar&&Avatar.snapshot(c,{view:view,size:256,pose:pose,frame:frame})}catch(e){}SPR[k]=s}return SPR[k]},
+  // draw(g,x,y,h,opts): draws it on a 2D context with its lowest point at x,y and about h pixels tall when standing; opts {view, pose, t, rot, flip, alpha}
+  // pose: 'run' (t is the run phase in radians), 'air', 'slide', 'hang', 'swing', 'skate', 'ollie', 'dead', 'cheer', 'slump', or nothing for standing; false means draw your own player instead
+  draw:function(g,x,y,h,o){o=o||{};if(window.__ezNoChar)return false;var f=Math.round((((o.t||0)%6.2832)+6.2832)%6.2832/6.2832*8),s=window.EzerAvatar.sprite(o.view||'side',o.pose,f);if(!s)return false;if(!o.hud)window.__ezUsed=1;var z=h/1.9*3.16;g.save();g.translate(x,y);if(o.rot)g.rotate(o.rot);if(o.flip)g.scale(-1,1);if(o.alpha!=null)g.globalAlpha=o.alpha;g.drawImage(s,-z/2,-.8165*z,z,z);g.restore();return true}};
  var gfx='high';try{gfx=localStorage.getItem('arcade.gfx')||'high'}catch(e){}
  if(!window.Avatar||gfx==='low')return;
- var box,cv,tt,hidden=false;try{hidden=localStorage.getItem(HK)==='off'}catch(e){}
+ var box,cv,tt,hg,hidden=false,phase=0,cheerUntil=0,lastCoins=null,lastT=0;
+ // the corner character lives in the game: it runs while you play, cheers when your coins go up, slumps when the run is over, and steps aside in games where it is already the player
+ function loop(ts){requestAnimationFrame(loop);if(!box||!hg)return;
+  if(window.__ezUsed){box.style.display='none';return}box.style.display='';if(hidden||document.hidden)return;
+  var K=null;try{K=typeof Kit!=='undefined'?Kit:null}catch(e){}var st=K&&K.state,co=K&&K.save&&typeof K.save.coins==='number'?K.save.coins:null;
+  if(co!=null&&lastCoins!=null&&co>lastCoins)cheerUntil=ts+1400;if(co!=null)lastCoins=co;
+  var pose=st==='over'?'slump':ts<cheerUntil?'cheer':st==='play'?'run':'';
+  var dt=Math.min(.05,(ts-(lastT||ts))/1000);lastT=ts;phase+=dt*(pose==='run'?11:3);
+  var bob=pose==='cheer'?-Math.abs(Math.sin(ts/130))*10:Math.sin(ts/420)*2;
+  hg.clearRect(0,0,216,244);hg.fillStyle='rgba(0,0,0,.28)';hg.beginPath();hg.ellipse(108,214,46,8,0,0,6.3);hg.fill();
+  window.EzerAvatar.draw(hg,108,214+bob*.4+(pose==='cheer'?bob:0),150,{view:'three',pose:pose,t:phase,hud:true})}try{hidden=localStorage.getItem(HK)==='off'}catch(e){}
  function mount(){
   if(box||!document.body)return;
   box=document.createElement('div');
   box.setAttribute('aria-label','Your character');
-  box.style.cssText='position:fixed;left:10px;bottom:10px;z-index:9000;width:108px;border-radius:14px;overflow:hidden;background:#0b0f1d;border:1px solid rgba(120,160,255,.35);box-shadow:0 4px 18px rgba(0,0,0,.45);cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;opacity:.96';
-  cv=document.createElement('canvas');cv.width=216;cv.height=244;cv.style.cssText='display:block;width:108px;height:122px';
+  box.style.cssText='position:fixed;left:10px;bottom:10px;z-index:9000;width:140px;border-radius:14px;overflow:hidden;background:#0b0f1d;border:1px solid rgba(120,160,255,.35);box-shadow:0 4px 18px rgba(0,0,0,.45);cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;opacity:.96';
+  cv=document.createElement('canvas');cv.width=216;cv.height=244;cv.style.cssText='display:block;width:140px;height:158px';
   var lb=document.createElement('div');lb.style.cssText='font:700 10px system-ui,sans-serif;color:#cfe0ff;text-align:center;padding:2px 0 3px;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
   var nm='';try{nm=localStorage.getItem('arcade.name')||''}catch(e){}lb.textContent=nm||'You';
   box.appendChild(cv);box.appendChild(lb);document.body.appendChild(box);
-  try{tt=Avatar.Turntable(cv,cfg())}catch(e){box.remove();box=null;return}
+  if(window.EzerAvatar.sprite('three','')){hg=cv.getContext('2d');loop(performance.now())}
+  else{try{tt=Avatar.Turntable(cv,cfg())}catch(e){box.remove();box=null;return}}
   box.addEventListener('click',function(){hidden=!hidden;try{localStorage.setItem(HK,hidden?'off':'on')}catch(e){}paint()});
   paint();
  }
- function paint(){if(!box)return;cv.style.display=hidden?'none':'block';box.style.width=hidden?'auto':'108px';box.firstChild.nextSibling.textContent=hidden?'👤 show':(function(){try{return localStorage.getItem('arcade.name')||'You'}catch(e){return'You'}})();box.firstChild.nextSibling.style.padding=hidden?'4px 8px':'2px 0 3px'}
+ function paint(){if(!box)return;cv.style.display=hidden?'none':'block';box.style.width=hidden?'auto':'140px';box.firstChild.nextSibling.textContent=hidden?'👤 show':(function(){try{return localStorage.getItem('arcade.name')||'You'}catch(e){return'You'}})();box.firstChild.nextSibling.style.padding=hidden?'4px 8px':'2px 0 3px'}
  function refresh(){if(tt)tt.set(cfg());try{window.dispatchEvent(new Event('ezer-avatar'))}catch(e){}}
  window.addEventListener('storage',function(e){if(e.key===AK)refresh()});
  // the account save can land a moment after load, so re-check the equipped character for a few seconds
