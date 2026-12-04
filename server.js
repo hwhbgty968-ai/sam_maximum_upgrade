@@ -60,6 +60,7 @@ const notifications = require("./lib/notifications");
 const community = require("./lib/community");
 const funnel = require("./lib/funnel");
 const referrals = require("./lib/referrals");
+const plans = require("./lib/plans");
 const publicPages = require("./lib/public-pages");
 const arcadeScores = require("./lib/arcade-scores");
 const arcadeAdmin = require("./lib/arcade-admin");
@@ -728,19 +729,34 @@ try{if(window.opener&&!window.opener.closed)window.opener.postMessage(d,location
 setTimeout(function(){window.close();setTimeout(function(){location.replace(${js(back)})},400)},window.opener?${ok ? 1100 : 3000}:${ok ? 700 : 1500});</script></body></html>`;
   req.session.save(() => res.type("html").set("Cache-Control", "no-store").send(page));
 }
+async function checkConnectedAccountCap(user, provider) {
+  const existing = await db.get("SELECT 1 AS x FROM connected_accounts WHERE user_id=? AND provider=?", user.id, String(provider || ""));
+  if (existing) return { ok: true };
+  const row = await db.get("SELECT COUNT(*) AS c FROM connected_accounts WHERE user_id=?", user.id);
+  return plans.checkCap(user, "connected_accounts", Number(row?.c || 0));
+}
 app.get("/oauth/:p/start", async (req, res) => {
   if (req.query.popup === "1") req.session.oauthPopup = true; else delete req.session.oauthPopup;
-  if (!(await pageUser(req).catch(() => null))) return oauthDone(req, res, false, "Please log in to Ezer first, then press Connect again.");
+  const u = await pageUser(req).catch(() => null);
+  if (!u) return oauthDone(req, res, false, "Please log in to Ezer first, then press Connect again.");
+  const cap = await checkConnectedAccountCap(u, req.params.p);
+  if (!cap.ok) return oauthDone(req, res, false, cap.message);
   try { const url = connected.startLogin(req.session, req.params.p, inviteBase(req)); req.session.save(() => res.redirect(url)); }
   catch (e) { oauthDone(req, res, false, e.message); }
 });
 app.get("/oauth/:p/callback", async (req, res) => {
   req.user = await pageUser(req).catch(() => null);
   if (!req.user) return oauthDone(req, res, false, "Please log in to Ezer first, then press Connect again.");
+  const cap = await checkConnectedAccountCap(req.user, req.params.p);
+  if (!cap.ok) return oauthDone(req, res, false, cap.message);
   try { const r = await connected.finishLogin(req.user, req.session, req.params.p, req.query, inviteBase(req)); oauthDone(req, res, true, connected.PROVIDERS[r.provider].name + " connected as " + r.label); }
   catch (e) { if (!e.status) logError({ requestId: req.id, userId: req.user.id, route: "oauth callback " + req.params.p, error: e }); oauthDone(req, res, false, e.message); }
 });
-app.post("/api/accounts/:p/key", requireAuth, authLimiter, api(async (req, res) => res.json(await connected.saveApiKey(req.user, req.params.p, req.body?.key))));
+app.post("/api/accounts/:p/key", requireAuth, authLimiter, api(async (req, res) => {
+  const cap = await checkConnectedAccountCap(req.user, req.params.p);
+  if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  res.json(await connected.saveApiKey(req.user, req.params.p, req.body?.key));
+}));
 app.delete("/api/accounts/:p", requireAuth, wrap(async (req, res) => res.json(await connected.disconnect(req.user, req.params.p))));
 // Doing something in a connected account: only from a button the person pressed (and confirmed) on one of Sam's cards.
 app.post("/api/accounts/act", requireAuth, chatLimiter, api(async (req, res) => res.json(await connected.act(req.user, req.body || {}))));
@@ -1058,6 +1074,10 @@ app.post("/api/invites/accept", requireAuth, authLimiter, api(async (req, res) =
 }));
 
 // ---------------- Plan & credits ----------------
+app.get("/api/plans/catalog", wrap(async (req, res) => {
+  const cfg = await credits.config();
+  res.json(plans.catalog({ creditsConfig: cfg, dailyLimits: cfg.dailyLimits, includeArcade: true }));
+}));
 app.get("/api/credits", requireAuth, wrap(async (req, res) => {
   res.json({ ...(await credits.summary(req.user.id)), history: await credits.history(req.user.id, req.query.limit) });
 }));
@@ -1105,7 +1125,17 @@ app.get("/api/app-builder/apps/:id/data/:col", requireAuth, api(async (req, res)
 app.post("/api/app-builder/apps/:id/data/:col", requireAuth, api(async (req, res) => { const a = await ownApp(req, res); if (a) res.json({ record: await appdata.add(a, req.params.col, req.body?.data, { visitor: "owner" }) }); }));
 app.patch("/api/app-builder/apps/:id/data/:col/:rid", requireAuth, api(async (req, res) => { const a = await ownApp(req, res); if (a) res.json({ record: await appdata.update(a, req.params.col, req.params.rid, req.body?.data, { owner: true }) }); }));
 app.delete("/api/app-builder/apps/:id/data/:col/:rid", requireAuth, api(async (req, res) => { const a = await ownApp(req, res); if (a) res.json(await appdata.remove(a, req.params.col, req.params.rid, { owner: true })); }));
-app.post("/api/app-builder/apps/:id/publish", requireAuth, authLimiter, api(async (req, res) => { const r = await appdata.publish(req.user.id, idOf(req.params.id), { slug: req.body?.slug, publicWrite: req.body?.publicWrite !== false }); res.json({ ...r, url: `${inviteBase(req)}/a/${r.slug}` }); }));
+app.post("/api/app-builder/apps/:id/publish", requireAuth, authLimiter, api(async (req, res) => {
+  const appId = idOf(req.params.id);
+  const existing = appId && await db.get("SELECT published FROM workspace_apps WHERE id=? AND user_id=?", appId, req.user.id);
+  if (existing && !existing.published) {
+    const row = await db.get("SELECT COUNT(*) AS c FROM workspace_apps WHERE user_id=? AND published=1", req.user.id);
+    const cap = await plans.checkCap(req.user, "published_apps", Number(row?.c || 0));
+    if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  }
+  const r = await appdata.publish(req.user.id, appId, { slug: req.body?.slug, publicWrite: req.body?.publicWrite !== false });
+  res.json({ ...r, url: `${inviteBase(req)}/a/${r.slug}` });
+}));
 app.post("/api/app-builder/apps/:id/unpublish", requireAuth, api(async (req, res) => res.json(await appdata.unpublish(req.user.id, idOf(req.params.id)))));
 // Public side: anyone with the link. Visitors are an anonymous random ID kept in their own browser.
 const publicLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { error: "Too many requests: slow down a little." } });
@@ -1807,7 +1837,12 @@ app.get("/api/search/providers", requireAuth, api(async (req, res) => {
   res.json({ providers: search.listProviders(), selected: search.resolveProvider(s.searchProvider), enabled: s.searchEnabled !== false });
 }));
 app.get("/api/assistants", requireAuth, api(async (req, res) => res.json({ assistants: await library.listAssistants(req.user.id) })));
-app.post("/api/assistants", requireAuth, api(async (req, res) => res.json({ assistant: await library.createAssistant(req.user.id, req.body) })));
+app.post("/api/assistants", requireAuth, api(async (req, res) => {
+  const row = await db.get("SELECT COUNT(*) AS c FROM assistants WHERE user_id=?", req.user.id);
+  const cap = await plans.checkCap(req.user, "custom_assistants", Number(row?.c || 0));
+  if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  res.json({ assistant: await library.createAssistant(req.user.id, req.body) });
+}));
 app.patch("/api/assistants/:ref", requireAuth, api(async (req, res) => {
   const a = await library.updateAssistant(req.user.id, req.params.ref, req.body);
   a ? res.json({ assistant: a }) : res.status(404).json({ error: "Assistant not found." });
@@ -2681,9 +2716,12 @@ app.delete("/api/schedules/:id", requireAuth, api(async (req, res) => {
 }));
 
 app.get("/api/agents/research", requireAuth, api(async (req, res) => {
+  const plan = await plans.resolveUserPlan(req.user);
+  const tierSteps = plans.tierLimit(plan, "research_steps");
+  const maxSteps = tierSteps == null ? researchAgent.MAX_STEPS : Math.min(researchAgent.MAX_STEPS, tierSteps);
   res.json({
     runs: researchAgent.listForUser(req.user.id),
-    caps: { maxSteps: researchAgent.MAX_STEPS, maxTimeMs: researchAgent.MAX_TIME_MS, maxCredits: researchAgent.MAX_CREDITS }
+    caps: { maxSteps, maxTimeMs: researchAgent.MAX_TIME_MS, maxCredits: researchAgent.MAX_CREDITS }
   });
 }));
 
@@ -2716,7 +2754,11 @@ app.post("/api/agents/research", requireAuth, chatLimiter, wrap(async (req, res)
 
   const owner = roles.isOwner(req.user);
   if (!owner && ai.isOwnerOnly(String(req.body?.model || "").split(":")[0])) return res.status(403).json({ error: "That model isn't available to your account." });
-  const caps = researchAgent.clampCaps({ maxSteps: req.body?.maxSteps });
+  const userPlan = await plans.resolveUserPlan(req.user);
+  const tierMaxSteps = plans.tierLimit(userPlan, "research_steps");
+  const allowedMaxSteps = tierMaxSteps == null ? researchAgent.MAX_STEPS : Math.min(researchAgent.MAX_STEPS, tierMaxSteps);
+  const reqSteps = req.body?.maxSteps != null ? Math.min(Number(req.body.maxSteps) || allowedMaxSteps, allowedMaxSteps) : allowedMaxSteps;
+  const caps = researchAgent.clampCaps({ maxSteps: reqSteps });
   const cfg = await credits.config();
   let synthCandidates = ai.routeCandidates({ model: req.body?.model ?? settings.defaultModel, speed: req.body?.speed ?? settings.defaultSpeed, mode: "research", message: topic, owner });
   const planCandidates = ai.routeCandidates({ speed: "fast", mode: "chat", message: topic, owner });
