@@ -29,7 +29,14 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   r = await a("GET", "/api/messages/unread"); check("messages: unread count", r.status === 200 && r.data.unread === 0, JSON.stringify(r.data));
   r = await a("GET", `/api/conversations/${id}`); check("open chat", r.status === 200, JSON.stringify(r.data));
   r = await a("POST", "/api/chat", { message: "hello", conversationId: id }); check("sending a message answers cleanly (no AI key: a clear error, not a crash)", r.status < 500 || /AI|provider|key|model/i.test(JSON.stringify(r.data)), r.status + " " + JSON.stringify(r.data));
-  for (const u of ["/api/settings", "/api/credits", "/api/referrals", "/api/app-builder/apps", "/api/plugins", "/api/assistants", "/api/schedules", "/api/agents/research"]) { r = await a("GET", u); check("GET " + u, r.status < 500 && r.status !== 404, r.status + " " + JSON.stringify(r.data)); }
+  for (const u of ["/api/settings", "/api/credits", "/api/plans/catalog", "/api/referrals", "/api/app-builder/apps", "/api/plugins", "/api/assistants", "/api/schedules", "/api/agents/research"]) { r = await a("GET", u); check("GET " + u, r.status < 500 && r.status !== 404, r.status + " " + JSON.stringify(r.data)); }
+  r = await a("GET", "/api/plans/catalog"); check("plans catalog exposes categorized features", r.status === 200 && Array.isArray(r.data?.categories) && r.data.categories.length >= 5, JSON.stringify(r.data).slice(0, 140));
+  r = await a("GET", "/api/agents/research"); check("Free plan research agent capped at 3 steps", r.status === 200 && r.data?.caps?.maxSteps === 3, JSON.stringify(r.data));
+  r = await a("POST", "/api/accounts/render/key", { key: "rnd_fake_1234567890" }); check("Free plan cannot connect external accounts (PLAN_REQUIRED)", r.status === 403 && r.data?.code === "PLAN_REQUIRED", r.status + " " + JSON.stringify(r.data));
+  await a("POST", "/api/assistants", { name: "Helper 1", instructions: "Help with maths." });
+  await a("POST", "/api/assistants", { name: "Helper 2", instructions: "Help with English." });
+  r = await a("POST", "/api/assistants", { name: "Helper 3", instructions: "Third assistant should hit Free cap." });
+  check("Free plan capped at 2 custom assistants (PLAN_REQUIRED)", r.status === 403 && r.data?.code === "PLAN_REQUIRED", r.status + " " + JSON.stringify(r.data));
   r = await a("POST", "/api/schedules", { phrase: "every weekday at 8am, summarise the BBC tech news", timezone: "Europe/London" }); check("Free plan cannot create scheduled tasks", r.status === 403, r.status + " " + JSON.stringify(r.data));
   r = await a("DELETE", `/api/conversations/${id}`); check("delete chat", r.status === 200, JSON.stringify(r.data));
   const m1 = (await a("POST", "/api/conversations", { mode: "chat" })).data.id;

@@ -2386,7 +2386,7 @@ function setSamText(el,text){el._raw=text;
   body.querySelectorAll('.ezer-action').forEach(hydrateAction);
   body.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.nextElementSibling.textContent);b.textContent='Copied!';setTimeout(()=>b.textContent='Copy',1200)});
 }
-const UPGRADE_CODES=new Set(['NO_CREDITS','DAILY_LIMIT','IMAGE_PLAN','NOT_INCLUDED','MAX_ONLY','PLAN_LIMIT','TASK_LIMIT']);
+const UPGRADE_CODES=new Set(['NO_CREDITS','DAILY_LIMIT','IMAGE_PLAN','NOT_INCLUDED','MAX_ONLY','PLAN_LIMIT','TASK_LIMIT','PLAN_REQUIRED']);
 function appendUpgradeNudge(container,code){if(!container||guestMode||!UPGRADE_CODES.has(code))return;const pid=samCredits?.plan?.id;if(pid==='admin'||(pid==='max'&&code!=='MAX_ONLY'))return;const row=mk('div','msg-note');row.style.cssText='display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px';const txt=(typeof BILLING!=='undefined'&&BILLING&&BILLING.enabled)?'Start 7-day free trial or compare plans →':'Compare Premium & Max plans →';const btn=mk('button','primary',txt);btn.type='button';btn.addEventListener('click',()=>showSection('plans'));row.append(btn);container.append(row)}
 function addMsg(text,who,imageUrl=null,model=null){showWelcome(false);const el=document.createElement('div');el.className='msg '+who;if(who==='sam'){const l=document.createElement('span');l.className='label';l.textContent=(document.body.dataset.samlook?document.body.dataset.samlook+' ':'')+'SAM';el.append(l)}if(imageUrl){const img=document.createElement('img');img.src=imageUrl;img.alt='Attached photo';img.style.cssText='display:block;max-width:240px;max-height:240px;object-fit:contain;border-radius:10px;margin-bottom:8px';el.append(img)}if(who==='sam')setSamText(el,text||'');else if(text)el.append(document.createTextNode(text));if(model)setVia(el,model);$('messages').append(el);$('chatScroll').scrollTop=$('chatScroll').scrollHeight;return el}
 
@@ -4239,7 +4239,7 @@ $('homeNav').addEventListener('click',()=>$('newChat').click());
 // Planned prices from the founders' brief. Nothing is on sale until payments exist, so the page says "Coming soon".
 const PLAN_PRICES={free:'£0',premium:'£5.99',max:'£11.99'};
 async function renderPlans(){const cards=$('plansCards'),table=$('plansTable'),note=$('plansNote');if(!cards)return;
-  try{const [c,l,a,b]=await Promise.all([api('/api/credits'),api('/api/limits'),api('/api/arcade/access').catch(()=>null),api('/api/billing/status').catch(()=>({enabled:false}))]);BILLING=b||{enabled:false};
+  try{const [c,l,a,b,cat]=await Promise.all([api('/api/credits'),api('/api/limits'),api('/api/arcade/access').catch(()=>null),api('/api/billing/status').catch(()=>({enabled:false})),api('/api/plans/catalog').catch(()=>null)]);BILLING=b||{enabled:false};
     const name=c.creditName,cur=c.plan.fullAccess?null:c.plan.id,tag={free:'Discover Ezer.',premium:'Do more with Ezer.',max:'The full Ezer experience.'};
     const lim=(n,u,us)=>n==null?'Unlimited '+us:n===0?'No '+us:fmtN(n)+' '+(n===1?u:us);
     cards.innerHTML='';
@@ -4253,8 +4253,10 @@ async function renderPlans(){const cards=$('plansCards'),table=$('plansTable'),n
       if(!p.unlimited)ul.append(mk('li',null,'About '+fmtN(Math.floor(p.monthlyCredits/Math.max(1,c.costs.balanced)))+' everyday answers'+(L&&L.images===0?'':', or '+fmtN(Math.floor(p.monthlyCredits/Math.max(1,c.costs.imageGeneration)))+' images')));
       if(p.unlimited&&p.topModelDailyMessages)ul.append(mk('li',null,'Top models: up to '+fmtN(p.topModelDailyMessages)+' messages a day, then standard models'));
       if(L)ul.append(mk('li',null,lim(L.images,'image','images')+' and '+lim(L.studio,'studio creation','studio creations')+' a day'));
+      if(p.id==='free')ul.append(mk('li',null,'1 live published app & 2 custom assistants'));
+      if(p.id==='premium')ul.append(mk('li',null,'Up to 3 scheduled tasks, 3 connected accounts & 5 published apps'));
       if(a)ul.append(mk('li',null,p.id==='free'?'The free Arcade games':'Every Arcade game'));
-      if(p.id==='max')ul.append(mk('li',null,'Stocks'));
+      if(p.id==='max')ul.append(mk('li',null,'20 scheduled tasks, unlimited published apps & accounts, Stocks, locked DMs & free Shop items'));
       d.append(ul);
       const ft=mk('div','pl-foot'),live=BILLING.enabled&&p.id!=='free'&&p.id!==cur,
         label=p.id===cur?"You're on "+p.label:p.id==='free'?'Free for every account':live?(BILLING.subscribed?'Manage plan':BILLING.trialAvailable?'Start '+BILLING.trialDays+'-day free trial':'Choose '+p.label):'Start 7-day free trial',
@@ -4273,12 +4275,20 @@ async function renderPlans(){const cards=$('plansCards'),table=$('plansTable'),n
       else if(BILLING_RETURN==='cancelled')bm.textContent="No problem, you weren't charged.";else bm.textContent=''}
     table.innerHTML='';const th=mk('thead'),hr=mk('tr');hr.append(mk('th',null,'What you get'));c.plans.forEach(p=>hr.append(mk('th',null,p.label)));th.append(hr);table.append(th);
     const tb=mk('tbody'),row=(label,fn)=>{const r=mk('tr');const h=mk('th',null,label);h.scope='row';r.append(h);c.plans.forEach(p=>{const v=fn(p),td=mk('td',null,v[0]);if(v[1])td.className='no';r.append(td)});tb.append(r)};
-    row(name+' each month',p=>[p.unlimited?'No monthly cap':fmtN(p.monthlyCredits)]);
-    (l.tools||[]).forEach(t=>row(t.label,p=>{const n=l.plans&&l.plans[p.id]?l.plans[p.id].limits[t.id]:undefined;return n===undefined?['']:n==null?['Unlimited']:n===0?['Not included',1]:[fmtN(n)+' a day']}));
-    if(c.plans.some(p=>p.unlimited&&p.topModelDailyMessages))row('Top-model messages',p=>p.unlimited&&p.topModelDailyMessages?[fmtN(p.topModelDailyMessages)+' a day, then standard models']:['Paid for with '+name]);
-    row('High effort',p=>p.id==='free'?['Not included',1]:['Included']);
-    if(a)row('Arcade',p=>[p.id==='free'?'Free games':'Every game']);
-    row('Stocks',p=>p.id==='max'?['Included']:['Not included',1]);
+    if(cat&&Array.isArray(cat.categories)&&cat.categories.length){
+      cat.categories.forEach(group=>{
+        if(group.id==='arcade'&&!a)return;
+        const gr=mk('tr');const gh=mk('th',null,group.label);gh.colSpan=c.plans.length+1;gh.style.cssText='background:rgba(76,195,230,.08);color:var(--accent);font-size:12px;letter-spacing:.08em;text-transform:uppercase';gr.append(gh);tb.append(gr);
+        (group.features||[]).forEach(f=>row(f.label,p=>f[p.id]||['']));
+      });
+    }else{
+      row(name+' each month',p=>[p.unlimited?'No monthly cap':fmtN(p.monthlyCredits)]);
+      (l.tools||[]).forEach(t=>row(t.label,p=>{const n=l.plans&&l.plans[p.id]?l.plans[p.id].limits[t.id]:undefined;return n===undefined?['']:n==null?['Unlimited']:n===0?['Not included',1]:[fmtN(n)+' a day']}));
+      if(c.plans.some(p=>p.unlimited&&p.topModelDailyMessages))row('Top-model messages',p=>p.unlimited&&p.topModelDailyMessages?[fmtN(p.topModelDailyMessages)+' a day, then standard models']:['Paid for with '+name]);
+      row('High effort',p=>p.id==='free'?['Not included',1]:['Included']);
+      if(a)row('Arcade',p=>[p.id==='free'?'Free games':'Every game']);
+      row('Stocks',p=>p.id==='max'?['Included']:['Not included',1]);
+    }
     table.append(tb);
     note.textContent=(c.plan.fullAccess?'You have admin full access, so none of these limits apply to you. ':'')+'An everyday answer takes '+fmtN(c.costs.balanced)+' '+name+' and an image '+fmtN(c.costs.imageGeneration)+'. '+name+" reset on the 1st of each month and don't roll over. Daily uses reset at midnight UTC. "+(BILLING.enabled?'Plans renew monthly. Cancel any time from Manage billing.':"Paid plans aren't on sale yet; the prices shown are planned prices.");
   }catch(e){cards.innerHTML='';cards.append(mk('p','muted',e.message||"Couldn't load the plans."))}}
