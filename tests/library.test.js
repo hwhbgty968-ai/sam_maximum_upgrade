@@ -85,7 +85,7 @@ const ai = require(repo + "/lib/ai.js");
   await t("model catalog lists every provider, keys never exposed", () => {
     ai.init({ GEMINI_API_KEY: "g" });
     const cat = ai.catalog();
-    assert.deepEqual(cat.map(p => p.id), ["gemini", "anthropic", "openai", "deepseek", "xai", "mistral", "gemini-pro"]);
+    assert.deepEqual(cat.map(p => p.id), ["gemini", "anthropic", "openai", "deepseek", "xai", "mistral", "cloudflare", "gemini-pro"]);
     assert.ok(!JSON.stringify(cat).includes('"g"'));
   });
   await t("welcome answers: cleaned, saved, and given to Sam (but nothing invented)", async () => {
