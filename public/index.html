@@ -613,6 +613,7 @@ body.light{--elev:0 6px 18px #1b254716}
 .guide-btn:hover,#cmdkBtn:hover{border-color:var(--accent)}
 #cmdkBtn{border:1px solid var(--line2);border-radius:999px;padding:6px 8px 6px 12px;gap:10px;font-size:13px;color:var(--muted)}
 #cmdkBtn .ic{width:16px;height:16px}
+.kb-card{max-width:760px;width:94vw;max-height:86vh;overflow:auto;text-align:left}.kb-head,.kb-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.kb-head h3{margin:0}.kb-card>.field{width:100%;margin:12px 0}.kb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 24px}.kb-group h4{margin:10px 0 6px}.kb-row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}.kb-row[hidden],.kb-group[hidden]{display:none}.kb-keys{display:flex;gap:4px;flex:none}.kb-keys kbd{font:600 11px ui-monospace,monospace;border:1px solid var(--line2);border-bottom-width:2px;border-radius:6px;padding:2px 7px;background:var(--panel2);align-self:center}.kb-foot{margin-top:14px;font-size:13px}.kb-foot input{width:auto}.kb-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:8px 14px;font-size:13px;max-width:92vw}.kb-toast[hidden]{display:none}
 #cmdkBtn kbd{font:inherit;font-size:11px;border:1px solid var(--line2);border-radius:6px;padding:1px 6px;color:var(--dim)}
 /* sidebar */
 .sidebar{background:linear-gradient(180deg,var(--side),color-mix(in srgb,var(--side) 78%,var(--bg)))}
@@ -1805,14 +1806,14 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <h2>Settings</h2>
 <div class="settings-card" style="margin-top:16px;padding:16px;background:var(--card-bg,#121824);border:1px solid var(--border,#1e293b);border-radius:12px">
   <h3>Keyboard Shortcuts</h3>
-  <p class="muted" style="font-size:13px">Customize your keybindings for quick actions.</p>
+  <p class="muted" style="font-size:13px">Press <b>?</b> anywhere for the full list. Browsers keep Ctrl+N for new windows, so New chat uses Alt+N.</p>
   <div style="display:grid;grid-template-columns:1fr auto;gap:12px;margin-top:12px;align-items:center">
-    <span>New chat (Ctrl/Cmd + N)</span>
-    <input id="shortcutNewChat" class="field" style="width:140px;padding:6px 10px" value="ctrl+n">
-    <span>Search everything (Ctrl/Cmd + K)</span>
+    <span>New chat</span>
+    <input id="shortcutNewChat" class="field" style="width:140px;padding:6px 10px" value="alt+n">
+    <span>Search everything</span>
     <input id="shortcutSearch" class="field" style="width:140px;padding:6px 10px" value="ctrl+k">
   </div>
-  <div style="margin-top:12px"><button id="saveShortcuts" class="secondary" style="padding:6px 12px;font-size:13px">Save Shortcuts</button><span id="shortcutMsg" class="muted" style="margin-left:10px;font-size:12px"></span></div>
+  <div style="margin-top:12px"><button id="saveShortcuts" class="secondary" style="padding:6px 12px;font-size:13px">Save Shortcuts</button> <button id="kbOpen" type="button" class="secondary" style="padding:6px 12px;font-size:13px">See all shortcuts</button><span id="shortcutMsg" class="muted" style="margin-left:10px;font-size:12px"></span></div>
 </div>
 <div class="c-card" style="margin-bottom:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
  <div id="pfpFallback" aria-hidden="true" style="width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--panel2);border:2px solid var(--line);font-weight:700;font-size:26px;color:var(--accent);flex:none">S</div>
@@ -4216,7 +4217,6 @@ $('tourNext').onclick=()=>{if(TR.i<TOUR_NOW.length-1){TR.i++;tourShow()}else tou
 document.addEventListener('keydown',e=>{if(!TR.on)return;if(e.key==='Escape'){e.preventDefault();tourEnd(false)}else if(e.key==='ArrowRight'){e.preventDefault();$('tourNext').click()}else if(e.key==='ArrowLeft'){e.preventDefault();$('tourBack').click()}});
 addEventListener('resize',()=>{if(TR.on)tourShow()});
 $('guideBtn').onclick=()=>tourStart(true);
-document.addEventListener('keydown',e=>{if(e.key==='?'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')&&!document.activeElement?.isContentEditable&&!$('appView').classList.contains('hidden')&&!TR.on){e.preventDefault();tourStart(true)}});
 // After login: new accounts see the welcome questions once, then the tour.
 function guideAfterSettings(){if(guestMode||!samSettings)return;if(samSettings.onboarded===false)wlOpen();else if(samSettings.tourDone===false)tourStart(false)}
 
@@ -4332,7 +4332,7 @@ const parseShortcutStr = s => {
 };
 
 const getDefaultShortcuts = () => ({
-  newChat: {ctrl:true, shift:false, alt:false, key:'n'},
+  newChat: {ctrl:false, shift:false, alt:true, key:'n'},
   search: {ctrl:true, shift:false, alt:false, key:'k'}
 });
 
@@ -4349,13 +4349,13 @@ try {
 const loadShortcutInputs = () => {
   try {
     const saved = JSON.parse(localStorage.getItem('sam.shortcuts') || '{}');
-    if ($('shortcutNewChat')) $('shortcutNewChat').value = saved.newChat || 'ctrl+n';
+    if ($('shortcutNewChat')) $('shortcutNewChat').value = saved.newChat || 'alt+n';
     if ($('shortcutSearch')) $('shortcutSearch').value = saved.search || 'ctrl+k';
   } catch {}
 };
 
 $('saveShortcuts')?.addEventListener('click', () => {
-  const nc = $('shortcutNewChat')?.value.trim() || 'ctrl+n';
+  const nc = $('shortcutNewChat')?.value.trim() || 'alt+n';
   const sc = $('shortcutSearch')?.value.trim() || 'ctrl+k';
   userShortcuts.newChat = parseShortcutStr(nc);
   userShortcuts.search = parseShortcutStr(sc);
@@ -4373,28 +4373,6 @@ document.querySelectorAll('[data-tab="settings"]').forEach(b => b.addEventListen
 loadShortcutInputs();
 
 document.addEventListener('keydown', e => {
-  const isInput = ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
-  const matchesShortcut = (sc) => {
-    const matchMeta = (e.metaKey || e.ctrlKey) === sc.ctrl;
-    const matchShift = e.shiftKey === sc.shift;
-    const matchAlt = e.altKey === sc.alt;
-    const matchKey = e.key.toLowerCase() === sc.key;
-    return matchMeta && matchShift && matchAlt && matchKey;
-  };
-
-  if (!isInput) {
-    if (matchesShortcut(userShortcuts.newChat)) {
-      e.preventDefault();
-      createConversation('chat');
-      return;
-    }
-    if (matchesShortcut(userShortcuts.search)) {
-      e.preventDefault();
-      if (typeof cmdkOpen === 'function') cmdkOpen();
-      return;
-    }
-  }
-
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'j' || e.key === 'J')) {
     e.preventDefault();
     window.focus();
@@ -4940,7 +4918,7 @@ const CMDK={items:[],sel:0};
 function cmdkBase(){const go=(t)=>()=>showSection(t),tool=t=>()=>document.querySelector(`.nav-item[data-tool="${t}"]`)?.click();
   return[['Go to','💬','Messages',go('messages')],['Go to','✏️','New Sam chat',()=>$('newChat').click()],['Go to','🗂️','Chat history',go('history')],['Tools','🔬','Research',tool('research')],['Tools','🎓','Study & learning',tool('study')],['Tools','🧠','Quiz Maker',go('quiz')],['Tools','💻','Code Studio',go('code')],
   ['Tools','📄','File analysis',tool('vision')],['Tools','✍️','Creative studio',tool('creative')],['Tools','🖼️','Image Studio',go('images')],['Tools','📈','Stocks (Max)',go('stocks')],['Tools','📄','Docs Studio (essays, CVs, letters)',go('docs')],['Tools','🎨','Design Studio',go('productivity')],['Tools','🧱','Ezer 44 App Builder',go('appbuilder')],['Go to','🧩','Marketplace & accounts',go('market')],
-  ['Go to','🧠','Memory',go('memory')],['Go to','📌','Pinned',go('pinned')],['Go to','⚙️','Settings & themes',go('settings')],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Do','🔀','Merge chats',()=>mergeOpen(currentConversationId)],['Do','💡','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
+  ['Go to','🧠','Memory',go('memory')],['Go to','📌','Pinned',go('pinned')],['Go to','⚙️','Settings & themes',go('settings')],['Do','⌨️','Keyboard shortcuts',()=>window.ezerShortcuts?.open()],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Do','🔀','Merge chats',()=>mergeOpen(currentConversationId)],['Do','💡','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
   ...(!$('creatorNav').classList.contains('hidden')?[['Creator','👑','Creator area',go('creator')],['Creator','⚙️','Sam Upgrades',go('upgrades')]]:[])]}
 async function cmdkOpen(){$('cmdk').classList.remove('hidden');$('cmdkIn').value='';CMDK.items=cmdkBase().map(([g,i,t,f])=>({g,i,t,f})).sort((a,b)=>['Go to','Tools','Do','Creator'].indexOf(a.g)-['Go to','Tools','Do','Creator'].indexOf(b.g));cmdkRender();$('cmdkIn').focus();
   const extra=[];try{(lastConvs||[]).slice(0,30).forEach(c=>extra.push({g:'Sam chats',i:'🤖',t:c.title||'Untitled chat',f:()=>openConversation(c.id)}))}catch{}
@@ -4957,10 +4935,6 @@ function cmdkRender(){const q=$('cmdkIn').value.trim().toLowerCase(),box=$('cmdk
 $('cmdkIn').addEventListener('input',()=>{CMDK.sel=0;cmdkRender()});
 $('cmdkIn').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();CMDK.sel=Math.min(CMDK.sel+1,CMDK.view.length-1);cmdkRender()}else if(e.key==='ArrowUp'){e.preventDefault();CMDK.sel=Math.max(CMDK.sel-1,0);cmdkRender()}else if(e.key==='Enter'){e.preventDefault();const x=CMDK.view[CMDK.sel];if(x){cmdkClose();x.f()}}else if(e.key==='Escape')cmdkClose()});
 $('cmdk').addEventListener('click',e=>{if(e.target===$('cmdk'))cmdkClose()});
-document.addEventListener('keydown',e=>{if($('appView').classList.contains('hidden')||guestMode)return;const k=e.key.toLowerCase();
-  if((e.metaKey||e.ctrlKey)&&k==='k'){e.preventDefault();$('cmdk').classList.contains('hidden')?cmdkOpen():cmdkClose()}
-  else if((e.metaKey||e.ctrlKey)&&e.shiftKey&&k==='m'){e.preventDefault();showSection('messages')}
-  else if((e.metaKey||e.ctrlKey)&&e.shiftKey&&k==='o'){e.preventDefault();$('newChat').click()}});
 
 // ---------------- Workbench: split screens where they help ----------------
 // Research → sources + outline + export; Study → notes, key terms, quiz/flashcards; File analysis → the file next to
@@ -5723,4 +5697,5 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
 })();
 </script>
 <script src="/command-centre.js" defer></script>
+<script src="/shortcuts.js" defer></script>
 </body></html>

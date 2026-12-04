@@ -69,6 +69,7 @@ const files = [
   "arcade-tournament",
   "backup_name",
   "ui-rendering",
+  "shortcuts",
   "admin-page",
   "billing",
   "schedules",
