@@ -12,6 +12,7 @@ const files = [
   "db-retry",
   "show-picture",
   "search-limits",
+  "ezer-research",
   "image-store",
   "app-check",
   "verify",

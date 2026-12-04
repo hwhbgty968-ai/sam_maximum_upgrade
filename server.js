@@ -27,6 +27,7 @@ const backup = require("./lib/backup");
 const ai = require("./lib/ai");
 const search = require("./lib/search");
 const searchMeter = require("./lib/search-meter");
+const ezerResearch = require("./lib/ezer-research");
 const homework = require("./lib/homework");
 const documents = require("./lib/documents");
 const plugins = require("./lib/plugins");
@@ -2709,6 +2710,13 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
       if (keep) searchHistory.add(userId, asked, engine).catch(() => {});
     } else if (asksSearch) {
       send({ status: webAllowed.reason === "switched_off" ? "Search is off, so Sam answered without searching." : webAllowed.reason === "not_connected" ? "Web search is turned off for your account. Connect it in Marketplace to search." : webAllowed.reason === "plan" ? "Web search isn't included in your plan." : "Web search is switched off right now." });
+    }
+    // Ezer v1 is a small open model, so for factual questions it reads Wikipedia (and the free web search when the question is
+    // about something current) first. No credits. Off when Search is off; never logged in Private Mode.
+    if (!webContext && searchOn && /^fable:/.test(String(pickedModel || "")) && ezerResearch.wantsKnowledge(asked)) {
+      send({ status: "Ezer v1 is checking Wikipedia…" });
+      const rn = await ezerResearch.gather(asked, { webSearch: q => search.buildWebContext(q, {}) }).catch(() => null);
+      if (rn) { webContext = rn.text; send({ status: "Ezer v1 read " + rn.sources.length + " source" + (rn.sources.length === 1 ? "" : "s"), plugin: "web-search" }); }
     }
     // Other connected plugins Sam can use for this message (weather, Wikipedia, calculator…). Council and regenerate use them too.
     let pluginBlock = "";
