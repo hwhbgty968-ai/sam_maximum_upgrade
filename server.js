@@ -42,6 +42,8 @@ const imageStudio = require("./lib/image-studio");
 const upgrades = require("./lib/self-upgrade");
 const creatorConfirm = require("./lib/creator-confirm");
 const { requireFresh, requireFreshIf } = creatorConfirm;
+const samStyle = require("./lib/sam-style");
+const benchmark = require("./lib/benchmark");
 const searchHistory = require("./lib/search-history");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
@@ -394,9 +396,11 @@ app.post("/api/guest/chat", requireGuest, guestChatLimiter, wrap(async (req, res
     });
     recordAttempts(GUEST_USER_ID, "guest", result.attempts);
     record(GUEST_USER_ID, "guest", result);
-    const answer = result.text || "My circuits had a tiny wobble — I got an empty reply. Try again?";
+    const cut = samStyle.finish(result);
+    const answer = cut || result.text || "My circuits had a tiny wobble — I got an empty reply. Try again?";
+    if (cut) send({ final: answer });
     guests.add(guestId, message, answer, result.model);
-    send({ done: true, model: result.model, ...(await guests.remaining(guestId, req.ip)) });
+    send({ done: true, model: result.model, truncated: cut ? true : undefined, ...(await guests.remaining(guestId, req.ip)) });
     res.end();
   } catch (e) {
     if (controller.signal.aborted) {
@@ -2082,6 +2086,14 @@ app.get("/api/admin/errors", adminView, wrap(async (req, res) => res.json({ erro
 app.post("/api/admin/providers/recheck", adminOnly, wrap(async (req, res) => {
   await ai.verifyModels(); res.json({ providers: hideOwnerOnly(ai.providerStatus(), req), missing: ai.missingProviders().filter(m => !ai.isOwnerOnly(m.id) || roles.isOwner(req.user)) });
 }));
+// Answer-quality benchmark: Sam's previous and current instructions on the same model. Spends real AI money, so
+// only the Creator can start it, with a recent password check. One run at a time.
+app.get("/api/admin/benchmark", ownerOnly, wrap(async (req, res) => res.json(await benchmark.status(db))));
+app.post("/api/admin/benchmark", ownerOnly, requireFresh, api(async (req, res) => {
+  const out = await benchmark.start({ ai, db, onResult: r => record(req.user.id, "benchmark", r) });
+  await roles.audit(db, { actorId: req.user.id, action: "benchmark_started", detail: `${out.total} questions on ${out.model}` });
+  res.status(202).json(out);
+}));
 // Provider diagnostics: key status, models, last live test, recent failures by type. Never includes keys.
 app.get("/api/admin/providers", adminView, wrap(async (req, res) => {
   res.json({ providers: hideOwnerOnly(ai.providerStatus(), req), missing: ai.missingProviders().filter(m => !ai.isOwnerOnly(m.id) || roles.isOwner(req.user)), lastTest: (await loadProviderTests())?.at || null });
@@ -2130,9 +2142,10 @@ async function buildSystemPrompt(userId, mode, { message = "", earlier = "", rec
   const memoryText = memoryRows.length ? memoryRows.map(x => "- " + x.content).join("\n") : "No saved memories yet.";
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return [
-    "You are Sam, the AI assistant built into Ezer (the platform the user is on). You are an advanced architectural reasoning and code health expert, optimized for deep developer workflows, proactive diagnostics, and optimized multi-step action execution.",
+    samStyle.IDENTITY,
     "Format replies in markdown: short paragraphs, bullet lists where useful, **bold** for key points, fenced code blocks for code.",
     "Explain school topics clearly when asked. Never pretend to have performed actions you cannot perform.",
+    samStyle.ANSWER_RULES,
     // Sam kept "applying" invented patches (React files, creator-dashboard.html) from chat. He can't: say so.
     "IMPORTANT: In chat you cannot change, apply, deploy, commit or test Ezer's code, files or settings, and you can't see the user's screen. Never say you applied, injected, deployed, fixed, saved, verified or checked something, and never invent Ezer's file names or code structure. Ezer is a Node.js/Express app (server.js, lib/*.js, public/index.html) with no React and no build step. Ezer's code is changed only through Sam Upgrades (the Creator's own tool), never by pasting code from chat.",
     "Use plain markdown only: no HTML tags such as <details> or <summary>. Long code is folded automatically.",
@@ -2339,8 +2352,9 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     return next(e);
   }
 
+  const tooLong = !regenerate && String(req.body.message || "").trim().length > 16000;
   const asked = documents.request(message); // what the person typed, without any attached file's text
-  const fullHistory = await store.history(userId, conversationId, { beforeId: historyBefore, limit: 80 });
+  const fullHistory = await store.history(userId, conversationId, { beforeId: historyBefore, limit: 200 });
   const { recent: history, earlier } = context.condense(fullHistory);
   const settings = await library.getSettings(userId);
   // "Last time we…": look in the user's other chats (private space only searches private chats). Local, no extra cost.
@@ -2390,6 +2404,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   res.flushHeaders();
   const send = obj => { if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(obj)}\n\n`); };
   send({ start: true, conversationId, mode, private: priv || undefined });
+  if (tooLong) send({ status: "Your message was longer than 16,000 characters, so Sam only read the first 16,000. Send the rest as a second message.", task: "longdoc" });
   if (auto) send({ auto: auto.label, status: `Auto-selected: ${auto.label}` });
   if (route.fairUseNote) send({ status: route.fairUseNote, fairUse: true });
   // "Remember that…": keep it straight away (no AI call), once per note, up to 500 notes.
@@ -2469,7 +2484,9 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     }
     recordAttempts(userId, mode, result.attempts);
     record(userId, mode, result);
-    let answer = result.text || "My circuits had a tiny wobble — I got an empty reply. Try again?";
+    const cut = samStyle.finish(result); // ran out of length: say so and offer to carry on
+    let answer = cut || result.text || "My circuits had a tiny wobble — I got an empty reply. Try again?";
+    if (cut) send({ final: answer });
     // Creator asked Sam to change Ezer: turn Sam's [[SAM-UPGRADE: …]] line into a real Sam Upgrade job.
     const upTag = answer.match(/\[\[SAM-UPGRADE:\s*([\s\S]+?)\]\]/);
     if (upTag || /\[\[SAM-UPGRADE:/.test(answer)) {
@@ -2491,7 +2508,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     funnel.recordStage(userId, "first_message", mode).catch(() => {});
     if (!priv) checkReferralReward(userId).catch(() => {});
     const bill = await settle(charge, route, { feature, result, req });
-    send({ done: true, conversationId, mode, title: saved.title, model: modelLabel, meta, userMessageId: saved.userMessageId || (regenerate ? historyBefore : undefined), assistantMessageId: saved.assistantMessageId, credits: bill });
+    send({ done: true, conversationId, mode, title: saved.title, model: modelLabel, meta, userMessageId: saved.userMessageId || (regenerate ? historyBefore : undefined), assistantMessageId: saved.assistantMessageId, credits: bill, truncated: cut ? true : undefined });
     finishRun("done");
     if (gone && !priv) push.toUser(userId, "sam", { title: "💬 Sam replied", body: String(saved.title || answer).slice(0, 100), url: "/?chat=" + conversationId, tag: "reply-" + conversationId }).catch(() => {});
     res.end();
@@ -2553,7 +2570,7 @@ async function executeScheduledTask({ user, task }) {
     });
     recordAttempts(userId, mode, result.attempts);
     record(userId, mode, result);
-    const answer = result.text || "Sam got an empty reply for this scheduled task.";
+    const answer = samStyle.finish(result) || result.text || "Sam got an empty reply for this scheduled task.";
     const verification = verify.check({ answer, webContext, searched: wantsSearch });
     const meta = { ...(verification ? { verification } : {}), scheduledTaskId: task.id };
     const conversationId = await chats.createConversation(userId, mode);

@@ -137,6 +137,11 @@ body.view-only #app input:disabled,body.view-only #app select:disabled,body.view
       <p class="muted">"Test" sends a tiny message to every model (a few tokens each) and shows whether it really answers. Ezer also tests automatically at most every 6 hours. Models that fail for a lasting reason (no quota, model missing, bad key) are skipped until the next test.</p>
       <div class="panel"><table id="provTable"></table></div>
       <div id="provNotes" class="muted" style="margin-top:10px"></div>
+      <div class="fieldset" style="margin-top:16px"><h3>Sam answer benchmark</h3>
+        <p class="muted">Asks the same test questions with Sam's previous instructions and the current ones, on the same model, and marks them by rule. Creator only. It uses your real AI key, so it costs money.</p>
+        <div class="bar"><button id="benchRun">Run benchmark</button><button id="benchShow">Show last result</button><span class="muted" id="benchMsg"></span></div>
+        <pre id="benchOut" style="white-space:pre-wrap;display:none"></pre>
+      </div>
       <div class="fieldset" style="margin-top:16px"><h3>Provider settings</h3>
         <p class="muted">API keys stay in Render's Environment settings and are never shown here. Switching a provider off stops Sam using it without deleting its key. For enhanced web search &amp; deep research, set <code>TAVILY_API_KEY</code> or <code>BRAVE_SEARCH_API_KEY</code> in Render's environment (falls back to Google News RSS if not set).</p>
         <div class="checks" id="rtProviders"></div>
@@ -832,6 +837,23 @@ $("testProviders").onclick = async () => {
     $("recheckMsg").textContent = `${all.filter(m => m.ok).length} of ${all.length} models answered.`;
     renderProviders(d.providers, d.missing, d.test.at);
   } catch (e) { $("recheckMsg").textContent = e.message; } finally { $("testProviders").disabled = false; }
+};
+function benchText(d) {
+  const l = d.last; if (!l) return "No benchmark has been run yet.";
+  const head = `${l.state} · ${l.model} · ${l.done}/${l.total} questions · started ${new Date(l.startedAt).toLocaleString()}`;
+  if (!l.result) return head + (l.error ? "\n" + l.error : "");
+  const r = l.result, side = (n, x) => `${n}: ${x.passed}/${x.of} passed (${x.percent ?? "n/a"}%) · avg ${x.avgMs ?? "n/a"} ms · tokens ${x.inputTokens} in / ${x.outputTokens} out · cost ${x.costUsd == null ? "unknown (set MODEL_PRICES)" : "$" + x.costUsd}`;
+  return [head, side("Before", r.before), side("After", r.after), `Not compared because a call failed: ${r.skipped}`, "", ...Object.entries(r.categories).map(([k, c]) => `${k}: ${c.before} → ${c.after} of ${c.of}`), "", r.failed.length ? "Still failing:" : "", ...r.failed.map(f => `• ${f.prompt}\n  ${f.answer}`)].join("\n");
+}
+async function benchShow() { const d = await api("/api/admin/benchmark"); $("benchOut").style.display = "block"; $("benchOut").textContent = benchText(d); return d; }
+$("benchShow").onclick = () => benchShow().catch(e => $("benchMsg").textContent = e.message);
+$("benchRun").onclick = async () => {
+  try {
+    const d = await api("/api/admin/benchmark");
+    if (!confirm(`This makes about ${d.calls} paid AI calls with your key. Run it?`)) return;
+    await api("/api/admin/benchmark", { method: "POST" });
+    $("benchMsg").textContent = "Running… it takes several minutes. Press Show last result to check."; await benchShow();
+  } catch (e) { $("benchMsg").textContent = e.message; }
 };
 $("backupNow").onclick = async () => {
   $("backupNow").disabled = true; $("backupMsg").textContent = "Backing up…";
