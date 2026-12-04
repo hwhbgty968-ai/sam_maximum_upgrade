@@ -764,7 +764,12 @@ app.get("/oauth/:p/callback", async (req, res) => {
   catch (e) { if (!e.status) logError({ requestId: req.id, userId: req.user.id, route: "oauth callback " + req.params.p, error: e }); oauthDone(req, res, false, e.message); }
 });
 app.get("/api/accounts/custom", requireAuth, wrap(async (req, res) => res.json({ connections: await customConnections.list(req.user.id), presets: customConnections.PRESETS })));
-app.post("/api/accounts/custom", requireAuth, authLimiter, api(async (req, res) => res.json(await customConnections.create(req.user.id, req.body || {}))));
+app.post("/api/accounts/custom", requireAuth, authLimiter, api(async (req, res) => {
+  const cur = await customConnections.list(req.user.id);
+  const cap = await plans.checkCap(req.user, "custom_connections", cur.length);
+  if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  res.json(await customConnections.create(req.user.id, req.body || {}));
+}));
 app.post("/api/accounts/custom/:id/test", requireAuth, chatLimiter, api(async (req, res) => res.json(await customConnections.test(req.user.id, req.params.id))));
 app.post("/api/accounts/custom/:id/act", requireAuth, chatLimiter, api(async (req, res) => res.json(await customConnections.act(req.user.id, req.params.id, req.body || {}))));
 app.delete("/api/accounts/custom/:id", requireAuth, api(async (req, res) => res.json(await customConnections.remove(req.user.id, req.params.id))));
@@ -1789,8 +1794,17 @@ app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageSt
 app.get("/api/video/presets", requireAuth, (req, res) => res.json({ styles: videoStudio.STYLES, shapes: videoStudio.SHAPES, durations: videoStudio.DURATIONS, ideas: videoStudio.PROMPT_IDEAS }));
 app.post("/api/video/storyboard", requireAuth, chatLimiter, api(async (req, res) => {
   const b = req.body || {};
-  const sb = await videoStudio.generateStoryboard({ prompt: b.prompt, style: b.style, shape: b.shape, duration: b.duration, ai });
-  res.json({ storyboard: sb });
+  const cfg = await credits.config();
+  const plan = await credits.planOf(req.user.id, cfg);
+  const lim = await limits.take(req.user.id, "videos", { cfg, plan });
+  if (!lim.ok) return res.status(lim.status || 429).json({ error: lim.message, code: "DAILY_LIMIT", limit: lim });
+  try {
+    const sb = await videoStudio.generateStoryboard({ prompt: b.prompt, style: b.style, shape: b.shape, duration: b.duration, ai });
+    res.json({ storyboard: sb });
+  } catch (e) {
+    await lim.release().catch(() => {});
+    throw e;
+  }
 }));
 
 // ---------------- Sam Upgrades (Creator only) ----------------
@@ -2810,7 +2824,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
           if (ruleErr) {
             answer += `\n\n_${ruleErr.message}_`;
           } else {
-            const lim = await limits.reserve(userId, "images", { cfg, plan });
+            const lim = await limits.take(userId, "images", { cfg, plan });
             if (!lim.ok) {
               answer += `\n\n_${lim.message}_`;
             } else {

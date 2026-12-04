@@ -33,6 +33,7 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   r = await a("GET", "/api/plans/catalog"); check("plans catalog exposes categorized features", r.status === 200 && Array.isArray(r.data?.categories) && r.data.categories.length >= 5, JSON.stringify(r.data).slice(0, 140));
   r = await a("GET", "/api/agents/research"); check("Free plan research agent capped at 3 steps", r.status === 200 && r.data?.caps?.maxSteps === 3, JSON.stringify(r.data));
   r = await a("POST", "/api/accounts/render/key", { key: "rnd_fake_1234567890" }); check("Free plan cannot connect external accounts (PLAN_REQUIRED)", r.status === 403 && r.data?.code === "PLAN_REQUIRED", r.status + " " + JSON.stringify(r.data));
+  r = await a("POST", "/api/accounts/custom", { name: "Test Hook", url: "https://hooks.zapier.com/hooks/catch/1/x" }); check("Free plan cannot create custom connections (PLAN_REQUIRED)", r.status === 403 && r.data?.code === "PLAN_REQUIRED", r.status + " " + JSON.stringify(r.data));
   await a("POST", "/api/assistants", { name: "Helper 1", instructions: "Help with maths." });
   await a("POST", "/api/assistants", { name: "Helper 2", instructions: "Help with English." });
   r = await a("POST", "/api/assistants", { name: "Helper 3", instructions: "Third assistant should hit Free cap." });
