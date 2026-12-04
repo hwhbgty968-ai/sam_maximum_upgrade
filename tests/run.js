@@ -85,6 +85,7 @@ const files = [
   "custom-connections",
   "video-studio",
   "app-patch",
+  "fable",
 ];
 const engines = ["sqlite", ...(process.env.TEST_PG_URL ? ["postgres"] : [])];
 let failed = 0;

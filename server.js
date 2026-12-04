@@ -2440,7 +2440,7 @@ app.post("/api/chat/estimate", requireAuth, api(async (req, res) => {
     // Pictures use the balanced level unless another one is picked (the same rule as the picture route).
     const wanted = image && speed === "auto" ? "balanced" : speed, capped = ai.effortForPlan(plan.id, wanted, { mode: shape.effMode, message: asked });
     let list = ai.routeCandidates({ model, speed: capped.speed, mode: image ? "vision" : shape.effMode, message: asked, needVision: image, owner });
-    if (fair.limited && list[0]?.tier === "deep") list = list.filter(c => c.tier !== "deep");
+    if (fair.limited && list[0]?.tier === "deep" && list[0]?.provider !== "fable") list = list.filter(c => c.tier !== "deep" || c.provider === "fable");
     efforts[speed] = list.length ? { credits: credits.quote(cfg, { feature, candidates: list }), model: list[0].model, tier: list[0].tier, ...(speed === "deep" && capped.capped ? { locked: true } : {}) } : null;
   }
   res.json({ creditName: cfg.creditName, unlimited: !!plan.unlimited, fullAccess: !!plan.fullAccess, planLabel: plan.label, council: useCouncil, fairUse: fair.limit ? { used: fair.used, limit: fair.limit } : null, efforts });
@@ -2466,9 +2466,9 @@ async function planRoute(userId, { feature, useCouncil = false, councilModels = 
       chair = chair.filter(c => c.tier !== "deep");
       fairUseNote = fairText;
     }
-  } else if (fair.limited && candidates?.[0]?.tier === "deep") {
+  } else if (fair.limited && candidates?.[0]?.tier === "deep" && candidates?.[0]?.provider !== "fable") {
     const task = candidates.task;
-    candidates = candidates.filter(c => c.tier !== "deep");
+    candidates = candidates.filter(c => c.tier !== "deep" || c.provider === "fable");
     Object.defineProperty(candidates, "task", { value: task });
     fairUseNote = fairText;
   }
@@ -2485,7 +2485,7 @@ async function planRoute(userId, { feature, useCouncil = false, councilModels = 
 async function settle(charge, route, { feature, result, req, stopped = false }) {
   try {
     const { cfg } = route;
-    const usedDeep = result ? (result.tier === "deep" || (result.members || []).some(m => m.tier === "deep")) : false;
+    const usedDeep = result ? ((result.tier === "deep" && result.provider !== "fable") || (result.members || []).some(m => m.tier === "deep" && m.provider !== "fable")) : false;
     const charged = result ? credits.actual(cfg, { feature, result }) : route.quoteCredits;
     const label = credits.FEATURES[feature] + (result?.members ? ` · ${result.members.length} models + chair` : result?.model ? ` · ${result.model}` : "") + (stopped ? " (stopped)" : "");
     const out = await charge.finish({ charged, model: result?.model, tier: usedDeep ? "deep" : result?.tier, description: label });
@@ -2622,11 +2622,25 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   // (Nothing is kept if the answer fails. Max: nothing is deducted for included features.)
   const feature = baseFeature;
   const planId = (await credits.planOf(userId)).id;
+  let pickedModel = req.body.model ?? settings.defaultModel;
+  let fableDeepCapped = false;
+  if (planId === "free" && String(pickedModel || "") === "fable:ezer-v1-deep") {
+    pickedModel = "fable:ezer-v1";
+    fableDeepCapped = true;
+  }
   const effort = ai.effortForPlan(planId, req.body.speed ?? settings.defaultSpeed, { mode: effMode, message });
+  if (fableDeepCapped) effort.capped = true;
+  // Ezer v1 costs no credits but runs on the shared free Cloudflare allowance (also used for pictures + the chat backup),
+  // so each plan gets a daily message count. Past it, pick another model or wait for tomorrow.
+  if (/^fable:/.test(String(pickedModel || "")) && !roles.isOwner(req.user)) {
+    const cfgV = await credits.config(), planV = await credits.planOf(userId, cfgV);
+    const useV = await limits.take(userId, "ezerv1", { cfg: cfgV, plan: planV });
+    if (!useV.ok) return res.status(429).json({ error: useV.message + " Pick another model, or try Ezer v1 again tomorrow." });
+  }
   const route = await planRoute(userId, {
     feature, useCouncil, councilModels: req.body.councilModels, owner: roles.isOwner(req.user),
     limit: useCouncil ? { tool: "council" } : mode === "research" ? { tool: "research" } : null,
-    candidates: useCouncil ? null : ai.routeCandidates({ model: req.body.model ?? settings.defaultModel, speed: effort.speed, mode: effMode, message, owner: roles.isOwner(req.user) })
+    candidates: useCouncil ? null : ai.routeCandidates({ model: pickedModel, speed: effort.speed, mode: effMode, message, owner: roles.isOwner(req.user) })
   });
   if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
   const charge = route.charge;

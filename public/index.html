@@ -2340,7 +2340,7 @@ function renderPlan(){
 function estimateCredits(){
   const c=samCredits;if(!c)return null;const k=c.costs;
   const tierCost=t=>k[t]??k.balanced;
-  const costOf=id=>{const m=samModels.find(x=>x.id===id);const nm=String(id||'').split(':').slice(1).join(':');return k.models[nm]??tierCost(m?.tier)};
+  const costOf=id=>{const m=samModels.find(x=>x.id===id);const nm=String(id||'').split(':').slice(1).join(':');if(k.models[nm]!=null)return k.models[nm];if(m?.provider==='fable'||/^ezer-v1/i.test(nm))return 0;return tierCost(m?.tier)};
   const extra=messageMode()==='web'||messageMode()==='research'?k.web:0;
   if(councilOn()){const ids=councilSelection();return ids.reduce((s,id)=>s+costOf(id),0)+k.balanced+extra}
   const pick=$('modelPick').value,speed=$('speedPick').value;
@@ -2368,7 +2368,7 @@ function updateCreditHint(){
   const price=e==null?'':Array.isArray(e)?(e[0]===e[1]?`${e[0]} ${name}`:`${e[0]}–${e[1]} ${name} (Auto picks)`):`${e} ${name}`;
   h.textContent=`${price?'This message: '+price+' · ':''}${fmtN(c.balance)} left`;
 }
-function creditNote(cr){if(!cr)return '';if(cr.unlimited&&samCredits?.plan?.fullAccess)return ' · full access';return cr.unlimited?` · included with ${samCredits?.plan?.label||'your plan'}`:` · ${cr.charged} ${cr.creditName||samCredits?.creditName||'credits'} · ${fmtN(cr.balance)} left`}
+function creditNote(cr){if(!cr)return '';if(cr.unlimited&&samCredits?.plan?.fullAccess)return ' · full access';if(cr.unlimited)return ` · included with ${samCredits?.plan?.label||'your plan'}`;if(cr.charged===0)return ' · Free (0 credits)';return ` · ${cr.charged} ${cr.creditName||samCredits?.creditName||'credits'} · ${fmtN(cr.balance)} left`}
 let samIsAdmin=false,samIsOwner=false;
 function afterCharge(cr){if(typeof refreshEffort==='function')refreshEffort(800);if(!cr||!samCredits)return;if(!cr.unlimited&&cr.balance!=null)samCredits.balance=cr.balance;updateCreditHint();$('profileSub').textContent=(samIsOwner?'Creator · ':samIsAdmin?'Admin · ':'')+planLine({label:samCredits.plan.label,unlimited:samCredits.plan.unlimited,fullAccess:samCredits.plan.fullAccess,balance:samCredits.balance,creditName:samCredits.creditName})}
 ['modelPick','speedPick'].forEach(id=>$(id).addEventListener('change',updateCreditHint));
