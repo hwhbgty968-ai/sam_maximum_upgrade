@@ -1289,6 +1289,12 @@ app.post("/api/lessons/:id/notes", requireAuth, chatLimiter, api(async (req, res
 app.get("/api/translate/languages", (req, res) => res.json({ languages: translate.LANGS, speech: audioModels().length > 0 }));
 // The app's own wording in another language. Open to the login screen; only phrases from Ezer's page are accepted.
 const uiTranslateLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 150, standardHeaders: true, legacyHeaders: false, message: { error: "Too many translation requests. Try again shortly." } });
+app.get("/api/ui/translate/:lang", api(async (req, res) => {
+  const lang = String(req.params.lang || "");
+  if (lang === "en" || !translate.NAME[lang]) return res.status(400).json({ error: "Unknown language." });
+  res.set("Cache-Control", "no-store");
+  res.json({ lang, translations: await uiTranslate.saved(lang) });
+}));
 app.post("/api/ui/translate", uiTranslateLimiter, api(async (req, res) => {
   const lang = String(req.body?.lang || "");
   if (lang === "en" || !translate.NAME[lang]) return res.status(400).json({ error: "Unknown language." });

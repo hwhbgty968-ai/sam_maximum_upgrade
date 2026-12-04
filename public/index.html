@@ -904,6 +904,8 @@ body.rtl-text :is(p,span,button,label,h1,h2,h3,h4,li,small,b){unicode-bidi:plain
 .lang-opt .lo-chk{color:var(--accent);font-weight:700;flex:none}
 .lang-empty{padding:14px 12px;text-align:center;color:var(--muted);font-size:13px}
 .lang-status{font-size:12.5px;color:var(--accent2);margin-top:6px;min-height:1.2em}
+.tr-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:1200;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--panel,#121833);border:1px solid var(--line2,#363d87);color:var(--text,#f2f4ff);font-size:13px;font-weight:600;box-shadow:0 12px 32px rgba(0,0,0,.45);pointer-events:none;white-space:nowrap}
+.tr-toast.err{border-color:var(--bad,#ff6b6b);color:var(--bad,#ff6b6b)}
 /* Narrow phones: language and Arcade buttons drop to their own line so nothing pokes out of the login card */
 @media (max-width:480px){.auth-card .brand-row{flex-wrap:wrap}.auth-card .brand-row>.logo+div{flex:1 1 calc(100% - 58px);min-width:0}.auth-card .brand-row>div:last-child{margin-left:auto}}
 body:not(.light) .auth-card{border-color:var(--line2);box-shadow:0 24px 70px #02041088,0 0 0 1px #7fdcff14}
@@ -1161,7 +1163,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div class="auto-wrap"><button id="autoBtn" class="cbtn boxed" title="Assistant, model and speed"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span id="autoLabel">Auto</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <div id="autoMenu" class="auto-menu hidden">
 <label for="assistantPick">ASSISTANT</label><select id="assistantPick" class="pick" title="Specialist assistant for this chat"><option value="sam">🤖 Sam</option></select>
-<label for="modelPick">AI MODEL</label><select id="modelPick" class="pick" title="Which AI model answers"><option value="auto">Auto (Sam picks)</option></select>
+<label for="modelPick">AI MODEL</label><select id="modelPick" class="pick" data-no-tr title="Which AI model answers"><option value="auto">Auto (Sam picks)</option></select>
 <label for="speedPick">SPEED</label><select id="speedPick" class="pick" title="Speed vs depth"><option value="auto">Auto speed</option><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="deep">Deep</option><option value="best" title="The strongest working model for the task (priced like Deep)">Best available</option></select>
 <button id="autoDone" class="secondary" type="button">Done</button>
 </div></div>
@@ -1645,7 +1647,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
     <div id="settingsLangMenu" class="lang-menu left hidden" data-no-tr role="listbox" aria-label="Choose app language"></div>
   </div>
   <select id="setUiLang" class="pick hidden" data-no-tr aria-hidden="true" tabindex="-1"></select>
-  <div id="langStatus" class="lang-status" aria-live="polite"></div>
+  <div id="langStatus" class="lang-status" data-no-tr aria-live="polite"></div>
   <p class="muted" style="margin:6px 0 0;font-size:12.5px">Changes the wording across Ezer, and Sam answers in it too. The first time a language is used it takes a few seconds to appear.</p>
 </div>
 <h3>Your name and username</h3>
@@ -1658,8 +1660,8 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div class="settings-grid">
 <div><label for="setPersonality">Sam's personality</label><select id="setPersonality" class="pick"></select></div>
 <div><label for="setStyle">Response style</label><select id="setStyle" class="pick"></select></div>
-<div><label for="setLang">Sam answers in</label><select id="setLang" class="pick"></select></div>
-<div><label for="setModel">Default AI model</label><select id="setModel" class="pick"></select></div>
+<div><label for="setLang">Sam answers in</label><select id="setLang" class="pick" data-no-tr></select></div>
+<div><label for="setModel">Default AI model</label><select id="setModel" class="pick" data-no-tr></select></div>
 <div><label for="setSpeed">Default speed</label><select id="setSpeed" class="pick"><option value="auto">Auto</option><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="deep">Deep</option><option value="best" title="The strongest working model for the task (priced like Deep)">Best available</option></select></div>
 </div>
 <label class="check"><input type="checkbox" id="setSimple"> Explain things simply</label>
@@ -1821,6 +1823,7 @@ window.addEventListener('DOMContentLoaded', () => {
 <div id="tour" class="tour hidden" aria-live="polite"><div id="tourHole" class="tour-hole"></div><div id="tourCard" class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tourTitle"><div class="tour-step muted" id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p><div class="tour-foot"><button id="tourSkip" class="link-btn">Skip tour</button><span class="grow"></span><button id="tourBack" class="secondary">Back</button><button id="tourNext" class="primary">Next</button></div></div></div>
 <div id="shareModal" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="shareTitle"><div class="code-card" style="max-width:520px"><h2 id="shareTitle">🔗 Share this chat</h2><p class="muted">Anyone with the link can read this chat (read-only). It's a snapshot: messages you send after making the link aren't shown. You can turn a link off any time.</p><div id="shareList" style="display:grid;gap:8px;margin:10px 0"></div><div id="slMsg" class="muted" style="font-size:12.5px"></div><div class="st-row" style="margin-top:10px"><button id="shareNew" class="primary">Make a new link</button><button id="slClose" class="secondary">Close</button></div></div></div>
 <div id="codeModal" class="code-modal hidden" role="dialog" aria-modal="true" aria-labelledby="codeTitle"><div class="code-card"><h2 id="codeTitle">Check your email</h2><p id="codeText" class="muted"></p><input id="codeModalInput" class="field code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="••••••"><button id="codeModalGo" class="primary" type="button">Verify</button><p id="codeModalMsg" class="muted" style="font-size:13px;min-height:1em"></p><div class="code-links"><button id="codeResend" type="button" class="linkish">Resend code</button><button id="codeLater" type="button" class="linkish">Do it later</button></div></div></div>
+<div id="trToast" class="tr-toast hidden" data-no-tr role="status" aria-live="polite"></div>
 <script>
 const $=id=>document.getElementById(id);let voiceOn=false,recognition=null;
 // Running inside the Ezer desktop app (Mac/Windows/Linux)? It adds an unread badge, notifications and native menus.
@@ -1836,19 +1839,46 @@ const LANG_FLAGS={en:'🇬🇧',es:'🇪🇸',fr:'🇫🇷',de:'🇩🇪',it:'�
 const langFlag=c=>LANG_FLAGS[c]||'🌐';
 const TR_SKIP='script,style,svg,code,pre,textarea,[contenteditable],[data-no-tr],#messages,#conversationList,.msg,.brand-name,.pname,#welcomeUser,#helloName,#accountName,#easyName,#avatarInitial';
 const TR_ATTRS=['placeholder','title','aria-label','label'];
-const trSeen=new WeakMap(),trOrigTitle=document.title;
-let trDict={},trAskVis=new Set(),trNever=new Set(),trBusy=false,trTimer=null,trWait=0,trFails=0;
+const trSeen=new WeakMap(),trOrigTitle=document.title,trPackLoaded=new Set();
+let trDict={},trAskVis=new Set(),trNever=new Set(),trBusy=false,trTimer=null,trWait=0,trFails=0,trGen=0,trAbort=null,trToastT=null;
 const trNorm=s=>s.replace(/\s+/g,' ').trim();
 function trLoadDict(){try{trDict=JSON.parse(localStorage.getItem('ezer.tr.'+currentLang)||'{}')||{}}catch(e){trDict={}}}
-function trSetStatus(text,isErr){const el=$('langStatus');if(!el)return;el.textContent=text||'';el.style.color=isErr?'var(--bad)':'var(--accent2)'}
+function trSaveDict(lang){try{localStorage.setItem('ezer.tr.'+lang,JSON.stringify(trDict))}catch(e){}}
+function trSetStatus(text,isErr,autoHide){
+  const el=$('langStatus');if(el){el.textContent=text||'';el.style.color=isErr?'var(--bad)':'var(--accent2)'}
+  const toast=$('trToast');if(!toast)return;
+  clearTimeout(trToastT);
+  if(!text){toast.classList.add('hidden');return}
+  toast.textContent=text;toast.classList.toggle('err',!!isErr);toast.classList.remove('hidden');
+  if(autoHide)trToastT=setTimeout(()=>toast.classList.add('hidden'),1800);
+}
 function isTrVisible(el){if(!el)return false;if(el.closest&&el.closest('.hidden,[hidden]'))return false;if(el.offsetParent!==null)return true;if(el.tagName==='OPTION'||el.tagName==='OPTGROUP'){const sel=el.closest('select');return !!(sel&&!sel.closest('.hidden,[hidden]')&&sel.offsetParent!==null)}try{return getComputedStyle(el).position==='fixed'}catch(e){return false}}
+// Localize known option/mode labels without sending 85 language names or 28 model IDs to the AI.
+function trLocalExtras(){
+  const sl=$('setLang');
+  if(sl&&sl.options.length){
+    let dn=null;try{dn=new Intl.DisplayNames([currentLang],{type:'language'})}catch(e){}
+    for(const o of sl.options){
+      if(!o.dataset.en)o.dataset.en=o.textContent;
+      if(o.value==='auto'){const k='Same language I write in (auto)';if(currentLang==='en')o.textContent=k;else if(trDict[k])o.textContent=trDict[k];else if(isTrVisible(sl)&&!trNever.has(k))trAskVis.add(k)}
+      else if(currentLang==='en'){o.textContent=o.dataset.en}
+      else{let loc='';try{loc=dn&&dn.of(o.value)||''}catch(e){}o.textContent=loc?loc.charAt(0).toLocaleUpperCase(currentLang)+loc.slice(1):o.dataset.en}
+    }
+  }
+  ['modelPick','setModel'].forEach(id=>{const sel=$(id);if(!sel)return;const o=sel.querySelector('option[value="auto"]');if(!o)return;const k='Auto (Sam picks)';if(currentLang==='en')o.textContent=k;else if(trDict[k])o.textContent=trDict[k];else if(isTrVisible(sel)&&!trNever.has(k))trAskVis.add(k)});
+  const cl=$('conversationList');
+  if(cl){
+    cl.querySelectorAll('.conversation-mode').forEach(el=>{if(!el.dataset.en)el.dataset.en=el.textContent;const k=trNorm(el.dataset.en);if(currentLang==='en')el.textContent=el.dataset.en;else if(trDict[k])el.textContent=trDict[k];else if(isTrVisible(el)&&!trNever.has(k))trAskVis.add(k)});
+    cl.querySelectorAll('.conversation-title').forEach(el=>{if(!el.dataset.en)el.dataset.en=el.textContent;if(trNorm(el.dataset.en)==='New chat'){if(currentLang==='en')el.textContent='New chat';else if(trDict['New chat'])el.textContent=trDict['New chat']}});
+  }
+}
 // One piece of text: remember the English, show the translation if we have it, otherwise queue visible items immediately.
 function trOne(node,slot,value,write,vis){let rec=trSeen.get(node);if(!rec)trSeen.set(node,rec={});let r=rec[slot];
   if(!r||(value!==r.shown&&value!==r.text))r=rec[slot]={text:value,shown:value};
   let out=r.text;const k=trNorm(r.text);
   if(currentLang!=='en'&&k.length>1&&k.length<=400&&/\p{L}{2}/u.test(k)){const t=trDict[k];if(t)out=r.text.match(/^\s*/)[0]+t+r.text.match(/\s*$/)[0];else if(vis&&!trNever.has(k))trAskVis.add(k)}
   r.shown=out;if(out!==value)write(out)}
-function trWalk(){
+function trWalk(noFetch){
   if(currentLang==='en'){if(document.title!==trOrigTitle)document.title=trOrigTitle}
   else{const tk=trNorm(trOrigTitle);if(trDict[tk]){if(document.title!==trDict[tk])document.title=trDict[tk]}else if(!trNever.has(tk))trAskVis.add(tk)}
   const w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeType===1&&n.matches(TR_SKIP)&&!n.matches('textarea')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
@@ -1856,19 +1886,57 @@ function trWalk(){
     if(n.nodeType===3){const p=n.parentElement;if(p&&p.tagName!=='TEXTAREA')trOne(n,'text',n.nodeValue,v=>{if(p.tagName==='OPTION'&&!p.hasAttribute('value'))p.setAttribute('value',p.value);n.nodeValue=v},isTrVisible(p))}
     else{const vis=isTrVisible(n);for(const a of TR_ATTRS){const v=n.getAttribute(a);if(v)trOne(n,a,v,x=>n.setAttribute(a,x),vis)}}
   }
-  trFetch()}
+  trLocalExtras();
+  if(!noFetch)trFetch()}
 function trSoon(ms){clearTimeout(trTimer);trTimer=setTimeout(trWalk,ms??80)}
-async function trFetch(){if(trBusy||currentLang==='en'||!trAskVis.size||Date.now()<trWait)return;trBusy=true;const lang=currentLang,batch=[];let size=0;
-  for(const k of trAskVis){if(batch.length>=40||size+k.length>7500)break;batch.push(k);size+=k.length}
+async function trFetch(){
+  if(trBusy||currentLang==='en'||Date.now()<trWait)return;
+  const lang=currentLang,gen=trGen;
   const meta=UI_LANG_NAMED.find(l=>l[0]===lang);
-  trSetStatus('Translating Ezer into '+(meta?meta[1]:lang.toUpperCase())+'…');
-  try{const r=await fetch('/api/ui/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lang,strings:batch})});
+  const nice=meta?meta[1]:lang.toUpperCase();
+  // First fetch the entire server-cached dictionary in one fast request (~50ms) so already-translated phrases apply instantly.
+  if(!trPackLoaded.has(lang)){
+    trBusy=true;trAbort=new AbortController();
+    trSetStatus(langFlag(lang)+' '+nice+'…',false,false);
+    try{
+      const r=await fetch('/api/ui/translate/'+encodeURIComponent(lang),{signal:trAbort.signal});
+      if(r.ok){const d=await r.json();if(gen===trGen&&lang===currentLang){trPackLoaded.add(lang);if(d.translations&&Object.keys(d.translations).length){Object.assign(trDict,d.translations);trSaveDict(lang)}}}
+    }catch(e){if(e.name==='AbortError')return}
+    finally{if(gen===trGen)trBusy=false}
+    if(gen!==trGen||lang!==currentLang)return;
+    trAskVis=new Set();
+    trWalk(true);
+    if(!trAskVis.size){trSetStatus('✓ '+langFlag(lang)+' '+nice,false,true);return}
+  }
+  if(!trAskVis.size)return;
+  trBusy=true;trAbort=new AbortController();
+  const batch=[];let size=0;
+  for(const k of trAskVis){if(batch.length>=80||size+k.length>14000)break;batch.push(k);size+=k.length}
+  trSetStatus(langFlag(lang)+' '+nice+'…',false,false);
+  try{
+    const r=await fetch('/api/ui/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lang,strings:batch}),signal:trAbort.signal});
     if(!r.ok){const err=await r.json().catch(()=>({}));throw Error(err.error||'Translation unavailable')}
     const d=await r.json();
-    if(lang===currentLang){trFails=0;Object.assign(trDict,d.translations||{});(d.unknown||[]).forEach(k=>{trNever.add(k);trAskVis.delete(k)});batch.forEach(k=>{trAskVis.delete(k)});try{localStorage.setItem('ezer.tr.'+lang,JSON.stringify(trDict))}catch(e){}}
-  }catch(e){trFails++;if(trFails>=3){trWait=Date.now()+20000;trSetStatus('Could not finish translating right now — will retry shortly.',true)}else{trWait=Date.now()+4000;setTimeout(()=>trSoon(0),4100)}}
-  trBusy=false;
-  if(currentLang===lang){trWalk();if(!trAskVis.size&&!trFails)trSetStatus('✓ Ezer is now in '+(meta?meta[1]:lang.toUpperCase()))}}
+    if(gen===trGen&&lang===currentLang){
+      trFails=0;
+      Object.assign(trDict,d.translations||{});
+      (d.unknown||[]).forEach(k=>{trNever.add(k);trAskVis.delete(k)});
+      batch.forEach(k=>trAskVis.delete(k));
+      trSaveDict(lang);
+    }
+  }catch(e){
+    if(e.name==='AbortError')return;
+    if(gen===trGen&&lang===currentLang){
+      trFails++;
+      if(trFails>=3){trWait=Date.now()+15000;trSetStatus('Could not finish translating right now — retrying shortly.',true,false)}
+      else{trWait=Date.now()+3000;setTimeout(()=>trSoon(0),3100)}
+    }
+  }finally{if(gen===trGen)trBusy=false}
+  if(gen!==trGen||lang!==currentLang)return;
+  trWalk(true);
+  if(trAskVis.size&&!trFails)trFetch();
+  else if(!trAskVis.size&&!trFails)trSetStatus('✓ '+langFlag(lang)+' '+nice,false,true);
+}
 function langName(code,english){try{const n=new Intl.DisplayNames([code],{type:'language'}).of(code);if(n&&n.toLowerCase()!==code.toLowerCase())return n.charAt(0).toLocaleUpperCase(code)+n.slice(1)}catch(e){}return english}
 function langLabel(){
   const entry=UI_LANG_NAMED.find(l=>l[0]===currentLang)||[currentLang,currentLang.toUpperCase(),currentLang.toUpperCase()];
@@ -1906,13 +1974,14 @@ function buildLangMenu(menuId,btnId){
   m.append(srch,list);render('');
   btn.onclick=e=>{e.stopPropagation();const open=m.classList.contains('hidden');closeLangMenus();if(open){m.classList.remove('hidden');btn.setAttribute('aria-expanded','true');srch.value='';render('');setTimeout(()=>{srch.focus();list.querySelector('.lang-opt.on')?.scrollIntoView({block:'nearest'})},20)}};
 }
-function applyLanguage(lang,save){currentLang=UI_LANGS.some(l=>l[0]===lang)||UI_LANGS.length<2?lang||'en':'en';
+function applyLanguage(lang,save){
+  currentLang=UI_LANGS.some(l=>l[0]===lang)||UI_LANGS.length<2?lang||'en':'en';
   try{localStorage.setItem('sam.lang',currentLang)}catch(e){}
+  trGen++;if(trAbort){try{trAbort.abort()}catch(e){}trAbort=null}trBusy=false;
   document.documentElement.lang=currentLang;document.body.classList.toggle('rtl-text',RTL_LANGS.includes(currentLang));
   trAskVis=new Set();trNever=new Set();trWait=0;trFails=0;trLoadDict();langLabel();
-  if(currentLang==='en')trSetStatus('');
-  trWalk();
-  if(currentLang!=='en'&&!trAskVis.size){const meta=UI_LANG_NAMED.find(l=>l[0]===currentLang);trSetStatus('✓ Ezer is now in '+(meta?meta[1]:currentLang.toUpperCase()))}
+  if(currentLang==='en'){trSetStatus('',false,false);trWalk(true)}
+  else{trWalk(false);if(!trAskVis.size&&trPackLoaded.has(currentLang)){const meta=UI_LANG_NAMED.find(l=>l[0]===currentLang);trSetStatus('✓ '+langFlag(currentLang)+' '+(meta?meta[1]:currentLang.toUpperCase()),false,true)}}
   if(save&&!guestMode&&myUsername){const patch={uiLanguage:currentLang,language:currentLang==='en'?'auto':currentLang};api('/api/settings',{method:'PUT',body:JSON.stringify(patch)}).then(d=>{samSettings=d.settings;const s=$('setLang');if(s)s.value=d.settings.language||'auto'}).catch(e=>{const m=$('settingsMsg');if(m)m.textContent='Your language could not be saved: '+e.message})}}
 async function loadLanguages(){try{const r=await fetch('/api/translate/languages');const d=await r.json();if(d.languages)UI_LANGS=d.languages}catch(e){}
   UI_LANG_NAMED=UI_LANGS.map(([c,n])=>[c,langName(c,n),n]).sort((a,b)=>a[0]==='en'?-1:b[0]==='en'?1:a[2].localeCompare(b[2]));
@@ -1924,7 +1993,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.addEventListener('click',closeLangMenus);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLangMenus()});
   document.documentElement.lang=currentLang;document.body.classList.toggle('rtl-text',RTL_LANGS.includes(currentLang));trLoadDict();
-  new MutationObserver(list=>{if(currentLang==='en')return;if(list.every(m=>{const e=m.target.nodeType===1?m.target:m.target.parentElement;return e&&(e.closest('#messages')||e.closest('.lang-menu'))}))return;trSoon(90)}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:[...TR_ATTRS,'class','hidden']});
+  new MutationObserver(list=>{if(currentLang==='en')return;if(list.every(m=>{const e=m.target.nodeType===1?m.target:m.target.parentElement;return e&&(e.closest('#messages')||e.closest('.lang-menu')||e.closest('#trToast')||e.closest('#langStatus'))}))return;trSoon(90)}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:[...TR_ATTRS,'class','hidden']});
   loadLanguages().then(()=>{if(currentLang!=='en')trWalk()})});
 function authExpired(d={}){const m=d.code==='ACCOUNT_DISABLED'?'This account has been disabled.':d.code==='PASSWORD_CHANGED'?'Your password was changed — please log in again.':'Your session ended — please log in again.';showAuth(m);return Error(m)}
 let pvOpen=false;
@@ -3270,7 +3339,7 @@ $('codeResend').onclick=async()=>{$('codeModalMsg').textContent='';try{await api
 $('emailCodeOpen').onclick=()=>openCodeModal(codeEmail||$('emailInput').value);
 $('codeLater').onclick=()=>{$('codeModal').classList.add('hidden')};
 $('emailCodeGo').onclick=async()=>{$('emailMsg').textContent='';try{await api('/api/account/email/code',{method:'POST',body:JSON.stringify({code:$('emailCode').value})});$('emailCode').value='';$('emailMsg').textContent='✅ Email confirmed.';loadEmail()}catch(e){$('emailMsg').textContent=e.message}};
-async function loadEmail(){try{const d=await api('/api/account/email');$('emailState').textContent=d.email?(d.verified?`✅ ${d.email} (confirmed)`:`⏳ ${d.email} — not confirmed yet. Enter the 6-digit code we emailed, or send a new one.`):'No email on this account yet.';$('emailCodeRow').classList.toggle('hidden',!d.email||d.verified);codeEmail=d.email||codeEmail;$('emailInput').value=d.email||'';$('emailRemove').classList.toggle('hidden',!d.email||samIsAdmin);if(!d.mail)$('emailMsg').textContent='Email isn\'t set up on Ezer yet, so links can\'t be sent right now.'}catch(e){$('emailState').textContent=e.message}}
+async function loadEmail(){try{const d=await api('/api/account/email');const es=$('emailState');es.innerHTML='';if(!d.email){es.textContent='No email on this account yet.'}else{const em=document.createElement('span');em.setAttribute('data-no-tr','');em.textContent=d.email;es.append(document.createTextNode(d.verified?'✅ ':'⏳ '),em,document.createTextNode(' '),mk('span',null,d.verified?'(confirmed)':'not confirmed yet. Enter the 6-digit code we emailed, or send a new one.'))}$('emailCodeRow').classList.toggle('hidden',!d.email||d.verified);codeEmail=d.email||codeEmail;$('emailInput').value=d.email||'';$('emailRemove').classList.toggle('hidden',!d.email||samIsAdmin);if(!d.mail)$('emailMsg').textContent='Email isn\'t set up on Ezer yet, so links can\'t be sent right now.'}catch(e){$('emailState').textContent=e.message}}
 $('emailSave').onclick=async()=>{$('emailMsg').textContent='';$('emailSave').disabled=true;try{const d=await api('/api/account/email',{method:'POST',body:JSON.stringify({email:$('emailInput').value})});await loadEmail();$('emailMsg').textContent=`We sent a 6-digit code to ${d.email} (valid 15 minutes).`;openCodeModal(d.email)}catch(e){$('emailMsg').textContent=e.message}finally{$('emailSave').disabled=false}};
 $('emailRemove').onclick=async()=>{if(!confirm('Remove your email? You won\'t be able to reset your password by email.'))return;try{await api('/api/account/email',{method:'DELETE'});loadEmail()}catch(e){$('emailMsg').textContent=e.message}};
 // ---- v3.4 redesign: sections, welcome, composer toggles, drawer ----
