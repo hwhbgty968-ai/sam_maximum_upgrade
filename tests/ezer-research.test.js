@@ -35,6 +35,15 @@ const wikiReply = { query: { pages: {
     g = await R.gather("What is the latest news about the Roman Empire exhibition?", { fetchImpl, webSearch });
     assert.equal(webCalls, 1); assert.match(g.text, /from Wikipedia and the web/); assert.match(g.text, /WEB \(recent\)/); assert.ok(g.sources.some(s => s.link === "https://news.example/a"));
     assert.equal(await R.gather("What is zzqqxx?", { fetchImpl: async () => ({ ok: true, json: async () => ({ query: { pages: {} } }) }), webSearch }), null);
+    // Ezer Ultra deep mode: requests up to 5 Wikipedia articles x 2600 chars and runs web search on comparison/guide asks
+    let deepUrl = "", deepWeb = 0;
+    const gDeep = await R.gather("Compare React vs Svelte benchmarks for a web app", {
+      deep: true,
+      fetchImpl: async u => { deepUrl = String(u); return { ok: true, json: async () => wikiReply }; },
+      webSearch: async () => { deepWeb++; return { text: "LIVE SEARCH RESULTS:\n\n1. Bench\nLink: https://bench.example", results: [{ title: "Bench", link: "https://bench.example" }] }; }
+    });
+    assert.match(deepUrl, /gsrlimit=5/); assert.match(deepUrl, /exchars=2600/);
+    assert.equal(deepWeb, 1); assert.ok(gDeep && /from Wikipedia and the web/.test(gDeep.text));
   });
   await t("a failing Wikipedia or web search never breaks the answer", async () => {
     const boom = async () => { throw new Error("offline"); };

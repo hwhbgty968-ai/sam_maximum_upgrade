@@ -487,7 +487,7 @@ function keyCell(k, err) {
   if (k === "missing") return el("span", { class: "muted" }, "no key");
   return el("span", { class: "warn" }, "not checked yet");
 }
-function renderProviders(p, missing = [], lastTest = null) {
+function renderProviders(p, missing = [], lastTest = null, ezerV1Allowance = null) {
   const rows = [], notes = [];
   for (const [name, s] of Object.entries(p)) {
     for (const tier of ["fast", "balanced", "deep"]) {
@@ -512,12 +512,18 @@ function renderProviders(p, missing = [], lastTest = null) {
   for (const m of missing) rows.push([m.label, keyCell("missing"), "—", "—", "—", "—", el("span", { class: "muted" }, `add ${m.envKey} to connect`), ""]);
   table("provTable", ["Provider", "API key", "Tier", "Model", "Provider's model list", "Last live test", "Right now", "Note"], rows);
   const box = $("provNotes"); box.innerHTML = "";
+  if (ezerV1Allowance) {
+    const a = ezerV1Allowance;
+    const cls = a.exhausted ? "bad" : a.downshifted ? "warn" : "ok";
+    const status = a.budget === 0 ? "unlimited (guard off)" : a.exhausted ? "exhausted until 00:00 UTC" : a.downshifted ? "downshifted to Fast 8B saver mode" : a.skipRefine ? "Deep double-check paused to save neurons" : "healthy";
+    box.append(el("div", {}, "Ezer v1 Cloudflare neurons today (", a.day || "today", "): ", el("span", { class: cls }, a.budget ? `${n(a.used)} / ${n(a.budget)} (${a.pct}%) — ${status}` : `${n(a.used)} used — ${status}`)));
+  }
   if (lastTest) box.append(el("div", {}, `Last live test: ${new Date(lastTest).toLocaleString()} (${ago(lastTest)}).`));
   notes.forEach(n => box.append(el("div", {}, n)));
 }
 async function loadProviders() {
   const d = await api("/api/admin/providers");
-  renderProviders(d.providers, d.missing, d.lastTest);
+  renderProviders(d.providers, d.missing, d.lastTest, d.ezerV1Allowance);
   await loadRoutingSettings();
 }
 let routingData = null;
