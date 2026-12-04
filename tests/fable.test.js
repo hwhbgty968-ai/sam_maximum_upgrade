@@ -31,6 +31,7 @@ function mkFakeFactory(handler) {
   return makeClient;
 }
 
+process.env.EZER_V1_DISCOVER = "off"; // unit tests never call Cloudflare for real
 (async () => {
   await init();
 
@@ -211,6 +212,45 @@ function mkFakeFactory(handler) {
     assert.ok(ai.councilPlan().members.every(m => m.provider !== "fable"));
     const picked = ai.routeCandidates({ model: "fable:ezer-v1", message: "hello there" });
     assert.equal(picked[0].provider, "fable"); assert.ok(picked.slice(1).every(c => c.provider !== "fable"), "only the picked model, fallbacks are normal models");
+  });
+
+  await t("Ezer v1 upgrade: finds the account's real strongest Cloudflare models, falls back to the fixed list if the lookup fails", async () => {
+    const cf = { apiKey: "cf-token-123456", accountId: "a".repeat(32) };
+    const listing = { result: [{ name: "@cf/openai/gpt-oss-120b" }, { name: "@cf/zai-org/glm-5.3" }, { name: "@cf/zai-org/glm-5.3-flash" }, { name: "@cf/meta/llama-3.1-8b-instruct-fast" }, { name: "@cf/meta/llama-3.2-11b-vision-instruct" }, { name: "@cf/qwen/qwen2.5-coder-32b-instruct" }, { name: "@cf/mistral/mistral-7b-instruct-v0.2-lora" }, { name: "@cf/moonshotai/kimi-k2.7-code" }, { name: "@cf/deepseek-ai/deepseek-v4-pro-0813" }] };
+    let url = null;
+    fable._resetDiscovery();
+    const ids = await fable.discover(cf, async (u, o) => { url = String(u); assert.match(o.headers.Authorization, /^Bearer cf-token/); return { ok: true, json: async () => listing }; });
+    assert.match(url, /ai\/models\/search\?task=Text%20Generation/);
+    assert.ok(!ids.some(i => /vision|lora/.test(i)), "vision and lora models are left out");
+    assert.deepEqual(fable.poolFor("balanced", ids).slice(0, 2), ["@cf/openai/gpt-oss-120b", "@cf/zai-org/glm-5.3-flash"]);
+    assert.equal(fable.poolFor("deep", ids)[0], "@cf/zai-org/glm-5.3"); assert.equal(fable.poolFor("coding", ids)[0], "@cf/moonshotai/kimi-k2.7-code");
+    assert.equal(fable.poolFor("fast", ids)[0], "@cf/meta/llama-3.1-8b-instruct-fast");
+    assert.ok(fable.poolFor("deep", ids).length <= 5);
+    fable._resetDiscovery();
+    assert.deepEqual(await fable.discover(cf, async () => { throw new Error("offline"); }), []);
+    assert.deepEqual(fable.poolFor("deep", []), [...fable.CF_BACKENDS.deep]);
+    fable._resetDiscovery();
+  });
+
+  await t("Ezer v1 Deep drafts then checks the answer (only when it's worth it); casual chat and the off switch use one call", async () => {
+    const mk = () => mkFakeFactory(async (o, body) => ({ choices: [{ message: { content: body.messages.some(m => m.role === "assistant") ? "FINAL" : "DRAFT" } }] }));
+    const hard = [{ role: "user", content: "Solve for x: 3x + 4 = 19" }];
+    let f = mk(); let c = fable.createClient({ env: { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) }, makeClient: f });
+    let r = await c.chat.completions.create({ model: "ezer-v1-deep", messages: hard });
+    assert.equal(f.calls.length, 2); assert.equal(r.choices[0].message.content, "FINAL");
+    assert.equal(f.calls[1].body.messages.at(-2).content, "DRAFT"); assert.match(f.calls[1].body.messages.at(-1).content, /Check your draft/);
+    assert.equal(f.calls[0].body.stream, false);
+    f = mk(); c = fable.createClient({ env: { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) }, makeClient: f });
+    r = await c.chat.completions.create({ model: "ezer-v1-deep", messages: [{ role: "user", content: "hi there" }] });
+    assert.equal(f.calls.length, 1, "small talk isn't refined"); assert.equal(r.choices[0].message.content, "DRAFT");
+    f = mk(); c = fable.createClient({ env: { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), EZER_V1_REFINE: "off" }, makeClient: f });
+    await c.chat.completions.create({ model: "ezer-v1-deep", messages: hard }); assert.equal(f.calls.length, 1);
+    f = mk(); c = fable.createClient({ env: { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) }, makeClient: f });
+    await c.chat.completions.create({ model: "ezer-v1", messages: hard }); assert.equal(f.calls.length, 1, "only Deep is refined");
+    // a failing draft step doesn't break the answer
+    let n = 0; f = mkFakeFactory(async (o, body) => { if (n++ === 0) throw Object.assign(new Error("boom"), { status: 500 }); return { choices: [{ message: { content: "OK" } }] }; });
+    c = fable.createClient({ env: { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) }, makeClient: f });
+    r = await c.chat.completions.create({ model: "ezer-v1-deep", messages: hard }); assert.equal(r.choices[0].message.content, "OK");
   });
 
   await db.close();
