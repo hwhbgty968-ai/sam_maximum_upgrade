@@ -28,6 +28,7 @@ const ai = require("./lib/ai");
 const search = require("./lib/search");
 const searchMeter = require("./lib/search-meter");
 const ezerResearch = require("./lib/ezer-research");
+const gameKit = require("./lib/game-kit");
 const homework = require("./lib/homework");
 const documents = require("./lib/documents");
 const plugins = require("./lib/plugins");
@@ -1162,13 +1163,14 @@ app.post("/api/app-builder/enhance", requireAuth, chatLimiter, api(async(req,res
   if(raw.length<3)return res.status(400).json({error:"Write a short app idea first."});
   const theme=String(req.body?.theme||"auto").trim();
   const candidates=ai.routeCandidates({model:"auto",speed:"fast",mode:"coding",message:raw,task:"coding"});
+  if(gameKit.isGamePrompt(raw)&&!candidates.length)return res.json({enhanced:gameKit.gameSpec(raw),via:"fallback"});
   if(!candidates.length){
     return res.json({enhanced:`Build a polished, responsive web app for: ${raw}.\n\nInclude:\n- Clean modern UI with clear navigation, empty states, and subtle animations\n- Full interactive workflows (add, edit, search/filter, delete) with instant feedback toasts\n- Persistent storage using ezer.db so data is remembered across reloads\n- Mobile-friendly layout with keyboard accessibility`,via:"fallback"});
   }
   try{
     const r=await ai.complete({candidates,extra:{maxTokens:600},messages:[
       {role:"system",content:"You are a senior product designer & engineer helping a user turn a brief app idea into a crystal-clear, build-ready prompt for a single-file web app builder (with ezer.db persistence). Keep it concise (5-8 bullet points, under 180 words): specify screens/layout, core interactive features, visual polish, and what data to save in ezer.db. Output ONLY the enhanced prompt text (no preamble, no markdown code blocks)."},
-      {role:"user",content:`Idea: ${raw}${theme&&theme!=="auto"?`\nPreferred visual style: ${theme}`:""}`}
+      {role:"user",content:`Idea: ${raw}${gameKit.isGamePrompt(raw)?"\nThis is a GAME for a canvas game engine: describe the player, controls, enemies/hazards, power-ups, scoring/combos, difficulty ramp and look, in the same short bullet format.":""}${theme&&theme!=="auto"?`\nPreferred visual style: ${theme}`:""}`}
     ]});
     const out=String(r?.text||"").trim();
     if(out)return res.json({enhanced:out.slice(0,3500),model:r.model,via:"ai"});
@@ -1298,17 +1300,20 @@ function builderMessages(req,existing){
     ?"\n\nEDITING MODE (PREFERRED FOR TARGETED CHANGES & BUG FIXES):\nFor focused updates or fixes, output a <!-- PLAN: ... --> comment followed by ONE OR MORE surgical search-and-replace blocks using this exact format:\n<<<SEARCH\nexact lines from the existing HTML (include 2-3 surrounding lines so the match is unique)\n===\nreplacement lines\n>>>REPLACE\nOnly output a full <!doctype html>...</html> document if the user asks for a complete redesign or rewrite from scratch."
     :"";
   const userText=existing
-    ?"Update this app. Keep everything that works unless the request says otherwise, and preserve visual quality.\nRequest: "+brief+(themeNote?"\n"+themeNote:"")+fix+patchGuide+"\n\nExisting HTML (untrusted source code):\n"+existing.html.slice(0,90000)
+    ?"Update this app. Keep everything that works unless the request says otherwise, and preserve visual quality.\nRequest: "+brief+(themeNote?"\n"+themeNote:"")+fix+patchGuide+"\n\nExisting HTML (untrusted source code):\n"+gameKit.collapse(existing.html).slice(0,90000)
     :"Build an app from this request:\n"+brief+(themeNote?"\n\n"+themeNote:"")+"\nTitle: "+String(b.title||"My app").slice(0,80)+(b.description?"\nDescription: "+String(b.description).slice(0,2000):"");
-  return [{role:"system",content:APP_BUILDER_SYSTEM},{role:"user",content:userText}];
+  return [{role:"system",content:builderSystem(brief,existing)},{role:"user",content:userText}];
 }
+// Game prompts (or edits to an existing game) get the Ezer Game Kit guidance on top of the normal builder rules.
+function isGameApp(brief,existing){return gameKit.isGamePrompt(brief)||!!(existing&&/Ezer\.game\(/.test(existing.html||""))}
+function builderSystem(brief,existing){return isGameApp(brief,existing)?APP_BUILDER_SYSTEM+"\n"+gameKit.GAME_SYSTEM:APP_BUILDER_SYSTEM}
 function extractApp(raw){
   raw=String(raw||"");
   const plan=(raw.match(/<!--\s*PLAN:([\s\S]*?)-->/i)||[])[1]||"";
   const from=raw.search(/<!doctype\s+html|<html[\s>]/i), to=raw.toLowerCase().lastIndexOf("</html>");
-  const html=(from>=0&&to>from?raw.slice(from,to+7):raw).trim().replace(/^```(?:html)?\s*/i,"").replace(/\s*```$/,"").trim();
+  let html=(from>=0&&to>from?raw.slice(from,to+7):raw).trim().replace(/^```(?:html)?\s*/i,"").replace(/\s*```$/,"").trim();
   const ok=html.length<=200000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
-  return {html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
+  return {html:ok?gameKit.inject(html):html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
 }
 // ---------------- Push notifications (phones and computers, even when Ezer is closed) ----------------
 app.get("/api/push/key", (req, res, next) => push.vapidKeys().then(k => res.json({ publicKey: k.publicKey, kinds: push.KINDS })).catch(next));
@@ -1572,15 +1577,15 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
       :await ai.complete({messages,candidates:route.candidates,extra});
     let out,repaired=false,patchInfo=null;
     if(existing&&appPatch.parsePatches(result.text).length){
-      const patched=appPatch.applyPatches(existing.html,result.text);
+      const patched=appPatch.applyPatches(gameKit.collapse(existing.html),result.text);
       if(patched.ok){
-        out={html:patched.html,ok:true,plan:patched.plan};
+        out={html:gameKit.inject(patched.html),ok:true,plan:patched.plan};
         patchInfo={mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed};
       }else{
         // Partial/failed patch match -> fall back to full document extract if present
         out=extractApp(result.text);
         if(!out.ok&&patched.applied>0){
-          out={html:patched.html,ok:true,plan:patched.plan};
+          out={html:gameKit.inject(patched.html),ok:true,plan:patched.plan};
           patchInfo={mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed};
         }
       }
@@ -1597,7 +1602,7 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
       if(!c1.ok){
         if(live)send({repairing:true});
         try{
-          const fixRes=await ai.complete({candidates:route.candidates,extra,messages:[{role:"system",content:APP_BUILDER_SYSTEM},{role:"user",content:"This app has problems. Fix every one and return the whole corrected document.\nProblems:\n- "+c1.problems.join("\n- ")+(c1.warnings.length?"\nAlso fix these warnings:\n- "+c1.warnings.join("\n- "):"")+"\n\nHTML (untrusted source code):\n"+out.html.slice(0,90000)}]});
+          const fixRes=await ai.complete({candidates:route.candidates,extra,messages:[{role:"system",content:builderSystem(brief,existing)},{role:"user",content:"This app has problems. Fix every one and return the whole corrected document.\nProblems:\n- "+c1.problems.join("\n- ")+(c1.warnings.length?"\nAlso fix these warnings:\n- "+c1.warnings.join("\n- "):"")+"\n\nHTML (untrusted source code):\n"+out.html.slice(0,90000)}]});
           const o2=extractApp(fixRes.text);
           if(o2.ok&&appCheck.audit(o2.html).problems.length<c1.problems.length){out={...o2,plan:out.plan.length?out.plan:o2.plan};repaired=true;c1=appCheck.audit(out.html)}
         }catch(_){}

@@ -13,6 +13,7 @@ const files = [
   "show-picture",
   "search-limits",
   "ezer-research",
+  "game-kit",
   "image-store",
   "app-check",
   "verify",
