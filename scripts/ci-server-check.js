@@ -38,7 +38,11 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   await investorChecks(a, name);
   const crashes = log.split("\n").filter(l => /"level":"error"/.test(l) && /is not defined|is not a function|Cannot read prop|ReferenceError|TypeError|SyntaxError/.test(l));
   check("no code errors in the server log", !crashes.length, crashes.join("\n"));
-  srv.kill(); console.log(`Server check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+  srv.kill();
+  // Run the Playwright-style CSP UI check on every main page.
+  try { require("child_process").execFileSync(process.execPath, [path.join(__dirname, "..", "tests", "csp-ui.test.js")], { stdio: "inherit" }); check("CSP UI check", true); }
+  catch (e) { check("CSP UI check", false, e.message); }
+  console.log(`Server check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); srv.kill(); process.exit(1); });
 
 // ---- Investors: a view-only title below admin. Checked on the real server, because the rule lives in the routes:
