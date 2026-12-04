@@ -151,6 +151,79 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
     await assert.rejects(() => S.edit({ userId: U, prompt: "remove the background", size: "1024x1024", file }), e => /openai\(/.test(e.detail) && /quota/.test(e.detail) && !/sk-secret/.test(e.detail));
   });
 
+  await t("Cloudflare Workers AI: FLUX generate, Bria background removal, img2img edit, 3-provider fallback & zero secret leaks", async () => {
+    const S = require(repo + "/lib/image-studio.js");
+    const CF = require(repo + "/lib/image-cloudflare.js");
+    const U = await db.insert("INSERT INTO users(username,password_hash) VALUES('imgcf','h')");
+    const file = { buffer: PNG, originalname: "logo.jpg", mimetype: "image/jpeg" };
+    process.env.CLOUDFLARE_API_TOKEN = "cf_secret_token_1234567890";
+    process.env.CLOUDFLARE_ACCOUNT_ID = "acct_secret_id_1234567890";
+    delete process.env.EZER_CLOUDFLARE_IMAGE_MODEL;
+    delete process.env.EZER_CLOUDFLARE_EDIT_MODEL;
+
+    assert.equal(CF.available(), true);
+    assert.equal(S.providers().cloudflare, true);
+
+    // 1. Pinned EZER_IMAGE_PROVIDER=cloudflare -> FLUX.1 Schnell JSON base64 generate
+    process.env.EZER_IMAGE_PROVIDER = "cloudflare";
+    let cfCalls = [];
+    CF.setFetch(async (url, o) => {
+      cfCalls.push({ url: String(url), body: o?.body ? JSON.parse(o.body) : null, auth: o?.headers?.Authorization });
+      return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ success: true, result: { image: PNG.toString("base64") } }) };
+    });
+    const gen = await S.generate({ userId: U, prompt: "neon mountain", size: "1024x1024" });
+    assert.equal(gen.provider, "cloudflare");
+    assert.equal(gen.via_model, "@cf/black-forest-labs/flux-1-schnell");
+    assert.equal(cfCalls[0].auth, "Bearer cf_secret_token_1234567890");
+    assert.equal(cfCalls[0].body.steps, 4);
+
+    // 2. Background removal -> calls bria/remove-background & downloads returned HTTPS PNG cutout
+    cfCalls = [];
+    CF.setFetch(async (url, o) => {
+      const u = String(url);
+      cfCalls.push({ url: u, body: o?.body ? JSON.parse(o.body) : null });
+      if (u.endsWith("/ai/run")) {
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ state: "Completed", result: { image: "https://examples.aig.cloudflare.com/bria/cutout.png" } }) };
+      }
+      if (u === "https://examples.aig.cloudflare.com/bria/cutout.png") {
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "image/png" }), arrayBuffer: async () => PNG };
+      }
+      return bad(404, { errors: [{ message: "not found" }] });
+    });
+    const bgOut = await S.edit({ userId: U, prompt: "remove the background", size: null, file });
+    assert.equal(bgOut.provider, "cloudflare");
+    assert.equal(bgOut.via_model, "bria/remove-background");
+    assert.equal(cfCalls[0].body.model, "bria/remove-background");
+    assert.ok(cfCalls[0].body.input.image.startsWith("data:image/jpeg;base64,"));
+
+    // 3. Full 3-tier auto fallback: OpenAI 403 -> Gemini 429 quota -> Cloudflare img2img (binary image/png)
+    delete process.env.EZER_IMAGE_PROVIDER;
+    process.env.OPENAI_API_KEY = "sk-test-cccccccccccccccccccc";
+    process.env.GEMINI_API_KEY = "gem-test-key-123456";
+    S._resetCooldown();
+    G._reset();
+    S._setClient({ __fake: true, images: { edit: async () => { throw Object.assign(new Error("org unverified"), { status: 403 }); } } });
+    G.setFetch(async u => !/generateContent/.test(u) ? ok({ models: [] }) : bad(429, { error: { message: "limit: 0 quota" } }));
+    CF.setFetch(async (url) => {
+      if (String(url).includes("stable-diffusion-v1-5-img2img")) {
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "image/png" }), arrayBuffer: async () => PNG };
+      }
+      return { ok: false, status: 404, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ errors: [{ message: "not enabled" }] }) };
+    });
+    const fallbackEdit = await S.edit({ userId: U, prompt: "make it cyberpunk", size: "1024x1024", file });
+    assert.equal(fallbackEdit.provider, "cloudflare");
+    assert.equal(fallbackEdit.via_model, "@cf/runwayml/stable-diffusion-v1-5-img2img");
+
+    // 4. Secret leak check when Cloudflare fails
+    process.env.EZER_IMAGE_PROVIDER = "cloudflare";
+    CF.setFetch(async () => ({ ok: false, status: 401, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ errors: [{ message: "Invalid token cf_secret_token_1234567890 for acct_secret_id_1234567890" }] }) }));
+    await assert.rejects(() => S.generate({ userId: U, prompt: "test", size: "1024x1024" }), e => e.status === 503 && !/cf_secret_token/.test(e.detail) && !/acct_secret_id/.test(e.detail));
+
+    delete process.env.EZER_IMAGE_PROVIDER;
+    delete process.env.CLOUDFLARE_API_TOKEN;
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  });
+
   await db.close();
   done("images-plan.js");
 })();
