@@ -1177,9 +1177,11 @@ const chatRuns = new Map(), CHAT_STALE_MS = 10 * 60 * 1000;
 app.post("/api/creator/eval", requireAuth, requireOwner, authLimiter, api(async (req, res) => {
   if (evalJob && evalJob.state === "running") return res.status(409).json({ error: "An evaluation is already running.", job: { state: evalJob.state, startedAt: evalJob.startedAt } });
   const only = Array.isArray(req.body?.providers) ? req.body.providers.filter(p => typeof p === "string" && ai.PROVIDERS[p]) : null;
-  const kit = require("./lib/eval-kit"), job = evalJob = { state: "running", startedAt: Date.now(), report: null, error: null };
-  kit.run({ ai, providers: only && only.length ? only : null }).then(rows => { job.report = kit.report(rows); job.rows = rows.map(r => ({ provider: r.provider, id: r.id, verdict: r.verdict, ms: r.ms })); job.state = "done"; }).catch(e => { job.error = String(e.message).slice(0, 200); job.state = "failed"; });
-  await roles.audit(db, { actorId: req.user.id, action: "eval_start", detail: (only || ["all"]).join(",").slice(0, 80) });
+  const suite = req.body?.suite === "full" ? "full" : "quick";
+  const useRouting = req.body?.useRouting === true;
+  const kit = require("./lib/eval-kit"), job = evalJob = { state: "running", startedAt: Date.now(), suite, report: null, error: null };
+  kit.run({ ai, providers: only && only.length ? only : null, suite, useRouting }).then(rows => { job.report = kit.report(rows); job.rows = rows.map(r => ({ provider: r.provider, id: r.id, tier: r.tier, verdict: r.verdict, ms: r.ms, credits: r.credits, truncated: r.truncated })); job.state = "done"; }).catch(e => { job.error = String(e.message).slice(0, 200); job.state = "failed"; });
+  await roles.audit(db, { actorId: req.user.id, action: "eval_start", detail: `${suite}:${(only || ["all"]).join(",")}`.slice(0, 80) });
   res.status(202).json({ job: { state: job.state, startedAt: job.startedAt } });
 }));
 app.get("/api/creator/eval", requireAuth, requireOwner, api(async (req, res) => res.json({ job: evalJob ? { state: evalJob.state, startedAt: evalJob.startedAt, report: evalJob.report, rows: evalJob.rows, error: evalJob.error } : null })));
@@ -2085,14 +2087,19 @@ async function getOrCreateConversation(userId, conversationId, mode, store = cha
 async function buildSystemPrompt(userId, mode, { message = "", earlier = "", recalled = [], assistant = null, settings = null, ownerMode = false, privateMode = false, isCreator = false } = {}) {
   settings = settings || await library.getSettings(userId);
   const account = await db.get("SELECT age, display_name FROM users WHERE id=?", userId);
-  // Preview AI reads only the private memory table; normal chats only the normal one.
-  const memoryRows = settings.useMemories ? await db.all(`SELECT content FROM ${privateMode ? "private_memories" : "memories"} WHERE user_id=? ORDER BY id DESC LIMIT 150`, userId).then(r => context.rankMemories(r, message, 20)) : [];
+  // Preview AI reads only the private memory table; normal chats only the normal one. Scan up to 500 saved notes so older matching notes aren't missed.
+  const memoryRows = settings.useMemories ? await db.all(`SELECT content FROM ${privateMode ? "private_memories" : "memories"} WHERE user_id=? ORDER BY id DESC LIMIT 500`, userId).then(r => context.rankMemories(r, message, 20)) : [];
   if (privateMode) ownerMode = true;
   const memoryText = memoryRows.length ? memoryRows.map(x => "- " + x.content).join("\n") : "No saved memories yet.";
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return [
-    "You are Sam, the AI assistant built into Ezer (the platform the user is on). You are an advanced architectural reasoning and code health expert, optimized for deep developer workflows, proactive diagnostics, and optimized multi-step action execution.",
-    "Format replies in markdown: short paragraphs, bullet lists where useful, **bold** for key points, fenced code blocks for code.",
+    "You are Sam, the built-in AI assistant in Ezer (the platform the user is on).",
+    "Answer the user's question directly with no filler. Read multi-part prompts carefully and cover every part in order.",
+    "Match your length to the question: keep simple or factual questions brief and crisp; give thorough, complete answers to complex or long tasks without stopping early.",
+    "On maths, logic and code, check your working, test edge cases and sanity-check the final answer before writing it.",
+    "Be honest: if you are unsure or lack information, say so plainly. Never invent facts, numbers, quotes, papers, URLs or sources.",
+    "If a request is genuinely ambiguous and you cannot answer usefully without knowing what the user means, ask one short clarifying question instead of guessing.",
+    "Format replies in markdown: short paragraphs, bullet lists where useful, **bold** for key points, fenced code blocks with a language tag for code.",
     "Explain school topics clearly when asked. Never pretend to have performed actions you cannot perform.",
     // Sam kept "applying" invented patches (React files, creator-dashboard.html) from chat. He can't: say so.
     "IMPORTANT: In chat you cannot change, apply, deploy, commit or test Ezer's code, files or settings, and you can't see the user's screen. Never say you applied, injected, deployed, fixed, saved, verified or checked something, and never invent Ezer's file names or code structure. Ezer is a Node.js/Express app (server.js, lib/*.js, public/index.html) with no React and no build step. Ezer's code is changed only through Sam Upgrades (the Creator's own tool), never by pasting code from chat.",
@@ -2265,11 +2272,12 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   const useCouncil = mode === "council" || req.body.council === true;
   const regenerate = req.body.regenerate === true;
   const editId = idOf(req.body.editMessageId);
-  if ((regenerate || editId) && !idOf(req.body.conversationId)) return res.status(400).json({ error: "Which chat? (conversationId missing)" });
+  const continueId = idOf(req.body.continueMessageId);
+  if ((regenerate || editId || continueId) && !idOf(req.body.conversationId)) return res.status(400).json({ error: "Which chat? (conversationId missing)" });
 
   // Offline-safe sending: the app gives each message an id (clientId). A retry of the same message never doubles up:
   // if it already ran or is still running we just say so, and a retry of a failed one reuses the same chat.
-  const clientId = /^[A-Za-z0-9_-]{8,64}$/.test(String(req.body.clientId || "")) && !regenerate && !editId ? (priv ? "p:" : "") + req.body.clientId : null;
+  const clientId = /^[A-Za-z0-9_-]{8,64}$/.test(String(req.body.clientId || "")) && !regenerate && !editId && !continueId ? (priv ? "p:" : "") + req.body.clientId : null;
   let reuseConv = null;
   if (clientId) {
     const prev = await db.get("SELECT conversation_id, state, created_at FROM chat_requests WHERE user_id=? AND client_id=?", userId, clientId);
@@ -2282,9 +2290,13 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId) || reuseConv, mode, store, req.body.assistant || null);
   if (!conversationId) return res.status(404).json({ error: "Chat not found." });
 
-  let message, historyBefore = null, replaceFromId = null;
+  let message, historyBefore = null, replaceFromId = null, continueInfo = null;
   try {
-    if (regenerate) {
+    if (continueId) {
+      continueInfo = await store.prepareContinue(userId, conversationId, continueId);
+      message = "Continue your previous answer seamlessly from the exact point where it was cut off. Do not repeat text you already wrote.";
+      historyBefore = continueId + 1;
+    } else if (regenerate) {
       const r = await store.prepareRegenerate(userId, conversationId);
       message = r.message;
       historyBefore = r.userMessageId;
@@ -2299,17 +2311,17 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   }
 
   const asked = documents.request(message); // what the person typed, without any attached file's text
-  const fullHistory = await store.history(userId, conversationId, { beforeId: historyBefore, limit: 80 });
-  const { recent: history, earlier } = context.condense(fullHistory);
+  const fullHistory = await store.history(userId, conversationId, { beforeId: historyBefore, limit: 120 });
+  const { recent: history, earlier } = context.condense(fullHistory, 24, 240, { message: asked });
   const settings = await library.getSettings(userId);
   // "Last time we…": look in the user's other chats (private space only searches private chats). Local, no extra cost.
-  const recalled = settings.useMemories && context.wantsRecall(asked) ? await store.recall(userId, context.terms(asked, 4), conversationId).catch(() => []) : [];
+  const recalled = settings.useMemories && !continueInfo && context.wantsRecall(asked) ? await store.recall(userId, context.terms(asked, 4), conversationId).catch(() => []) : [];
   // Automatic task recognition: in a normal chat, pick the right mode/specialist for this message.
-  const auto = mode === "chat" && settings.autoMode && !useCouncil ? library.detectTask(asked) : null;
+  const auto = mode === "chat" && settings.autoMode && !useCouncil && !continueInfo ? library.detectTask(asked) : null;
   const effMode = auto?.mode || mode;
   const convAssistant = await store.conversationAssistant(userId, conversationId);
   const assistant = (await library.resolveAssistant(userId, (auto?.assistant && !convAssistant) ? auto.assistant : convAssistant)) || (await library.resolveAssistant(userId, null));
-  const explicitSearch = mode === "web" || mode === "research" || effMode === "research" || /\b(search|look up|google|find online|news)\b/i.test(asked);
+  const explicitSearch = !continueInfo && (mode === "web" || mode === "research" || effMode === "research" || /\b(search (?:the )?(?:web|online|internet|google|for\b)|look up|google|find online|news)\b/i.test(asked));
   // Auto-detect picked web search, but a connected plugin (e.g. Weather) answers this better: use the plugin, skip the search.
   const pluginFirst = !explicitSearch && effMode === "web" && (await plugins.willHandle(req.user, asked)).length > 0;
   const asksSearch = explicitSearch || (effMode === "web" && !pluginFirst);
@@ -2352,7 +2364,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   if (auto) send({ auto: auto.label, status: `Auto-selected: ${auto.label}` });
   if (route.fairUseNote) send({ status: route.fairUseNote, fairUse: true });
   // "Remember that…": keep it straight away (no AI call), once per note, up to 500 notes.
-  if (settings.useMemories && !regenerate) {
+  if (settings.useMemories && !regenerate && !continueInfo) {
     const note = context.extractRemember(asked);
     if (note) {
       try {
@@ -2371,9 +2383,11 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     send({ status: `${pickedSpeed === "best" ? "Best available" : "Auto"}: treated as ${TASK_SAYS[route.candidates.task]}, so Sam tried ${route.candidates[0]?.model || "the best model"} first.`, task: route.candidates.task });
 
   // Old messages are only replaced once there's a new answer to save (atomic, inside chats.*).
-  const save = (answer, modelLabel, meta) => regenerate
-    ? store.saveAssistant(userId, conversationId, mode, answer, modelLabel, meta, { afterUserMessageId: historyBefore })
-    : store.saveExchange(userId, conversationId, mode, message, answer, modelLabel, meta, { replaceFromId });
+  const save = (answer, modelLabel, meta) => continueInfo
+    ? store.appendAssistant(userId, conversationId, continueInfo.messageId, answer, modelLabel, { ...(meta || {}), truncated: !!meta?.truncated })
+    : regenerate
+      ? store.saveAssistant(userId, conversationId, mode, answer, modelLabel, meta, { afterUserMessageId: historyBefore })
+      : store.saveExchange(userId, conversationId, mode, message, answer, modelLabel, meta, { replaceFromId });
 
   let partial = "";
   let started = null;
@@ -2445,10 +2459,12 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
       send({ final: answer });
     }
     { const v = verify.check({ answer, webContext, searched: wantsSearch }); if (v) meta = { ...(meta || {}), verification: v }; }
+    if (result.truncated) meta = { ...(meta || {}), truncated: true };
+    else if (continueInfo) meta = { ...(meta || {}), truncated: false };
     const modelLabel = useCouncil ? `council → ${result.model}` : result.model + (auto ? ` · auto: ${auto.label}` : "") + (assistant?.id && assistant.id !== "sam" ? ` · ${assistant.name}` : "");
     const saved = await save(answer, modelLabel, meta);
     const bill = await settle(charge, route, { feature, result, req });
-    send({ done: true, conversationId, mode, title: saved.title, model: modelLabel, meta, userMessageId: saved.userMessageId || (regenerate ? historyBefore : undefined), assistantMessageId: saved.assistantMessageId, credits: bill });
+    send({ done: true, conversationId, mode, title: saved.title, model: modelLabel, meta: saved.meta || meta, truncated: !!result.truncated, continued: !!continueInfo || undefined, userMessageId: saved.userMessageId || (regenerate ? historyBefore : undefined), assistantMessageId: saved.assistantMessageId, credits: bill });
     finishRun("done");
     if (gone && !priv) push.toUser(userId, "sam", { title: "💬 Sam replied", body: String(saved.title || answer).slice(0, 100), url: "/?chat=" + conversationId, tag: "reply-" + conversationId }).catch(() => {});
     res.end();
