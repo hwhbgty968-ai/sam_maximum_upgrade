@@ -17,6 +17,7 @@ const files = [
   "eval-kit",
   "restore-drill",
   "profile",
+  "offline-send",
   "library",
   "admin",
   "insights",
