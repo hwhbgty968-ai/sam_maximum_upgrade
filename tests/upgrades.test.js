@@ -44,6 +44,15 @@ const up = require(repo + "/lib/self-upgrade.js");
     assert.equal(up.touchesProtected({ payload: { edits: [{ path: "public/index.html", search: "a", replace: "b" }] } }), false);
   });
 
+  await t("big or vague upgrades are held for the Creator; small specific ones may auto-proceed", () => {
+    const ed = n => Array.from({ length: n }, (_, i) => ({ path: "lib/f" + i + ".js", search: "a", replace: "b" }));
+    assert.equal(up.autoRisk({ request: "fix the typo on the pricing page", payload: { edits: ed(1) } }), null);
+    assert.match(up.autoRisk({ request: "x", payload: { edits: ed(11) } }), /11 files/);
+    assert.match(up.autoRisk({ request: "x", payload: { edits: [{ path: "server.js", search: "a\n".repeat(300), replace: "b" }] } }), /deletes about/);
+    assert.match(up.autoRisk({ request: "x", payload: { edits: [{ path: "a.js", create: true, content: "x\n".repeat(700) }] } }), /lines/);
+    for (const r of ["upgrade Ezer v1 as best as possible", "refactor server.js into routes", "rewrite the app", "modularize the core"]) assert.match(up.autoRisk({ request: r, payload: { edits: ed(1) } }) || "", /broad/, r);
+  });
+
   await t("Sam never reads, edits, applies or merges the games Arcade, whatever auto mode is on", async () => {
     assert.equal(up.safePath("public/games/kerb.html"), null);
     assert.equal(up.safePath("/public/games/LOCK.json"), null);
