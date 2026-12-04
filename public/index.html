@@ -6444,8 +6444,16 @@ function wrapLines(ctx,text,maxW){
   for(const w of words){const nxt=cur?cur+' '+w:w;if(ctx.measureText(nxt).width>maxW&&cur){lines.push(cur);cur=w}else cur=nxt}
   if(cur)lines.push(cur);return lines;
 }
-function loadImageEl(url){
-  return new Promise((res,rej)=>{const img=new Image();img.crossOrigin='anonymous';img.onload=()=>res(img);img.onerror=()=>rej(new Error('Image load failed'));img.src=url});
+async function loadImageEl(url){
+  const r=await fetch(url,{credentials:'same-origin'});
+  if(!r.ok)throw new Error('Could not load scene image ('+r.status+')');
+  const blobUrl=URL.createObjectURL(await r.blob());
+  return new Promise((res,rej)=>{
+    const img=new Image();
+    img.onload=()=>{URL.revokeObjectURL(blobUrl);res(img)};
+    img.onerror=()=>{URL.revokeObjectURL(blobUrl);rej(new Error('Image decode failed'))};
+    img.src=blobUrl;
+  });
 }
 function startVideoAudio(kind,totalSec){
   const AC=window.AudioContext||window.webkitAudioContext;
@@ -6659,7 +6667,7 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Could not generate storyboard.');
     if(run.cancelled)throw Error('Cancelled.');
     const sb=d.storyboard,dim=sb.dimensions||{w:1280,h:720},total=Number(sb.duration)||10;
-    let painted=0;
+    let painted=0,artErr='';
     if(visualMode==='ai'&&d.aiVisuals){
       vpSay(`🎨 Painting AI visual scenes (0 / ${sb.scenes.length})…`);
       let doneArt=0;
@@ -6668,8 +6676,9 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
         try{
           const ar=await fetch('/api/video/scene-art',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:sc.visualPrompt||prompt,style:styleVal,shape:shapeVal})});
           const ad=await ar.json().catch(()=>({}));
-          if(ar.ok&&ad.url){sc._img=await loadImageEl(ad.url);painted++}
-        }catch{}
+          if(!ar.ok)throw Error(ad.error||('Scene art failed ('+ar.status+')'));
+          if(ad.url){sc._img=await loadImageEl(ad.url);painted++}
+        }catch(e){if(!artErr)artErr=e.message||'Scene art unavailable'}
         doneArt++;
         $v('vpProgress').value=10+Math.round(45*(doneArt/sb.scenes.length));
         if(!run.cancelled)vpSay(`🎨 Painting AI visual scenes (${doneArt} / ${sb.scenes.length})…`);
@@ -6725,7 +6734,7 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     const vid=node('video',{controls:true,src:vpResultUrl});vid.style.cssText='width:100%;max-height:50vh;margin-top:6px;border-radius:10px';
     $v('vpResult').replaceChildren(dl,editBtn,vid);
     $v('vpProgress').value=100;
-    vpSay(`✅ Done! Generated "${sb.title}" (${painted?painted+' AI visual scenes':'motion graphics'}${musicKind!=='none'?' · with soundtrack':''}).`);
+    vpSay(`✅ Done! Generated "${sb.title}" (${painted?painted+' AI visual scenes':'motion graphics'}${musicKind!=='none'?' · with soundtrack':''}${!painted&&artErr?' · AI visuals skipped: '+artErr:''}).`);
   }catch(err){
     if(recorder&&recorder.state!=='inactive'){try{recorder.stop()}catch{}}
     if(audioHandle){audioHandle.stop();audioHandle=null}
