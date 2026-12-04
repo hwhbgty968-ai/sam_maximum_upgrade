@@ -39,6 +39,24 @@ const { db } = require(repo + "/lib/db.js");
     const pack = await U.saved("es");
     assert.equal(pack["🧩 App Builder"], "es:🧩 App Builder");
   });
+  await t("a cut-off or short reply no longer loses the whole batch", async () => {
+    const words = [...U.catalogue()].filter(s => s.length < 60).slice(0, 80);
+    const sizes = [], tries = [];
+    // fails any list longer than 10, and always fails one particular word
+    const flaky = async (m, attempt) => { const list = JSON.parse(m[1].content); sizes.push(list.length); tries.push(attempt); return { text: list.length > 10 || list.includes(words[3]) ? '["cut off' : JSON.stringify(list.map(x => "it:" + x)) }; };
+    const r = await U.strings("it", words, flaky);
+    assert.ok(Math.max(...sizes) <= 30, "sent in small pieces");
+    assert.ok(tries.some(a => a > 0), "retries are marked so another model can be used");
+    assert.ok(Object.keys(r.translations).length > 20);
+    assert.ok(r.failed.includes(words[3]));
+    assert.equal(Object.keys(r.translations).length + r.failed.length, words.length);
+    const second = await U.strings("it", words, async m => ({ text: JSON.stringify(JSON.parse(m[1].content).map(x => "it:" + x)) }));
+    assert.deepEqual(second.failed, []); assert.equal(Object.keys(second.translations).length, words.length);
+    // the AI going down part-way keeps what already came back
+    let n = 0; const dies = async m => { if (n++) throw Object.assign(new Error("down"), { status: 503 }); return { text: JSON.stringify(JSON.parse(m[1].content).map(x => "pt:" + x)) }; };
+    assert.equal(Object.keys((await U.strings("pt", words, dies)).translations).length, 30);
+  });
+  await t("words from Ezer's own script files can be translated too", () => { assert.ok(U.catalogue().has("Keyboard shortcuts")); });
   await t("each account keeps its own app language", async () => {
     const id = await db.insert("INSERT INTO users(username,password_hash) VALUES(?,?)", "lang", "h");
     assert.equal((await L.saveSettings(id, { uiLanguage: "cy", language: "cy" })).uiLanguage, "cy");

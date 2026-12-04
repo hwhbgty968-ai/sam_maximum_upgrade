@@ -1490,8 +1490,10 @@ app.get("/api/ui/translate/:lang", api(async (req, res) => {
 app.post("/api/ui/translate", uiTranslateLimiter, api(async (req, res) => {
   const lang = String(req.body?.lang || "");
   if (lang === "en" || !translate.NAME[lang]) return res.status(400).json({ error: "Unknown language." });
-  res.json(await uiTranslate.strings(lang, req.body.strings, async messages => {
-    const candidates = ai.routeCandidates({ model: "auto", speed: "fast", mode: "chat", message: "translate", task: "writing" });
+  res.json(await uiTranslate.strings(lang, req.body.strings, async (messages, attempt = 0) => {
+    let candidates = ai.routeCandidates({ model: "auto", speed: "fast", mode: "chat", message: "translate", task: "writing" });
+    // The last reply for these words was unusable: start with a different model this time.
+    if (attempt && candidates.length > 1) { const n = attempt % candidates.length; candidates = [...candidates.slice(n), ...candidates.slice(0, n)]; }
     if (!candidates.length) throw Object.assign(new Error("No AI model is available to translate right now."), { status: 503 });
     return ai.complete({ candidates, extra: { maxTokens: 6000 }, messages });
   }));
