@@ -47,6 +47,7 @@ const benchmark = require("./lib/benchmark");
 const searchHistory = require("./lib/search-history");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
+const customConnections = require("./lib/custom-connections");
 const creations = require("./lib/creations");
 const appdata = require("./lib/appdata");
 const dms = require("./lib/messages");
@@ -703,8 +704,13 @@ app.post("/api/community/messages", requireAuth, chatLimiter, wrap(async (req, r
   res.json({ ok: true, message: msg });
 }));
 
-// ---------------- Connected accounts (members log in to their own GitHub, Google, Microsoft, Notion, Canva, Spotify; Render by API key) ----------------
-app.get("/api/accounts", requireAuth, wrap(async (req, res) => res.json({ accounts: await connected.list(req.user) })));
+// ---------------- Connected accounts (OAuth logins, per-user keys, and custom connections) ----------------
+app.get("/api/accounts", requireAuth, wrap(async (req, res) => res.json({
+  accounts: await connected.list(req.user),
+  categories: connected.CATEGORIES,
+  custom: await customConnections.list(req.user.id),
+  presets: customConnections.PRESETS
+})));
 // Browser pages (not /api): find the logged-in member from the session, same checks as requireAuth.
 async function pageUser(req) {
   const id = req.session?.userId; if (!id) return null;
@@ -752,6 +758,11 @@ app.get("/oauth/:p/callback", async (req, res) => {
   try { const r = await connected.finishLogin(req.user, req.session, req.params.p, req.query, inviteBase(req)); oauthDone(req, res, true, connected.PROVIDERS[r.provider].name + " connected as " + r.label); }
   catch (e) { if (!e.status) logError({ requestId: req.id, userId: req.user.id, route: "oauth callback " + req.params.p, error: e }); oauthDone(req, res, false, e.message); }
 });
+app.get("/api/accounts/custom", requireAuth, wrap(async (req, res) => res.json({ connections: await customConnections.list(req.user.id), presets: customConnections.PRESETS })));
+app.post("/api/accounts/custom", requireAuth, authLimiter, api(async (req, res) => res.json(await customConnections.create(req.user.id, req.body || {}))));
+app.post("/api/accounts/custom/:id/test", requireAuth, chatLimiter, api(async (req, res) => res.json(await customConnections.test(req.user.id, req.params.id))));
+app.post("/api/accounts/custom/:id/act", requireAuth, chatLimiter, api(async (req, res) => res.json(await customConnections.act(req.user.id, req.params.id, req.body || {}))));
+app.delete("/api/accounts/custom/:id", requireAuth, api(async (req, res) => res.json(await customConnections.remove(req.user.id, req.params.id))));
 app.post("/api/accounts/:p/key", requireAuth, authLimiter, api(async (req, res) => {
   const cap = await checkConnectedAccountCap(req.user, req.params.p);
   if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
@@ -760,10 +771,18 @@ app.post("/api/accounts/:p/key", requireAuth, authLimiter, api(async (req, res) 
 app.delete("/api/accounts/:p", requireAuth, wrap(async (req, res) => res.json(await connected.disconnect(req.user, req.params.p))));
 // Doing something in a connected account: only from a button the person pressed (and confirmed) on one of Sam's cards.
 app.post("/api/accounts/act", requireAuth, chatLimiter, api(async (req, res) => res.json(await connected.act(req.user, req.body || {}))));
-// For the Creator: what to register with each company, and the exact redirect URL to give them.
-app.get("/api/admin/accounts-setup", requireAuth, requireAdminView, wrap(async (req, res) => res.json({ providers: Object.entries(connected.PROVIDERS).map(([id, P]) => ({
-  id, name: P.name, icon: P.icon, apiKey: !!P.apiKey, configured: connected.configured(id), env: P.apiKey ? null : [P.env + "_CLIENT_ID", P.env + "_CLIENT_SECRET"],
-  redirect: P.apiKey ? null : connected.redirectUri(id, inviteBase(req)), register: P.register || null, how: P.registerHow || P.keyHelp, scopes: P.scopes || null })) })));
+// For the Creator / admins: what to register with each company, the exact redirect URL, and optional encrypted in-app OAuth setup.
+app.get("/api/admin/accounts-setup", requireAuth, requireAdminView, wrap(async (req, res) => res.json({ providers: connected.setupList(inviteBase(req)) })));
+app.post("/api/admin/accounts-setup/:p", requireAuth, requireAdmin, api(async (req, res) => {
+  const r = await connected.saveOAuthConfig(req.params.p, req.body?.clientId, req.body?.clientSecret);
+  await roles.audit(db, { actorId: req.user.id, action: "oauth_setup_saved", detail: req.params.p });
+  res.json(r);
+}));
+app.delete("/api/admin/accounts-setup/:p", requireAuth, requireAdmin, api(async (req, res) => {
+  const r = await connected.deleteOAuthConfig(req.params.p);
+  await roles.audit(db, { actorId: req.user.id, action: "oauth_setup_removed", detail: req.params.p });
+  res.json(r);
+}));
 
 
 
@@ -2979,6 +2998,7 @@ async function main() {
   }
   const secret = await getSessionSecret();
   connected.setSecret(secret); // key for encrypting members' connected-account tokens
+  await connected.loadOAuthConfig().catch(e => logError({ route: "oauth-config-load", error: e }));
   guests.setSalt(secret); // network addresses are hashed with a secret, so the stored hashes can't be reversed
   funnel.setSalt(secret); // daily-rotated one-way visitor hashes for the signup-to-paid funnel
   setInterval(() => guests.sweep().catch(e => logError({ route: "guest-sweep", error: e })), 5 * 60 * 1000).unref();

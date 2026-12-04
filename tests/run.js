@@ -78,6 +78,7 @@ const files = [
   "referrals",
   "growth-value",
   "plans",
+  "custom-connections",
 ];
 const engines = ["sqlite", ...(process.env.TEST_PG_URL ? ["postgres"] : [])];
 let failed = 0;

@@ -1385,7 +1385,42 @@ body[data-look] .primary,body[data-look] #login,body[data-look] .send,body[data-
 <section id="marketSection" class="section page">
 <h2>Marketplace</h2>
 <p class="muted">Plugins Sam can use for you. Nothing runs until you connect it, and you can disconnect any time. Plugins only receive the words they need (like a town name), never your chats or account.</p>
-<div class="acc-box"><h3 style="margin:0 0 4px">🔐 Your accounts</h3><p class="muted" style="margin:0 0 10px;font-size:13px">Log in to your own accounts so Sam can really send, add, save and create things there for you. Nothing happens until you press a button on one of Sam's cards and confirm. Your logins are stored encrypted, and Disconnect deletes them.</p><div id="accMsg" class="notice"></div><div id="accGrid" class="acc-grid"></div></div>
+<div class="acc-box">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px">
+    <h3 style="margin:0">🔐 Your accounts &amp; apps</h3>
+    <button id="accAddCustomBtn" class="primary" type="button" style="padding:7px 13px;font-size:13px">+ Add custom app</button>
+  </div>
+  <p class="muted" style="margin:0 0 10px;font-size:13px">Log in to your own accounts (or add your own custom webhook, API, or MCP server) so Sam can really send, add, save and create things there for you. Nothing happens until you press a button on one of Sam's cards and confirm. Your logins are stored encrypted, and Disconnect deletes them.</p>
+  <div class="mk-bar" style="margin:0 0 8px"><input id="accSearch" class="field" placeholder="Search apps (Google Drive, Notion, Linear, Slack, Jira, Trello, custom…)" autocomplete="off"></div>
+  <div id="accCats" class="mk-cats" style="margin-bottom:10px"></div>
+  <div id="customConnBox" class="c-card hidden" style="margin-bottom:12px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+      <h4 style="margin:0">🔌 Add a custom connection</h4>
+      <button id="customConnClose" class="secondary" type="button" style="padding:4px 10px;font-size:12px">Close</button>
+    </div>
+    <p class="muted" style="margin:0 0 8px;font-size:12.5px">Connect your own Zapier/Make/n8n webhook, REST API, or remote MCP server. Saved privately and encrypted to your Ezer account.</p>
+    <div id="customPresetRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
+    <div class="settings-grid" style="gap:8px">
+      <div><label for="ccName">Name</label><input id="ccName" class="field" maxlength="60" placeholder="e.g. My Zapier or Company CRM"></div>
+      <div><label for="ccIcon">Icon</label><input id="ccIcon" class="field" maxlength="8" value="🔌" placeholder="🔌"></div>
+      <div><label for="ccKind">Type</label><select id="ccKind" class="pick"><option value="webhook">Webhook / Automation</option><option value="api">Custom REST API</option><option value="mcp">Custom MCP Server (HTTP)</option></select></div>
+      <div><label for="ccMethod">HTTP method</label><select id="ccMethod" class="pick"><option value="POST">POST</option><option value="GET">GET</option><option value="PUT">PUT</option><option value="PATCH">PATCH</option></select></div>
+    </div>
+    <div style="margin-top:8px"><label for="ccUrl">Endpoint URL (HTTPS)</label><input id="ccUrl" class="field" type="url" placeholder="https://hooks.zapier.com/hooks/catch/..."></div>
+    <div class="settings-grid" style="gap:8px;margin-top:8px">
+      <div><label for="ccAuth">Authentication</label><select id="ccAuth" class="pick"><option value="none">No auth (URL secret)</option><option value="bearer">Bearer token</option><option value="header">Custom API key header</option><option value="basic">Basic auth (user:pass)</option></select></div>
+      <div id="ccHeaderWrap" class="hidden"><label for="ccHeader">Header name</label><input id="ccHeader" class="field" value="X-API-Key" placeholder="X-API-Key"></div>
+      <div id="ccSecretWrap" class="hidden"><label for="ccSecret">Token / API key (encrypted)</label><input id="ccSecret" class="field" type="password" autocomplete="off" placeholder="Paste your secret token"></div>
+    </div>
+    <div style="margin-top:8px"><label for="ccDesc">What should Sam use this for? (optional)</label><input id="ccDesc" class="field" maxlength="300" placeholder="e.g. Log leads to my CRM or trigger my home lights"></div>
+    <div class="row" style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button id="ccSaveBtn" class="primary" type="button">Save custom connection</button>
+      <span id="ccMsg" class="muted" style="font-size:13px"></span>
+    </div>
+  </div>
+  <div id="accMsg" class="notice"></div>
+  <div id="accGrid" class="acc-grid"></div>
+</div>
 <div class="mk-bar"><input id="mkSearch" class="field" placeholder="Search plugins" autocomplete="off"><select id="mkShow" class="pick" aria-label="Show"><option value="all">All plugins</option><option value="connected">Connected</option><option value="available">Available now</option><option value="planned">Planned</option></select></div>
 <div id="mkCats" class="mk-cats"></div>
 <div id="mkGrid" class="mk-grid"><p class="muted">Loading…</p></div>
@@ -3295,30 +3330,111 @@ $('ideaClose').onclick=()=>$('ideaModal').classList.add('hidden');
 $('ideaSend').onclick=async()=>{$('ideaSend').disabled=true;$('ideaMsg').textContent='';try{await api('/api/advice',{method:'POST',body:JSON.stringify({text:$('ideaText').value})});$('ideaText').value='';$('ideaMsg').textContent='✅ Thanks! Sam will read it. Good ideas go straight to the Creator.';setTimeout(()=>{ideaLoad();ideaCount()},2500)}catch(e){$('ideaMsg').textContent=e.message}finally{$('ideaSend').disabled=false}};
 
 
-// ---- Your accounts: real logins (OAuth) or the member's own API key ----
+// ---- Your accounts: real logins (OAuth), per-user tokens/keys, and custom connections ----
 let myAccounts=new Set();
+let myCustomConns=[];
+let accCache={accounts:[],categories:[],custom:[],presets:[]};
+let accCat='all',accQuery='';
 let accSetup=null;
-async function loadAccounts(render){try{const d=await api('/api/accounts');myAccounts=new Set(d.accounts.filter(a=>a.connected).map(a=>a.id));
-  if(render&&accSetup===null&&d.accounts.some(a=>!a.available)){try{accSetup=Object.fromEntries((await api('/api/admin/accounts-setup')).providers.map(p=>[p.id,p]))}catch{accSetup={}}}
-  if(render)renderAccounts(d.accounts)}catch(e){if(render)$('accGrid').textContent=e.message}}
-function renderAccounts(list){const g=$('accGrid');g.innerHTML='';
-  list.forEach(a=>{const c=mk('div','acc-card'),t=mk('div','t');t.append(mk('span',null,a.icon),mk('span',null,a.name));c.append(t);
-    const ul=document.createElement('ul');a.does.forEach(x=>ul.append(mk('li',null,x)));c.append(ul);
-    const row=mk('div','row');
-    if(a.connected){c.append(mk('div','st on','✓ Connected'+(a.account?' as '+a.account:'')));const b=mk('button','secondary','Disconnect');b.onclick=async()=>{if(!confirm('Disconnect '+a.name+'? Ezer deletes your login straight away.'))return;try{await api('/api/accounts/'+a.id,{method:'DELETE'});loadAccounts(true)}catch(e){alert(e.message)}};row.append(b)}
-    else if(!a.available){const S=accSetup&&accSetup[a.id];
-      if(!S){c.append(mk('div','st muted','Coming soon: not switched on for Ezer yet.'))}
-      else{c.append(mk('div','st muted','Not switched on yet. Only admins see these steps:'));const d=document.createElement('details');d.className='acc-setup';d.append(mk('summary',null,'🛠️ Set up '+a.name.split(' (')[0]+' (about 5 min)'));
-        const ol=document.createElement('ol');const li=(...k)=>{const x=document.createElement('li');x.append(...k);ol.append(x)};
-        const reg=document.createElement('a');reg.href=S.register;reg.target='_blank';reg.rel='noopener noreferrer';reg.textContent='Open the developer page →';li(reg,mk('div','muted',S.how||''));
-        const cp=(label,val)=>{const w=mk('div','acc-cp');const code=mk('code',null,val);const b=mk('button','secondary','Copy');b.onclick=async()=>{try{await navigator.clipboard.writeText(val);b.textContent='Copied'}catch{}};w.append(code,b);li(mk('div',null,label),w)};
-        cp('Redirect URL to paste there:',S.redirect);if(S.scopes)cp('Permissions (scopes):',S.scopes);
-        li(mk('div',null,'Copy the Client ID and Client Secret it gives you. On Render → ezer → Environment, add:'),mk('div','acc-cp',null));ol.lastChild.lastChild.append(mk('code',null,(S.env||[]).join('  and  ')));
-        li(mk('div',null,'Save on Render. Ezer restarts in a minute or two and this card gets a Log in button. (Never paste the secret into a chat.)'));
-        d.append(ol);c.append(d)}}
-    else{const b=mk('button','primary',a.apiKey?'Connect':'Log in & connect');b.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id),$('accMsg'));
-      if(a.apiKey)c.append(mk('div','st muted','Connects with a code from '+a.name.split(' (')[0]+': the pop-up shows you where to find it.'));row.append(b)}
-    c.append(row);g.append(c)})}
+function syncCustomAuthUi(){const a=$('ccAuth')?.value||'none';$('ccHeaderWrap')?.classList.toggle('hidden',a!=='header');$('ccSecretWrap')?.classList.toggle('hidden',a==='none')}
+if($('ccAuth'))$('ccAuth').onchange=syncCustomAuthUi;
+if($('accAddCustomBtn'))$('accAddCustomBtn').onclick=()=>{const b=$('customConnBox');if(!b)return;b.classList.toggle('hidden');if(!b.classList.contains('hidden')){$('ccMsg').textContent='';$('ccName')?.focus()}};
+if($('customConnClose'))$('customConnClose').onclick=()=>$('customConnBox')?.classList.add('hidden');
+if($('accSearch'))$('accSearch').oninput=e=>{accQuery=String(e.target.value||'').trim().toLowerCase();renderAccounts()};
+if($('ccSaveBtn'))$('ccSaveBtn').onclick=async()=>{const btn=$('ccSaveBtn'),msg=$('ccMsg');btn.disabled=true;msg.textContent='Saving…';
+  try{await api('/api/accounts/custom',{method:'POST',body:JSON.stringify({name:$('ccName').value,icon:$('ccIcon').value,kind:$('ccKind').value,method:$('ccMethod').value,url:$('ccUrl').value,authType:$('ccAuth').value,authHeader:$('ccHeader').value,secret:$('ccSecret').value,description:$('ccDesc').value})});
+    $('ccName').value='';$('ccUrl').value='';$('ccSecret').value='';$('ccDesc').value='';$('customConnBox').classList.add('hidden');$('accMsg').textContent='✅ Custom connection added to your account.';accCat='custom';await loadAccounts(true)}
+  catch(e){msg.textContent='⚠️ '+e.message}finally{btn.disabled=false}};
+function renderCustomPresets(){const row=$('customPresetRow');if(!row)return;row.innerHTML='';
+  (accCache.presets||[]).forEach(p=>{const b=mk('button','secondary',p.icon+' '+p.name);b.type='button';b.style.cssText='padding:4px 9px;font-size:12px';
+    b.onclick=()=>{$('ccName').value=p.name;$('ccIcon').value=p.icon;$('ccKind').value=p.kind;$('ccMethod').value=p.method;$('ccAuth').value=p.authType;$('ccUrl').placeholder=p.placeholderUrl;$('ccDesc').value=p.description;syncCustomAuthUi();$('ccUrl').focus()};row.append(b)})}
+function renderAccCats(){const box=$('accCats');if(!box)return;box.innerHTML='';
+  const cats=[{id:'all',label:'All ('+(accCache.accounts.length+myCustomConns.length)+')'},{id:'connected',label:'Connected ('+(myAccounts.size+myCustomConns.length)+')'},...(accCache.categories||[]).filter(c=>c.id!=='all'),{id:'custom',label:'Custom ('+myCustomConns.length+')'}];
+  cats.forEach(c=>{const b=mk('button',c.id===accCat?'primary':'secondary',c.label);b.type='button';b.style.cssText='padding:5px 10px;font-size:12.5px';b.onclick=()=>{accCat=c.id;renderAccCats();renderAccounts()};box.append(b)})}
+async function loadAccounts(render){try{const d=await api('/api/accounts');
+  accCache={accounts:d.accounts||[],categories:d.categories||[],custom:d.custom||[],presets:d.presets||[]};
+  myAccounts=new Set(accCache.accounts.filter(a=>a.connected).map(a=>a.id));
+  myCustomConns=accCache.custom;
+  if(render&&(samIsAdmin||samIsOwner||accSetup===null)){try{accSetup=Object.fromEntries((await api('/api/admin/accounts-setup')).providers.map(p=>[p.id,p]))}catch{accSetup={}}}
+  if(render){renderCustomPresets();renderAccCats();renderAccounts()}}catch(e){if(render)$('accGrid').textContent=e.message}}
+function renderAdminOAuthSetup(a,S){
+  const d=document.createElement('details');d.className='acc-setup';
+  const sumLabel=S.configured?'🛠️ Manage '+a.name.split(' (')[0]+' OAuth ('+(S.source==='env'?'Render env':'saved')+')':'🛠️ Set up '+a.name.split(' (')[0]+' OAuth for everybody';
+  d.append(mk('summary',null,sumLabel));
+  const ol=document.createElement('ol');const li=(...k)=>{const x=document.createElement('li');x.append(...k);ol.append(x)};
+  if(S.register){const reg=document.createElement('a');reg.href=S.register;reg.target='_blank';reg.rel='noopener noreferrer';reg.textContent='Open the developer page →';li(reg,mk('div','muted',S.how||''))}
+  const cp=(label,val)=>{const w=mk('div','acc-cp');const code=mk('code',null,val);const b=mk('button','secondary','Copy');b.type='button';b.onclick=async()=>{try{await navigator.clipboard.writeText(val);b.textContent='Copied'}catch{}};w.append(code,b);li(mk('div',null,label),w)};
+  if(S.redirect)cp('Redirect URL to paste there:',S.redirect);
+  if(S.scopes)cp('Permissions (scopes):',S.scopes);
+  if(samIsAdmin||samIsOwner){
+    const form=mk('div',null,'');form.style.marginTop='6px';
+    if(S.source==='env')form.append(mk('div','muted','Currently enabled via Render env ('+(S.env||[]).join(' & ')+').'));
+    else{
+      const idIn=document.createElement('input');idIn.className='field';idIn.placeholder=S.clientIdHint?'Client ID (saved: '+S.clientIdHint+')':'Paste Client ID';idIn.style.marginBottom='6px';idIn.autocomplete='off';
+      const secIn=document.createElement('input');secIn.className='field';secIn.type='password';secIn.placeholder='Paste Client Secret';secIn.style.marginBottom='6px';secIn.autocomplete='off';
+      const fRow=mk('div','row','');fRow.style.gap='6px';
+      const sv=mk('button','primary','Save & switch on');sv.type='button';sv.style.cssText='padding:6px 10px;font-size:12px';
+      const st=mk('span','muted','');st.style.fontSize='12px';
+      sv.onclick=async()=>{sv.disabled=true;st.textContent='Saving…';try{await api('/api/admin/accounts-setup/'+encodeURIComponent(a.id),{method:'POST',body:JSON.stringify({clientId:idIn.value,clientSecret:secIn.value})});idIn.value='';secIn.value='';accSetup=null;$('accMsg').textContent='✅ '+a.name+' OAuth is now live for everybody!';await loadAccounts(true)}catch(e){st.textContent='⚠️ '+e.message;sv.disabled=false}};
+      fRow.append(sv);
+      if(S.source==='db'){const rm=mk('button','secondary','Remove');rm.type='button';rm.style.cssText='padding:6px 10px;font-size:12px';rm.onclick=async()=>{if(!confirm('Disable '+a.name+' OAuth?'))return;try{await api('/api/admin/accounts-setup/'+encodeURIComponent(a.id),{method:'DELETE'});accSetup=null;await loadAccounts(true)}catch(e){st.textContent='⚠️ '+e.message}};fRow.append(rm)}
+      form.append(idIn,secIn,fRow,st);
+    }
+    li(mk('div',null,'Paste your Client ID & Client Secret here (stored encrypted — activates immediately, or set '+(S.env||[]).join(' & ')+' on Render):'),form);
+  }else{
+    li(mk('div',null,'Copy the Client ID and Client Secret on Render → ezer → Environment:'),mk('code',null,(S.env||[]).join('  and  ')));
+  }
+  d.append(ol);return d;
+}
+function renderAccounts(){const g=$('accGrid');if(!g)return;g.innerHTML='';
+  const q=accQuery;
+  const showCustom=accCat==='all'||accCat==='connected'||accCat==='custom';
+  if(showCustom){
+    myCustomConns.filter(c=>!q||`${c.name} ${c.kind} ${c.host} ${c.description}`.toLowerCase().includes(q)).forEach(cc=>{
+      const c=mk('div','acc-card'),t=mk('div','t');t.append(mk('span',null,cc.icon||'🔌'),mk('span',null,cc.name),mk('span','pill',cc.kind.toUpperCase()));c.append(t);
+      const ul=document.createElement('ul');
+      ul.append(mk('li',null,(cc.description||'Custom '+cc.kind+' connection')+' ('+cc.host+')'));
+      ul.append(mk('li',null,'Method: '+cc.method+(cc.hasSecret?' · Encrypted auth saved':' · No extra auth header')));
+      c.append(ul);
+      c.append(mk('div','st on','✓ Custom app connected'));
+      const row=mk('div','row');row.style.gap='8px';
+      const tb=mk('button','secondary','Test');tb.type='button';tb.onclick=async()=>{tb.disabled=true;tb.textContent='Testing…';try{const r=await api('/api/accounts/custom/'+cc.id+'/test',{method:'POST'});$('accMsg').textContent='✅ '+cc.name+' replied (HTTP '+r.status+').'}catch(e){$('accMsg').textContent='⚠️ '+e.message}finally{tb.disabled=false;tb.textContent='Test'}};
+      const dbBtn=mk('button','secondary','Remove');dbBtn.type='button';dbBtn.onclick=async()=>{if(!confirm('Remove custom connection "'+cc.name+'"?'))return;try{await api('/api/accounts/custom/'+cc.id,{method:'DELETE'});await loadAccounts(true)}catch(e){alert(e.message)}};
+      row.append(tb,dbBtn);c.append(row);g.append(c);
+    });
+  }
+  if(accCat!=='custom'){
+    accCache.accounts.filter(a=>{
+      if(accCat==='connected'&&!a.connected)return false;
+      if(accCat!=='all'&&accCat!=='connected'&&a.category!==accCat)return false;
+      if(q&&!`${a.name} ${a.id} ${(a.does||[]).join(' ')}`.toLowerCase().includes(q))return false;
+      return true;
+    }).forEach(a=>{
+      const c=mk('div','acc-card'),t=mk('div','t');t.append(mk('span',null,a.icon),mk('span',null,a.name));c.append(t);
+      const ul=document.createElement('ul');(a.does||[]).forEach(x=>ul.append(mk('li',null,x)));c.append(ul);
+      const row=mk('div','row');row.style.gap='8px';row.style.flexWrap='wrap';
+      const S=accSetup&&accSetup[a.id];
+      if(a.connected){
+        c.append(mk('div','st on','✓ Connected'+(a.account?' as '+a.account:'')));
+        const b=mk('button','secondary','Disconnect');b.type='button';b.onclick=async()=>{if(!confirm('Disconnect '+a.name+'? Ezer deletes your login straight away.'))return;try{await api('/api/accounts/'+a.id,{method:'DELETE'});loadAccounts(true)}catch(e){alert(e.message)}};row.append(b);
+      }else if(a.oauthAvailable){
+        const b=mk('button','primary','Log in & connect');b.type='button';b.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id),$('accMsg'));row.append(b);
+        if(a.keyAvailable){const kb=mk('button','secondary','Use token');kb.type='button';kb.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id)+'&mode=key',$('accMsg'));row.append(kb)}
+      }else if(a.keyAvailable){
+        const b=mk('button','primary',a.apiKey?'Connect':'Connect with personal token');b.type='button';b.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id)+'&mode=key',$('accMsg'));
+        c.append(mk('div','st muted','Connect your own '+a.name.split(' (')[0]+' account with a personal token (encrypted per account).'));
+        row.append(b);
+      }else if(!S){
+        c.append(mk('div','st muted','Coming soon: OAuth login not switched on by admin yet.'));
+      }else{
+        c.append(mk('div','st muted','OAuth not switched on yet. Only admins see these steps:'));
+      }
+      if(S&&!a.apiKey&&(!a.oauthAvailable||samIsAdmin||samIsOwner))c.append(renderAdminOAuthSetup(a,S));
+      c.append(row);g.append(c);
+    });
+  }
+  if(!g.children.length)g.append(mk('p','muted',accCat==='custom'?'No custom connections yet. Press "+ Add custom app" above to add a Zapier/Make/n8n webhook, REST API, or MCP server.':'No apps match that filter.'));
+}
 // Every Connect button opens a pop-up (Ezer's "Allow" screen, the service's real login, or guided steps for a code).
 // It tells this window when it's done and closes itself. If pop-ups are blocked, the same screen opens full-page.
 function connectPopup(url,note){const w=520,h=720,l=Math.max(0,Math.round((screen.width-w)/2)),t=Math.max(0,Math.round((screen.height-h)/3));
@@ -3335,8 +3451,8 @@ try{new BroadcastChannel('ezer-connect').onmessage=e=>{if(e.data?.type==='ezer-c
   const [kind,...rest]=q.split(':'),msg=rest.join(':');setTimeout(()=>{try{showSection('market')}catch{}const m=$('accMsg');if(m)m.textContent=(kind==='ok'?'✅ ':'⚠️ ')+msg},1200)})();
 // Card buttons that act in a connected account (after a confirm).
 const ACC_ACTIONS={email:[['google','📤 Send now from Gmail','send-email'],['microsoft','📤 Send now from Outlook','send-email']],event:[['google','📅 Add to my Google Calendar','add-event'],['microsoft','📅 Add to my Outlook calendar','add-event']],
-  doc:[['notion','🗒️ Save to my Notion','save-doc']],design:[['canva','🎨 Create in my Canva','create-design']],music:[['spotify','🎵 Make a Spotify playlist','make-playlist']],issue:[['github','🐙 Create the issue','create-issue']],deploy:[['render','🚀 Deploy now','deploy']],
-  message:[['whatsapp','🟢 Send on WhatsApp','send-message'],['telegram','✈️ Send on Telegram','send-message'],['discord','💬 Post to Discord','send-message'],['slack','💼 Post to Slack','send-message']],post:[['linkedin','🔗 Post on LinkedIn','post']],task:[['todoist','✅ Add to Todoist','add-task']]};
+  doc:[['notion','🗒️ Save to my Notion','save-doc'],['gdrive','🗂️ Save to Google Drive','save-doc'],['onedrive','☁️ Save to OneDrive','save-doc']],design:[['canva','🎨 Create in my Canva','create-design']],music:[['spotify','🎵 Make a Spotify playlist','make-playlist']],issue:[['github','🐙 Create GitHub issue','create-issue'],['gitlab','🦊 Create GitLab issue','create-issue'],['linear','📐 Create Linear issue','create-issue'],['jira','🔷 Create Jira issue','create-issue']],deploy:[['render','🚀 Deploy now','deploy']],
+  message:[['whatsapp','🟢 Send on WhatsApp','send-message'],['telegram','✈️ Send on Telegram','send-message'],['discord','💬 Post to Discord','send-message'],['slack','💼 Post to Slack','send-message']],post:[['linkedin','🔗 Post on LinkedIn','post']],task:[['todoist','✅ Add to Todoist','add-task'],['asana','🎯 Add to Asana','add-task'],['trello','📋 Add to Trello','add-task'],['clickup','⚡ Add to ClickUp','add-task'],['monday','📊 Add to Monday.com','add-task']]};
 ACC_ACTIONS.doc.push(['dropbox','📦 Save to my Dropbox','save-doc']);ACC_ACTIONS.event.push(['zoom','🎥 Create a Zoom meeting','create-meeting']);
 async function accAct(provider,action,a,note,btn){
   if(action==='send-email'){if(!a.to){const to=prompt('Who should the email go to? (email address)');if(!to)return;a.to=to.trim()}if(!confirm(`Send this email now to ${a.to}?\n\nSubject: ${a.subject||''}`))return}
@@ -3421,14 +3537,22 @@ function eaRun(app,a,note){const T=eaPlain(a);
     case'youtube':return open(`https://www.youtube.com/results?search_query=${ea(a.query||'')}`);
     case'apple-music':return open(`https://music.apple.com/search?term=${ea(a.query||'')}`);
   }}
-const EA_LABEL={issue:'GitHub issue',deploy:'Render deploy',email:'Email',event:'Calendar event',doc:'Document',sheet:'Spreadsheet',slides:'Presentation',design:'Design',message:'Message',post:'Post',directions:'Directions',task:'To-do',music:'Music'};
-const EA_VERB={email:'Open in',event:'Add to',doc:'Open in',sheet:'Open in',slides:'Open in',design:'Design in',message:'Send with',post:'Post on',directions:'Open in',task:'Add to',music:'Play on'};
+const EA_LABEL={issue:'Issue',deploy:'Render deploy',email:'Email',event:'Calendar event',doc:'Document',sheet:'Spreadsheet',slides:'Presentation',design:'Design',message:'Message',post:'Post',directions:'Directions',task:'To-do',music:'Music',custom:'Custom connection'};
+const EA_VERB={email:'Open in',event:'Add to',doc:'Open in',sheet:'Open in',slides:'Open in',design:'Design in',message:'Send with',post:'Post on',directions:'Open in',task:'Add to',music:'Play on',custom:'Run on'};
 function hydrateAction(box){let a;try{a=JSON.parse(box.dataset.a)}catch{box.className='';box.innerHTML='<pre><code>'+esc(box.dataset.a)+'</code></pre>';return}
   if(!a||!EA_LABEL[a.type]){box.remove();return}
-  const head=mk('div','ea-head'),title=a.subject||a.title||(a.type==='directions'?'To '+(a.to||''):a.type==='music'?a.query:'')||EA_LABEL[a.type];
+  const head=mk('div','ea-head'),title=a.subject||a.title||(a.type==='directions'?'To '+(a.to||''):a.type==='music'?a.query:a.type==='custom'?a.name:'')||EA_LABEL[a.type];
   head.append(mk('span','ea-kind',EA_LABEL[a.type]),mk('span',null,title));
-  const prev=mk('div','ea-prev',a.type==='sheet'?(a.rows||[]).slice(0,6).map(r=>r.join(' | ')).join('\n')+((a.rows||[]).length>6?'\n…':''):eaPlain(a).slice(0,800));
+  const prev=mk('div','ea-prev',a.type==='sheet'?(a.rows||[]).slice(0,6).map(r=>r.join(' | ')).join('\n')+((a.rows||[]).length>6?'\n…':''):a.type==='custom'?JSON.stringify(a.payload||a.arguments||{tool:a.tool},null,2).slice(0,800):eaPlain(a).slice(0,800));
   const btns=mk('div','ea-btns'),note=mk('div','ea-note');
+  if(a.type==='custom'&&a.connectionId){
+    const cc=myCustomConns.find(x=>String(x.id)===String(a.connectionId));
+    const b=mk('button','main',(cc?.icon||'🔌')+' Run on '+(cc?.name||a.name||'Custom app'));b.type='button';
+    b.onclick=async()=>{if(!confirm('Send this request to '+(cc?.name||a.name||'your custom connection')+'?'))return;b.disabled=true;note.textContent='Running…';
+      try{const r=await api('/api/accounts/custom/'+encodeURIComponent(a.connectionId)+'/act',{method:'POST',body:JSON.stringify(a)});note.textContent='✅ '+r.done;b.textContent='✓ Done'}
+      catch(e){b.disabled=false;note.textContent='⚠️ '+e.message}};
+    btns.append(b);
+  }
   (ACC_ACTIONS[a.type]||[]).filter(([p])=>myAccounts.has(p)).forEach(([p,label,action],i)=>{const b=mk('button',i?null:'main',label);b.onclick=()=>accAct(p,action,{...a},note,b);btns.append(b)});
   const apps=myApps.filter(x=>x.action===a.type);
   const hasAcc=btns.children.length;

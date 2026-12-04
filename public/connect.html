@@ -21,7 +21,7 @@ label{display:block;font-size:13.5px;color:#cbd5e1;margin:0 0 4px}.field{width:1
 <script>
 (function(){
   document.getElementById("host").textContent=(location.protocol==="https:"?"🔒 ":"")+location.host;
-  var q=new URLSearchParams(location.search),pluginId=q.get("plugin"),accountId=q.get("account"),main=document.getElementById("main");
+  var q=new URLSearchParams(location.search),pluginId=q.get("plugin"),accountId=q.get("account"),mode=q.get("mode")||"",main=document.getElementById("main");
   var popup=!!window.opener&&!q.get("full");
   function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
   function api(url,opts){opts=opts||{};return fetch(url,Object.assign({credentials:"same-origin",headers:{"Content-Type":"application/json"}},opts)).then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok){var e=new Error(d.error||("Something went wrong ("+r.status+")"));e.status=r.status;throw e}return d})})}
@@ -62,10 +62,12 @@ label{display:block;font-size:13.5px;color:#cbd5e1;margin:0 0 4px}.field{width:1
     document.title="Connect "+a.name+" · Ezer";
     if(a.connected)return finish(true,a.name+" is already connected"+(a.account?" as "+a.account:""),"account");
     if(!a.available)throw new Error(a.name+" isn't switched on for Ezer yet.");
-    if(!a.apiKey){main.innerHTML='<div class="spin"></div><p class="muted" style="text-align:center">Opening the '+esc(a.name)+' login…</p>';location.replace("/oauth/"+encodeURIComponent(a.id)+"/start?popup="+(popup?"1":"0"));return}
+    var useOAuth=a.oauthAvailable&&mode!=="key";
+    if(useOAuth){main.innerHTML='<div class="spin"></div><p class="muted" style="text-align:center">Opening the '+esc(a.name)+' login…</p>';location.replace("/oauth/"+encodeURIComponent(a.id)+"/start?popup="+(popup?"1":"0"));return}
+    if(!a.keyAvailable)throw new Error(a.name+" requires OAuth setup by Ezer's admin first.");
     var steps=String(a.keyHelp||"").split(/(?<=[.!?])\s+(?=[A-Z(])/).filter(Boolean);
-    var fields=a.fields||[{id:"key",label:"Your API key",secret:true}];
-    main.innerHTML=header(a.icon,"Connect "+a.name,"This service doesn't have a login page, so it connects with a code you copy from it.")+
+    var fields=a.fields||[{id:"key",label:"Your personal access token / API key",secret:true}];
+    main.innerHTML=header(a.icon,"Connect "+a.name,a.apiKey?"Connect your own "+a.name+" account with an API key or token.":"Connect your own "+a.name+" account with a personal access token (encrypted per account).")+
       '<div class="box ok"><h3>Then you can</h3><ul>'+(a.does||[]).map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+'</ul></div>'+
       '<div class="box"><h3>How to get it</h3><ol class="steps">'+steps.map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+'</ol>'+(a.keyLink?'<a class="ext" href="'+esc(a.keyLink)+'" target="_blank" rel="noopener noreferrer">Open '+esc(a.name.split(" (")[0])+' ↗</a>':"")+'</div>'+
       fields.map(function(f,i){return'<div class="fw"><label for="f'+i+'">'+esc(f.label)+'</label><input class="field" id="f'+i+'" data-f="'+esc(f.id)+'" type="'+(f.secret?"password":"text")+'" autocomplete="off" spellcheck="false">'+(f.secret?'<button class="show" type="button" data-for="f'+i+'">Show</button>':"")+'</div>'}).join("")+
