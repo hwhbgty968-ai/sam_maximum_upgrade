@@ -350,6 +350,31 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
     assert.equal(briaCalls, 1, "Bria not retried during 30-min cooldown");
     assert.equal(fluxCalls, 2);
 
+    // 6. Chat natural-language edit detection routes edit asks (like "get rid of...") to image-edit, not vision analysis
+    const fs = require("fs");
+    const html = fs.readFileSync(repo + "/public/index.html", "utf8");
+    const editM = html.match(/const EDIT_ASK=(\/.*\/i);/);
+    const blockM = html.match(/const ANALYSE_BLOCK=(\/.*\/i);/);
+    assert.ok(editM && blockM, "EDIT_ASK and ANALYSE_BLOCK present in public/index.html");
+    const editRe = eval(editM[1]), blockRe = eval(blockM[1]);
+    const isEdit = q => editRe.test(q) && !blockRe.test(q);
+    for (const q of [
+      "get rid of the e and replace the book with a banana of the same design and make the crown a laptop",
+      "get rid of the background",
+      "remove the text from this logo",
+      "take off the glasses and add sunglasses",
+      "swap the crown for a laptop",
+      "make the sky sunset orange"
+    ]) assert.equal(isEdit(q), true, `expected edit intent: ${q}`);
+    for (const q of [
+      "what does this image say?",
+      "explain this diagram",
+      "solve this math problem",
+      "help me with this homework",
+      "make flashcards from this worksheet",
+      "describe this photo"
+    ]) assert.equal(isEdit(q), false, `expected vision analysis, not edit: ${q}`);
+
     delete process.env.EZER_IMAGE_PROVIDER;
     delete process.env.CLOUDFLARE_API_TOKEN;
     delete process.env.CLOUDFLARE_ACCOUNT_ID;

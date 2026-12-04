@@ -2622,8 +2622,9 @@ function clearImagePreview(){
 $('removeImage').onclick=clearImagePreview;
 $('removeDoc').onclick=clearImagePreview;
 // Is this an instruction to change a picture (not a question about it)?
-const EDIT_ASK=/^(please |sam,? |can you |could you |just )*(remove|replace|change|make|add|erase|delete|strip|clear|cut\s*out|isolate|brighten|darken|enhance|sharpen|restore|crop|extend|turn|recolou?r|colou?r|edit|upscale|blur|clean\s*up|take\s+(?:out|off)|fix|retouch|relight|swap|put)\b|\b(remove|erase|delete|strip|clear|blur|change)\s+(the\s+)?(background|bg|watermark)\b|\b(transparent|no|white|black)\s+(background|bg)\b|\b(cut\s*out|sticker|black and white|grayscale|cartoon|anime|pixel art)\b/i;
-const wantsEdit=q=>EDIT_ASK.test(q)&&!/\b(quiz|notes|plan|list|essay|summary|answers?|questions?|timetable|table|flashcards|story|poem|caption|text|translat\w*|explanation|homework|worksheet)\b/i.test(q);
+const EDIT_ASK=/^(please |sam,? |can you |could you |would you |i want you to |just )*(get\s+rid\s+of|remove|replace|change|make|add|erase|delete|strip|clear|cut\s*out|cut|drop|hide|cover|isolate|brighten|darken|enhance|sharpen|restore|crop|extend|turn|recolou?r|colou?r|edit|upscale|blur|clean\s*up|clean|take\s+(?:out|off|away)|fix|retouch|relight|swap|switch|put|paint|draw|give|convert|transform|restyle|stylize|update|modify|tweak|adjust|refine|polish|photoshop|blend|flip|rotate|mirror|invert|fill|without)\b|\b(get\s+rid\s+of|remove|erase|delete|strip|clear|blur|change|replace|swap|take\s+(?:out|off|away))\s+(?:the\s+|this\s+|that\s+|all\s+)?(?:background|bg|watermark|text|logo|letter|border|shadow|[\w-]+\s+(?:with|for|to))\b|\b(replace|swap)\b.{1,80}\b(with|for|into)\b|\b(turn|change|convert|make)\b.{1,60}\b(into|to|a|an)\s+[a-z]{2,}\b|\b(transparent|no|white|black)\s+(background|bg)\b|\b(cut\s*out|sticker|black and white|grayscale|cartoon|anime|pixel art)\b/i;
+const ANALYSE_BLOCK=/^(what|who|where|when|why|how|is |are |was |were |do |does |did |can you (?:read|explain|solve|describe|tell|check|transcribe|translate|summarize|summarise)|explain|describe|solve|read|transcribe|translate|summarize|summarise|check my|grade my|help me (?:with|solve|understand))\b|\b(quiz|notes|plan|list|essay|summary|answers?|questions?|timetable|table|flashcards|story|poem|caption|translat\w*|explanation|homework|worksheet|math|equation|problem|code|error|bug|grade)\b/i;
+const wantsEdit=q=>EDIT_ASK.test(q)&&!ANALYSE_BLOCK.test(q);
 // Is this a clear request to create a brand-new image/photo/logo directly in Sam chat?
 const CREATE_IMG_ASK=/^(please |sam,? |can you |could you |just )*(generate|create|draw|paint|sketch|render|design|make)\s+(me\s+)?(an?\s+|some\s+)?(new\s+|hd\s+|high[\s-]?quality\s+|realistic\s+|photorealistic\s+|cute\s+|cool\s+|minimalist\s+|modern\s+|3d\s+|anime\s+|cartoon\s+|cinematic\s+)?(image|picture|photo|photograph|illustration|artwork|drawing|painting|portrait|logo|icon|wallpaper|avatar|sticker|render)\b/i;
 const NOT_IMG_ASK=/\b(video|clip|movie|code|html|css|svg|script|chart|graph|diagram|mermaid|slide|slides|deck|presentation|essay|story|poem|quiz|notes|plan|table|spreadsheet|app|website|game|caption|prompt\s+for)\b/i;
@@ -2649,8 +2650,8 @@ async function optimizeUploadImage(file){
     return new File([blob],base+(outType==='image/png'?'.png':'.jpg'),{type:outType});
   }catch{return file}
 }
-// A follow-up only counts straight after an edited or created picture, and has to talk about the picture.
-function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)&&/\b(it|this|that|background|bg|picture|photo|image|colou?r|version|bright\w*|dark\w*|realistic|object|left|right|transparent|cut\s*out|sticker|white|black|sky|logo|text|add|remove|replace)\b/i.test(q)?id:null}
+// A follow-up only counts straight after an edited or created picture, and has to be an edit instruction.
+function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)?id:null}
 // "send it to me" / "show it" / "I mean on this chat" right after a picture: show that picture here, don't draft a message.
 const SHOW_ASK=/^(?:please |sam,? |can you |could you |just |i (?:mean|meant) |and )*(?:(?:send|show|give|post|share|display)\s+(?:me\s+)?(?:it|that|this|the (?:edited |new |final )?(?:photo|picture|pic|image|edit|result))(?:\s+(?:to me|back|again|here))?(?:\s+(?:in|on) (?:this|the) chat)?|(?:send|show|give)\s+me\s+(?:it|that|this|the (?:edited |new |final )?(?:photo|picture|pic|image|edit|result))|(?:on|in|here in|here on) (?:this|the) chat)(?:\s+please)?\s*[.!?]*$/i;
 function recentPicture(q){if(q.length>80||!SHOW_ASK.test(q.trim()))return null;const sams=[...$('messages').querySelectorAll('.msg.sam')].slice(-6).reverse();const el=sams.find(m=>m.dataset.image);return el?el.dataset.image:null}
@@ -2780,13 +2781,14 @@ async function send(q,opts){
       if(!r.ok){const err=Error(d.error||'Image generation failed.');err.code=d.code;throw err}
     }else if(file){
       const form=new FormData();
-      form.append('image',file);
+      const optFile=await optimizeUploadImage(file);
+      form.append('image',optFile);
       form.append('message',q||'Describe this image and explain what is important about it.');
       form.append('conversationId',currentConversationId||'');if(!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam')form.append('assistant',$('assistantPick').value);if(pvOpen)form.append('private','1');form.append('model',$('modelPick').value);if($('speedPick').value!=='auto')form.append('speed',$('speedPick').value);
       const r=await fetch('/api/analyse-image',{method:'POST',body:form});
       d=await r.json().catch(()=>({}));
       if(r.status===401)throw authExpired(d);
-      if(!r.ok){const err=Error(d.error||'Image analysis failed.');err.code=d.code;throw err}
+      if(!r.ok){const fallback=r.status===502||r.status===503?'Ezer is updating or momentarily busy — please try sending that again in a few seconds.':'Image analysis failed ('+r.status+').';const err=Error(d.error||fallback);err.code=d.code;throw err}
     }else{
       const draftAssistant=!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam'?$('assistantPick').value:undefined;
       d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(draftAssistant?{assistant:draftAssistant}:{}),...(editId?{editMessageId:editId}:{})});
