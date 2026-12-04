@@ -1517,7 +1517,7 @@ app.post("/api/code/assist", requireAuth, chatLimiter, wrap(async (req, res) => 
   if (action === "ask" && !question) return res.status(400).json({ error: "Type a question for Sam." });
   const history = (Array.isArray(b.history) ? b.history : []).slice(-6).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 8000) }));
   const settings = await library.getSettings(req.user.id);
-  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: settings.defaultSpeed || "auto", mode: "coding", message: question || code.slice(0, 2000), task: "coding" });
+  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: ai.effortForPlan((await credits.planOf(req.user.id)).id, settings.defaultSpeed || "auto", { mode: "coding", message: question || code.slice(0, 2000) }).speed, mode: "coding", message: question || code.slice(0, 2000), task: "coding" });
   if (!candidates.length) return res.status(503).json({ error: "No working AI model is available right now." });
   const route = await planRoute(req.user.id, { feature: "coding", candidates });
   if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
@@ -2278,9 +2278,10 @@ app.post("/api/chat/estimate", requireAuth, api(async (req, res) => {
       continue;
     }
     // Pictures use the balanced level unless another one is picked (the same rule as the picture route).
-    let list = ai.routeCandidates({ model, speed: image && speed === "auto" ? "balanced" : speed, mode: image ? "vision" : shape.effMode, message: asked, needVision: image, owner });
+    const wanted = image && speed === "auto" ? "balanced" : speed, capped = ai.effortForPlan(plan.id, wanted, { mode: shape.effMode, message: asked });
+    let list = ai.routeCandidates({ model, speed: capped.speed, mode: image ? "vision" : shape.effMode, message: asked, needVision: image, owner });
     if (fair.limited && list[0]?.tier === "deep") list = list.filter(c => c.tier !== "deep");
-    efforts[speed] = list.length ? { credits: credits.quote(cfg, { feature, candidates: list }), model: list[0].model, tier: list[0].tier } : null;
+    efforts[speed] = list.length ? { credits: credits.quote(cfg, { feature, candidates: list }), model: list[0].model, tier: list[0].tier, ...(speed === "deep" && capped.capped ? { locked: true } : {}) } : null;
   }
   res.json({ creditName: cfg.creditName, unlimited: !!plan.unlimited, fullAccess: !!plan.fullAccess, planLabel: plan.label, council: useCouncil, fairUse: fair.limit ? { used: fair.used, limit: fair.limit } : null, efforts });
 }));
@@ -2362,7 +2363,7 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
     const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store, req.body.assistant || null);
     if (!conversationId) return res.status(404).json({ error: "Chat not found." });
 
-    const vision = ai.routeCandidates({ model: req.body.model, speed: req.body.speed || "balanced", mode, message: question, needVision: true, owner: roles.isOwner(req.user) });
+    const vision = ai.routeCandidates({ model: req.body.model, speed: ai.effortForPlan((await credits.planOf(req.user.id)).id, req.body.speed || "balanced", { mode, message: question }).speed, mode, message: question, needVision: true, owner: roles.isOwner(req.user) });
     if (!vision.length) return res.status(503).json({ error: "None of your configured AI providers can read images." });
     const route = await planRoute(userId, { feature: "images", candidates: vision });
     if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
@@ -2460,10 +2461,12 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   // ---- Sam Credits: price the answer, apply the plan's published rules, reserve the credits ----
   // (Nothing is kept if the answer fails. Max: nothing is deducted for included features.)
   const feature = baseFeature;
+  const planId = (await credits.planOf(userId)).id;
+  const effort = ai.effortForPlan(planId, req.body.speed ?? settings.defaultSpeed, { mode: effMode, message });
   const route = await planRoute(userId, {
     feature, useCouncil, councilModels: req.body.councilModels, owner: roles.isOwner(req.user),
     limit: useCouncil ? { tool: "council" } : mode === "research" ? { tool: "research" } : null,
-    candidates: useCouncil ? null : ai.routeCandidates({ model: req.body.model ?? settings.defaultModel, speed: req.body.speed ?? settings.defaultSpeed, mode: effMode, message, owner: roles.isOwner(req.user) })
+    candidates: useCouncil ? null : ai.routeCandidates({ model: req.body.model ?? settings.defaultModel, speed: effort.speed, mode: effMode, message, owner: roles.isOwner(req.user) })
   });
   if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
   const charge = route.charge;
@@ -2504,7 +2507,8 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     }
   }
   const TASK_SAYS = { coding: "a coding task", writing: "a writing task", reasoning: "a maths/reasoning task", longdoc: "a long document", research: "research" };
-  const pickedSpeed = req.body.speed ?? settings.defaultSpeed;
+  const pickedSpeed = effort.speed;
+  if (effort.capped && !useCouncil) send({ status: "High effort is on Premium and Max, so Sam used Medium." });
   if (!useCouncil && route.candidates?.task && TASK_SAYS[route.candidates.task] && ((req.body.model ?? settings.defaultModel) || "auto") === "auto")
     send({ status: `${pickedSpeed === "best" ? "Best available" : "Auto"}: treated as ${TASK_SAYS[route.candidates.task]}, so Sam tried ${route.candidates[0]?.model || "the best model"} first.`, task: route.candidates.task });
 
@@ -2936,6 +2940,7 @@ async function main() {
   guests.setSalt(secret); // network addresses are hashed with a secret, so the stored hashes can't be reversed
   funnel.setSalt(secret); // daily-rotated one-way visitor hashes for the signup-to-paid funnel
   setInterval(() => guests.sweep().catch(e => logError({ route: "guest-sweep", error: e })), 5 * 60 * 1000).unref();
+  await credits.applyPlanUpdate();
   await credits.config(); // loaded once so the settings are ready for the first request
   credits.releaseStaleHolds().catch(e => logError({ route: "credits-holds", error: e }));
   setInterval(() => credits.releaseStaleHolds().catch(e => logError({ route: "credits-holds", error: e })), 10 * 60 * 1000).unref();

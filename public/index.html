@@ -3696,10 +3696,10 @@ function renderEffort(){
   $('effortLabel').textContent=key==='auto'?'Auto effort':name[1]+' effort';
   const free=d&&d.unlimited;$('effortCost').textContent=d&&!free&&effortPrice(key)!=null?'· '+effortText(effortPrice(key)):'';
   const menu=$('effortMenu');menu.innerHTML='';
-  EFFORTS.forEach(([k,label,about])=>{const b=mk('button','engine-opt effort-opt');b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(k===key));
+  EFFORTS.forEach(([k,label,about])=>{const locked=!!(d&&d.efforts&&d.efforts[k]&&d.efforts[k].locked);const b=mk('button','engine-opt effort-opt');b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(k===key));
     const left=mk('span');left.append(mk('b',null,label),mk('small',null,about));const p=effortPrice(k);
-    b.append(left,mk('small',null,(d&&!free&&p!=null?effortText(p)+' '+d.creditName:'')+(k===key?' ✓':'')));
-    b.onclick=()=>{menu.classList.add('hidden');$('effortBtn').setAttribute('aria-expanded','false');pickEffort(k)};menu.append(b)});
+    b.append(left,mk('small',null,locked?'🔒 Premium and Max':(d&&!free&&p!=null?effortText(p)+' '+d.creditName:'')+(k===key?' ✓':'')));
+    b.onclick=()=>{menu.classList.add('hidden');$('effortBtn').setAttribute('aria-expanded','false');if(locked){showSection('plans');return}pickEffort(k)};menu.append(b)});
   const notes=[];
   if(d&&d.fullAccess)notes.push('Full access: no credits are taken.');else if(free)notes.push('Included with '+d.planLabel+': no credits are taken.'+(d.fairUse?' High uses a top-model message ('+d.fairUse.used+' of '+d.fairUse.limit+' used today).':''));
   if(d&&d.council)notes.push('Council is on, so effort does not change the price.');
@@ -3714,7 +3714,7 @@ function pickEffort(k){
 function refreshEffort(wait=600){
   clearTimeout(effortTimer);
   effortTimer=setTimeout(async()=>{if(guestMode)return;const body=effortBody(),sig=JSON.stringify(body),run=++effortRun;
-    try{const d=await api('/api/chat/estimate',{method:'POST',body:JSON.stringify(body)});if(run!==effortRun)return;effortData=d;effortSig=sig}catch{if(run!==effortRun)return;effortData=null}
+    try{const d=await api('/api/chat/estimate',{method:'POST',body:JSON.stringify(body)});if(run!==effortRun)return;effortData=d;effortSig=sig;if(d.efforts.deep&&d.efforts.deep.locked&&effortKey()==='deep'){$('speedPick').value='balanced';savePick('speed','balanced')}}catch{if(run!==effortRun)return;effortData=null}
     renderEffort();updateCreditHint()},wait);
 }
 $('effortBtn').onclick=e=>{e.stopPropagation();$('autoMenu').classList.add('hidden');$('engineMenu').classList.add('hidden');const open=!$('effortMenu').classList.toggle('hidden');$('effortBtn').setAttribute('aria-expanded',String(open));if(open){renderEffort();refreshEffort(0)}};
@@ -4258,6 +4258,7 @@ async function renderPlans(){const cards=$('plansCards'),table=$('plansTable'),n
     row(name+' each month',p=>[p.unlimited?'No monthly cap':fmtN(p.monthlyCredits)]);
     (l.tools||[]).forEach(t=>row(t.label,p=>{const n=l.plans&&l.plans[p.id]?l.plans[p.id].limits[t.id]:undefined;return n===undefined?['']:n==null?['Unlimited']:n===0?['Not included',1]:[fmtN(n)+' a day']}));
     if(c.plans.some(p=>p.unlimited&&p.topModelDailyMessages))row('Top-model messages',p=>p.unlimited&&p.topModelDailyMessages?[fmtN(p.topModelDailyMessages)+' a day, then standard models']:['Paid for with '+name]);
+    row('High effort',p=>p.id==='free'?['Not included',1]:['Included']);
     if(a)row('Arcade',p=>[p.id==='free'?'Free games':'Every game']);
     row('Stocks',p=>p.id==='max'?['Included']:['Not included',1]);
     table.append(tb);

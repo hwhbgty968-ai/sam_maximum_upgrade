@@ -20,7 +20,8 @@ const call = async (m, u, b) => { const r = await fetch(B + u, { method: m, head
     await t("each effort level has a price, and higher effort uses a stronger model", async () => {
       const before = (await call("GET", "/api/credits")).data.balance;
       const r = await call("POST", "/api/chat/estimate", { message: "hello there", mode: "chat" }); assert.equal(r.status, 200, r.text + log.slice(-600)); est = r.data;
-      const e = est.efforts; assert.equal(e.fast.credits, 1); assert.equal(e.balanced.credits, 5); assert.ok(e.deep.credits > e.balanced.credits); assert.equal(e.deep.tier, "deep");
+      const e = est.efforts; assert.equal(e.fast.credits, 1); assert.equal(e.balanced.credits, 5);
+      assert.equal(e.deep.locked, true, "High is locked on Free"); assert.equal(e.deep.tier, "balanced"); assert.equal(e.deep.credits, e.balanced.credits);
       assert.equal((await call("GET", "/api/credits")).data.balance, before, "previewing is free");
     });
     await t("the charge matches the previewed price", async () => {
@@ -35,6 +36,14 @@ const call = async (m, u, b) => { const r = await fetch(B + u, { method: m, head
       assert.deepEqual([...new Set(Object.values(fixed).map(x => x.credits))], [5]);
       const pic = (await call("POST", "/api/chat/estimate", { message: "what is this", image: true })).data.efforts;
       assert.equal(pic.auto.credits, 7); assert.equal(pic.fast.credits, 3);
+    });
+    await t("asking for High on Free says so; on Premium it is open and uses a stronger model", async () => {
+      const free = await call("POST", "/api/chat", { message: "hello there", mode: "chat", model: "auto", speed: "deep" });
+      assert.match(free.text, /High effort is on Premium and Max, so Sam used Medium/);
+      const { db, init } = require(repo + "/lib/db.js"); await init();
+      await db.run("UPDATE users SET plan='premium'");
+      const e = (await call("POST", "/api/chat/estimate", { message: "hello there", mode: "chat" })).data.efforts;
+      assert.ok(!e.deep.locked); assert.equal(e.deep.tier, "deep"); assert.ok(e.deep.credits > e.balanced.credits);
     });
   } finally { srv.kill(); }
   done("effort.js");
