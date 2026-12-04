@@ -69,6 +69,9 @@ const files = [
   "schedules",
   "research-agent",
   "csp",
+  "funnel",
+  "public-pages",
+  "referrals",
 ];
 const engines = ["sqlite", ...(process.env.TEST_PG_URL ? ["postgres"] : [])];
 let failed = 0;

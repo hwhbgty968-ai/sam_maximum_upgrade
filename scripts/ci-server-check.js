@@ -14,6 +14,10 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   check("server starts", /Sam is ready/.test(log), log.slice(-800));
   const a = client(), b = client(), name = "ci" + Date.now().toString(36);
   let r = await a("GET", "/api/status"); check("status", r.status === 200 && r.data.loggedIn === false, JSON.stringify(r.data));
+  r = await a("GET", "/features"); check("logged-out /features loads with SEO title", r.status === 200 && /<title>.*Features.*Ezer/i.test(String(r.data)), r.status);
+  r = await a("GET", "/pricing"); check("logged-out /pricing loads with real plan prices", r.status === 200 && /£5\.99/.test(String(r.data)) && /£11\.99/.test(String(r.data)), r.status);
+  r = await a("GET", "/robots.txt"); check("robots.txt allows /features and /pricing", r.status === 200 && /Allow: \/features/.test(String(r.data)) && /Allow: \/pricing/.test(String(r.data)), r.status);
+  r = await a("GET", "/sitemap.xml"); check("sitemap.xml lists /features and /pricing", r.status === 200 && /\/features<\/loc>/.test(String(r.data)) && /\/pricing<\/loc>/.test(String(r.data)), r.status);
   r = await a("POST", "/api/register", { username: name, password: "ci-password-123", age: 20 }); check("sign up", r.status === 200, JSON.stringify(r.data));
   r = await a("GET", "/api/status"); check("logged in", r.data.loggedIn === true, JSON.stringify(r.data));
   r = await a("POST", "/api/conversations", { mode: "chat" }); const id = r.data && r.data.id; check("new chat", r.status === 200 && !!id, JSON.stringify(r.data));
@@ -22,7 +26,7 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   r = await a("GET", "/api/messages/unread"); check("messages: unread count", r.status === 200 && r.data.unread === 0, JSON.stringify(r.data));
   r = await a("GET", `/api/conversations/${id}`); check("open chat", r.status === 200, JSON.stringify(r.data));
   r = await a("POST", "/api/chat", { message: "hello", conversationId: id }); check("sending a message answers cleanly (no AI key: a clear error, not a crash)", r.status < 500 || /AI|provider|key|model/i.test(JSON.stringify(r.data)), r.status + " " + JSON.stringify(r.data));
-  for (const u of ["/api/settings", "/api/credits", "/api/app-builder/apps", "/api/plugins", "/api/assistants", "/api/schedules", "/api/agents/research"]) { r = await a("GET", u); check("GET " + u, r.status < 500 && r.status !== 404, r.status + " " + JSON.stringify(r.data)); }
+  for (const u of ["/api/settings", "/api/credits", "/api/referrals", "/api/app-builder/apps", "/api/plugins", "/api/assistants", "/api/schedules", "/api/agents/research"]) { r = await a("GET", u); check("GET " + u, r.status < 500 && r.status !== 404, r.status + " " + JSON.stringify(r.data)); }
   r = await a("POST", "/api/schedules", { phrase: "every weekday at 8am, summarise the BBC tech news", timezone: "Europe/London" }); check("Free plan cannot create scheduled tasks", r.status === 403, r.status + " " + JSON.stringify(r.data));
   r = await a("DELETE", `/api/conversations/${id}`); check("delete chat", r.status === 200, JSON.stringify(r.data));
   const m1 = (await a("POST", "/api/conversations", { mode: "chat" })).data.id;
