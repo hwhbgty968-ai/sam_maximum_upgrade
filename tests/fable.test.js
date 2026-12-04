@@ -200,7 +200,7 @@ function mkFakeFactory(handler) {
     assert.equal(L.DEFAULT_LIMITS.free.ezerv1, 40); assert.equal(L.DEFAULT_LIMITS.premium.ezerv1, 200); assert.equal(L.DEFAULT_LIMITS.max.ezerv1, 500);
     assert.ok(L.TOOLS.ezerv1.label.includes("Ezer v1"));
     const reg = plans.catalog({ creditsConfig: await credits.config(), dailyLimits: L.DEFAULT_LIMITS, includeArcade: false });
-    const row = reg.categories.flatMap(c => c.features).find(f => /Ezer v1/.test(f.label));
+    const row = reg.categories.flatMap(c => c.features).find(f => /Ezer v1 messages/.test(f.label));
     assert.match(row.free[0], /0 credits, 40 messages a day/); assert.doesNotMatch(JSON.stringify(row), /Unlimited/);
   });
 
