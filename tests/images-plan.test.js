@@ -33,7 +33,7 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
     assert.equal(req.body.generationConfig.imageConfig.aspectRatio, "3:2"); assert.equal(req.body.contents[0].parts[0].text, "a red fox");
     await G.run({ prompt: "make it blue", size: "1024x1024", image: { buffer: PNG, mime: "image/png" } });
     assert.equal(req.body.contents[0].parts[1].inlineData.mimeType, "image/png");
-    assert.equal(G.model(null), "gemini-3-pro-image"); process.env.EZER_GEMINI_IMAGE_MODEL = "my-image"; assert.equal(G.model(["x"]), "my-image"); delete process.env.EZER_GEMINI_IMAGE_MODEL;
+    assert.equal(G.model(null), "gemini-nano-banana-2.1"); process.env.EZER_GEMINI_IMAGE_MODEL = "my-image"; assert.equal(G.model(["x"]), "my-image"); delete process.env.EZER_GEMINI_IMAGE_MODEL;
   });
   await t("Gemini errors are honest, free of charge wording, and never leak the key", async () => {
     G._reset(); G.setFetch(async u => /generateContent/.test(u) ? bad(429, { error: { message: "slow down" } }) : ok({ models: [] })); await assert.rejects(() => G.run({ prompt: "x" }), e => e.status === 429 && /No credits were charged/.test(e.message) && /busy/.test(e.message));
@@ -70,13 +70,13 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
   await t("Gemini images: the key's REAL image models are found; a missing model moves on to the next; the real reasons are kept for admins", async () => {
     process.env.GEMINI_API_KEY = "gem-test-key-123456"; G._reset(); const calls = [];
     const list = { models: [{ name: "models/gemini-3.5-flash", supportedGenerationMethods: ["generateContent"] }, { name: "models/gemini-2.5-flash-image", supportedGenerationMethods: ["generateContent"] }, { name: "models/gemini-3-pro-image-preview", supportedGenerationMethods: ["generateContent"] }, { name: "models/imagen-4.0", supportedGenerationMethods: ["predict"] }, { name: "models/text-embedding-9", supportedGenerationMethods: ["embedContent"] }] };
-    G.setFetch(async (url) => { calls.push(String(url)); if (!/generateContent/.test(url)) return ok(list); return /3-pro-image-preview/.test(url) ? bad(404, { error: { message: "model not found" } }) : ok({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: PNG.toString("base64") } }] } }] }); });
-    assert.deepEqual(await G.candidates(null), ["gemini-3-pro-image-preview", "gemini-2.5-flash-image"], "only real image models that can generateContent, best first");
-    const r = await G.run({ prompt: "a fox" }); assert.equal(r.model, "gemini-2.5-flash-image", "404 on the first moved on to the second");
+    G.setFetch(async (url) => { calls.push(String(url)); if (!/generateContent/.test(url)) return ok(list); return /2\.5-flash-image/.test(url) ? bad(404, { error: { message: "model not found" } }) : ok({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: PNG.toString("base64") } }] } }] }); });
+    assert.deepEqual(await G.candidates(null), ["gemini-2.5-flash-image", "gemini-3-pro-image-preview"], "only real image models that can generateContent, cheapest first");
+    const r = await G.run({ prompt: "a fox" }); assert.equal(r.model, "gemini-3-pro-image-preview", "404 on the first moved on to the second");
     assert.equal(calls.filter(c => /generateContent/.test(c)).length, 2);
     // quota: every model says 429 with a quota message → friendly quota text + full detail for admins, and it still moves through the models
     G.setFetch(async u => !/generateContent/.test(u) ? ok(list) : bad(429, { error: { message: "You exceeded your current quota, limit: 0, please check your plan and billing" } }));
-    await assert.rejects(() => G.run({ prompt: "x" }), e => e.status === 429 && /no image quota.*billing/.test(e.message) && /gemini-3-pro-image-preview: 429/.test(e.detail) && /gemini-2.5-flash-image: 429/.test(e.detail));
+    await assert.rejects(() => G.run({ prompt: "x" }), e => e.status === 429 && /no image quota.*billing/.test(e.message) && /gemini-3-pro-image-preview: 429/.test(e.detail) && /gemini-2.5-flash-image: 429/.test(e.detail) && /Add billing to the Google project/.test(e.hint) && !/exceeded your current quota/.test(e.hint));
     // safety stops straight away (no pointless retries on other models)
     let n = 0; G.setFetch(async u => !/generateContent/.test(u) ? ok(list) : (n++, bad(400, { error: { message: "blocked by safety policy" } })));
     await assert.rejects(() => G.run({ prompt: "x" }), e => e.status === 422); assert.equal(n, 1);
