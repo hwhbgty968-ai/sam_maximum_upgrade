@@ -44,7 +44,10 @@ const up = require(repo + "/lib/self-upgrade.js");
   });
   await t("admin testing: staging branch, Sam's PRs go to staging, Approve for live merges once tests pass, Throw away resets", async () => {
     process.env.GITHUB_TOKEN = "ghp_fake"; const calls = []; let checks = "pending", stagingSha = null, prOpen = false, merged = false;
+    let stagingUp = false;
     up._setFetch(async (url, o = {}) => {
+      // the test site itself (the live smoke check before go-live)
+      if (/^https:\/\/ezer-staging\.onrender\.com/.test(url)) return { ok: stagingUp, status: stagingUp ? 200 : 502, text: async () => "<html><script>1</script></html>" };
       const m = (o.method || "GET"), path = url.replace(/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+/, ""), body = o.body ? JSON.parse(o.body) : null; calls.push(`${m} ${path}`);
       const j = (d, s = 200) => ({ ok: s < 400, status: s, json: async () => d });
       if (m === "GET" && path === "/git/ref/heads/main") return j({ object: { sha: "main1" } });
@@ -67,7 +70,8 @@ const up = require(repo + "/lib/self-upgrade.js");
     await assert.rejects(up.setTesting({ stagingUrl: "javascript:alert(1)" }), /https/);
     const st = await up.testingStatus(); assert.equal(st.ahead, 2); assert.equal(st.changes[0].title, "Sam upgrade: B"); assert.equal(st.files[0].path, "public/index.html");
     const r1 = await up.approveTesting(uid, "Ryder"); assert.equal(r1.status, "waiting"); assert.ok(!merged, "doesn't go live before tests pass");
-    checks = "pass"; const r2 = await up.promoteIfReady(uid); assert.equal(r2.status, "live"); assert.ok(merged);
+    checks = "pass"; const bad = await up.promoteIfReady(uid); assert.equal(bad.status, "failed"); assert.match(bad.message, /test site failed/); assert.ok(!merged, "a broken test site blocks go-live");
+    stagingUp = true; const r2 = await up.promoteIfReady(uid); assert.equal(r2.status, "live"); assert.ok(merged);
     await up.discardTesting(); assert.equal(stagingSha, "main1");
     await up.setTesting({ enabled: false }); assert.equal(await up.targetBase(), "main");
   });
