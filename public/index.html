@@ -243,6 +243,7 @@ body.light .md pre{background:#f6f8fb}
 .engine-opt:hover:not(:disabled),.engine-opt[aria-checked=true]{background:var(--panel2);border-color:var(--line2)}
 .engine-opt:disabled{opacity:.5;cursor:not-allowed}
 .engine-opt small{color:var(--muted)}
+#effortBtn{white-space:nowrap}#effortCost{color:var(--muted)}#effortCost:empty{display:none}.effort-opt{align-items:center}.effort-opt>small{white-space:nowrap}.effort-opt span{display:grid}.effort-note{font-size:12px;color:var(--muted);margin:0}
 #engineLabel{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #searchPower{white-space:nowrap}
 .disclaimer{text-align:center;font-size:12px;color:var(--dim);margin-top:10px}
@@ -1204,13 +1205,15 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div class="composer-bar">
 <button id="attachImage" class="cbtn" title="Attach a picture or worksheet" aria-label="Attach a picture or worksheet"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg></button>
 <button id="webToggle" class="cbtn" title="Search the web for this message"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Web</span></button>
-<div class="auto-wrap"><button id="autoBtn" class="cbtn boxed" title="Assistant, model and speed"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span id="autoLabel">Auto</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+<div class="auto-wrap"><button id="autoBtn" class="cbtn boxed" title="Assistant and model"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span id="autoLabel">Auto</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <div id="autoMenu" class="auto-menu hidden">
 <label for="assistantPick">ASSISTANT</label><select id="assistantPick" class="pick" title="Specialist assistant for this chat"><option value="sam">🤖 Sam</option></select>
 <label for="modelPick">AI MODEL</label><select id="modelPick" class="pick" data-no-tr title="Which AI model answers"><option value="auto">Auto (Sam picks)</option></select>
-<label for="speedPick">SPEED</label><select id="speedPick" class="pick" title="Speed vs depth"><option value="auto">Auto speed</option><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="deep">Deep</option><option value="best" title="The strongest working model for the task (priced like Deep)">Best available</option></select>
+<select id="speedPick" class="pick hidden" aria-hidden="true" tabindex="-1"><option value="auto">Auto</option><option value="fast">Low</option><option value="balanced">Medium</option><option value="deep">High</option><option value="best">High</option></select>
 <button id="autoDone" class="secondary" type="button">Done</button>
 </div></div>
+<div class="auto-wrap effort-wrap"><button id="effortBtn" class="cbtn boxed" type="button" title="Effort: how hard Sam works, and what it costs" aria-haspopup="true" aria-expanded="false"><span id="effortLabel">Auto effort</span><small id="effortCost"></small><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+<div id="effortMenu" class="auto-menu hidden" role="menu" aria-label="Effort"></div></div>
 <button id="councilToggle" class="cbtn" title="Ask several AI models and combine their answers"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span class="lbl">Council</span></button>
 <div class="auto-wrap engine-wrap"><button id="engineBtn" class="cbtn boxed" type="button" title="Search engine" aria-haspopup="true" aria-expanded="false"><span id="engineLabel">Google</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <div id="engineMenu" class="auto-menu hidden" role="menu" aria-label="Search engine"></div></div>
@@ -1796,7 +1799,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div><label for="setStyle">Response style</label><select id="setStyle" class="pick"></select></div>
 <div><label for="setLang">Sam answers in</label><select id="setLang" class="pick" data-no-tr></select></div>
 <div><label for="setModel">Default AI model</label><select id="setModel" class="pick" data-no-tr></select></div>
-<div><label for="setSpeed">Default speed</label><select id="setSpeed" class="pick"><option value="auto">Auto</option><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="deep">Deep</option><option value="best" title="The strongest working model for the task (priced like Deep)">Best available</option></select></div>
+<div><label for="setSpeed">Default effort</label><select id="setSpeed" class="pick"><option value="auto">Auto</option><option value="fast">Low</option><option value="balanced">Medium</option><option value="deep">High</option><option value="best" title="The strongest working model for the task (priced like High)">High (best available)</option></select></div>
 </div>
 <label class="check"><input type="checkbox" id="setSimple"> Explain things simply</label>
 <label class="check"><input type="checkbox" id="setAuto"> Auto-detect my task (switch to coding, search, research or tutor help automatically)</label>
@@ -2251,13 +2254,13 @@ function updateCreditHint(){
   h.classList.remove('hidden');const name=c.creditName;
   if(c.plan.fullAccess){h.textContent='Full access (Admin)';return}
   if(c.plan.unlimited){h.textContent=`Unlimited ${name} (${c.plan.label})`;return}
-  const e=estimateCredits();
+  const q=effortQuoteNow(),e=q?q.credits:estimateCredits();
   const price=e==null?'':Array.isArray(e)?(e[0]===e[1]?`${e[0]} ${name}`:`${e[0]}–${e[1]} ${name} (Auto picks)`):`${e} ${name}`;
   h.textContent=`${price?'This message: '+price+' · ':''}${fmtN(c.balance)} left`;
 }
 function creditNote(cr){if(!cr)return '';if(cr.unlimited&&samCredits?.plan?.fullAccess)return ' · full access';return cr.unlimited?` · included with ${samCredits?.plan?.label||'your plan'}`:` · ${cr.charged} ${cr.creditName||samCredits?.creditName||'credits'} · ${fmtN(cr.balance)} left`}
 let samIsAdmin=false,samIsOwner=false;
-function afterCharge(cr){if(!cr||!samCredits)return;if(!cr.unlimited&&cr.balance!=null)samCredits.balance=cr.balance;updateCreditHint();$('profileSub').textContent=(samIsOwner?'Creator · ':samIsAdmin?'Admin · ':'')+planLine({label:samCredits.plan.label,unlimited:samCredits.plan.unlimited,fullAccess:samCredits.plan.fullAccess,balance:samCredits.balance,creditName:samCredits.creditName})}
+function afterCharge(cr){if(typeof refreshEffort==='function')refreshEffort(800);if(!cr||!samCredits)return;if(!cr.unlimited&&cr.balance!=null)samCredits.balance=cr.balance;updateCreditHint();$('profileSub').textContent=(samIsOwner?'Creator · ':samIsAdmin?'Admin · ':'')+planLine({label:samCredits.plan.label,unlimited:samCredits.plan.unlimited,fullAccess:samCredits.plan.fullAccess,balance:samCredits.balance,creditName:samCredits.creditName})}
 ['modelPick','speedPick'].forEach(id=>$(id).addEventListener('change',updateCreditHint));
 // ---- Creator area (only the Creator sees it; every action is checked again on the server) ----
 const fmtTime=t=>t?new Date(String(t).replace(' ','T')+'Z').toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
@@ -2378,7 +2381,7 @@ async function loadModels(){
     const d=await api('/api/models');samModels=d.models.filter(m=>m.id!=='auto'&&m.available!==false);renderCouncilPick();const sel=$('modelPick');sel.innerHTML='';
     let xg=null;d.models.forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.label+(m.available===false?' — unavailable ('+(m.unavailableReason||'not working')+')':m.verified===false?' (unverified)':'');if(m.note)o.title=m.note;o.disabled=m.available===false;if(m.extra){if(!xg){xg=document.createElement('optgroup');xg.label='⭐ Extra models — only you can see these';sel.append(xg)}xg.append(o)}else sel.append(o)});
     const saved=getPick('model',samSettings.defaultModel||'auto');sel.value=[...sel.options].some(o=>o.value===saved&&!o.disabled)?saved:'auto';
-    $('speedPick').value=getPick('speed',samSettings.defaultSpeed||'auto');updateAutoLabel();fillModelSelect($('setModel'),samSettings.defaultModel);
+    $('speedPick').value=getPick('speed',samSettings.defaultSpeed||'auto');updateAutoLabel();refreshEffort(0);fillModelSelect($('setModel'),samSettings.defaultModel);
   }catch(e){}
 }
 $('modelPick').onchange=e=>{savePick('model',e.target.value);updateAutoLabel()};
@@ -2567,7 +2570,7 @@ async function send(q){
       const form=new FormData();
       form.append('image',file);
       form.append('message',q||'Describe this image and explain what is important about it.');
-      form.append('conversationId',currentConversationId||'');if(!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam')form.append('assistant',$('assistantPick').value);if(pvOpen)form.append('private','1');form.append('model',$('modelPick').value);
+      form.append('conversationId',currentConversationId||'');if(!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam')form.append('assistant',$('assistantPick').value);if(pvOpen)form.append('private','1');form.append('model',$('modelPick').value);if($('speedPick').value!=='auto')form.append('speed',$('speedPick').value);
       const r=await fetch('/api/analyse-image',{method:'POST',body:form});
       d=await r.json().catch(()=>({}));
       if(r.status===401)throw authExpired(d);
@@ -3001,7 +3004,7 @@ $('saveSettings').onclick=async()=>{$('settingsMsg').textContent='';
   try{const d=await api('/api/settings',{method:'PUT',body:JSON.stringify({personality:$('setPersonality').value,responseStyle:$('setStyle').value,language:$('setLang').value,uiLanguage:currentLang,defaultModel:$('setModel').value,defaultSpeed:$('setSpeed').value,explainSimply:$('setSimple').checked,autoMode:$('setAuto').checked,useMemories:$('setMemories').checked,saveSearchHistory:$('setSearchHistory').checked,customInstructions:$('setCustom').value,theme:samSettings.theme,accent:samSettings.accent})});
     samSettings=d.settings;applyAppearance(samSettings);
     try{localStorage.removeItem('sam.model');localStorage.removeItem('sam.speed')}catch{}
-    $('modelPick').value=[...$('modelPick').options].some(o=>o.value===samSettings.defaultModel&&!o.disabled)?samSettings.defaultModel:'auto';$('speedPick').value=samSettings.defaultSpeed;
+    $('modelPick').value=[...$('modelPick').options].some(o=>o.value===samSettings.defaultModel&&!o.disabled)?samSettings.defaultModel:'auto';$('speedPick').value=samSettings.defaultSpeed;updateAutoLabel();refreshEffort(0);
     $('settingsMsg').textContent='✅ Saved — applies to every device you log in on.'}catch(e){$('settingsMsg').textContent=e.message}};
 
 function setAssistantPick(ref){const v=ref||'sam';const sel=$('assistantPick');if(![...sel.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent='⭐ (custom)';sel.append(o)}sel.value=v}
@@ -3659,7 +3662,7 @@ async function loadHistoryView(){const box=$('historyList');box.textContent='Loa
   }catch(e){box.textContent=e.message}}
 function messageMode(){return webOn&&!['research','web','council','vision'].includes(currentMode)?'web':currentMode}
 function councilOn(){return councilToggleOn||currentMode==='council'}
-function syncToggles(){$('webToggle').classList.toggle('on',webOn);$('councilToggle').classList.toggle('on',councilOn());renderChips();renderCouncilPick();updateCreditHint()}
+function syncToggles(){$('webToggle').classList.toggle('on',webOn);$('councilToggle').classList.toggle('on',councilOn());renderChips();renderCouncilPick();updateCreditHint();refreshEffort(300)}
 $('webToggle').onclick=()=>{if(!searchState.enabled)return;webOn=!webOn;syncToggles()};
 // ---- Search engine picker and Search on/off ----
 let searchState={providers:[],selected:'google',enabled:true};
@@ -3668,15 +3671,61 @@ function renderSearch(){const cur=searchState.providers.find(p=>p.id===searchSta
   $('webToggle').disabled=!searchState.enabled;if(!searchState.enabled&&webOn){webOn=false;syncToggles()}
   const menu=$('engineMenu');menu.innerHTML='';searchState.providers.forEach(p=>{const b=mk('button','engine-opt');b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(p.id===searchState.selected));b.disabled=!p.available;b.append(mk('span',null,p.label),mk('small',null,p.available?(p.id===searchState.selected?'✓':''):'Not connected'));b.onclick=()=>{menu.classList.add('hidden');saveSearch({searchProvider:p.id})};menu.append(b)})}
 async function loadSearch(){if(guestMode)return;try{searchState=await api('/api/search/providers');renderSearch()}catch{}}
-async function saveSearch(change){try{const d=await api('/api/settings',{method:'PUT',body:JSON.stringify(change)});samSettings=d.settings;await loadSearch()}catch(e){alert(e.message)}}
+async function saveSearch(change){try{const d=await api('/api/settings',{method:'PUT',body:JSON.stringify(change)});samSettings=d.settings;await loadSearch();refreshEffort(0)}catch(e){alert(e.message)}}
 $('engineBtn').onclick=e=>{e.stopPropagation();$('autoMenu').classList.add('hidden');const open=!$('engineMenu').classList.toggle('hidden');$('engineBtn').setAttribute('aria-expanded',String(open));if(open)loadSearch()};
 $('engineMenu').onclick=e=>e.stopPropagation();
 $('searchPower').onclick=()=>saveSearch({searchEnabled:!searchState.enabled});
 document.addEventListener('click',()=>$('engineMenu').classList.add('hidden'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('engineMenu').classList.add('hidden')});
 $('councilToggle').onclick=()=>{if(currentMode==='council')return;councilToggleOn=!councilToggleOn;syncToggles();if(councilToggleOn)addMsg('🏛 **Council is on**: each question goes to several AI models, then Sam combines the best answer. It\'s slower and uses more AI credit, so turn it off for everyday chat.','sam')};
-function updateAutoLabel(){const m=$('modelPick'),sp=$('speedPick');const opt=m.options[m.selectedIndex];let t=m.value==='auto'?'Auto':(opt?opt.textContent.split('·').pop().trim():'Auto');if(sp.value&&sp.value!=='auto')t+=' · '+(sp.value==='best'?'Best available':sp.value[0].toUpperCase()+sp.value.slice(1));$('autoLabel').textContent=t}
+function updateAutoLabel(){const m=$('modelPick'),sp=$('speedPick');const opt=m.options[m.selectedIndex];let t=m.value==='auto'?'Auto':(opt?opt.textContent.split('·').pop().trim():'Auto');$('autoLabel').textContent=t;if(typeof renderEffort==='function')renderEffort()}
 $('autoBtn').onclick=e=>{e.stopPropagation();$('autoMenu').classList.toggle('hidden')};
+// ---- Effort: how hard Sam works on a message. The price of each level comes from the server. ----
+var EFFORTS=[['auto','Auto','Sam matches the effort to the question'],['fast','Low','Quickest answers'],['balanced','Medium','Everyday questions'],['deep','High','Harder problems, stronger model']];
+var effortData=null,effortSig='',effortTimer=null,effortRun=0;
+function effortKey(){return $('speedPick').value==='best'?'deep':($('speedPick').value||'auto')}
+function effortBody(){return{message:$('prompt').value.slice(0,16000),mode:messageMode(),model:$('modelPick').value,council:councilOn(),image:!$('imagePreview').hidden,search:searchState.enabled,...(councilOn()?{councilModels:councilSelection()}:{})}}
+// With nothing typed yet, Auto could land on any level, so it shows the range.
+function effortPrice(k){const d=effortData;if(!d)return null;const e=d.efforts[k];if(!e)return null;
+  if(k==='auto'&&!$('prompt').value.trim()&&!d.council){const all=Object.values(d.efforts).filter(Boolean).map(x=>x.credits);const lo=Math.min(...all),hi=Math.max(...all);return lo===hi?lo:[lo,hi]}
+  return e.credits}
+function effortQuoteNow(){if(!effortData||effortSig!==JSON.stringify(effortBody()))return null;const p=effortPrice(effortKey());return p==null?null:{credits:p}}
+const effortText=p=>p==null?'':Array.isArray(p)?p[0]+'–'+p[1]:String(p);
+function renderEffort(){
+  const key=effortKey(),d=effortData,name=EFFORTS.find(x=>x[0]===key)||EFFORTS[0];
+  $('effortLabel').textContent=key==='auto'?'Auto effort':name[1]+' effort';
+  const free=d&&d.unlimited;$('effortCost').textContent=d&&!free&&effortPrice(key)!=null?'· '+effortText(effortPrice(key)):'';
+  const menu=$('effortMenu');menu.innerHTML='';
+  EFFORTS.forEach(([k,label,about])=>{const b=mk('button','engine-opt effort-opt');b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(k===key));
+    const left=mk('span');left.append(mk('b',null,label),mk('small',null,about));const p=effortPrice(k);
+    b.append(left,mk('small',null,(d&&!free&&p!=null?effortText(p)+' '+d.creditName:'')+(k===key?' ✓':'')));
+    b.onclick=()=>{menu.classList.add('hidden');$('effortBtn').setAttribute('aria-expanded','false');pickEffort(k)};menu.append(b)});
+  const notes=[];
+  if(d&&d.fullAccess)notes.push('Full access: no credits are taken.');else if(free)notes.push('Included with '+d.planLabel+': no credits are taken.'+(d.fairUse?' High uses a top-model message ('+d.fairUse.used+' of '+d.fairUse.limit+' used today).':''));
+  if(d&&d.council)notes.push('Council is on, so effort does not change the price.');
+  if($('modelPick').value!=='auto')notes.push('You picked a model, so its price is fixed. Choosing an effort switches the model back to Auto.');
+  notes.forEach(t=>menu.append(mk('p','effort-note',t)));
+}
+function pickEffort(k){
+  $('speedPick').value=k;savePick('speed',k);
+  if($('modelPick').value!=='auto'){$('modelPick').value='auto';savePick('model','auto')}
+  updateAutoLabel();updateCreditHint();refreshEffort(0);
+}
+function refreshEffort(wait=600){
+  clearTimeout(effortTimer);
+  effortTimer=setTimeout(async()=>{if(guestMode)return;const body=effortBody(),sig=JSON.stringify(body),run=++effortRun;
+    try{const d=await api('/api/chat/estimate',{method:'POST',body:JSON.stringify(body)});if(run!==effortRun)return;effortData=d;effortSig=sig}catch{if(run!==effortRun)return;effortData=null}
+    renderEffort();updateCreditHint()},wait);
+}
+$('effortBtn').onclick=e=>{e.stopPropagation();$('autoMenu').classList.add('hidden');$('engineMenu').classList.add('hidden');const open=!$('effortMenu').classList.toggle('hidden');$('effortBtn').setAttribute('aria-expanded',String(open));if(open){renderEffort();refreshEffort(0)}};
+$('effortMenu').onclick=e=>e.stopPropagation();
+const closeEffort=()=>{$('effortMenu').classList.add('hidden');$('effortBtn').setAttribute('aria-expanded','false')};
+document.addEventListener('click',closeEffort);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeEffort()});
+$('autoBtn').addEventListener('click',closeEffort);$('engineBtn').addEventListener('click',closeEffort);
+$('prompt').addEventListener('input',()=>refreshEffort());
+$('modelPick').addEventListener('change',()=>refreshEffort(0));$('imageUpload').addEventListener('change',()=>refreshEffort(300));
+['removeImage','send'].forEach(id=>$(id)&&$(id).addEventListener('click',()=>refreshEffort(800)));
 $('autoMenu').onclick=e=>e.stopPropagation();
 $('autoDone').onclick=()=>{$('autoMenu').classList.add('hidden');$('prompt').focus()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('autoMenu').classList.add('hidden');$('profileMenu').classList.add('hidden');closeDrawer()}});
