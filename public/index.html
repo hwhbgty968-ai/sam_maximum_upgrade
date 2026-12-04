@@ -2595,6 +2595,9 @@ const EDIT_ASK=/^(please |sam,? |can you |could you |just )*(remove|replace|chan
 const wantsEdit=q=>EDIT_ASK.test(q)&&!/\b(quiz|notes|plan|list|essay|summary|answers?|questions?|timetable|table|flashcards|story|poem|caption|text|translat\w*|explanation|homework|worksheet)\b/i.test(q);
 // A follow-up only counts straight after an edited picture, and has to talk about the picture.
 function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)&&/\b(it|this|that|background|bg|picture|photo|image|colou?r|version|bright\w*|dark\w*|realistic|object|left|right|transparent|cut\s*out|sticker|white|black)\b/i.test(q)?id:null}
+// "send it to me" / "show it" / "I mean on this chat" right after a picture: show that picture here, don't draft a message.
+const SHOW_ASK=/^(?:please |sam,? |can you |could you |just |i (?:mean|meant) |and )*(?:(?:send|show|give|post|share|display)\s+(?:me\s+)?(?:it|that|this|the (?:edited |new |final )?(?:photo|picture|pic|image|edit|result))(?:\s+(?:to me|back|again|here))?(?:\s+(?:in|on) (?:this|the) chat)?|(?:send|show|give)\s+me\s+(?:it|that|this|the (?:edited |new |final )?(?:photo|picture|pic|image|edit|result))|(?:on|in|here in|here on) (?:this|the) chat)(?:\s+please)?\s*[.!?]*$/i;
+function recentPicture(q){if(q.length>80||!SHOW_ASK.test(q.trim()))return null;const sams=[...$('messages').querySelectorAll('.msg.sam')].slice(-6).reverse();const el=sams.find(m=>m.dataset.image);return el?el.dataset.image:null}
 function followUpUploadedFile(q){return lastChatImageFile&&lastChatImageConv===currentConversationId&&q.length<300&&wantsEdit(q)?lastChatImageFile:null}
 $('prompt').addEventListener('paste',e=>{
   const item=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
@@ -2662,6 +2665,8 @@ async function send(q){
   const messageImageUrl=file?URL.createObjectURL(file):null;
   const userEl=addMsg(doc?'📄 '+doc.name+(q?'\n'+q:''):q,'user',messageImageUrl);
   if(file||doc)clearImagePreview();
+  const shownPic=!file&&!doc&&!pvOpen&&!guestMode?recentPicture(q):null;
+  if(shownPic){const el=addMsg('Here it is.','sam');showEdited(el,shownPic,'image/png');return}
   setBusy(true);
   let pendingEditEl=null;
   try{
