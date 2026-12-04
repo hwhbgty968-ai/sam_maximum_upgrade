@@ -1639,7 +1639,7 @@ app.post("/api/creations/:kind/generate", requireAuth, chatLimiter, wrap(async (
 }));
 
 // ---------------- Ezer Image Generation Studio ----------------
-const imageLimiter=rateLimit({windowMs:15*60*1000,limit:10,keyGenerator:req=>"image:"+req.session.userId,standardHeaders:true,legacyHeaders:false,message:{error:"You have made several image requests recently. Try again later."}});
+const imageLimiter=rateLimit({windowMs:15*60*1000,skip:req=>limits.imageBurst(req.user,credits.adminFullAccessNow()).skip,limit:req=>limits.imageBurst(req.user,credits.adminFullAccessNow()).limit,keyGenerator:req=>"image:"+req.session.userId,standardHeaders:true,legacyHeaders:false,message:{error:"You have made several image requests recently. Try again later."}});
 app.get("/api/images/status",requireAuth,wrap(async(req,res)=>{const cfg=await credits.config(),plan=await credits.planOf(req.user.id,cfg),r=limits.imageRules(plan);
   res.json({configured:imageStudio.configured(),model:imageStudio.activeModel(),plan:{id:plan.id,label:plan.label},rules:{generate:r.generate,edit:r.edit,sizes:r.sizes},limit:limits.limitFor(cfg,plan,"images"),usedToday:await limits.usedToday(req.user.id,"images"),creditsEach:plan.unlimited?0:cfg.costs.imageGeneration})}));
 app.get("/api/images",requireAuth,wrap(async(req,res)=>res.json({images:await imageStudio.list(req.user.id)})));

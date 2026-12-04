@@ -51,6 +51,12 @@ const C = require(repo + "/lib/credits.js"), L = require(repo + "/lib/limits.js"
     assert.equal(s.plans.max.limits.appbuilder, 40); assert.equal(s.plan, "free");
     assert.equal((await L.summary(adm, await ctx(adm))).unlimited, true);
   });
+  await t("picture request cap: Creator none, admins 30, everyone else 10", async () => {
+    assert.deepEqual(L.imageBurst({ role: "owner" }, true), { skip: true, limit: null });
+    assert.deepEqual(L.imageBurst({ role: "admin" }, true), { skip: false, limit: 30 });
+    for (const u of [{ role: "user" }, { role: "investor" }, {}, null, { role: "owner", disabled: 1 }, { role: "admin", disabled: true }]) assert.deepEqual(L.imageBurst(u, true), { skip: false, limit: 10 });
+    for (const role of ["owner", "admin"]) assert.deepEqual(L.imageBurst({ role }, false), { skip: false, limit: 10 });
+  });
   done("limits");
   await db.close();
 })();
