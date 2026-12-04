@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const repo = process.argv[2] || require("path").join(__dirname, "..");
 const { t, done } = require("./_env")("upgrades");
 process.env.SESSION_SECRET = "x".repeat(40);
+process.env.UPGRADE_AGENT = "off"; // these tests script one-shot model replies
 const { db, init } = require(repo + "/lib/db.js");
 const up = require(repo + "/lib/self-upgrade.js");
 
