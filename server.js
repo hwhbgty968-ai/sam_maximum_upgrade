@@ -1795,7 +1795,7 @@ app.get("/api/images/:id/content",requireAuth,wrap(async(req,res)=>{const a=awai
 app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageStudio.remove(req.user.id,idOf(req.params.id)))return res.status(404).json({error:"Image not found."});res.json({ok:true})}));
 
 // ---------------- Prompt-to-Video Studio ----------------
-app.get("/api/video/presets", requireAuth, (req, res) => res.json({ styles: videoStudio.STYLES, shapes: videoStudio.SHAPES, durations: videoStudio.DURATIONS, ideas: videoStudio.PROMPT_IDEAS }));
+app.get("/api/video/presets", requireAuth, (req, res) => res.json({ styles: videoStudio.STYLES, shapes: videoStudio.SHAPES, durations: videoStudio.DURATIONS, ideas: videoStudio.PROMPT_IDEAS, aiVisuals: imageStudio.configured() }));
 app.post("/api/video/storyboard", requireAuth, chatLimiter, api(async (req, res) => {
   const b = req.body || {};
   const cfg = await credits.config();
@@ -1804,11 +1804,21 @@ app.post("/api/video/storyboard", requireAuth, chatLimiter, api(async (req, res)
   if (!lim.ok) return res.status(lim.status || 429).json({ error: lim.message, code: "DAILY_LIMIT", limit: lim });
   try {
     const sb = await videoStudio.generateStoryboard({ prompt: b.prompt, style: b.style, shape: b.shape, duration: b.duration, ai });
-    res.json({ storyboard: sb });
+    res.json({ storyboard: sb, aiVisuals: imageStudio.configured() });
   } catch (e) {
     await lim.release().catch(() => {});
     throw e;
   }
+}));
+const VIDEO_ART_STYLE = { cinematic: "cinematic", neon: "3d", educational: "illustration", minimal: "minimal", warm: "photo" };
+app.post("/api/video/scene-art", requireAuth, chatLimiter, api(async (req, res) => {
+  const prompt = String(req.body?.prompt || "").trim().slice(0, 600);
+  if (prompt.length < 3) return res.status(400).json({ error: "Scene visual prompt is required." });
+  if (!imageStudio.configured()) return res.status(503).json({ error: "AI image generation is not configured on this server." });
+  const style = VIDEO_ART_STYLE[req.body?.style] || "cinematic";
+  // 1024x1024 hits free Cloudflare Workers AI first and gives clean headroom for Ken Burns pan/zoom in 16:9, 9:16, and 1:1.
+  const asset = await imageStudio.generate({ userId: req.user.id, prompt, size: "1024x1024", style, quality: "fast" });
+  res.json({ id: asset.id, url: `/api/images/${asset.id}/content`, mime: asset.mime_type, provider: asset.provider || null });
 }));
 
 // ---------------- Sam Upgrades (Creator only) ----------------
