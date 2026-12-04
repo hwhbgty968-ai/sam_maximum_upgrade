@@ -337,7 +337,9 @@ const SKINS=[
  {id:'astro',name:'Astronaut',price:1000,body:'#f2f2f2',legs:'#cfd3da',head:'#9ad4ff',helmet:1},
  {id:'fox',name:'Urban Fox',price:1200,body:'#e2702a',legs:'#3a2416',head:'#e2702a',ears:1},
  {id:'ghost',name:'Ghost',price:1500,body:'rgba(255,255,255,.6)',legs:'rgba(255,255,255,.4)',head:'rgba(255,255,255,.75)',glow:1},
- {id:'gold',name:'Solid Gold',price:2500,body:'#ffd23f',legs:'#c99a00',head:'#ffe680',glow:1}];
+ {id:'union',name:'Union Jack',price:1800,body:'#1d3f8f',legs:'#c8102e',head:'#f1c6a0',band:'#ffffff'},
+ {id:'gold',name:'Solid Gold',price:2500,body:'#ffd23f',legs:'#c99a00',head:'#ffe680',glow:1},
+ {id:'chrome',name:'Chrome',price:3200,body:'#cfd8e6',legs:'#8c97ab',head:'#e8eef7',glow:1}];
 
 function shade(c,k){if(c[0]!=='#')return c;let h=c.slice(1);if(h.length===3)h=h.replace(/./g,m=>m+m);const n=parseInt(h,16);return`rgb(${Math.min(255,(n>>16&255)*k)|0},${Math.min(255,(n>>8&255)*k)|0},${Math.min(255,(n&255)*k)|0})`}
 // the runner, drawn from the hips; up is -y, about 52 units tall. Far limbs first and darker, then the hoodie, head, near limbs
@@ -369,18 +371,25 @@ function drawSkin(g,sk,w,h){const gr=g.createLinearGradient(0,0,0,h);gr.addColor
  g.fillStyle='#ffc857';g.fillRect(w*.5-1,0,2,h*.2);g.save();g.translate(w/2,h*.62);g.scale(1.5,1.5);figure(g,sk,'hang',0);g.restore()}
 
 const ST=600; // the street
-let MODE='endless',pows=[],birds=[],PU={mag:0,shield:0,x2:0,slo:0,_slo:0},dIdx=0,drone,awnings=[],slowUntil=0,rng=Math.random,Pl,anchors,roofs,coins,parts,trail,camX=0,camY=0,nextX=0,run,g=null;
+const MISS=[
+ {t:'Land 4 flips',n:4,get:()=>run.flips},{t:'Grab 15 hooks',n:15,get:()=>run.grabs},{t:'Collect 25 coins',n:25,get:()=>run.coins},
+ {t:'3 Perfect flings',n:3,get:()=>run.perfect},{t:'Travel 800 m',n:800,get:()=>run.dist},{t:'Fly through 5 rings',n:5,get:()=>run.rings},
+ {t:'Reach a x6 combo',n:6,get:()=>run.best},{t:'Bounce on 2 awnings',n:2,get:()=>run.awn}];
+let MODE='endless',rings=[],balls=[],MIS=[],pows=[],birds=[],PU={mag:0,shield:0,x2:0,slo:0,_slo:0},dIdx=0,drone,awnings=[],slowUntil=0,rng=Math.random,Pl,anchors,roofs,coins,parts,trail,camX=0,camY=0,nextX=0,run,g=null;
 const hsh=i=>{const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s)};
-function reset(seed,mode){MODE=mode||'endless';pows=[];birds=[];PU={mag:0,shield:0,x2:0,slo:0,_slo:0};dIdx=0;rng=seed?mulberry(seed):Math.random;drone={x:-600,y:200,heat:0,on:false,lit:false};awnings=[];slowUntil=0;Kit.timeScale=Kit.cheat.slow?.5:1;
+function reset(seed,mode){MODE=mode||'endless';rings=[];balls=[];pows=[];birds=[];PU={mag:0,shield:0,x2:0,slo:0,_slo:0};dIdx=0;rng=seed?mulberry(seed):Math.random;drone={x:-600,y:200,heat:0,on:false,lit:false};awnings=[];slowUntil=0;Kit.timeScale=Kit.cheat.slow?.5:1;
  Pl={x:120,y:470,vx:330,vy:0,rot:0,av:0,spin:0,att:null,len:0,attT:0,roof:null,ph:0,dead:false};
  anchors=[];roofs=[{x:-260,w:1000,y:470}];Pl.roof=roofs[0];coins=[];parts=[];trail=[];nextX=880;camX=-40;camY=0;
- run={t:0,dist:0,bonus:0,score:0,coins:0,flips:0,perfect:0,combo:0,best:0,grabs:0};gen(1800)}
+ run={t:0,dist:0,bonus:0,score:0,coins:0,flips:0,perfect:0,combo:0,best:0,grabs:0,rings:0,awn:0,left:75,miss:0};Pl.ballT=0;
+ MIS=MISS.slice().sort(()=>Math.random()-.5).slice(0,3).map(m=>({m,done:false}));gen(1800)}
 function gen(toX){while(nextX<toX){const d=nextX/10;
  if(d>70&&rng()<.11){const w=260+rng()*260,y=430+rng()*100;roofs.push({x:nextX,w,y});for(let i=0;i<4;i++)coins.push({x:nextX+50+i*50,y:y-44,got:false});nextX+=w+140+rng()*80;continue}
  const y=110+rng()*210,type=d>160&&rng()<.18?'move':d>110&&rng()<.14?'spring':d>70&&rng()<(MODE==='night'?.3:.17)?'rust':'hook';
  anchors.push({x:nextX,x0:nextX,y,type,ph:rng()*TAU,amp:type==='move'?75:0,jib:y-70-rng()*90,broke:false});
  const gap=210+Math.min(170,d/5)+rng()*90;if(d>40&&rng()<.2)pows.push({x:nextX+gap*.5,y:Math.min(430,y+140+rng()*70),type:['mag','shield','x2','slo'][rng()*4|0],got:false});
  if(d>90&&rng()<.16)birds.push({x:nextX+gap*.45,y:150+rng()*230,vx:-(70+rng()*70),ph:rng()*TAU,hit:false});
+ if(d>45&&rng()<.16)rings.push({x:nextX+gap*.6,y:130+rng()*250,got:false});
+ if(d>130&&rng()<.13)balls.push({x:nextX+gap*.5,y:60+rng()*50,L:130+rng()*70,ph:rng()*TAU,A:.8+rng()*.3,sp:1.4+rng()*.6});
  if(MODE!=='night'&&d>25&&rng()<.3)awnings.push({x:nextX+gap*.35,w:110,y:515+rng()*35,hit:0});
  if(rng()<.75){const n=3+(rng()*3|0);for(let i=0;i<n;i++){const t=(i+1)/(n+1);coins.push({x:nextX+gap*t,y:y+190-Math.sin(t*Math.PI)*150,got:false})}}
  nextX+=gap}}
@@ -389,22 +398,22 @@ function findAnchor(){const R=Kit.cheat.rope?950:340;let best=null,bs=1e9;
   const sc=Math.abs(dx-120)+Math.abs(dy+190)*.3;if(sc<bs){bs=sc;best=a}}return best}
 function scoreFlips(){const n=Math.floor(Math.abs(Pl.spin)/TAU+.12);Pl.spin=0;if(n<1)return;
  const nm=(['','Flip','Double Flip','Triple Flip','Quad Flip'][Math.min(n,4)])+(n>4?' +'+(n-4):''),pts=Math.round(100*n*n*(1+run.combo*.25));
- run.bonus+=pts*(PU.x2>0?2:1);run.flips+=n;Kit.pop(`${nm}<small>+${fmt(pts)}</small>`);Kit.sfx(660,.14,'triangle',.07,1200)}
+ run.bonus+=pts*(PU.x2>0?2:1);run.flips+=n;run.left+=1.5*n;Kit.pop(`${nm}<small>+${fmt(pts)}</small>`);Kit.sfx(660,.14,'triangle',.07,1200)}
 function attach(a){if(!Pl.roof){scoreFlips();run.combo++;run.best=Math.max(run.best,run.combo)}
  Pl.att=a;Pl.len=clamp(Math.hypot(Pl.x-a.x,Pl.y-a.y),80,380);Pl.attT=0;Pl.roof=null;Pl.av=0;run.grabs++;Kit.sfx(620,.05,'square',.05)}
 function release(){if(!Pl.att)return;const spring=Pl.att.type==='spring';const sp=Math.hypot(Pl.vx,Pl.vy),ang=Math.atan2(-Pl.vy,Pl.vx)*180/Math.PI;Pl.att=null;Pl.spin=0;Pl.av=clamp(sp/160,2.5,10);
- if(sp>480&&ang>22&&ang<60){Pl.vx*=1.1;Pl.vy*=1.1;run.perfect++;slowUntil=performance.now()+420;Kit.timeScale=.35;const pts=Math.round(60*(1+run.combo*.25));run.bonus+=pts*(PU.x2>0?2:1);Kit.pop(`Perfect fling<small>+${pts}</small>`);Kit.sfx(880,.1,'triangle',.06)}
+ if(sp>480&&ang>22&&ang<60){Pl.vx*=1.1;Pl.vy*=1.1;run.perfect++;slowUntil=performance.now()+420;Kit.timeScale=.35;const pts=Math.round(60*(1+run.combo*.25));run.bonus+=pts*(PU.x2>0?2:1);run.left+=2;Kit.pop(`Perfect fling<small>+${pts}</small>`);Kit.sfx(880,.1,'triangle',.06)}
  if(spring){Pl.vx*=1.3;Pl.vy=Pl.vy*1.3-140;run.bonus+=80*(PU.x2>0?2:1);Kit.pop('Springboard<small>+80</small>');Kit.sfx(520,.14,'triangle',.07,1400)}}
 function land(r){scoreFlips();Pl.roof=r;Pl.y=r.y;Pl.vy=0;Pl.av=0;Pl.rot=0;run.combo=0;burst(Pl.x,r.y,8,'#c9c3b5',220);Kit.noise(.12,.08,500)}
 function burst(x,y,n,col,sp){for(let i=0;i<n;i++){const a=rng()*TAU,v=sp*(.3+Math.random()*.7);parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-sp*.4,life:.6+Math.random()*.5,col})}}
 function die(why){if(Pl.dead)return;
- if(PU.shield>0){PU.shield=0;Kit.pop('Shield used<small>saved you</small>');Kit.sfx(700,.2,'triangle',.08,200);burst(Pl.x,Pl.y,18,'#7fe3ff',360);
-  if(why==='Hit the street'){Pl.y=ST-10;Pl.vy=-1000;Pl.att=null;Pl.av=5}else if(why==='Ran into a wall'){Pl.vx=240;Pl.vy=-950;Pl.y-=14;Pl.att=null;Pl.av=4}else{drone.heat=0;drone.x=Math.min(drone.x,Pl.x-420)}
+ if(PU.shield>0&&why!=='Clocked off'){PU.shield=0;Kit.pop('Shield used<small>saved you</small>');Kit.sfx(700,.2,'triangle',.08,200);burst(Pl.x,Pl.y,18,'#7fe3ff',360);
+  if(why==='Hit a wrecking ball'){Pl.ballT=1.4;Pl.vx=Math.max(Pl.vx,320);Pl.vy=-520;Pl.att=null;Pl.av=5}else if(why==='Hit the street'){Pl.y=ST-10;Pl.vy=-1000;Pl.att=null;Pl.av=5}else if(why==='Ran into a wall'){Pl.vx=240;Pl.vy=-950;Pl.y-=14;Pl.att=null;Pl.av=4}else{drone.heat=0;drone.x=Math.min(drone.x,Pl.x-420)}
   return}
 Pl.dead=true;Pl.att=null;burst(Pl.x,Pl.y,26,Kit.skinObj().body,420);Kit.noise(.5,.2,700);Kit.sfx(220,.45,'sawtooth',.07,50);
  const bonusCoins=Math.floor(run.dist/50);
  Kit.gameOver({title:why,score:Math.round(run.score),coins:run.coins+bonusCoins,delay:1000,
-  lines:[['Medal',run.dist>=3000?'Gold':run.dist>=1500?'Silver':run.dist>=500?'Bronze':'None yet (500 m)'],['District',DIST[dIdx][0]],['Distance',fmt(run.dist)+' m'],['Flips',fmt(run.flips)],['Perfect flings',fmt(run.perfect)],['Best combo','x'+run.best],['Distance coins',fmt(bonusCoins)]]})}
+  lines:[['Medal',run.dist>=3000?'Gold':run.dist>=1500?'Silver':run.dist>=500?'Bronze':'None yet (500 m)'],['District',DIST[dIdx][0]],['Distance',fmt(run.dist)+' m'],['Flips',fmt(run.flips)],['Perfect flings',fmt(run.perfect)],['Best combo','x'+run.best],['Rings',fmt(run.rings)],['Missions',run.miss+' / 3'],['Distance coins',fmt(bonusCoins)]]})}
 
 function update(dt){const ch=Kit.cheat,gr=1500*(ch.lowg?.55:1);run.t+=dt;
  if(slowUntil&&performance.now()>slowUntil){slowUntil=0;Kit.timeScale=ch.slow?.5:1}
@@ -414,6 +423,12 @@ function update(dt){const ch=Kit.cheat,gr=1500*(ch.lowg?.55:1);run.t+=dt;
   const dist=Math.hypot(Pl.x-dr.x,Pl.y-dr.y);dr.lit=dist<380;dr.heat=clamp(dr.heat+(dr.lit?dt*(1.25-dist/520):-dt*.55),0,1.05);
   if(dr.lit&&((run.t*4)|0)!==dr.beep){dr.beep=(run.t*4)|0;Kit.sfx(950,.05,'square',.035)}
   if(dr.heat>=1&&!ch.inv)return die('Spotted by the police drone')}
+ // rush hour: the clock runs down, flips, flings and rings top it up
+ if(MODE==='blitz'&&!Pl.dead){run.left-=dt;if(run.left<=0)return die('Clocked off')}
+ if(Pl.ballT>0)Pl.ballT-=dt;
+ if(!Pl.dead){for(const r of rings){if(r.got||Math.abs(r.x-Pl.x)>60)continue;if(Math.hypot(r.x-Pl.x,r.y-(Pl.y-20))<46){r.got=true;run.rings++;run.left+=1.5;const pts=40*(1+Math.min(5,run.combo)*.25);run.bonus+=Math.round(pts)*(PU.x2>0?2:1);Pl.vx=Math.min(1500,Pl.vx*1.1);Kit.pop(`Ring<small>+${Math.round(pts)} & speed</small>`);Kit.sfx(1000,.12,'triangle',.07,1600);burst(r.x,r.y,14,'#6ff7ff',320)}}
+  if(!(Pl.ballT>0)&&!ch.inv)for(const b of balls){const a=b.A*Math.sin(run.t*b.sp+b.ph),bx=b.x+Math.sin(a)*b.L,by=b.y+Math.cos(a)*b.L;b.bx=bx;b.by=by;if(Math.abs(bx-Pl.x)<70&&Math.hypot(bx-Pl.x,by-(Pl.y-20))<38){die('Hit a wrecking ball');break}}
+  for(const q of MIS){if(q.done)continue;if(q.m.get()>=q.m.n){q.done=true;run.miss++;run.coins+=30;run.bonus+=300;run.left+=5;Kit.pop(`Mission complete<small>${q.m.t}: +30 coins</small>`);Kit.sfx(780,.25,'triangle',.08,1500)}}}
  // power-ups, pigeons and districts
  for(const k of['mag','x2','slo'])if(PU[k]>0)PU[k]=Math.max(0,PU[k]-dt);
  if(PU.slo>0){PU._slo=1;if(!slowUntil)Kit.timeScale=Math.min(Kit.timeScale,.6)}else if(PU._slo){PU._slo=0;if(!slowUntil)Kit.timeScale=ch.slow?.5:1}
@@ -431,7 +446,7 @@ function update(dt){const ch=Kit.cheat,gr=1500*(ch.lowg?.55:1);run.t+=dt;
   Pl.rot=Math.atan2(a.x-Pl.x,-(a.y-Pl.y))}
  else if(Pl.roof){const r=Pl.roof;Pl.vx=Math.max(330,Pl.vx-160*dt);Pl.x+=Pl.vx*dt;Pl.y=r.y;Pl.rot=0;Pl.ph+=dt*Pl.vx/26;if(Pl.x>r.x+r.w){Pl.roof=null;Pl.vy=0;Pl.av=1.5}}
  else{Pl.vy+=gr*dt;Pl.vx*=1-.04*dt;Pl.x+=Pl.vx*dt;Pl.y+=Pl.vy*dt;Pl.rot+=Pl.av*dt;Pl.spin+=Pl.av*dt;
-  for(const aw of awnings){const py=Pl.y-Pl.vy*dt;if(Pl.vy>0&&Pl.x>aw.x&&Pl.x<aw.x+aw.w&&py<=aw.y&&Pl.y>=aw.y){Pl.y=aw.y;Pl.vy=-Math.max(1000,Pl.vy*1.05);Pl.av=5;aw.hit=.35;run.bonus+=50*(PU.x2>0?2:1);Kit.pop('Awning bounce<small>+50</small>');Kit.sfx(260,.16,'triangle',.08,560)}}   // market-stall awnings are trampolines
+  for(const aw of awnings){const py=Pl.y-Pl.vy*dt;if(Pl.vy>0&&Pl.x>aw.x&&Pl.x<aw.x+aw.w&&py<=aw.y&&Pl.y>=aw.y){Pl.y=aw.y;Pl.vy=-Math.max(1000,Pl.vy*1.05);Pl.av=5;aw.hit=.35;run.awn++;run.bonus+=50*(PU.x2>0?2:1);Kit.pop('Awning bounce<small>+50</small>');Kit.sfx(260,.16,'triangle',.08,560)}}   // market-stall awnings are trampolines
   for(const r of roofs){if(Pl.x<r.x-4||Pl.x>r.x+r.w)continue;const py=Pl.y-Pl.vy*dt,px=Pl.x-Pl.vx*dt;
    if(Pl.vy>=0&&py<=r.y+1&&Pl.y>=r.y){land(r);break}
    if(Pl.y>r.y+8&&px<=r.x+2){if(ch.inv){Pl.y=r.y;land(r)}else die('Ran into a wall');break}}}
@@ -442,8 +457,8 @@ function update(dt){const ch=Kit.cheat,gr=1500*(ch.lowg?.55:1);run.t+=dt;
  run.dist=Math.max(run.dist,(Pl.x-120)/10);run.score=(run.dist+run.bonus)*(MODE==='night'?1.5:1);
  {const sp=Math.hypot(Pl.vx,Pl.vy);Kit.amb.lvl=clamp((sp-250)/1200,0,1)*.3;Kit.amb.f=380+sp*.7;Kit.amb.q=.7}   // wind
  trail.push(Pl.x,Pl.y-14);if(trail.length>28)trail.splice(0,2);
- if(anchors.length>40){anchors=anchors.filter(a=>a.x>camX-600);awnings=awnings.filter(a=>a.x>camX-300);coins=coins.filter(c=>c.x>camX-300);pows=pows.filter(p=>p.x>camX-300);birds=birds.filter(b=>b.x>camX-600);roofs=roofs.filter(r=>r.x+r.w>camX-300)}
- Kit.hud(fmt(run.score),run.combo>1?`combo x${run.combo}`:`${fmt(run.dist)} m`,run.t<4?'Hold to grab a hook':(PU.shield||PU.mag>0||PU.x2>0||PU.slo>0)?[PU.shield?'SHIELD':'',PU.mag>0?'MAGNET '+Math.ceil(PU.mag):'',PU.x2>0?'x2 '+Math.ceil(PU.x2):'',PU.slo>0?'SLOW '+Math.ceil(PU.slo):''].filter(Boolean).join(' · '):drone.on?'DRONE '+'■'.repeat(Math.round(drone.heat*5))+'□'.repeat(5-Math.round(Math.min(1,drone.heat)*5)):'',fmt(run.coins))}
+ if(anchors.length>40){anchors=anchors.filter(a=>a.x>camX-600);awnings=awnings.filter(a=>a.x>camX-300);coins=coins.filter(c=>c.x>camX-300);pows=pows.filter(p=>p.x>camX-300);birds=birds.filter(b=>b.x>camX-600);rings=rings.filter(r=>r.x>camX-300);balls=balls.filter(b=>b.x>camX-400);roofs=roofs.filter(r=>r.x+r.w>camX-300)}
+ Kit.hud(fmt(run.score),(MODE==='blitz'?Math.max(0,Math.ceil(run.left))+'s · ':'')+(run.combo>1?`combo x${run.combo}`:`${fmt(run.dist)} m`),run.t<4?'Hold to grab a hook':(PU.shield||PU.mag>0||PU.x2>0||PU.slo>0)?[PU.shield?'SHIELD':'',PU.mag>0?'MAGNET '+Math.ceil(PU.mag):'',PU.x2>0?'x2 '+Math.ceil(PU.x2):'',PU.slo>0?'SLOW '+Math.ceil(PU.slo):''].filter(Boolean).join(' · '):drone.on?'DRONE '+'■'.repeat(Math.round(drone.heat*5))+'□'.repeat(5-Math.round(Math.min(1,drone.heat)*5)):'',fmt(run.coins))}
 
 const DIST=[['Southwark',['#090b26','#2b2163','#d65a7c']],['The City',['#06142a','#14405c','#5fb3c9']],['Canary Wharf',['#04121a','#0d4a4a','#34d6a3']],['Soho Neon',['#10031f','#4a0f5c','#ff4fa3']]];
 const DSTART=[0,600,1500,3000];
@@ -490,6 +505,8 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,d=Kit
   for(let k=0;k<8;k++){g.fillStyle=k%2?'#f4efe4':'#2a9d8f';g.beginPath();g.moveTo(aw.x+k*aw.w/8,aw.y+sq*.3);g.lineTo(aw.x+(k+1)*aw.w/8,aw.y+sq*.3);g.lineTo(aw.x+(k+1)*aw.w/8+3,aw.y+16-sq*.2);g.lineTo(aw.x+k*aw.w/8+3,aw.y+16-sq*.2);g.fill()}}
  const t=performance.now()/1000;for(const c of coins){if(c.got||c.x<x0||c.x>x1)continue;const w=Math.abs(Math.cos(t*4+c.x*.01))*9+2;g.fillStyle='#ffc31f';g.beginPath();g.ellipse(c.x,c.y,w,11,0,0,TAU);g.fill();g.strokeStyle='#a36b00';g.lineWidth=2;g.stroke()}
  for(const p of pows){if(p.got||p.x<x0||p.x>x1)continue;const col={mag:'#ff5a5a',shield:'#7fe3ff',x2:'#ffd23f',slo:'#c79bff'}[p.type],lb={mag:'M',shield:'S',x2:'x2',slo:'~'}[p.type],bob=Math.sin(performance.now()/300+p.x)*5;g.shadowColor=col;g.shadowBlur=16;g.fillStyle=col;g.beginPath();g.arc(p.x,p.y+bob,15,0,TAU);g.fill();g.shadowBlur=0;g.fillStyle='#0d1030';g.font='800 13px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(lb,p.x,p.y+bob+1)}
+ for(const r of rings){if(r.got||r.x<x0||r.x>x1)continue;const pu=1+Math.sin(t*5+r.x)*.06;g.shadowColor='#6ff7ff';g.shadowBlur=18;g.strokeStyle='#6ff7ff';g.lineWidth=5;g.beginPath();g.ellipse(r.x,r.y,13*pu,40*pu,0,0,TAU);g.stroke();g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=1.5;g.stroke();g.shadowBlur=0}
+ for(const b of balls){if(b.x<x0-200||b.x>x1+200)continue;const a=b.A*Math.sin((run?run.t:0)*b.sp+b.ph),bx=b.x+Math.sin(a)*b.L,by=b.y+Math.cos(a)*b.L;g.strokeStyle='#8a8fa6';g.lineWidth=4;g.beginPath();g.moveTo(b.x-70,b.y-6);g.lineTo(b.x+10,b.y-6);g.stroke();g.fillStyle='#5d6274';g.fillRect(b.x-8,b.y-12,16,12);g.strokeStyle='#b8bdd0';g.lineWidth=2;g.beginPath();g.moveTo(b.x,b.y);g.lineTo(bx,by);g.stroke();g.fillStyle='#2b2d3a';g.beginPath();g.arc(bx,by,26,0,TAU);g.fill();g.strokeStyle='#ffd23f';g.lineWidth=4;g.setLineDash([9,9]);g.beginPath();g.arc(bx,by,18,0,TAU);g.stroke();g.setLineDash([]);g.fillStyle='rgba(255,255,255,.12)';g.beginPath();g.arc(bx-8,by-9,8,0,TAU);g.fill()}
  for(const b of birds){if(b.x<x0-60||b.x>x1+60)continue;const fl=Math.sin(performance.now()/90+b.ph)*7;g.fillStyle=b.hit?'#6b6f80':'#aeb3c4';g.beginPath();g.ellipse(b.x,b.y,11,6,0,0,TAU);g.fill();g.beginPath();g.moveTo(b.x-2,b.y);g.lineTo(b.x+6,b.y-14-fl);g.lineTo(b.x+10,b.y);g.fill();g.beginPath();g.moveTo(b.x-12,b.y-1);g.lineTo(b.x-20,b.y-5);g.lineTo(b.x-12,b.y+3);g.fill();g.fillStyle='#ffb347';g.fillRect(b.x-15,b.y-1,4,2)}
  if(!Pl)return;const sk=Kit.skinObj();
  if(PU.shield>0&&!Pl.dead){g.strokeStyle='rgba(127,227,255,.85)';g.lineWidth=3;g.shadowColor='#7fe3ff';g.shadowBlur=14;g.beginPath();g.arc(Pl.x,Pl.y-20,34+Math.sin(performance.now()/160)*2,0,TAU);g.stroke();g.shadowBlur=0}
@@ -507,10 +524,11 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,d=Kit
  // rain and a vignette over the whole scene
  g.setTransform(d,0,0,d,0,0);const tt=performance.now()/1000;g.strokeStyle='rgba(190,200,255,.2)';g.lineWidth=1;g.beginPath();
  for(let i=0;i<160;i++){const sp=700+hsh(i+3)*500,x=((hsh(i)*W*1.3-tt*sp*.25-camX*s*.4)%W+W)%W,y=(hsh(i+9)*H+tt*sp)%H;g.moveTo(x,y);g.lineTo(x-4,y+15)}g.stroke();
- const vg=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,12,.45)');g.fillStyle=vg;g.fillRect(0,0,W,H);if(slowUntil){g.fillStyle='rgba(120,160,255,.12)';g.fillRect(0,0,W,H)}}
+ const vg=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,12,.45)');g.fillStyle=vg;g.fillRect(0,0,W,H);if(slowUntil){g.fillStyle='rgba(120,160,255,.12)';g.fillRect(0,0,W,H)}
+ if(Kit.state==='play'&&run&&MIS.length){g.textAlign='left';g.textBaseline='middle';g.font='700 12px system-ui,sans-serif';let y=Math.max(138,H*.2);for(const q of MIS){const v=Math.min(q.m.n,Math.floor(q.m.get()));g.fillStyle='rgba(0,0,0,.4)';const lab=q.done?q.m.t:q.m.t+'  '+v+'/'+q.m.n,w=g.measureText(lab).width+34;g.fillRect(10,y-11,w,22);g.fillStyle=q.done?'#7dffb0':'#fff';g.fillText((q.done?'✓ ':'◦ ')+lab,18,y);y+=26}}}
 
 Kit.setup({id:'swing-shift.v1',title:'Swing Shift',tagline:'Fling yourself across London’s building sites by crane hook.',code:'hooks',skins:SKINS,drawSkin,
- modes:[{id:'endless',label:'Swing',sub:'endless'},{id:'daily',label:'Daily Challenge',sub:'same cranes for everyone today'},{id:'night',label:'Night Shift',sub:'drone from the start, rusty hooks, 1.5x score'}],
+ modes:[{id:'endless',label:'Swing',sub:'endless'},{id:'daily',label:'Daily Challenge',sub:'same cranes for everyone today'},{id:'night',label:'Night Shift',sub:'drone from the start, rusty hooks, 1.5x score'},{id:'blitz',label:'Rush Hour',sub:'75 seconds on the clock: flips, flings and rings add time'}],
  keys:{Space:'grab',ArrowUp:'grab',KeyW:'grab',Enter:'grab'},pad:{r:[{k:'grab',label:'HOLD TO GRAB',wide:true}]},
  cheats:[{id:'inv',label:'Invincible (bounce off the street)'},{id:'rope',label:'Super-long rope'},{id:'lowg',label:'Low gravity'}],
  help:`<p><kbd>Space</kbd>, a click or a touch anywhere: <b>hold</b> to grab the nearest hook ahead (it gets a dashed ring), <b>let go</b> to fling yourself forward.</p>
@@ -518,7 +536,7 @@ Kit.setup({id:'swing-shift.v1',title:'Swing Shift',tagline:'Fling yourself acros
 <p>Chain grabs without touching a roof to build your combo. On a rooftop you run, and a tap jumps.</p>
 <p>After 25 seconds a <b>police drone</b> starts hunting you. Stay in its searchlight too long and you're caught, so keep your speed up. Striped <b>market-stall awnings</b> are trampolines if you're falling too low.</p>
 <p><b>Power-ups</b> float between the cranes: <b>M</b> magnet pulls coins in, <b>S</b> shield saves you once (street, wall or drone), <b>x2</b> doubles bonus points, <b>~</b> slows time. <b>Pigeons</b> break your combo. <b>Green</b> springboard hooks give an extra kick when you let go. The sky changes as you pass new districts, and gold, silver and bronze medals wait at 3000, 1500 and 500 m. <b>Night Shift</b> sends the drone at 6 seconds.</p>
-<p><b>Yellow</b> hooks are solid, <b>cyan</b> ones slide along the jib, and <b>rusty</b> ones snap after a second. Don't hit the street, and don't run into the side of a building.</p>`,
+<p>New: <b>cyan rings</b> give a burst of speed and bonus points. Watch out for swinging <b>wrecking balls</b> (a shield saves you once). Every run has <b>3 missions</b> worth 30 coins each. In <b>Rush Hour</b> you have 75 seconds that flips, perfect flings, rings and missions top up.</p>\n<p><b>Yellow</b> hooks are solid, <b>cyan</b> ones slide along the jib, and <b>rusty</b> ones snap after a second. Don't hit the street, and don't run into the side of a building.</p>`,
  saveDefaults:{rec:{dist:0,flips:0,combo:0}},
  records:()=>{const r=Kit.save.rec;return[['Longest swing',fmt(r.dist)+' m'],['Most flips in a run',fmt(r.flips)],['Best combo','x'+r.combo]]},
  onRecord:()=>{const r=Kit.save.rec;r.dist=Math.max(r.dist,Math.round(run.dist));r.flips=Math.max(r.flips,run.flips);r.combo=Math.max(r.combo,run.best)},
