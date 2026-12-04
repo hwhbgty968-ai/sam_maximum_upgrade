@@ -2622,11 +2622,12 @@ function clearImagePreview(){
 $('removeImage').onclick=clearImagePreview;
 $('removeDoc').onclick=clearImagePreview;
 // Is this an instruction to change a picture (not a question about it)?
-const EDIT_ASK=/^(please |sam,? |can you |could you |would you |i want you to |just )*(get\s+rid\s+of|remove|replace|change|make|add|erase|delete|strip|clear|cut\s*out|cut|drop|hide|cover|isolate|brighten|darken|enhance|sharpen|restore|crop|extend|turn|recolou?r|colou?r|edit|upscale|blur|clean\s*up|clean|take\s+(?:out|off|away)|fix|retouch|relight|swap|switch|put|paint|draw|give|convert|transform|restyle|stylize|update|modify|tweak|adjust|refine|polish|photoshop|blend|flip|rotate|mirror|invert|fill|without)\b|\b(get\s+rid\s+of|remove|erase|delete|strip|clear|blur|change|replace|swap|take\s+(?:out|off|away))\s+(?:the\s+|this\s+|that\s+|all\s+)?(?:background|bg|watermark|text|logo|letter|border|shadow|[\w-]+\s+(?:with|for|to))\b|\b(replace|swap)\b.{1,80}\b(with|for|into)\b|\b(turn|change|convert|make)\b.{1,60}\b(into|to|a|an)\s+[a-z]{2,}\b|\b(transparent|no|white|black)\s+(background|bg)\b|\b(cut\s*out|sticker|black and white|grayscale|cartoon|anime|pixel art)\b/i;
+const REDO_IMG_ASK=/^(?:please |sam,? |can you |could you |just )*(?:re[\s-]?do(?:\s*it)?|re\s*doit|do\s+it\s+again|try\s+(?:that\s+|it\s+)?again|again|regenerate(?:\s+it)?|remake(?:\s+it)?|retry(?:\s+it)?|one\s+more(?:\s+try)?)\s*[.!?]*$/i;
+const EDIT_ASK=/^(please |sam,? |can you |could you |would you |i want you to |just )*(get\s+rid\s+of|remove|replace|change|make|add|erase|delete|strip|clear|cut\s*out|cut|drop|hide|cover|isolate|brighten|darken|enhance|sharpen|restore|crop|extend|turn|recolou?r|colou?r|edit|upscale|blur|clean\s*up|clean|take\s+(?:out|off|away)|fix|retouch|relight|swap|switch|put|paint|draw|give|convert|transform|restyle|stylize|update|modify|tweak|adjust|refine|polish|photoshop|blend|flip|rotate|mirror|invert|fill|without|re[\s-]?do|regenerate|remake)\b|\b(get\s+rid\s+of|remove|erase|delete|strip|clear|blur|change|replace|swap|take\s+(?:out|off|away))\s+(?:the\s+|this\s+|that\s+|all\s+)?(?:background|bg|watermark|text|logo|letter|border|shadow|[\w-]+\s+(?:with|for|to))\b|\b(replace|swap)\b.{1,80}\b(with|for|into)\b|\b(turn|change|convert|make)\b.{1,60}\b(into|to|a|an)\s+[a-z]{2,}\b|\b(transparent|no|white|black)\s+(background|bg)\b|\b(cut\s*out|sticker|black and white|grayscale|cartoon|anime|pixel art)\b/i;
 const ANALYSE_BLOCK=/^(what|who|where|when|why|how|is |are |was |were |do |does |did |can you (?:read|explain|solve|describe|tell|check|transcribe|translate|summarize|summarise)|explain|describe|solve|read|transcribe|translate|summarize|summarise|check my|grade my|help me (?:with|solve|understand))\b|\b(quiz|notes|plan|list|essay|summary|answers?|questions?|timetable|table|flashcards|story|poem|caption|translat\w*|explanation|homework|worksheet|math|equation|problem|code|error|bug|grade)\b/i;
-const wantsEdit=q=>EDIT_ASK.test(q)&&!ANALYSE_BLOCK.test(q);
+const wantsEdit=q=>(EDIT_ASK.test(q)||REDO_IMG_ASK.test(q))&&!ANALYSE_BLOCK.test(q);
 // Is this a clear request to create a brand-new image/photo/logo directly in Sam chat?
-const CREATE_IMG_ASK=/^(please |sam,? |can you |could you |just )*(generate|create|draw|paint|sketch|render|design|make)\s+(me\s+)?(an?\s+|some\s+)?(new\s+|hd\s+|high[\s-]?quality\s+|realistic\s+|photorealistic\s+|cute\s+|cool\s+|minimalist\s+|modern\s+|3d\s+|anime\s+|cartoon\s+|cinematic\s+)?(image|picture|photo|photograph|illustration|artwork|drawing|painting|portrait|logo|icon|wallpaper|avatar|sticker|render)\b/i;
+const CREATE_IMG_ASK=/^(please |sam,? |can you |could you |just )*(generate|create|draw|paint|sketch|render|design|make|show\s+me)\s+(me\s+)?(an?\s+|some\s+)?(new\s+|hd\s+|high[\s-]?quality\s+|realistic\s+|photorealistic\s+|cute\s+|cool\s+|minimalist\s+|modern\s+|3d\s+|anime\s+|cartoon\s+|cinematic\s+)?(image|picture|photo|photograph|illustration|artwork|drawing|painting|portrait|logo|icon|wallpaper|avatar|sticker|render)\b/i;
 const NOT_IMG_ASK=/\b(video|clip|movie|code|html|css|svg|script|chart|graph|diagram|mermaid|slide|slides|deck|presentation|essay|story|poem|quiz|notes|plan|table|spreadsheet|app|website|game|caption|prompt\s+for)\b/i;
 const wantsCreateImage=q=>q.length>=8&&q.length<600&&CREATE_IMG_ASK.test(q)&&!NOT_IMG_ASK.test(q);
 function inferImageSize(q){if(/\b(landscape|wide|widescreen|16:9|banner|desktop wallpaper)\b/i.test(q))return '1536x1024';if(/\b(portrait|vertical|tall|9:16|phone wallpaper|mobile wallpaper)\b/i.test(q))return '1024x1536';return '1024x1024'}
@@ -2650,12 +2651,18 @@ async function optimizeUploadImage(file){
     return new File([blob],base+(outType==='image/png'?'.png':'.jpg'),{type:outType});
   }catch{return file}
 }
-// A follow-up only counts straight after an edited or created picture, and has to be an edit instruction.
-function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)?id:null}
+let lastChatImagePrompt='',lastChatImageKind='';
+// A follow-up looks back over the last 4 Sam messages for an edited/created picture, and also catches "re doit" / "redo it".
+function followUpImage(q){
+  const sams=[...$('messages').querySelectorAll('.msg.sam')].slice(-4).reverse();
+  const el=sams.find(m=>m.dataset.image);
+  const id=el&&el.dataset.image;
+  return id&&q.length<300&&(REDO_IMG_ASK.test(q.trim())||wantsEdit(q))?id:null;
+}
 // "send it to me" / "show it" / "I mean on this chat" right after a picture: show that picture here, don't draft a message.
 const SHOW_ASK=/^(?:please |sam,? |can you |could you |just |i (?:mean|meant) |and )*(?:(?:send|show|give|post|share|display)\s+(?:me\s+)?(?:it|that|this|the (?:edited |new |final )?(?:photo|picture|pic|image|edit|result))(?:\s+(?:to me|back|again|here))?(?:\s+(?:in|on) (?:this|the) chat)?|(?:send|show|give)\s+me\s+(?:it|that|this|the (?:edited |new |final )?(?:photo|picture|pic|image|edit|result))|(?:on|in|here in|here on) (?:this|the) chat)(?:\s+please)?\s*[.!?]*$/i;
 function recentPicture(q){if(q.length>80||!SHOW_ASK.test(q.trim()))return null;const sams=[...$('messages').querySelectorAll('.msg.sam')].slice(-6).reverse();const el=sams.find(m=>m.dataset.image);return el?el.dataset.image:null}
-function followUpUploadedFile(q){return lastChatImageFile&&lastChatImageConv===currentConversationId&&q.length<300&&wantsEdit(q)?lastChatImageFile:null}
+function followUpUploadedFile(q){return lastChatImageFile&&lastChatImageConv===currentConversationId&&q.length<300&&(wantsEdit(q)||REDO_IMG_ASK.test(q.trim()))?lastChatImageFile:null}
 $('prompt').addEventListener('paste',e=>{
   const item=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
   if(!item)return;
@@ -2732,11 +2739,14 @@ async function send(q,opts){
   if(!q&&!file)return;
   let doc=null;if(file&&!isImgFile(file)){doc=file;file=null}
   if(file){lastChatImageFile=file;lastChatImageConv=currentConversationId}
+  const isRedoImg=!file&&!doc&&!pvOpen&&!guestMode&&REDO_IMG_ASK.test(q);
   const sourceId=opts.forceSourceId||(!file&&!doc&&!pvOpen&&!guestMode?followUpImage(q):null);
   const reusedFile=!file&&!doc&&!sourceId&&!pvOpen&&!guestMode?followUpUploadedFile(q):null;
   const editFile=file||reusedFile;
   const editing=!pvOpen&&!guestMode&&(sourceId||(editFile&&wantsEdit(q)));
-  const creating=!editing&&!file&&!doc&&!pvOpen&&!guestMode&&wantsCreateImage(q);
+  const creating=!editing&&!file&&!doc&&!pvOpen&&!guestMode&&(wantsCreateImage(q)||(isRedoImg&&lastChatImageKind==='generate'&&!!lastChatImagePrompt));
+  const imgPromptToUse=(isRedoImg&&lastChatImagePrompt)?lastChatImagePrompt:q;
+  if(editing||creating){if(!isRedoImg)lastChatImagePrompt=q;lastChatImageKind=editing?'edit':'generate'}
   $('prompt').value='';
   let editId=null;
   if(editingEl&&!file&&!doc&&!sourceId&&!reusedFile&&!creating){editId=Number(editingEl.dataset.id);let n=editingEl;while(n){const next=n.nextElementSibling;n.remove();n=next}}
@@ -2765,7 +2775,7 @@ async function send(q,opts){
       if(mdEl){mdEl.innerHTML='';mdEl.append(mk('span','status-line',opts.quality==='hd'?'💎 Editing your photo in HD…':'✨ Editing your photo…'))}
       const form=new FormData();
       if(editFile){const optFile=await optimizeUploadImage(editFile);form.append('image',optFile)}else form.append('sourceId',sourceId);
-      form.append('prompt',q);form.append('conversationId',currentConversationId||'');
+      form.append('prompt',imgPromptToUse);form.append('conversationId',currentConversationId||'');
       if(opts.quality)form.append('quality',opts.quality);
       const r=await fetch('/api/chat/image-edit',{method:'POST',body:form});
       d=await r.json().catch(()=>({}));
@@ -2775,7 +2785,7 @@ async function send(q,opts){
       pendingEditEl=addMsg('','sam');
       const mdEl=pendingEditEl.querySelector('.md');
       if(mdEl){mdEl.innerHTML='';mdEl.append(mk('span','status-line','🎨 Creating your image…'))}
-      const r=await fetch('/api/chat/image-generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:q,size:inferImageSize(q),quality:opts.quality||'fast',conversationId:currentConversationId||null})});
+      const r=await fetch('/api/chat/image-generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:imgPromptToUse,size:inferImageSize(imgPromptToUse),quality:opts.quality||'fast',conversationId:currentConversationId||null})});
       d=await r.json().catch(()=>({}));
       if(r.status===401)throw authExpired(d);
       if(!r.ok){const err=Error(d.error||'Image generation failed.');err.code=d.code;throw err}
