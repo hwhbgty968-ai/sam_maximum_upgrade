@@ -11,6 +11,7 @@ const files = [
   "images-plan",
   "db-retry",
   "show-picture",
+  "search-limits",
   "image-store",
   "app-check",
   "verify",
