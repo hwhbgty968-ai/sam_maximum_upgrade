@@ -1547,7 +1547,7 @@ app.post("/api/code/assist", requireAuth, chatLimiter, wrap(async (req, res) => 
   if (action === "ask" && !question) return res.status(400).json({ error: "Type a question for Sam." });
   const history = (Array.isArray(b.history) ? b.history : []).slice(-6).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 8000) }));
   const settings = await library.getSettings(req.user.id);
-  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: settings.defaultSpeed || "auto", mode: "coding", message: question || code.slice(0, 2000), task: "coding" });
+  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: ai.effortForPlan((await credits.planOf(req.user.id)).id, settings.defaultSpeed || "auto", { mode: "coding", message: question || code.slice(0, 2000) }).speed, mode: "coding", message: question || code.slice(0, 2000), task: "coding" });
   if (!candidates.length) return res.status(503).json({ error: "No working AI model is available right now." });
   const route = await planRoute(req.user.id, { feature: "coding", candidates });
   if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
@@ -2277,6 +2277,50 @@ function record(userId, mode, result, ok = true) {
 // ---------------- Sam Credits helpers ----------------
 // Works out which models will answer, applies the plan's published fair-use rule (Max: after N top-model
 // messages a day, standard models are used instead — no charge, no block), prices it and reserves credits.
+// How a message will be handled (mode, search, what it counts as). Shared by the chat itself and the price preview,
+// so the price shown for each effort level is worked out the same way as the charge.
+async function chatShape(req, { mode, asked, settings, useCouncil }) {
+  // Automatic task recognition: in a normal chat, pick the right mode/specialist for this message.
+  const auto = mode === "chat" && settings.autoMode && !useCouncil ? library.detectTask(asked) : null;
+  const effMode = auto?.mode || mode;
+  const explicitSearch = mode === "web" || mode === "research" || effMode === "research" || /\b(search\s+(?:the\s+)?(?:web|online|internet|google|for\b)|look up|google|find online|news)\b/i.test(asked);
+  // Auto-detect picked web search, but a connected plugin (e.g. Weather) answers this better: use the plugin, skip the search.
+  const pluginFirst = !explicitSearch && effMode === "web" && (await plugins.willHandle(req.user, asked)).length > 0;
+  const asksSearch = explicitSearch || (effMode === "web" && !pluginFirst);
+  // Web search is a plugin now (connected by default). If the user turned it off, Sam answers without it (and it isn't charged).
+  // The Search switch: when it is off (saved setting or this request), nothing searches.
+  const searchOn = settings.searchEnabled !== false && req.body.search !== false;
+  const webAllowed = !asksSearch ? { ok: false } : searchOn ? await plugins.webSearchAllowed(req.user) : { ok: false, reason: "switched_off" };
+  const wantsSearch = asksSearch && webAllowed.ok;
+  const feature = useCouncil ? "council" : effMode === "research" ? "research" : wantsSearch ? "web" : effMode === "coding" ? "coding" : "chat";
+  return { auto, effMode, searchOn, asksSearch, webAllowed, wantsSearch, feature };
+}
+
+// Price preview for the Effort picker: what this message would cost at each level. No AI call, nothing reserved or saved.
+app.post("/api/chat/estimate", requireAuth, api(async (req, res) => {
+  const userId = req.session.userId, owner = roles.isOwner(req.user), body = req.body || {};
+  const asked = documents.request(String(body.message || "").trim().slice(0, 16000));
+  const mode = String(body.mode || "chat"), image = body.image === true, useCouncil = !image && (body.council === true || mode === "council");
+  const settings = await library.getSettings(userId);
+  const shape = await chatShape(req, { mode, asked, settings, useCouncil });
+  const cfg = await credits.config(), plan = await credits.planOf(userId, cfg), fair = await credits.fairUse(userId, plan);
+  const model = String(body.model || "auto"), feature = image ? "images" : shape.feature;
+  const efforts = {};
+  for (const speed of ["auto", "fast", "balanced", "deep"]) {
+    if (useCouncil) {
+      const { members, chair } = ai.councilPlan(body.councilModels, owner);
+      efforts[speed] = { credits: credits.quote(cfg, { feature, members, chair }), model: null, tier: null };
+      continue;
+    }
+    // Pictures use the balanced level unless another one is picked (the same rule as the picture route).
+    const wanted = image && speed === "auto" ? "balanced" : speed, capped = ai.effortForPlan(plan.id, wanted, { mode: shape.effMode, message: asked });
+    let list = ai.routeCandidates({ model, speed: capped.speed, mode: image ? "vision" : shape.effMode, message: asked, needVision: image, owner });
+    if (fair.limited && list[0]?.tier === "deep") list = list.filter(c => c.tier !== "deep");
+    efforts[speed] = list.length ? { credits: credits.quote(cfg, { feature, candidates: list }), model: list[0].model, tier: list[0].tier, ...(speed === "deep" && capped.capped ? { locked: true } : {}) } : null;
+  }
+  res.json({ creditName: cfg.creditName, unlimited: !!plan.unlimited, fullAccess: !!plan.fullAccess, planLabel: plan.label, council: useCouncil, fairUse: fair.limit ? { used: fair.used, limit: fair.limit } : null, efforts });
+}));
+
 async function planRoute(userId, { feature, useCouncil = false, councilModels = null, candidates = null, limit = null, owner = false }) {
   const cfg = await credits.config();
   const plan = await credits.planOf(userId, cfg);
@@ -2354,7 +2398,7 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
     const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store, req.body.assistant || null);
     if (!conversationId) return res.status(404).json({ error: "Chat not found." });
 
-    const vision = ai.routeCandidates({ model: req.body.model, speed: req.body.speed || "balanced", mode, message: question, needVision: true, owner: roles.isOwner(req.user) });
+    const vision = ai.routeCandidates({ model: req.body.model, speed: ai.effortForPlan((await credits.planOf(req.user.id)).id, req.body.speed || "balanced", { mode, message: question }).speed, mode, message: question, needVision: true, owner: roles.isOwner(req.user) });
     if (!vision.length) return res.status(503).json({ error: "None of your configured AI providers can read images." });
     const route = await planRoute(userId, { feature: "images", candidates: vision });
     if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
@@ -2444,29 +2488,20 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   const settings = await library.getSettings(userId);
   // "Last time we…": look in the user's other chats (private space only searches private chats). Local, no extra cost.
   const recalled = settings.useMemories && context.wantsRecall(asked) ? await store.recall(userId, context.terms(asked, 4), conversationId).catch(() => []) : [];
-  // Automatic task recognition: in a normal chat, pick the right mode/specialist for this message.
-  const auto = mode === "chat" && settings.autoMode && !useCouncil ? library.detectTask(asked) : null;
-  const effMode = auto?.mode || mode;
+  const { auto, effMode, searchOn, asksSearch, webAllowed, wantsSearch, feature: baseFeature } = await chatShape(req, { mode, asked, settings, useCouncil });
   const convAssistant = await store.conversationAssistant(userId, conversationId);
   const assistant = (await library.resolveAssistant(userId, (auto?.assistant && !convAssistant) ? auto.assistant : convAssistant)) || (await library.resolveAssistant(userId, null));
-  const explicitSearch = mode === "web" || mode === "research" || effMode === "research" || /\b(search\s+(?:the\s+)?(?:web|online|internet|google|for\b)|look up|google|find online|news)\b/i.test(asked);
-  // Auto-detect picked web search, but a connected plugin (e.g. Weather) answers this better: use the plugin, skip the search.
-  const pluginFirst = !explicitSearch && effMode === "web" && (await plugins.willHandle(req.user, asked)).length > 0;
-  const asksSearch = explicitSearch || (effMode === "web" && !pluginFirst);
-  // Web search is a plugin now (connected by default). If the user turned it off, Sam answers without it (and it isn't charged).
-  // The Search switch: when it is off (saved setting or this request), nothing searches.
-  const searchOn = settings.searchEnabled !== false && req.body.search !== false;
-  const webAllowed = !asksSearch ? { ok: false } : searchOn ? await plugins.webSearchAllowed(req.user) : { ok: false, reason: "switched_off" };
   const engineId = search.resolveProvider(settings.searchProvider);
-  const wantsSearch = asksSearch && webAllowed.ok;
 
   // ---- Sam Credits: price the answer, apply the plan's published rules, reserve the credits ----
   // (Nothing is kept if the answer fails. Max: nothing is deducted for included features.)
-  const feature = useCouncil ? "council" : effMode === "research" ? "research" : wantsSearch ? "web" : effMode === "coding" ? "coding" : "chat";
+  const feature = baseFeature;
+  const planId = (await credits.planOf(userId)).id;
+  const effort = ai.effortForPlan(planId, req.body.speed ?? settings.defaultSpeed, { mode: effMode, message });
   const route = await planRoute(userId, {
     feature, useCouncil, councilModels: req.body.councilModels, owner: roles.isOwner(req.user),
     limit: useCouncil ? { tool: "council" } : mode === "research" ? { tool: "research" } : null,
-    candidates: useCouncil ? null : ai.routeCandidates({ model: req.body.model ?? settings.defaultModel, speed: req.body.speed ?? settings.defaultSpeed, mode: effMode, message, owner: roles.isOwner(req.user) })
+    candidates: useCouncil ? null : ai.routeCandidates({ model: req.body.model ?? settings.defaultModel, speed: effort.speed, mode: effMode, message, owner: roles.isOwner(req.user) })
   });
   if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
   const charge = route.charge;
@@ -2507,7 +2542,8 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     }
   }
   const TASK_SAYS = { coding: "a coding task", writing: "a writing task", reasoning: "a maths/reasoning task", longdoc: "a long document", research: "research" };
-  const pickedSpeed = req.body.speed ?? settings.defaultSpeed;
+  const pickedSpeed = effort.speed;
+  if (effort.capped && !useCouncil) send({ status: "High effort is on Premium and Max, so Sam used Medium." });
   if (!useCouncil && route.candidates?.task && TASK_SAYS[route.candidates.task] && ((req.body.model ?? settings.defaultModel) || "auto") === "auto")
     send({ status: `${pickedSpeed === "best" ? "Best available" : "Auto"}: treated as ${TASK_SAYS[route.candidates.task]}, so Sam tried ${route.candidates[0]?.model || "the best model"} first.`, task: route.candidates.task });
 
@@ -2946,6 +2982,7 @@ async function main() {
   guests.setSalt(secret); // network addresses are hashed with a secret, so the stored hashes can't be reversed
   funnel.setSalt(secret); // daily-rotated one-way visitor hashes for the signup-to-paid funnel
   setInterval(() => guests.sweep().catch(e => logError({ route: "guest-sweep", error: e })), 5 * 60 * 1000).unref();
+  await credits.applyPlanUpdate();
   await credits.config(); // loaded once so the settings are ready for the first request
   credits.releaseStaleHolds().catch(e => logError({ route: "credits-holds", error: e }));
   setInterval(() => credits.releaseStaleHolds().catch(e => logError({ route: "credits-holds", error: e })), 10 * 60 * 1000).unref();

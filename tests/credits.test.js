@@ -12,8 +12,8 @@ const credits = require(repo + "/lib/credits.js");
   const fast = { provider: "gemini", model: "gemini-3.1-flash-lite", tier: "fast" }, bal = { provider: "gemini", model: "gemini-3.5-flash", tier: "balanced" };
   const deep = { provider: "gemini", model: "gemini-3.1-pro-preview", tier: "deep" }, opus = { provider: "anthropic", model: "claude-opus-5-5", tier: "deep" };
 
-  await t("defaults: Free = 1,000 a month; Max = Unlimited Ezer Credits with every feature included", () => {
-    assert.equal(cfg.plans.free.monthlyCredits, 1000);
+  await t("defaults: Free = 500 a month; Max = Unlimited Ezer Credits with every feature included", () => {
+    assert.equal(cfg.plans.free.monthlyCredits, 500);
     assert.equal(cfg.plans.max.unlimited, true);
     assert.deepEqual(cfg.plans.max.eligible.sort(), Object.keys(credits.FEATURES).sort());
     assert.equal(cfg.creditName, "Ezer Credits");
@@ -35,12 +35,12 @@ const credits = require(repo + "/lib/credits.js");
     const c = await credits.begin(u, { feature: "chat", quoteCredits: 5 });
     assert.equal(c.ok, true);
     const bill = await c.finish({ charged: 5, model: "gemini-3.5-flash", tier: "balanced", description: "Chat · gemini-3.5-flash" });
-    assert.deepEqual([bill.charged, bill.balance], [5, 995]);
+    assert.deepEqual([bill.charged, bill.balance], [5, 495]);
     const h = await credits.history(u);
-    assert.deepEqual(h.map(r => [r.kind, r.delta]), [["use", -5], ["allowance", 1000]]);
+    assert.deepEqual(h.map(r => [r.kind, r.delta]), [["use", -5], ["allowance", 500]]);
     assert.equal(h[0].description, "Chat · gemini-3.5-flash");
     const s = await credits.summary(u);
-    assert.deepEqual([s.balance, s.usedThisMonth, s.plan.label, s.plan.unlimited], [995, 5, "Free", false]);
+    assert.deepEqual([s.balance, s.usedThisMonth, s.plan.label, s.plan.unlimited], [495, 5, "Free", false]);
   });
 
   await t("never charged more than the quote; a cheaper fallback is charged less", async () => {
@@ -49,21 +49,21 @@ const credits = require(repo + "/lib/credits.js");
     assert.equal((await a.finish({ charged: 6, model: "gemini-3.1-pro-preview", tier: "deep" })).charged, 1);
     const b = await credits.begin(u, { feature: "chat", quoteCredits: 6 });
     assert.equal((await b.finish({ charged: 5, model: "gemini-3.5-flash", tier: "balanced" })).charged, 5);
-    assert.equal((await credits.summary(u)).balance, 994);
+    assert.equal((await credits.summary(u)).balance, 494);
   });
 
   await t("failed answers cost nothing (cancel removes the hold)", async () => {
     const u = await user("unlucky");
     const c = await credits.begin(u, { feature: "chat", quoteCredits: 12 });
-    assert.equal((await credits.summary(u)).balance, 988, "held while answering");
+    assert.equal((await credits.summary(u)).balance, 488, "held while answering");
     await c.cancel();
-    assert.equal((await credits.summary(u)).balance, 1000);
+    assert.equal((await credits.summary(u)).balance, 500);
     assert.ok(!(await credits.history(u)).some(r => r.kind === "hold" || r.kind === "use"));
   });
 
   await t("out of credits → clear refusal with the balance, the reset date and the cheaper option", async () => {
     const u = await user("spender");
-    await credits.grant(u, -996, "test");
+    await credits.grant(u, -496, "test");
     const c = await credits.begin(u, { feature: "chat", quoteCredits: 5 });
     assert.equal(c.ok, false); assert.equal(c.status, 402); assert.equal(c.code, "NO_CREDITS");
     assert.match(c.message, /needs 5 Ezer Credits and you have 4 left this month\. Your allowance resets on 1 \w+\. Switching speed to Fast costs 1\./);
@@ -72,7 +72,7 @@ const credits = require(repo + "/lib/credits.js");
 
   await t("parallel messages can't spend more than the balance", async () => {
     const u = await user("racer");
-    await credits.grant(u, -990, "test"); // 10 left
+    await credits.grant(u, -490, "test"); // 10 left
     const all = await Promise.all(Array.from({ length: 6 }, () => credits.begin(u, { feature: "chat", quoteCredits: 3 })));
     assert.equal(all.filter(c => c.ok).length, 3);
     assert.equal((await credits.summary(u)).balance, 1);
@@ -84,7 +84,7 @@ const credits = require(repo + "/lib/credits.js");
     assert.equal(Number((await db.get("SELECT COUNT(*) AS c FROM credit_ledger WHERE user_id=? AND kind='allowance'", u)).c), 1);
     await db.run("INSERT INTO credit_ledger(user_id, month, delta, kind) VALUES(?, '2000-01', 1000, 'allowance')", u);
     await db.run("INSERT INTO credit_ledger(user_id, month, delta, kind) VALUES(?, '2000-01', -700, 'use')", u);
-    assert.equal((await credits.summary(u)).balance, 1000, "last month's leftovers don't roll over, this month starts fresh");
+    assert.equal((await credits.summary(u)).balance, 500, "last month's leftovers don't roll over, this month starts fresh");
   });
 
   await t("Max: no allowance and NOTHING deducted for included features — just a 0-credit 'included' record", async () => {
@@ -127,13 +127,13 @@ const credits = require(repo + "/lib/credits.js");
     await assert.rejects(credits.saveConfig({ plans: { free: { monthlyCredits: -5 } } }), /Free monthly credits must be a whole number/);
     await assert.rejects(credits.saveConfig({ creditName: "" }), /Credit name/);
     await assert.rejects(credits.saveConfig({ costs: { models: { "bad name!": 3 } } }), /isn't a valid model name/);
-    await credits.saveConfig({ creditName: "Bonus Points", plans: { free: { monthlyCredits: 500 } }, costs: { balanced: 4, models: { "gemini-3.5-flash": 4 } } });
+    await credits.saveConfig({ creditName: "Bonus Points", plans: { free: { monthlyCredits: 750 } }, costs: { balanced: 4, models: { "gemini-3.5-flash": 4 } } });
     const c2 = await credits.config();
-    assert.deepEqual([c2.creditName, c2.plans.free.monthlyCredits, c2.costs.models["gemini-3.5-flash"], c2.costs.models["claude-opus-5-5"]], ["Bonus Points", 500, 4, 11]);
+    assert.deepEqual([c2.creditName, c2.plans.free.monthlyCredits, c2.costs.models["gemini-3.5-flash"], c2.costs.models["claude-opus-5-5"]], ["Bonus Points", 750, 4, 11]);
     const u = await user("newmonth");
-    assert.equal((await credits.summary(u)).balance, 500);
+    assert.equal((await credits.summary(u)).balance, 750);
     assert.match((await credits.begin(u, { feature: "chat", quoteCredits: 999 })).message, /999 Bonus Points/);
-    await credits.saveConfig({ creditName: "Ezer Credits", plans: { free: { monthlyCredits: 1000 } }, costs: { balanced: 5, models: { "gemini-3.5-flash": 5 } } });
+    await credits.saveConfig({ creditName: "Ezer Credits", plans: { free: { monthlyCredits: 500 } }, costs: { balanced: 5, models: { "gemini-3.5-flash": 5 } } });
   });
 
   await t("admin: change plan, add or remove credits, stats", async () => {
@@ -142,7 +142,7 @@ const credits = require(repo + "/lib/credits.js");
     assert.equal((await credits.summary(u)).plan.unlimited, true);
     await assert.rejects(credits.setPlan(u, "platinum"), /Unknown plan/);
     await credits.setPlan(u, "free");
-    assert.equal(await credits.grant(u, 250, "thanks for testing"), 1250);
+    assert.equal(await credits.grant(u, 250, "thanks for testing"), 750);
     assert.match((await credits.history(u))[0].description, /Bonus from Ezer's admin: thanks for testing/);
     await assert.rejects(credits.grant(u, 1.5), /whole number/);
     assert.equal(await credits.grant(999999, 5), null);
@@ -180,7 +180,7 @@ const credits = require(repo + "/lib/credits.js");
     await credits.begin(u, { feature: "chat", quoteCredits: 5 });
     await db.run("UPDATE credit_ledger SET created_at=datetime('now','-20 minutes') WHERE user_id=? AND kind='hold'", u);
     await credits.releaseStaleHolds();
-    assert.equal((await credits.summary(u)).balance, 1000);
+    assert.equal((await credits.summary(u)).balance, 500);
   });
 
   done("credits.js");

@@ -22,6 +22,8 @@ Exception (Ezer v6.9, at the owner's request): the Arcade admin dashboard lives 
 
 Exception (coin gifts, at the owner's request): admins/creator grant coins via lib/arcade-gifts.js, routes POST /api/arcade/gift, GET /api/arcade/gifts, POST /api/arcade/claim-gifts; games claim on load. Staff-only for granting. Run npm test before publishing.
 
+Exception (Looks picker, owner's request, 2026-12-04, confirmed by Ryder in chat): Ezer's own `public/index.html` got a device-only Looks picker in Settings > Appearance (a `<style id="looks">` block, the `lkGrid` markup and the `EZ_LOOKS` script). Change those only for Looks; nothing else of Ezer's.
+
 Exception (item shop, owner's request): leaderboard cosmetics in lib/arcade-shop.js, route POST /api/arcade/cosmetic, and the board route enriches rows with color/badge. Shop page public/games/shop.html; local themes/boosts in localStorage arcade.shop.v1. Run npm test before publishing.
 
 ## Game rules

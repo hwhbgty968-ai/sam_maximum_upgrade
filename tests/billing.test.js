@@ -37,6 +37,34 @@ const event = (type, object, id = "evt_" + ++n) => ({ id, type, data: { object }
     process.env.STRIPE_WEBHOOK_SECRET = saved;
   });
 
+  await t("a customer left over from test mode is replaced; the plan is untouched; other errors change nothing", async () => {
+    const Module = require("module"), load = Module._load;
+    let why = "No such customer: 'cus_old'; a similar object exists in test mode, but a live mode key was used to make this request.";
+    const reject = id => { if (id === "cus_old") throw new Error(why); };
+    class Fake { constructor() {
+      this.customers = { create: async () => ({ id: "cus_new_" + ++n }) };
+      this.prices = { list: async () => ({ data: [{ id: "price_1" }] }) };
+      this.checkout = { sessions: { create: async b => { reject(b.customer); return { url: "https://pay/" + b.customer }; } } };
+      this.billingPortal = { sessions: { create: async b => { reject(b.customer); return { url: "https://portal" }; } } };
+    } }
+    Module._load = function (r, ...rest) { return r === "stripe" ? Fake : load.call(this, r, ...rest); };
+    const key = process.env.STRIPE_SECRET_KEY; process.env.STRIPE_SECRET_KEY = "sk_live_fake";
+    try {
+      const a = await user("leftover", "max", "cus_old");
+      assert.match(await billing.createCheckout(a, "premium", "https://x"), /^https:\/\/pay\/cus_new_/);
+      const row = await db.get("SELECT plan, stripe_customer_id FROM users WHERE id=?", a);
+      assert.equal(row.plan, "max"); assert.match(row.stripe_customer_id, /^cus_new_/);
+      await db.run("UPDATE users SET stripe_customer_id=NULL WHERE id=?", a);
+      const b = await user("leftover2", "free", "cus_old");
+      await assert.rejects(billing.createPortal(b, "https://x"), e => e.status === 400 && /Choose a plan/.test(e.message));
+      assert.equal((await db.get("SELECT stripe_customer_id FROM users WHERE id=?", b)).stripe_customer_id, null);
+      why = "No such customer: 'cus_old'";
+      await db.run("UPDATE users SET stripe_customer_id='cus_old' WHERE id=?", b);
+      await assert.rejects(billing.createCheckout(b, "premium", "https://x"), /No such customer/);
+      assert.equal((await db.get("SELECT stripe_customer_id FROM users WHERE id=?", b)).stripe_customer_id, "cus_old");
+    } finally { Module._load = load; process.env.STRIPE_SECRET_KEY = key; }
+  });
+
   await t("only Premium and Max can be bought", async () => {
     const id = await user("pickplan");
     await assert.rejects(billing.createCheckout(id, "free", "https://x"), e => e.status === 400);

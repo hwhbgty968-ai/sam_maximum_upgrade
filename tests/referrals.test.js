@@ -73,11 +73,11 @@ async function addUserMessage(userId, content = "Hello Sam") {
     const repeat = await referrals.tryReward(f1);
     assert.equal(repeat.rewarded, false);
 
-    // Both accounts should have monthly allowance (1000) + 250 bonus = 1250
+    // Both accounts should have monthly allowance (500) + 250 bonus = 750
     const hostSummary = await credits.summary(referrer);
     const f1Summary = await credits.summary(f1);
-    assert.equal(hostSummary.balance, 1000 + referrals.REFERRER_BONUS);
-    assert.equal(f1Summary.balance, 1000 + referrals.REFERRED_BONUS);
+    assert.equal(hostSummary.balance, 500 + referrals.REFERRER_BONUS);
+    assert.equal(f1Summary.balance, 500 + referrals.REFERRED_BONUS);
 
     // Order B: verify email first, then send first message
     const f2 = await mkUser("ref_f2", { email: "f2@example.com", verified: true });
@@ -89,7 +89,7 @@ async function addUserMessage(userId, content = "Hello Sam") {
     assert.equal(paid2.rewarded, true);
 
     const hostAfter2 = await credits.summary(referrer);
-    assert.equal(hostAfter2.balance, 1000 + 2 * referrals.REFERRER_BONUS);
+    assert.equal(hostAfter2.balance, 500 + 2 * referrals.REFERRER_BONUS);
   });
 
   await t("enforces per-account cap server-side (MAX_REWARDS_PER_USER = 10)", async () => {
@@ -113,9 +113,9 @@ async function addUserMessage(userId, content = "Hello Sam") {
     assert.equal(overRes.reason, "cap_reached");
 
     const hostCredits = await credits.summary(capHost);
-    assert.equal(hostCredits.balance, 1000 + referrals.MAX_REWARDS_PER_USER * referrals.REFERRER_BONUS);
+    assert.equal(hostCredits.balance, 500 + referrals.MAX_REWARDS_PER_USER * referrals.REFERRER_BONUS);
     const overCredits = await credits.summary(fOver);
-    assert.equal(overCredits.balance, 1000, "capped referral must not grant credits");
+    assert.equal(overCredits.balance, 500, "capped referral must not grant credits");
 
     const st = await referrals.status(capHost, "https://ezer.uk");
     assert.equal(st.code, code);

@@ -41,9 +41,9 @@ plugins._setFetch(async url => {
     assert.equal(plugins.findCalculation("my birthday is 2010-05-04"), null);
   });
 
-  await t("Premium plan exists by default (5,000 credits a month) and can be changed", async () => {
+  await t("Premium plan exists by default (2,500 credits a month) and can be changed", async () => {
     const cfg = await credits.config();
-    assert.equal(cfg.plans.premium.monthlyCredits, 5000);
+    assert.equal(cfg.plans.premium.monthlyCredits, 2500);
     const saved = await credits.saveConfig({ ...cfg, plans: { ...cfg.plans, premium: { label: "Premium", monthlyCredits: 4000 } } });
     assert.equal(saved.plans.premium.monthlyCredits, 4000);
     const u = await user("pria", "premium");
