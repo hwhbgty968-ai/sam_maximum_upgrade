@@ -196,28 +196,52 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
     assert.equal(cfCalls[0].body.model, "bria/remove-background");
     assert.ok(cfCalls[0].body.input.image.startsWith("data:image/jpeg;base64,"));
 
-    // 3. Full 3-tier auto fallback: OpenAI 403 -> Gemini 429 quota -> Cloudflare img2img (binary image/png)
+    // 3. Full 3-tier auto fallback: OpenAI 403 -> Gemini 429 quota -> Cloudflare FLUX.2 multipart FormData edit
     delete process.env.EZER_IMAGE_PROVIDER;
     process.env.OPENAI_API_KEY = "sk-test-cccccccccccccccccccc";
     process.env.GEMINI_API_KEY = "gem-test-key-123456";
     S._resetCooldown();
     G._reset();
     S._setClient({ __fake: true, images: { edit: async () => { throw Object.assign(new Error("org unverified"), { status: 403 }); } } });
-    G.setFetch(async u => !/generateContent/.test(u) ? ok({ models: [] }) : bad(429, { error: { message: "limit: 0 quota" } }));
-    CF.setFetch(async (url) => {
-      if (String(url).includes("stable-diffusion-v1-5-img2img")) {
-        return { ok: true, status: 200, headers: new Headers({ "content-type": "image/png" }), arrayBuffer: async () => PNG };
+    G.setFetch(async u => !/generateContent/.test(u) ? ok({ models: [] }) : bad(429, { error: { message: "limit: 0 quota " + "x".repeat(400) } }));
+    let flux2Req = null;
+    CF.setFetch(async (url, o) => {
+      if (String(url).includes("flux-2-klein-4b")) {
+        flux2Req = { url: String(url), headers: o?.headers, body: o?.body };
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ success: true, result: { image: PNG.toString("base64") } }) };
       }
       return { ok: false, status: 404, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ errors: [{ message: "not enabled" }] }) };
     });
     const fallbackEdit = await S.edit({ userId: U, prompt: "make it cyberpunk", size: "1024x1024", file });
     assert.equal(fallbackEdit.provider, "cloudflare");
-    assert.equal(fallbackEdit.via_model, "@cf/runwayml/stable-diffusion-v1-5-img2img");
+    assert.equal(fallbackEdit.via_model, "@cf/black-forest-labs/flux-2-klein-4b");
+    assert.ok(flux2Req && flux2Req.body instanceof FormData, "FLUX.2 must use multipart FormData");
+    assert.ok(!flux2Req.headers["Content-Type"], "FormData must not set manual Content-Type");
+    assert.ok(flux2Req.body.get("input_image_0"), "FLUX.2 edit must include input_image_0");
+    assert.equal(flux2Req.body.get("steps"), "4");
 
-    // 4. Secret leak check when Cloudflare fails
+    // 4. Bria unavailable on background removal -> falls through cleanly to FLUX.2 edit
+    let bgFallbackCalls = [];
+    CF.setFetch(async (url, o) => {
+      bgFallbackCalls.push(String(url));
+      if (String(url).endsWith("/ai/run")) {
+        return { ok: false, status: 400, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ errors: [{ message: "model not available" }] }) };
+      }
+      if (String(url).includes("flux-2-klein-4b")) {
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ success: true, result: { image: PNG.toString("base64") } }) };
+      }
+      return bad(404, {});
+    });
     process.env.EZER_IMAGE_PROVIDER = "cloudflare";
+    const bgFlux = await S.edit({ userId: U, prompt: "remove the background", size: "1024x1024", file });
+    assert.equal(bgFlux.via_model, "@cf/black-forest-labs/flux-2-klein-4b");
+    assert.equal(bgFallbackCalls.length, 2);
+
+    // 5. Secret leak check + compact combined detail when all providers fail
+    delete process.env.EZER_IMAGE_PROVIDER;
+    S._resetCooldown();
     CF.setFetch(async () => ({ ok: false, status: 401, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify({ errors: [{ message: "Invalid token cf_secret_token_1234567890 for acct_secret_id_1234567890" }] }) }));
-    await assert.rejects(() => S.generate({ userId: U, prompt: "test", size: "1024x1024" }), e => e.status === 503 && !/cf_secret_token/.test(e.detail) && !/acct_secret_id/.test(e.detail));
+    await assert.rejects(() => S.edit({ userId: U, prompt: "test edit", size: "1024x1024", file }), e => e.status === 503 && /flux-2-klein-4b/.test(e.detail) && !/cf_secret_token/.test(e.detail) && !/acct_secret_id/.test(e.detail));
 
     delete process.env.EZER_IMAGE_PROVIDER;
     delete process.env.CLOUDFLARE_API_TOKEN;
