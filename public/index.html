@@ -2549,10 +2549,12 @@ async function streamChat(body){
 $('attachImage').onclick=()=> $('imageUpload').click();
 
 $('imageUpload').addEventListener('change',showImagePreview);
+const isImgFile=f=>!!f&&((f.type&&f.type.startsWith('image/'))||/\.(png|jpe?g|webp|gif)$/i.test(f.name||''));
+let lastChatImageFile=null,lastChatImageConv=null;
 function showImagePreview(){
   const file=$('imageUpload').files[0];
   if(!file)return;
-  if(!file.type.startsWith('image/')){$('imagePreview').hidden=true;$('docName').textContent='📄 '+file.name;$('docChip').hidden=false;return}
+  if(!isImgFile(file)){$('imagePreview').hidden=true;$('docName').textContent='📄 '+file.name;$('docChip').hidden=false;return}
   $('docChip').hidden=true;
   $('imagePreviewThumb').src=URL.createObjectURL(file);
   $('imagePreview').hidden=false;
@@ -2568,10 +2570,18 @@ function clearImagePreview(){
 $('removeImage').onclick=clearImagePreview;
 $('removeDoc').onclick=clearImagePreview;
 // Is this an instruction to change a picture (not a question about it)?
-const EDIT_ASK=/^(please |sam,? |can you |could you )*(remove|replace|change|make|add|erase|delete|brighten|darken|enhance|sharpen|restore|crop|extend|turn|recolou?r|colou?r|edit|upscale|blur)\b/i;
+const EDIT_ASK=/^(please |sam,? |can you |could you |just )*(remove|replace|change|make|add|erase|delete|strip|clear|cut\s*out|isolate|brighten|darken|enhance|sharpen|restore|crop|extend|turn|recolou?r|colou?r|edit|upscale|blur|clean\s*up|take\s+(?:out|off)|fix)\b|\b(remove|erase|delete|strip|clear)\s+(the\s+)?background\b|\btransparent\s+background\b/i;
 const wantsEdit=q=>EDIT_ASK.test(q)&&!/\b(quiz|notes|plan|list|essay|summary|answers?|questions?|timetable|table|flashcards|story|poem|caption|text|translat\w*|explanation|homework|worksheet)\b/i.test(q);
 // A follow-up only counts straight after an edited picture, and has to talk about the picture.
-function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)&&/\b(it|this|that|background|picture|photo|image|colou?r|version|bright\w*|dark\w*|realistic|object|left|right)\b/i.test(q)?id:null}
+function followUpImage(q){const last=[...$('messages').querySelectorAll('.msg.sam')].pop();const id=last&&last.dataset.image;return id&&q.length<300&&wantsEdit(q)&&/\b(it|this|that|background|picture|photo|image|colou?r|version|bright\w*|dark\w*|realistic|object|left|right|transparent|cut\s*out)\b/i.test(q)?id:null}
+function followUpUploadedFile(q){return lastChatImageFile&&lastChatImageConv===currentConversationId&&q.length<300&&wantsEdit(q)?lastChatImageFile:null}
+$('prompt').addEventListener('paste',e=>{
+  const item=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
+  if(!item)return;
+  const f=item.getAsFile();
+  if(!f)return;
+  const dt=new DataTransfer();dt.items.add(f);$('imageUpload').files=dt.files;showImagePreview();
+});
 function showEdited(el,id){if(!el||el.dataset.image)return;el.dataset.image=id;const img=document.createElement('img');img.src='/api/images/'+id+'/content';img.alt='Edited picture';img.style.cssText='display:block;max-width:100%;max-height:360px;border-radius:12px;margin-top:8px';const a=mk('a','link-btn','Download');a.href=img.src;a.download='ezer-edit-'+id+'.png';el.append(img,a)}
 const compose=document.querySelector('.compose');
 compose.addEventListener('dragover',e=>{e.preventDefault();compose.classList.add('dragover')});
@@ -2594,12 +2604,15 @@ async function send(q){
   q=(q||$('prompt').value).trim();
   let file=$('imageUpload').files[0];
   if(!q&&!file)return;
-  let doc=null;if(file&&!file.type.startsWith('image/')){doc=file;file=null}
+  let doc=null;if(file&&!isImgFile(file)){doc=file;file=null}
+  if(file){lastChatImageFile=file;lastChatImageConv=currentConversationId}
   const sourceId=!file&&!doc&&!pvOpen&&!guestMode?followUpImage(q):null;
-  const editing=!pvOpen&&!guestMode&&(sourceId||(file&&wantsEdit(q)));
+  const reusedFile=!file&&!doc&&!sourceId&&!pvOpen&&!guestMode?followUpUploadedFile(q):null;
+  const editFile=file||reusedFile;
+  const editing=!pvOpen&&!guestMode&&(sourceId||(editFile&&wantsEdit(q)));
   $('prompt').value='';
   let editId=null;
-  if(editingEl&&!file&&!doc&&!sourceId){editId=Number(editingEl.dataset.id);let n=editingEl;while(n){const next=n.nextElementSibling;n.remove();n=next}}
+  if(editingEl&&!file&&!doc&&!sourceId&&!reusedFile){editId=Number(editingEl.dataset.id);let n=editingEl;while(n){const next=n.nextElementSibling;n.remove();n=next}}
   stopEditing();
   const messageImageUrl=file?URL.createObjectURL(file):null;
   const userEl=addMsg(doc?'📄 '+doc.name+(q?'\n'+q:''):q,'user',messageImageUrl);
@@ -2618,7 +2631,7 @@ async function send(q){
     }
     if(editing){
       const form=new FormData();
-      if(file)form.append('image',file);else form.append('sourceId',sourceId);
+      if(editFile)form.append('image',editFile);else form.append('sourceId',sourceId);
       form.append('prompt',q);form.append('conversationId',currentConversationId||'');
       const r=await fetch('/api/chat/image-edit',{method:'POST',body:form});
       d=await r.json().catch(()=>({}));
@@ -2638,7 +2651,7 @@ async function send(q){
       d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(draftAssistant?{assistant:draftAssistant}:{}),...(editId?{editMessageId:editId}:{})});
     }
     if(d.duplicate){if(d.conversationId)currentConversationId=d.conversationId;await loadConversations();return}
-    if(d.conversationId)currentConversationId=d.conversationId;if(d.mode)currentMode=d.mode;const samEl=d.streamed?d.el:addMsg(d.answer,'sam',null,d.model?d.model+creditNote(d.credits):null);
+    if(d.conversationId){if(lastChatImageFile&&lastChatImageConv==null)lastChatImageConv=d.conversationId;currentConversationId=d.conversationId}if(d.mode)currentMode=d.mode;const samEl=d.streamed?d.el:addMsg(d.answer,'sam',null,d.model?d.model+creditNote(d.credits):null);
     if(d.image&&samEl){showEdited(samEl,d.image.id);if(d.image.kept===false)samEl.append(mk('div','notice','Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.'))}
     if(!d.streamed){afterCharge(d.credits);if(d.notice&&samEl)samEl.append(mk('div','msg-note',d.notice))}
     if(d.userMessageId)decorate(userEl,{id:d.userMessageId,role:'user',content:editing?'[Image edit] '+q:file?'[Image] '+(q||''):sendText});
@@ -2896,6 +2909,7 @@ function renderMessage(m){
 
 async function openConversation(id) {
   const d = await api("/api/conversations/" + id);
+  if (id !== lastChatImageConv) { lastChatImageFile = null; lastChatImageConv = null; }
   currentConversationId = id;
   currentMode = d.conversation?.mode || d.mode || "chat";
   stopEditing();
@@ -2910,6 +2924,7 @@ async function openConversation(id) {
 
 // Start a fresh unsaved chat workspace locally; the conversation is only created on the server once the user sends a prompt.
 async function createConversation(mode = "chat", assistant = null) {
+  lastChatImageFile = null; lastChatImageConv = null;
   currentConversationId = null;
   currentMode = mode;
   stopEditing();
