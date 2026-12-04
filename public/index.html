@@ -2013,7 +2013,7 @@ document.addEventListener('click',async e=>{
   if(e.target&&e.target.id==='saveDisplayName'){const m=$('nameMsg');m.textContent='Saving…';try{applyName(await api('/api/profile/name',{method:'PUT',body:JSON.stringify({name:$('setDisplayName').value})}));m.textContent='Saved. Sam will use it in your chats.'}catch(x){m.textContent=x.message}}
   if(e.target&&e.target.id==='saveUsername'){const m=$('unameMsg'),want=$('setNewUsername').value.trim();if(!/^[a-zA-Z0-9_-]{3,24}$/.test(want)){m.textContent='Use 3–24 letters, numbers, _ or -.';return}m.textContent='Changing…';try{applyName(await api('/api/profile/username',{method:'POST',body:JSON.stringify({username:want,password:$('setUnamePw').value})}));$('setUnamePw').value='';m.textContent='Done. People now see @'+want+'.'}catch(x){m.textContent=x.message+(x.suggestions&&x.suggestions.length?' Try: '+x.suggestions.slice(0,3).join(', '):'')}}
 });
-let myUsername='';function showApp(username){myUsername=username||'';setGreeting();try{loadBilling()}catch{}setTimeout(()=>{try{pushAskMaybe()}catch{}},9000);setTimeout(()=>{try{pushCheckIn()}catch{}},4000);guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadProfile();loadSettings().then(()=>{applySidebar();setTimeout(guideAfterSettings,600)}).then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();loadAccounts();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!(s.isAdmin||s.isInvestor));$('adminSidebarLink').classList.toggle('hidden',!s.isAdmin);if(s.isInvestor&&!s.isAdmin)$('adminLink').lastChild.textContent='Admin dashboard (view only)';samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;const isPrivilegedUser = samIsAdmin || samIsOwner;samPlan=s.plan||null;if(samIsAdmin||samIsOwner)testingCheck();ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);$('appbuilderNav').classList.toggle('hidden',!s.isOwner);if($('homeApp'))$('homeApp').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':s.isInvestor?'Investor · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
+let myUsername='';function showApp(username){myUsername=username||'';setGreeting();try{loadBilling()}catch{}setTimeout(()=>{try{pushAskMaybe()}catch{}},9000);setTimeout(()=>{try{pushCheckIn()}catch{}},4000);guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadProfile();setTimeout(outboxFlush,2500);loadSettings().then(()=>{applySidebar();setTimeout(guideAfterSettings,600)}).then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();loadAccounts();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!(s.isAdmin||s.isInvestor));$('adminSidebarLink').classList.toggle('hidden',!s.isAdmin);if(s.isInvestor&&!s.isAdmin)$('adminLink').lastChild.textContent='Admin dashboard (view only)';samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;const isPrivilegedUser = samIsAdmin || samIsOwner;samPlan=s.plan||null;if(samIsAdmin||samIsOwner)testingCheck();ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);$('appbuilderNav').classList.toggle('hidden',!s.isOwner);if($('homeApp'))$('homeApp').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':s.isInvestor?'Investor · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
 async function boot(){try{const s=await api('/api/status');if(s.testSite&&!document.getElementById('testSiteBar')){const b=document.createElement('div');b.id='testSiteBar';b.textContent='🧪 TEST SITE: changes here are waiting for approval. This is not the real ezer.uk and uses test data.';b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:repeating-linear-gradient(45deg,#f59e0b,#f59e0b 14px,#d97706 14px,#d97706 28px);color:#1c1002;font-weight:800;text-align:center;padding:6px 10px;font-size:13px';document.body.append(b)}guestAvailable=!!s.guestMode;guestInfo=s.guest;if(s.loggedIn)showApp(s.username);else if(s.guest)showGuest();else showAuth();const n=(s.providers||[]).length;if($('aiState'))$('aiState').textContent=s.aiConfigured?n+' AI provider'+(n===1?'':'s'):'No AI key configured';if($('systemStatus')){$('systemStatus').textContent=s.aiConfigured?'Sam · Online & Learning':'Sam · Setup needed';$('systemStatus').classList.toggle('warn',!s.aiConfigured)}$('chipOnline').textContent=s.aiConfigured?'Online':'AI offline';$('chipOnline').classList.toggle('on',!!s.aiConfigured)}catch(e){showAuth('Could not reach the Ezer server. Start it using npm start.')}} 
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
@@ -2241,17 +2241,67 @@ async function loadModels(){
 }
 $('modelPick').onchange=e=>{savePick('model',e.target.value);updateAutoLabel()};
 $('speedPick').onchange=e=>{savePick('speed',e.target.value);updateAutoLabel()};
-$('stop').onclick=()=>{if(activeController)activeController.abort()};
+$('stop').onclick=()=>{if(activeClientId){try{fetch('/api/chat/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:activeClientId}),keepalive:true}).catch(()=>{})}catch{}}if(activeController)activeController.abort()};
 function setBusy(b){$('send').classList.toggle('hidden',b);$('stop').classList.toggle('hidden',!b);$('send').disabled=b}
+
+// ---- Offline-safe sending ----
+// Every plain message is written to an outbox on this device before it is sent. If the connection drops (or the page is
+// closed) the server still finishes the reply (keepGoing); when the app is back online it asks "did Sam answer?" and
+// loads the reply, or sends the message again if the server never got it. A message id (clientId) stops doubles.
+let activeClientId=null;
+const OB_KEY='ezer.outbox';
+const newClientId=()=>((window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2))+'-ez').replace(/[^A-Za-z0-9_-]/g,'-');
+function obRead(){try{const a=JSON.parse(localStorage.getItem(OB_KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.clientId&&Date.now()-x.at<24*3600e3):[]}catch{return[]}}
+function obWrite(a){try{localStorage.setItem(OB_KEY,JSON.stringify(a.slice(-8)))}catch{}}
+function obAdd(item){const a=obRead().filter(x=>x.clientId!==item.clientId);a.push(item);obWrite(a)}
+function obPatch(id,p){const a=obRead();const x=a.find(i=>i.clientId===id);if(x){Object.assign(x,p);obWrite(a)}}
+function obDrop(id){obWrite(obRead().filter(x=>x.clientId!==id))}
+let obBusy=false;
+async function outboxFlush(){
+  if(obBusy||guestMode||navigator.onLine===false)return;
+  const items=obRead().filter(x=>x.clientId!==activeClientId);if(!items.length)return;obBusy=true;let changed=false;
+  try{
+    for(const it of items){
+      let st={state:'unknown'};
+      try{const r=await fetch('/api/chat/status?clientId='+encodeURIComponent(it.clientId)+(it.body&&it.body.private?'&private=1':''));if(r.status===401)return;if(r.ok)st=await r.json();else continue}catch{return}
+      if(st.state==='done'){obDrop(it.clientId);changed=true;if(st.conversationId)obShow(st.conversationId,it);continue}
+      if(st.state==='running')continue; // Sam is still on it: ask again next time
+      // never reached the server, or it failed: send it again (same id, so it can't double up)
+      try{
+        const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...it.body,clientId:it.clientId,keepGoing:true})});
+        const ct=r.headers.get('content-type')||'';
+        if(ct.includes('application/json')){const d=await r.json().catch(()=>({}));obDrop(it.clientId);changed=true;if(d.error)obNote('A message you sent while offline could not be sent: '+d.error);else if(d.conversationId)obShow(d.conversationId,it);continue}
+        await r.text(); // wait until Sam has finished
+        obDrop(it.clientId);changed=true;const s2=await (await fetch('/api/chat/status?clientId='+encodeURIComponent(it.clientId))).json().catch(()=>({}));if(s2.conversationId)obShow(s2.conversationId,it)
+      }catch{return} // still offline: keep it, try again later
+    }
+  }finally{obBusy=false}
+  if(changed){try{await loadConversations()}catch{}}
+  if(obRead().length)setTimeout(outboxFlush,5000);
+}
+function obShow(convId,it){ // show the reply if the person is looking at that chat (or at a blank new chat)
+  try{const here=String(currentConversationId||'');if(here===String(convId)||(!here&&!(it.body&&it.body.conversationId)&&!$('messages').querySelector('.msg'))){currentConversationId=convId;openConversation(convId).catch(()=>{})}}catch{}}
+function obNote(t){try{addMsg(t,'sam')}catch{}}
+window.addEventListener('online',()=>setTimeout(outboxFlush,800));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(outboxFlush,500)});
+setInterval(()=>{if(obRead().length)outboxFlush()},20000);
 
 async function streamChat(body){
   activeController=new AbortController();
   let r;
   const url=guestMode?'/api/guest/chat':'/api/chat';
   const payload=guestMode?{message:body.message}:{...body,...(pvOpen?{private:true}:{}),model:$('modelPick').value,speed:$('speedPick').value,...(body.mode==='council'||body.council?{councilModels:councilSelection()}:{})};
+  // Plain new messages are kept in the outbox first (not edits or regenerates), so nothing is lost if the connection drops.
+  const safe=!guestMode&&!body.regenerate&&!body.editMessageId;
+  let clientId=null;
+  if(safe){clientId=newClientId();activeClientId=clientId;payload.clientId=clientId;payload.keepGoing=true;obAdd({clientId,at:Date.now(),phase:'queued',body:payload})}
+  const queuedErr=()=>{activeController=null;activeClientId=null;const e=Error('Waiting for a connection');e.queued=true;return e};
+  if(safe&&navigator.onLine===false)throw queuedErr();
   try{r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:activeController.signal})}
-  catch(e){if(e.name==='AbortError')return {answer:'',streamed:true,stopped:true};throw Error('Can\'t reach Ezer\'s server. Check your connection.')}
-  if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(guestMode&&d.code==='GUEST_REQUIRED'){guestEnded();throw Error(d.error)}if(guestMode&&d.code==='GUEST_LIMIT'){guestInfo={...guestInfo,remaining:0};renderGuestBar()}if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);throw Error(d.error||'Something went wrong')}
+  catch(e){if(e.name==='AbortError'){if(clientId)obDrop(clientId);return {answer:'',streamed:true,stopped:true}}if(safe)throw queuedErr();throw Error('Can\'t reach Ezer\'s server. Check your connection.')}
+  if(safe&&(r.headers.get('content-type')||'').includes('application/json')){const dd=await r.clone().json().catch(()=>({}));if(dd.duplicate){obDrop(clientId);activeController=null;activeClientId=null;return {answer:'',streamed:true,stopped:true,duplicate:true,conversationId:dd.conversationId}}}
+
+  if(!r.ok||!r.body){if(clientId)obDrop(clientId);const d=await r.json().catch(()=>({}));if(guestMode&&d.code==='GUEST_REQUIRED'){guestEnded();throw Error(d.error)}if(guestMode&&d.code==='GUEST_LIMIT'){guestInfo={...guestInfo,remaining:0};renderGuestBar()}if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);throw Error(d.error||'Something went wrong')}
   const el=addMsg('','sam');const md=()=>el.querySelector('.md');
   md().classList.add('typing');md().innerHTML='<span class="status-line">Thinking…</span>';
   const reader=r.body.getReader();const dec=new TextDecoder();let buf='',answer='',meta={},fairNote=null,routeNotes=[];
@@ -2264,20 +2314,27 @@ async function streamChat(body){
         if(!ev.startsWith('data: '))continue;
         const d=JSON.parse(ev.slice(6));
         if(guestMode&&d.remaining!==undefined){guestInfo={...guestInfo,remaining:d.remaining,limit:d.limit??guestInfo?.limit,hasChat:true};renderGuestBar()}
-        if(d.error)throw Error(d.error);
+        if(d.error){const ae=Error(d.error);ae.api=true;if(clientId)obDrop(clientId);throw ae}
         if(d.fairUse)fairNote=d.status;if(d.task||d.plugin||d.pluginHint)routeNotes.push(d.status);
         if(d.status&&!answer){md().innerHTML='';const sp=document.createElement('span');sp.className='status-line';sp.textContent=d.status;md().append(sp)}
         if(d.model)setVia(el,d.model);
         if(d.final!=null){answer=d.final;setSamText(el,answer)} // the server rewrote the answer (e.g. started a Sam Upgrade)
         if(d.delta){answer+=d.delta;setSamText(el,answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/,''));md().classList.add('typing');$('chatScroll').scrollTop=$('chatScroll').scrollHeight}
         if(d.conversationId)meta={...meta,conversationId:d.conversationId,mode:d.mode};
+        if(d.start&&clientId)obPatch(clientId,{phase:'sent',conversationId:d.conversationId});
+        if(d.done&&clientId)obDrop(clientId);
         if(d.done)meta={...meta,title:d.title,model:d.model,userMessageId:d.userMessageId,assistantMessageId:d.assistantMessageId,council:d.meta,verification:d.meta&&d.meta.verification,credits:d.credits};
       }
     }
   }catch(e){
-    if(e.name==='AbortError'){if(!answer)el.remove();else{answer+='\n\n_(stopped)_';setSamText(el,answer)}return {...meta,answer,streamed:true,stopped:true,el}}
+    if(e.name==='AbortError'){if(clientId)obDrop(clientId);if(!answer)el.remove();else{answer+='\n\n_(stopped)_';setSamText(el,answer)}return {...meta,answer,streamed:true,stopped:true,el}}
+    if(clientId&&!e.api&&meta.conversationId){ // the connection dropped but the server has the message and keeps working
+      el.remove();activeClientId=null;setTimeout(outboxFlush,3000);
+      const x=Error('Connection lost. Sam is still working on your message.');x.queued=true;x.keptByServer=true;throw x}
+    if(clientId&&!e.api){el.remove();throw queuedErr()}
     if(!answer)el.remove();throw e;
-  }finally{md()&&md().classList.remove('typing');activeController=null}
+
+  }finally{md()&&md().classList.remove('typing');activeController=null;activeClientId=null}
   if(meta.model)setVia(el,meta.model+creditNote(meta.credits));
   showVerify(el,meta.verification);
   if(fairNote){const n=mk('div','msg-note',fairNote);const v=el.querySelector('.via');v?v.after(n):el.append(n)}
@@ -2376,6 +2433,7 @@ async function send(q){
       const draftAssistant=!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam'?$('assistantPick').value:undefined;
       d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(draftAssistant?{assistant:draftAssistant}:{}),...(editId?{editMessageId:editId}:{})});
     }
+    if(d.duplicate){if(d.conversationId)currentConversationId=d.conversationId;await loadConversations();return}
     if(d.conversationId)currentConversationId=d.conversationId;if(d.mode)currentMode=d.mode;const samEl=d.streamed?d.el:addMsg(d.answer,'sam',null,d.model?d.model+creditNote(d.credits):null);
     if(d.image&&samEl){showEdited(samEl,d.image.id);if(d.image.kept===false)samEl.append(mk('div','notice','Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.'))}
     if(!d.streamed){afterCharge(d.credits);if(d.notice&&samEl)samEl.append(mk('div','msg-note',d.notice))}
@@ -2383,8 +2441,11 @@ async function send(q){
     if(d.assistantMessageId&&samEl)decorate(samEl,{id:d.assistantMessageId,role:'assistant',content:d.answer,meta:d.council});
     if(!guestMode){refreshRegen();await loadConversations()}
     if(voiceOn&&d.answer&&!d.stopped)speak(d.answer);
-  }catch(e){if(editId&&currentConversationId)await openConversation(currentConversationId).catch(()=>{});addMsg(e.message,'sam')}
+  }catch(e){
+    if(e.queued){const n=mk('div','msg-note',e.keptByServer?'⏳ Connection lost. Sam is still working on this. His reply will appear here when you\'re back online.':'⏳ Waiting for a connection. This message is saved on your device and will send itself when you\'re back online.');userEl.append(n);setTimeout(()=>outboxFlush(),e.keptByServer?3000:20000);return}
+    if(editId&&currentConversationId)await openConversation(currentConversationId).catch(()=>{});addMsg(e.message,'sam')}
   finally{setBusy(false)}
+
 }
 $('send').onclick=()=>send();$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});$('prompt').addEventListener('input',growPrompt);document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>fillPrompt(b.dataset.q));
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showSection(b.dataset.tab)));
