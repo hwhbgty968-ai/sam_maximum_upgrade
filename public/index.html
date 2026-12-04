@@ -2365,6 +2365,8 @@ function setSamText(el,text){el._raw=text;
   body.querySelectorAll('.ezer-action').forEach(hydrateAction);
   body.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.nextElementSibling.textContent);b.textContent='Copied!';setTimeout(()=>b.textContent='Copy',1200)});
 }
+const UPGRADE_CODES=new Set(['NO_CREDITS','DAILY_LIMIT','IMAGE_PLAN','NOT_INCLUDED','MAX_ONLY','PLAN_LIMIT','TASK_LIMIT']);
+function appendUpgradeNudge(container,code){if(!container||guestMode||!UPGRADE_CODES.has(code))return;const pid=samCredits?.plan?.id;if(pid==='admin'||(pid==='max'&&code!=='MAX_ONLY'))return;const row=mk('div','msg-note');row.style.cssText='display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px';const txt=(typeof BILLING!=='undefined'&&BILLING&&BILLING.enabled)?'Start 7-day free trial or compare plans →':'Compare Premium & Max plans →';const btn=mk('button','primary',txt);btn.type='button';btn.addEventListener('click',()=>showSection('plans'));row.append(btn);container.append(row)}
 function addMsg(text,who,imageUrl=null,model=null){showWelcome(false);const el=document.createElement('div');el.className='msg '+who;if(who==='sam'){const l=document.createElement('span');l.className='label';l.textContent=(document.body.dataset.samlook?document.body.dataset.samlook+' ':'')+'SAM';el.append(l)}if(imageUrl){const img=document.createElement('img');img.src=imageUrl;img.alt='Attached photo';img.style.cssText='display:block;max-width:240px;max-height:240px;object-fit:contain;border-radius:10px;margin-bottom:8px';el.append(img)}if(who==='sam')setSamText(el,text||'');else if(text)el.append(document.createTextNode(text));if(model)setVia(el,model);$('messages').append(el);$('chatScroll').scrollTop=$('chatScroll').scrollHeight;return el}
 
 // Stream a reply from /api/chat and type it out live. Supports Stop.
@@ -2441,7 +2443,7 @@ async function streamChat(body){
   catch(e){if(e.name==='AbortError'){if(clientId)obDrop(clientId);return {answer:'',streamed:true,stopped:true}}if(safe)throw queuedErr();throw Error('Can\'t reach Ezer\'s server. Check your connection.')}
   if(safe&&(r.headers.get('content-type')||'').includes('application/json')){const dd=await r.clone().json().catch(()=>({}));if(dd.duplicate){obDrop(clientId);activeController=null;activeClientId=null;return {answer:'',streamed:true,stopped:true,duplicate:true,conversationId:dd.conversationId}}}
 
-  if(!r.ok||!r.body){if(clientId)obDrop(clientId);const d=await r.json().catch(()=>({}));if(guestMode&&d.code==='GUEST_REQUIRED'){guestEnded();throw Error(d.error)}if(guestMode&&d.code==='GUEST_LIMIT'){guestInfo={...guestInfo,remaining:0};renderGuestBar()}if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);throw Error(d.error||'Something went wrong')}
+  if(!r.ok||!r.body){if(clientId)obDrop(clientId);const d=await r.json().catch(()=>({}));if(guestMode&&d.code==='GUEST_REQUIRED'){guestEnded();throw Error(d.error)}if(guestMode&&d.code==='GUEST_LIMIT'){guestInfo={...guestInfo,remaining:0};renderGuestBar()}if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);const err=Error(d.error||'Something went wrong');err.code=d.code;throw err}
   const el=addMsg('','sam');const md=()=>el.querySelector('.md');
   md().classList.add('typing');md().innerHTML='<span class="status-line">Thinking…</span>';
   const reader=r.body.getReader();const dec=new TextDecoder();let buf='',answer='',meta={},fairNote=null,routeNotes=[];
@@ -2569,7 +2571,7 @@ async function send(q){
       const r=await fetch('/api/analyse-image',{method:'POST',body:form});
       d=await r.json().catch(()=>({}));
       if(r.status===401)throw authExpired(d);
-      if(!r.ok)throw Error(d.error||'Image analysis failed.');
+      if(!r.ok){const err=Error(d.error||'Image analysis failed.');err.code=d.code;throw err}
     }else{
       const draftAssistant=!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam'?$('assistantPick').value:undefined;
       d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(draftAssistant?{assistant:draftAssistant}:{}),...(editId?{editMessageId:editId}:{})});
@@ -2584,7 +2586,7 @@ async function send(q){
     if(voiceOn&&d.answer&&!d.stopped)speak(d.answer);
   }catch(e){
     if(e.queued){const n=mk('div','msg-note',e.keptByServer?'⏳ Connection lost. Sam is still working on this. His reply will appear here when you\'re back online.':'⏳ Waiting for a connection. This message is saved on your device and will send itself when you\'re back online.');userEl.append(n);setTimeout(()=>outboxFlush(),e.keptByServer?3000:20000);return}
-    if(editId&&currentConversationId)await openConversation(currentConversationId).catch(()=>{});addMsg(e.message,'sam')}
+    if(editId&&currentConversationId)await openConversation(currentConversationId).catch(()=>{});const errEl=addMsg(e.message,'sam');appendUpgradeNudge(errEl,e.code)}
   finally{setBusy(false)}
 
 }
@@ -3514,10 +3516,10 @@ function makeStudio(root,cfg){
   async function send(text,said){if(busy)return;text=String(text||'').trim();if(!text){q('.st-msg').textContent='Tell Sam what to make.';return}
     busy=true;q('.st-send').disabled=true;q('.st-stop').classList.remove('hidden');q('.st-msg').textContent='';bubble('me',said||text);const sb=bubble('sam','On it…'),st=mk('div','bc-status live','Connecting…');sb.append(st);
     const status=t=>{q('.st-status').classList.toggle('hidden',!t);q('.st-stxt').textContent=t||'';if(t)st.textContent=t};
-    ctl=new AbortController();let raw='',done=null,err=null;code.textContent='';code.classList.add('typing');if(cfg.kind==='design'&&!cur)tab('c');
+    ctl=new AbortController();let raw='',done=null,err=null,errCode=null;code.textContent='';code.classList.add('typing');if(cfg.kind==='design'&&!cur)tab('c');
     try{const body={prompt:text,...(cur?{id:cur.id}:{}),...(q('.st-fmt')?{format:q('.st-fmt').value}:{})};
       const r=await fetch(`/api/creations/${cfg.kind}/generate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:ctl.signal});
-      if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();throw Error(d.error||'Something went wrong')}
+      if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();const e2=Error(d.error||'Something went wrong');e2.code=d.code;throw e2}
       const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
       for(;;){const{value,done:end}=await rd.read();if(end)break;buf+=dec.decode(value,{stream:true});let k;
         while((k=buf.indexOf('\n\n'))>=0){const line=buf.slice(0,k);buf=buf.slice(k+2);if(!line.startsWith('data: '))continue;let ev;try{ev=JSON.parse(line.slice(6))}catch{continue}
@@ -3528,9 +3530,9 @@ function makeStudio(root,cfg){
               const pl=raw.match(/<!--\s*PLAN:([\s\S]*?)(-->|$)/i);if(pl){sb.children[1].textContent='Here\'s my plan:\n• '+pl[1].split('\n').map(l=>l.replace(/^\s*[-*•\d.]+\s*/,'').trim()).filter(Boolean).join('\n• ')}
               const now=Date.now();if(now-lastRender>1200&&/<body/i.test(raw)){lastRender=now;if(!code.classList.contains('hidden')&&!cur)tab('p');renderDesign(raw.slice(Math.max(0,raw.search(/<!doctype|<html/i))))}}}
           if(ev.done)done=ev.done;if(ev.error)err=ev.error}}}
-    catch(e){err=e.name==='AbortError'?'Stopped. Nothing was saved.':e.message}
+    catch(e){err=e.name==='AbortError'?'Stopped. Nothing was saved.':e.message;errCode=e.code||null}
     busy=false;q('.st-send').disabled=false;q('.st-stop').classList.add('hidden');code.classList.remove('typing');status('');st.classList.remove('live');
-    if(!done){st.textContent='✗ '+(err||'Stopped before it finished. Nothing was saved.');if(cur)render(cur.content);return}
+    if(!done){st.textContent='✗ '+(err||'Stopped before it finished. Nothing was saved.');appendUpgradeNudge(sb,errCode);if(cur)render(cur.content);return}
     input.value='';cur=done.item;if(cfg.kind==='quiz')sb.children[1].textContent=`Here's your quiz: ${JSON.parse(cur.content).questions.length} questions.`;
     st.textContent='✓ Done with '+(done.model||'Sam')+' and saved. Tell me what to change.';q('.st-title').textContent=cur.title;code.textContent=cur.content;if(q('.st-fmt')){q('.st-fmt').value=cur.format;q('.st-fmt').disabled=true}
     tab('p');drawTools();loadList();loadCredits()}
@@ -3591,19 +3593,19 @@ async function csAsk(action,question){if(csBusy)return;const code=$('csCode').va
   const me=mk('div','cs-turn me');me.append(mk('div','who','You'),mk('div',null,question||LABEL[action]));feed.append(me);
   const sam=mk('div','cs-turn');sam.append(mk('div','who','Sam'));const body=mk('div','md');sam.append(body);feed.append(sam);feed.scrollTop=feed.scrollHeight;
   const status=t=>{$('csStatus').classList.toggle('hidden',!t);$('csStatusT').textContent=t||''};status('Sam is reading your code…');
-  csCtl=new AbortController();let text='',err=null,done=null;
+  csCtl=new AbortController();let text='',err=null,errCode=null,done=null;
   try{const r=await fetch('/api/code/assist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,question,code,language:csLang(),history:csHist.slice(-6)}),signal:csCtl.signal});
-    if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();throw Error(d.error||'Something went wrong')}
+    if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();const e2=Error(d.error||'Something went wrong');e2.code=d.code;throw e2}
     const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
     for(;;){const{value,done:end}=await rd.read();if(end)break;buf+=dec.decode(value,{stream:true});let k;
       while((k=buf.indexOf('\n\n'))>=0){const line=buf.slice(0,k);buf=buf.slice(k+2);if(!line.startsWith('data: '))continue;let ev;try{ev=JSON.parse(line.slice(6))}catch{continue}
         if(ev.model)status('Sam is decoding with '+ev.model+'…');
         if(ev.delta){text+=ev.delta;body.innerHTML=renderMarkdown(text);const steps=(text.match(/^###\s/gm)||[]).length;if(steps)status(`Working… ${steps} step${steps===1?'':'s'} so far`);feed.scrollTop=feed.scrollHeight}
         if(ev.done)done=ev.done;if(ev.error)err=ev.error}}}
-  catch(e){err=e.name==='AbortError'?'Stopped.':e.message}
+  catch(e){err=e.name==='AbortError'?'Stopped.':e.message;errCode=e.code||null}
   csBusy=false;$('csStop').classList.add('hidden');document.querySelectorAll('.cs-acts button').forEach(b=>b.disabled=false);status('');
   if(text)body.innerHTML=renderMarkdown(text);body.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.nextElementSibling.textContent);b.textContent='Copied!';setTimeout(()=>b.textContent='Copy',1200)});
-  if(err){body.append(mk('p','muted','⚠️ '+err));return}
+  if(err){body.append(mk('p','muted','⚠️ '+err));appendUpgradeNudge(body,errCode);return}
   csHist.push({role:'user',content:question||LABEL[action]},{role:'assistant',content:text.slice(0,8000)});
   const nc=['fix','improve','comment','ask'].includes(action)?csLastCode(text):null;
   if(nc&&nc.trim()&&nc.trim()!==code.trim()&&nc.split('\n').length>=Math.min(3,code.split('\n').length)){const row=mk('div','cs-apply'),ap=mk('button','primary','✅ Apply to my code'),dif=mk('span','muted',`${nc.split('\n').length} lines`);
@@ -5032,10 +5034,10 @@ async function builderRun(body,said){
   const msg=$('builderMsg');msg.textContent='';builderClearErrors();builderSetBusy(true);
   builderCtl=new AbortController();const code=$('builderCode');code.textContent='';code.classList.add('typing');
   builderTab(true);builderStatus('Connecting to Sam…');const _bs=builderStatus;builderStatus=t=>{_bs(t);if(t)bStat.textContent=t};
-  let text='',lastRender=0,shownPreview=false,done=null,err=null;
+  let text='',lastRender=0,shownPreview=false,done=null,err=null,errCode=null;
   try{
     const r=await fetch('/api/app-builder/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true,speed:E44.speed}),signal:builderCtl.signal});
-    if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);throw Error(d.error||'Something went wrong')}
+    if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);const e2=Error(d.error||'Something went wrong');e2.code=d.code;throw e2}
     const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
     for(;;){
       const {value,done:end}=await reader.read();if(end)break;
@@ -5055,9 +5057,9 @@ async function builderRun(body,said){
         if(ev.done)done=ev.done;if(ev.error)err=ev.error;
       }
     }
-  }catch(e){if(e.name==='AbortError'){err='Stopped. Nothing was saved; your last version is unchanged.'}else err=e.message}
+  }catch(e){if(e.name==='AbortError'){err='Stopped. Nothing was saved; your last version is unchanged.'}else{err=e.message;errCode=e.code||null}}
   code.classList.remove('typing');builderStatus=_bs;builderSetBusy(false);builderStatus('');bStat.classList.remove('live');
-  if(!done){msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';bStat.textContent='✗ '+msg.textContent;bcScroll();if(currentBuilderApp)previewBuilderHtml(currentBuilderApp.html);return false}
+  if(!done){msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';bStat.textContent='✗ '+msg.textContent;appendUpgradeNudge(bubble,errCode);bcScroll();if(currentBuilderApp)previewBuilderHtml(currentBuilderApp.html);return false}
   currentBuilderApp=done.app;builderTab(false);previewBuilderHtml(done.app.html);if(done.plan&&done.plan.length)builderShowPlan(done.plan);
   $('builderPreviewTitle').textContent=done.app.title;$('builderTitle').value=done.app.title;$('builderDownload').disabled=false;$('builderVersions').disabled=false;$('builderDelete').disabled=false;builderPublishUI();
   msg.textContent='Built with '+(done.model||'Sam')+' and saved. Play it on the right, or ask for changes. Earlier versions are kept.';if(done.checks){if(done.checks.repaired)msg.textContent+=' Sam spotted and fixed a code problem before saving.';if(done.checks.problems&&done.checks.problems.length)msg.textContent+=' Heads-up: '+done.checks.problems.slice(0,2).join(' ')}if(done.plan&&done.plan.length)bPlan(done.plan);else bText.textContent='Done.';bStat.textContent='✓ Done with '+(done.model||'Sam')+' and saved. Try it on the right, then tell me what to change.';bcScroll();loadCredits();loadBuilderList();
