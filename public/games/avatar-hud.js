@@ -542,42 +542,47 @@ function Turntable(canvas,cfg){
 }
 // ---- poses: the character's own limbs are bent by moving the vertices near each hip and shoulder, so one body gives every look a run, jump, slide, hang and fall ----
 // swing(p,piv,a): rotate the point (y,z) about a pivot; a positive angle swings the lower end forward (+z), the way a leg does when it steps
-function poseMesh(a,P){const n=a.length/9,K=.5,HY=.95,SY=1.42;
+function poseMesh(a,P){const n=a.length/9,K=.5,HY=.95,SY=1.42,EY=1.2;
+ const sm=t=>{t=t<0?0:t>1?1:t;return t*t*(3-2*t)}; // smooth blend so joints bend instead of snapping
  const rot=(o,py,pz,ang)=>{if(!ang)return;const c=Math.cos(ang),sn=Math.sin(ang);
   let dy=a[o+1]-py,dz=a[o+2]-pz;a[o+1]=py+dy*c+dz*sn;a[o+2]=pz+dz*c-dy*sn;
   dy=a[o+4];dz=a[o+5];a[o+4]=dy*c+dz*sn;a[o+5]=dz*c-dy*sn};
  for(let i=0;i<n;i++){const o=i*9,x=a[o],y=a[o+1],z=a[o+2];if(Math.abs(z)>.3)continue;const left=x<0,ax=Math.abs(x);
-  const wl=Math.max(0,Math.min(1,(.98-y)/.16)); // legs: everything below the hips, fading in towards the belt
+  const wl=sm((.98-y)/.16); // legs: everything below the hips, fading in towards the belt
   if(wl>0&&ax<.3){const th=left?P.lt:P.rt,kn=left?P.lk:P.rk;
-   if(y<K+.06){const wk=Math.max(0,Math.min(1,(K+.06-y)/.12));rot(o,K,0,-kn*wk)} // knee: the shin folds back
+   const wk=sm((K+.07-y)/.14);if(wk>0)rot(o,K,0,-kn*wk); // knee: the shin folds back
    rot(o,HY,0,th*wl)}
-  else if(ax>.2&&y>.7&&y<1.62){const wa=Math.max(0,Math.min(1,(ax-.2)/.1)),al=left?P.la:P.ra;rot(o,SY,0,al*wa)} // arms swing about the shoulders
+  else if(ax>.2&&y>.7&&y<1.62){const wa=sm((ax-.2)/.1),al=left?P.la:P.ra,el=left?P.le:P.re;
+   const we=sm((EY+.07-y)/.14);if(we>0&&el)rot(o,EY,0,el*we*wa); // elbow: the forearm folds forward
+   rot(o,SY,0,al*wa)} // arms swing about the shoulders
  }
  // lean the whole body about the feet, then stand it on the lowest point so every pose touches the ground the same way
  if(P.lean)for(let i=0;i<n;i++)rot(i*9,0,0,-P.lean);
  let lo=1e9;for(let i=0;i<n;i++)lo=Math.min(lo,a[i*9+1]);for(let i=0;i<n;i++)a[i*9+1]-=lo;return a}
-function poseOf(name,f){const T=Math.PI*2,ph=(f||0)/8*T,B={lt:0,lk:0,rt:0,rk:0,la:0,ra:0,lean:0};
+function poseOf(name,f){const T=Math.PI*2,ph=(f||0)/16*T,B={lt:0,lk:0,rt:0,rk:0,la:0,ra:0,le:0,re:0,lean:0};
  const set=o=>Object.assign(B,o);
+ // a running leg: the thigh swings, and the knee folds up hard in the middle of the forward swing, then straightens to land
+ const fold=p=>.28+1.25*Math.pow(Math.max(0,Math.sin(p+1.0)),1.4);
  switch(name){
-  case'run':return set({lt:Math.sin(ph)*.85,lk:.15+(1+Math.sin(ph+1.9))*.55,rt:Math.sin(ph+Math.PI)*.85,rk:.15+(1+Math.sin(ph+Math.PI+1.9))*.55,la:-Math.sin(ph)*.8,ra:Math.sin(ph)*.8,lean:.14});
-  case'air':return set({lt:.9,lk:1.4,rt:-.25,rk:.9,la:2.2,ra:-1.6,lean:.05});
-  case'slide':return set({lt:1.35,lk:.15,rt:1.25,rk:.25,la:-1.1,ra:-.8,lean:-.12});
-  case'hang':return set({lt:.22,lk:.35,rt:.05,rk:.2,la:3.05,ra:3.0});
-  case'swing':return set({lt:.5,lk:.8,rt:.2,rk:.5,la:2.6,ra:2.9,lean:.08});
-  case'skate':return set({lt:.6,lk:.95,rt:.5,rk:.8,la:.5,ra:-.4,lean:.2});
-  case'ollie':return set({lt:.9,lk:1.3,rt:.7,rk:1.1,la:1.0,ra:-.6,lean:.1});
-  case'dead':return set({lt:1.0,lk:.2,rt:-.6,rk:.3,la:2.5,ra:-2.0});
-  case'cheer':return set({lt:.1,lk:.3,rt:-.1,rk:.2,la:2.9,ra:2.8});
-  case'slump':return set({la:.25,ra:.2,lean:.22,lt:.05,rt:.05});
+  case'run':return set({lt:Math.sin(ph)*.92,lk:fold(ph),rt:Math.sin(ph+Math.PI)*.92,rk:fold(ph+Math.PI),la:-Math.sin(ph)*.85,ra:Math.sin(ph)*.85,le:1.25-Math.sin(ph)*.35,re:1.25+Math.sin(ph)*.35,lean:.17});
+  case'air':return set({lt:.95,lk:1.5,rt:-.3,rk:1.0,la:2.3,ra:-1.5,le:.5,re:.9,lean:.06});
+  case'slide':return set({lt:1.38,lk:.12,rt:1.28,rk:.3,la:-1.1,ra:-.8,le:.4,re:.5,lean:-.1});
+  case'hang':return set({lt:.22,lk:.4,rt:.04,rk:.25,la:3.05,ra:3.0,le:.1,re:.1});
+  case'swing':return set({lt:.55,lk:.9,rt:.2,rk:.55,la:2.6,ra:2.9,le:.25,re:.15,lean:.08});
+  case'skate':return set({lt:.62,lk:1.0,rt:.5,rk:.85,la:.55,ra:-.45,le:.7,re:.55,lean:.2});
+  case'ollie':return set({lt:.95,lk:1.35,rt:.72,rk:1.15,la:1.1,ra:-.65,le:.55,re:.45,lean:.1});
+  case'dead':return set({lt:1.0,lk:.25,rt:-.6,rk:.35,la:2.5,ra:-2.0,le:.5,re:.7});
+  case'cheer':return set({lt:.1,lk:.35,rt:-.1,rk:.25,la:2.9,ra:2.8,le:.45,re:.35});
+  case'slump':return set({la:.25,ra:.2,le:.35,re:.3,lean:.24,lt:.05,rt:.05});
  }return B}
 // ---- a picture of the equipped character with a see-through background, for 2D games to draw as their player ----
 let SNAP=null;
-function snapshot(cfg,o){o=o||{};const S=o.size||256;
+function snapshot(cfg,o){o=o||{};const S=o.size||384;
  try{if(!SNAP){const cv=document.createElement('canvas');cv.width=cv.height=S;cv.__ezAlpha=true;const R=glInit(cv);if(!R)return null;SNAP={cv,R}}
   const R=SNAP.R,cv=SNAP.cv,raw=buildAvatar(cfg).f32(),m=R.mesh(o.pose?poseMesh(raw,poseOf(o.pose,o.frame)):raw);
   const ang={side:Math.PI/2,left:-Math.PI/2,front:0,back:Math.PI,three:Math.PI/3}[o.view||'side'];
   const V=M4.mul(M4.persp(.5,1,.1,50),M4.look([0,1,6.2],[0,.95,0]));
-  R.frame({w:S,h:S,V,eye:[0,1,6.2],sun:[.4,.9,.5],fog:[0,0,0],fogr:[200,400],amb:.66,lc:[1,.98,.95],alpha0:true,noPP:true});
+  R.frame({w:S,h:S,V,eye:[0,1,6.2],sun:[.5,.8,.6],fog:[0,0,0],fogr:[200,400],amb:.6,lc:[1,.98,.95],alpha0:true,noPP:true});
   R.draw(m,M4.RY(ang));if(R.end)R.end();
   const out=document.createElement('canvas');out.width=out.height=S;out.getContext('2d').drawImage(cv,0,0);
   if(R.free)R.free(m);return out}catch(e){return null}}
@@ -597,10 +602,12 @@ window.Avatar={build:buildAvatar,snapshot,Turntable,SKINS,OUTFITS,TYPES:Object.k
  var SPR={};
  window.EzerAvatar={get:cfg,build:function(c){return Avatar.build(c||cfg())},on:function(f){window.addEventListener('ezer-avatar',function(){f(cfg())})},
   // sprite(view): a canvas picture of your character, view 'side' (faces right), 'left', 'front' or 'back'; null if this device cannot draw it
-  sprite:function(view,pose,frame){view=view||'side';pose=pose||'';frame=pose==='run'?(((frame||0)%8)+8)%8:0;var c=cfg(),k=[c.type,c.skin,c.outfit,c.accessory,view,pose,frame].join('|');if(!(k in SPR)){var s=null;try{s=window.Avatar&&Avatar.snapshot(c,{view:view,size:256,pose:pose,frame:frame})}catch(e){}SPR[k]=s}return SPR[k]},
+  sprite:function(view,pose,frame){view=view||'side';pose=pose||'';frame=pose==='run'?(((frame||0)%16)+16)%16:0;var c=cfg(),k=[c.type,c.skin,c.outfit,c.accessory,view,pose,frame].join('|');if(!(k in SPR)){var s=null;try{s=window.Avatar&&Avatar.snapshot(c,{view:view,size:384,pose:pose,frame:frame})}catch(e){}SPR[k]=s}return SPR[k]},
   // draw(g,x,y,h,opts): draws it on a 2D context with its lowest point at x,y and about h pixels tall when standing; opts {view, pose, t, rot, flip, alpha}
   // pose: 'run' (t is the run phase in radians), 'air', 'slide', 'hang', 'swing', 'skate', 'ollie', 'dead', 'cheer', 'slump', or nothing for standing; false means draw your own player instead
-  draw:function(g,x,y,h,o){o=o||{};if(window.__ezNoChar)return false;var f=Math.round((((o.t||0)%6.2832)+6.2832)%6.2832/6.2832*8),s=window.EzerAvatar.sprite(o.view||'side',o.pose,f);if(!s)return false;if(!o.hud)window.__ezUsed=1;var z=h/1.9*3.16;g.save();g.translate(x,y);if(o.rot)g.rotate(o.rot);if(o.flip)g.scale(-1,1);if(o.alpha!=null)g.globalAlpha=o.alpha;g.drawImage(s,-z/2,-.8165*z,z,z);g.restore();return true}};
+  draw:function(g,x,y,h,o){o=o||{};if(window.__ezNoChar)return false;var f=Math.round((((o.t||0)%6.2832)+6.2832)%6.2832/6.2832*16)%16,s=window.EzerAvatar.sprite(o.view||'side',o.pose,f);if(!s)return false;if(!o.hud)window.__ezUsed=1;var z=h/1.9*3.16,bn=o.pose==='run'?-Math.abs(Math.sin(o.t||0))*h*.045:0;
+   if(o.shadow){g.save();g.globalAlpha=o.shadow*(o.alpha==null?1:o.alpha);g.fillStyle='#000';g.beginPath();g.ellipse(x,y+1,h*.2*(1+bn/h*2),h*.045,0,0,6.3);g.fill();g.restore()}
+   g.save();g.translate(x,y+bn);if(o.rot)g.rotate(o.rot);if(o.flip)g.scale(-1,1);if(o.sx||o.sy)g.scale(o.sx||1,o.sy||1);if(o.alpha!=null)g.globalAlpha=o.alpha;g.drawImage(s,-z/2,-.8165*z,z,z);g.restore();return true}};
  var gfx='high';try{gfx=localStorage.getItem('arcade.gfx')||'high'}catch(e){}
  if(!window.Avatar||gfx==='low')return;
  var box,cv,tt,hg,hidden=false,phase=0,cheerUntil=0,lastCoins=null,lastT=0;

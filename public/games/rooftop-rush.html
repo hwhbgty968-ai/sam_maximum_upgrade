@@ -2346,9 +2346,14 @@ const Player = (() => {
     // your equipped shop character runs instead of the hoodie runner (only the real player on the game canvas, never the shadow copies or menu previews)
     let usedChar = false;
     if (g.canvas && g.canvas.id === 'game' && !FLAT && !o.glitch && !o.ghost && window.EzerAvatar) {
-      const sliding = s.h === SLIDE_H, bob = s.onGround && !s.dead ? Math.abs(Math.sin(s.runT)) * 3 : 0;
-      usedChar = sliding ? EzerAvatar.draw(g, sx + 8, b + 2, 62, { view: 'side', pose: 'slide' })
-                         : EzerAvatar.draw(g, sx + 14, b, 66, { view: 'side', pose: s.dead ? 'dead' : s.onGround ? 'run' : 'air', t: s.runT || 0 });
+      const sliding = s.h === SLIDE_H;
+      // squash when you land, stretch while you fly, a soft shadow under your feet
+      if (s.onGround && window.__rrAir) window.__rrLand = t;
+      window.__rrAir = !s.onGround;
+      const sq = Math.max(0, 1 - (t - (window.__rrLand || -9)) / 0.2) * 0.2, st = s.onGround ? 0 : Math.min(0.14, Math.abs(s.vy || 0) / 9000);
+      const fx = { sx: 1 + sq - st * 0.5, sy: 1 - sq + st, shadow: s.onGround ? 0.3 : 0.14 };
+      usedChar = sliding ? EzerAvatar.draw(g, sx + 8, b + 2, 62, { view: 'side', pose: 'slide', shadow: 0.3 })
+                         : EzerAvatar.draw(g, sx + 14, b, 66, Object.assign({ view: 'side', pose: s.dead ? 'dead' : s.onGround ? 'run' : 'air', t: s.runT || 0 }, fx));
     }
     if (usedChar) {
       // drawn above
