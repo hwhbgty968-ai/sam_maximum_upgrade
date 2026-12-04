@@ -204,6 +204,15 @@ function mkFakeFactory(handler) {
     assert.match(row.free[0], /0 credits, 40 messages a day/); assert.doesNotMatch(JSON.stringify(row), /Unlimited/);
   });
 
+  await t("Ezer v1 is pick-only: never part of Auto, fallbacks or the Council; used when picked by hand", async () => {
+    ai.init({ CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), GEMINI_API_KEY: "g-test-key-123456" }, () => ({ models: { list: async () => ({ data: [] }) }, chat: { completions: { create: async () => ({}) } } }));
+    const auto = ai.routeCandidates({ speed: "balanced", message: "hello there" });
+    assert.ok(!auto.some(c => c.provider === "fable"), "Auto must not route to Ezer v1");
+    assert.ok(ai.councilPlan().members.every(m => m.provider !== "fable"));
+    const picked = ai.routeCandidates({ model: "fable:ezer-v1", message: "hello there" });
+    assert.equal(picked[0].provider, "fable"); assert.ok(picked.slice(1).every(c => c.provider !== "fable"), "only the picked model, fallbacks are normal models");
+  });
+
   await db.close();
   done("fable");
 })();
