@@ -85,6 +85,72 @@ const bad = (status, body) => ({ ok: false, status, text: async () => JSON.strin
     G._reset(); G.setFetch(async () => bad(500, {})); assert.deepEqual(await G.candidates(null), G.PREFERRED.slice(0, 4));
   });
 
+  await t("photo edit: OpenAI 403/network error falls back to Gemini, transparent bg retries cleanly, safety blocks stop, Gemini 400 imageConfig retries", async () => {
+    const S = require(repo + "/lib/image-studio.js");
+    const U = await db.insert("INSERT INTO users(username,password_hash) VALUES('imge','h')");
+    const file = { buffer: PNG, originalname: "photo", mimetype: "image/jpeg" };
+    process.env.OPENAI_API_KEY = "sk-test-bbbbbbbbbbbbbbbbbbbb";
+    process.env.GEMINI_API_KEY = "gem-test-key-123456";
+    delete process.env.EZER_IMAGE_API_KEY;
+    delete process.env.EZER_IMAGE_PROVIDER;
+
+    // 1. OpenAI 403 org-unverified on edit -> falls back to Gemini automatically
+    S._resetCooldown();
+    G._reset();
+    S._setClient({ __fake: true, images: { edit: async () => { throw Object.assign(new Error("Your organization must be verified to use the model gpt-image-1"), { status: 403 }); } } });
+    let gemBodies = [];
+    G.setFetch(async (u, o) => {
+      if (!/generateContent/.test(u)) return ok({ models: [{ name: "models/gemini-2.5-flash-image", supportedGenerationMethods: ["generateContent"] }] });
+      gemBodies.push(JSON.parse(o.body));
+      // Simulate older model rejecting imageConfig/systemInstruction on first call, succeeding on retry
+      if (gemBodies.length === 1) return bad(400, { error: { message: "Unknown name \"systemInstruction\" at generationConfig" } });
+      return ok({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: PNG.toString("base64") } }] } }] });
+    });
+    const edited = await S.edit({ userId: U, prompt: "remove the background", size: null, file });
+    assert.equal(edited.provider, "gemini");
+    assert.equal(gemBodies.length, 2, "Gemini retried without systemInstruction/imageConfig after 400");
+    assert.ok(gemBodies[0].systemInstruction, "edit sends systemInstruction on first attempt");
+    assert.ok(!gemBodies[1].systemInstruction && !gemBodies[1].generationConfig.imageConfig, "retry uses minimal config");
+
+    // 2. OpenAI connection error (no .status) on edit -> falls back to Gemini instead of generic 502
+    S._resetCooldown();
+    S._setClient({ __fake: true, images: { edit: async () => { throw new Error("Connection error."); } } });
+    G.setFetch(async u => !/generateContent/.test(u) ? ok({ models: [] }) : ok({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: PNG.toString("base64") } }] } }] }));
+    const edited2 = await S.edit({ userId: U, prompt: "remove the background", size: "1024x1024", file });
+    assert.equal(edited2.provider, "gemini");
+
+    // 3. OpenAI "remove the background" tries background:"transparent" and retries without it if unsupported
+    S._resetCooldown();
+    const editCalls = [];
+    S._setClient({
+      __fake: true,
+      images: {
+        edit: async req => {
+          editCalls.push(req);
+          if (req.background === "transparent") throw Object.assign(new Error("Unknown parameter: 'background'"), { status: 400 });
+          return { data: [{ b64_json: PNG.toString("base64") }] };
+        }
+      }
+    });
+    const edited3 = await S.edit({ userId: U, prompt: "remove the background", size: "1024x1024", file });
+    assert.equal(edited3.provider, "openai");
+    assert.equal(editCalls.length, 2);
+    assert.equal(editCalls[0].background, "transparent");
+    assert.equal(editCalls[1].background, undefined);
+
+    // 4. OpenAI safety block returns 422 directly (never bypasses safety onto Gemini)
+    S._resetCooldown();
+    S._setClient({ __fake: true, images: { edit: async () => { throw Object.assign(new Error("Your request was rejected as a result of our safety system."), { status: 400 }); } } });
+    await assert.rejects(() => S.edit({ userId: U, prompt: "make it unsafe", size: "1024x1024", file }), e => e.status === 422 && /safety filter/.test(e.message));
+
+    // 5. Both OpenAI and Gemini fail -> detail combines both sanitized reasons
+    S._resetCooldown();
+    S._setClient({ __fake: true, images: { edit: async () => { throw Object.assign(new Error("403 org unverified for sk-secret1234567890"), { status: 403 }); } } });
+    G._reset();
+    G.setFetch(async u => !/generateContent/.test(u) ? ok({ models: [] }) : bad(429, { error: { message: "quota exceeded" } }));
+    await assert.rejects(() => S.edit({ userId: U, prompt: "remove the background", size: "1024x1024", file }), e => /openai\(/.test(e.detail) && /quota/.test(e.detail) && !/sk-secret/.test(e.detail));
+  });
+
   await db.close();
   done("images-plan.js");
 })();

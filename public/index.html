@@ -2583,7 +2583,7 @@ async function send(q){
       const r=await fetch('/api/chat/image-edit',{method:'POST',body:form});
       d=await r.json().catch(()=>({}));
       if(r.status===401)throw authExpired(d);
-      if(!r.ok)throw Error(d.error||'Image editing failed.');
+      if(!r.ok){const err=Error(d.error||'Image editing failed.');err.code=d.code;throw err}
     }else if(file){
       const form=new FormData();
       form.append('image',file);
