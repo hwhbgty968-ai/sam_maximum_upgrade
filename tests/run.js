@@ -92,6 +92,7 @@ const files = [
   "app-patch",
   "fable",
   "flashcards-canvas-explore",
+  "compress",
 ];
 const engines = ["sqlite", ...(process.env.TEST_PG_URL ? ["postgres"] : [])];
 let failed = 0;
