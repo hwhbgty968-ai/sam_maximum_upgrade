@@ -56,6 +56,9 @@ const aiImport = require("./lib/ai-import");
 const emailAccounts = require("./lib/email-accounts");
 const notifications = require("./lib/notifications");
 const community = require("./lib/community");
+const funnel = require("./lib/funnel");
+const referrals = require("./lib/referrals");
+const publicPages = require("./lib/public-pages");
 const arcadeScores = require("./lib/arcade-scores");
 const arcadeAdmin = require("./lib/arcade-admin");
 const arcadeAccess = require("./lib/arcade-access");
@@ -293,9 +296,11 @@ app.post("/api/register", registerLimiter, authLimiter, async (req, res, next) =
     if (!id) return taken();
     const guestChatId = await takeGuestChat(req, id);
     await startSession(req, { id, username, password_changed_at: null });
+    funnel.recordStage(id, "signup").catch(() => {});
+    const refRes = await referrals.attachAtSignup(id, req.body?.ref, { email }).catch(() => ({ attached: false }));
     let emailSent = false;
     if (email) { try { await emailAccounts.requestConfirm(id, email, inviteBase(req)); emailSent = true; } catch (e) { await db.run("UPDATE users SET email=? WHERE id=? AND email IS NULL", email, id).catch(() => {}); logError({ requestId: req.id, userId: id, route: "sign-up email", error: e }); } }
-    res.json({ ok: true, username, age, guestChatId, email, emailSent });
+    res.json({ ok: true, username, age, guestChatId, email, emailSent, referralAttached: !!refRes.attached });
   } catch (e) {
     // Two sign-ups racing for the same name: SQLite and Postgres report it differently.
     if (String(e.code).startsWith("SQLITE_CONSTRAINT") || e.code === "23505" || /UNIQUE constraint/i.test(e.message)) return res.status(409).json({ error: "That username is already taken.", code: "USERNAME_TAKEN", suggestions: await roles.suggestions(String(req.body.username || ""), { kind: "username" }).catch(() => []) });
@@ -1804,7 +1809,37 @@ app.delete("/api/account/email", requireAuth, wrap(async (req, res) => {
   if (roles.isOwner(req.user) || admin.isAdmin(req.user)) return res.status(400).json({ error: "Admins keep their email: it's how their invitation and account recovery work." });
   await emailAccounts.remove(req.user.id); res.json({ ok: true });
 }));
-app.post("/api/account/email/code", requireAuth, authLimiter, api(async (req, res) => res.json(await emailAccounts.confirmCode(req.user.id, req.body?.code))));
+async function checkReferralReward(userId) {
+  try {
+    const r = await referrals.tryReward(userId);
+    if (r?.rewarded) {
+      await Promise.all([
+        notifications.send(r.referrerId, {
+          kind: "credits",
+          title: `You earned ${r.referrerCredits} bonus Ezer Credits!`,
+          body: `${r.referredUsername} confirmed their email and sent their first message on Ezer.`
+        }),
+        notifications.send(r.referredId, {
+          kind: "credits",
+          title: `You earned ${r.referredCredits} bonus Ezer Credits!`,
+          body: `Your referral bonus from ${r.referrerUsername} has been added to your account.`
+        })
+      ]).catch(() => {});
+    }
+    return r;
+  } catch (e) {
+    logError({ userId, route: "referrals.tryReward", error: e });
+    return null;
+  }
+}
+
+app.get("/api/referrals", requireAuth, wrap(async (req, res) => res.json(await referrals.status(req.user.id, siteUrl(req)))));
+
+app.post("/api/account/email/code", requireAuth, authLimiter, api(async (req, res) => {
+  const r = await emailAccounts.confirmCode(req.user.id, req.body?.code);
+  const reward = await checkReferralReward(req.user.id);
+  res.json({ ...r, referralRewarded: !!reward?.rewarded });
+}));
 app.post("/api/password/reset-code", authLimiter, async (req, res, next) => {
   try {
     const { identifier, code, password } = req.body || {};
@@ -1815,7 +1850,11 @@ app.post("/api/password/reset-code", authLimiter, async (req, res, next) => {
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
-app.post("/api/account/email/confirm", authLimiter, api(async (req, res) => { const r = await emailAccounts.confirm(req.body?.token); res.json({ ok: true, email: r.email }); }));
+app.post("/api/account/email/confirm", authLimiter, api(async (req, res) => {
+  const r = await emailAccounts.confirm(req.body?.token);
+  const reward = r?.userId ? await checkReferralReward(r.userId) : null;
+  res.json({ ok: true, email: r.email, referralRewarded: !!reward?.rewarded });
+}));
 app.post("/api/password/forgot", authLimiter, api(async (req, res) => {
   await emailAccounts.forgot(req.body?.identifier, inviteBase(req));
   res.json({ ok: true, message: "If that account has a confirmed email, we've sent a 6-digit code (valid 15 minutes) and a reset link. Check your spam folder too." });
@@ -2236,6 +2275,8 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
     record(userId, mode, result);
     const answer = result.text || "I couldn't analyse that image.";
     const saved = await store.saveExchange(userId, conversationId, mode, "[Image] " + question, answer, result.model);
+    funnel.recordStage(userId, "first_message", "image").catch(() => {});
+    if (!priv) checkReferralReward(userId).catch(() => {});
     const bill = await settle(route.charge, route, { feature: "images", result, req });
     res.json({ answer, conversationId, mode, title: saved.title, model: result.model, provider: result.provider, userMessageId: saved.userMessageId, assistantMessageId: saved.assistantMessageId, credits: bill, notice: route.fairUseNote || undefined });
   } catch (err) {
@@ -2447,6 +2488,8 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     { const v = verify.check({ answer, webContext, searched: wantsSearch }); if (v) meta = { ...(meta || {}), verification: v }; }
     const modelLabel = useCouncil ? `council → ${result.model}` : result.model + (auto ? ` · auto: ${auto.label}` : "") + (assistant?.id && assistant.id !== "sam" ? ` · ${assistant.name}` : "");
     const saved = await save(answer, modelLabel, meta);
+    funnel.recordStage(userId, "first_message", mode).catch(() => {});
+    if (!priv) checkReferralReward(userId).catch(() => {});
     const bill = await settle(charge, route, { feature, result, req });
     send({ done: true, conversationId, mode, title: saved.title, model: modelLabel, meta, userMessageId: saved.userMessageId || (regenerate ? historyBefore : undefined), assistantMessageId: saved.assistantMessageId, credits: bill });
     finishRun("done");
@@ -2688,9 +2731,24 @@ app.get(["/reset", "/reset.html"], (req, res) => csp.sendEnforcedFile(res, path.
 app.get(["/privacy", "/legal/privacy.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "legal", "privacy.html")));
 app.get(["/terms", "/legal/terms.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "legal", "terms.html")));
 // Search engines: what may be indexed (the public pages, not the app's private areas), and where.
-const siteUrl = req => (process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
-app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
-app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
+function siteUrl(req) { return (process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, ""); }
+app.get("/features", wrap(async (req, res) => {
+  funnel.recordVisit(req, "/features").catch(() => {});
+  csp.sendEnforcedHtml(res, publicPages.renderFeaturesPage({ baseUrl: siteUrl(req) }));
+}));
+app.get("/pricing", wrap(async (req, res) => {
+  funnel.recordVisit(req, "/pricing").catch(() => {});
+  const cfg = await credits.config();
+  csp.sendEnforcedHtml(res, publicPages.renderPricingPage({
+    baseUrl: siteUrl(req),
+    creditsConfig: cfg,
+    dailyLimits: cfg.dailyLimits,
+    billingEnabled: billing.enabled(),
+    trialDays: billing.TRIAL_DAYS
+  }));
+}));
+app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /features\nAllow: /pricing\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
+app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/features", "/pricing", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
 app.get(["/connect", "/connect.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "connect.html")));
 app.get(["/download", "/download.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "download.html")));
 app.get(["/invite", "/invite.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "invite.html")));
@@ -2698,7 +2756,10 @@ app.get("/verify-email.html", (req, res) => csp.sendEnforcedFile(res, path.join(
 app.get("/tab-guide.html", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "tab-guide.html")));
 app.get("/offline.html", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "offline.html")));
 app.get("/app-host.html", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "app-host.html")));
-app.get(["/", "/index.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "index.html")));
+app.get(["/", "/index.html"], (req, res) => {
+  funnel.recordVisit(req, "/").catch(() => {});
+  csp.sendEnforcedFile(res, path.join(__dirname, "public", "index.html"));
+});
 // The app's service worker must always be fresh, and may control the whole site.
 app.get("/sw.js", (req, res) => { res.set({ "Cache-Control": "no-cache", "Service-Worker-Allowed": "/", "Content-Type": "text/javascript; charset=utf-8" }); res.sendFile(path.join(__dirname, "public", "sw.js")); });
 // Universal Arcade character: put the shared avatar script into every game page (no per-game edits).
@@ -2759,6 +2820,7 @@ async function main() {
   const secret = await getSessionSecret();
   connected.setSecret(secret); // key for encrypting members' connected-account tokens
   guests.setSalt(secret); // network addresses are hashed with a secret, so the stored hashes can't be reversed
+  funnel.setSalt(secret); // daily-rotated one-way visitor hashes for the signup-to-paid funnel
   setInterval(() => guests.sweep().catch(e => logError({ route: "guest-sweep", error: e })), 5 * 60 * 1000).unref();
   await credits.config(); // loaded once so the settings are ready for the first request
   credits.releaseStaleHolds().catch(e => logError({ route: "credits-holds", error: e }));

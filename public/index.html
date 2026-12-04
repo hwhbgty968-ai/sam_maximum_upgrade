@@ -1030,6 +1030,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <a class="arcade-btn arcade-pill" href="/games/" title="Play the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a>
 </div></div>
 <h2>Welcome to Ezer</h2><p class="tagline">One platform. Endless possibilities.</p><p class="muted">Log in, or create an account to keep your chats, memories and settings. Sam, your AI assistant, is ready when you are.</p>
+<div id="refBanner" class="notice hidden" style="margin:0 0 12px;border-color:rgba(76,195,230,.45);background:rgba(76,195,230,.1)"></div>
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><label for="username" id="usernameLabel" style="margin:0">Username or email</label><select id="authLangSelect" class="pick" style="display:none" data-no-tr></select></div><input id="username" class="field" maxlength="254" autocomplete="username" placeholder="Your username or email"><div id="nameSugg" class="sugg"></div>
 <div id="emailField" hidden><label for="regEmail">Email</label><input id="regEmail" class="field" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com (we'll send a link to confirm it)"></div>
 <div id="ageField" hidden><label for="age">Age</label><input id="age" class="field" type="number" min="13" max="120" placeholder="Your age (Ezer is for ages 13 and up)"></div>
@@ -1041,7 +1042,7 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div id="forgotCodeBox" class="hidden"><label for="forgotCode">6-digit code from the email</label><input id="forgotCode" class="field code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"><label for="forgotPw">New password</label><input id="forgotPw" class="field" type="password" autocomplete="new-password" placeholder="At least 10 characters"><button id="forgotReset" class="primary" type="button" style="margin-top:8px">Reset password</button></div></div>
 <button id="guestBtn" class="link-btn guest-link hidden">Try Ezer without an account →</button>
 <p id="authMessage" class="notice">Your account is stored on the server hosting this app. Use a unique password.</p>
-<p class="muted" style="font-size:12px;margin-top:10px">By using Ezer you agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>
+<p class="muted" style="font-size:12px;margin-top:10px">By using Ezer you agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a> · <a href="/features">Features</a> · <a href="/pricing">Pricing</a></p>
 </div>
 </section>
 
@@ -1751,6 +1752,17 @@ body:not(.light) .brand-name{background:linear-gradient(90deg,#fff 45%,#c9b6ff);
 <div id="planBox" class="plan-box"><p class="muted">Loading your plan…</p></div>
 <div id="limitsBox" class="plan-box lim-box hidden"></div>
 
+<h3>Invite friends &amp; earn credits</h3>
+<div id="refCard" class="c-card" style="margin-bottom:14px">
+  <p class="muted" style="margin:0 0 10px;font-size:13px">Share your invite link. When a friend signs up, confirms their email, and sends their first message, you both get <b id="refBonusAmt">250</b> bonus Ezer Credits (up to <span id="refCapAmt">10</span> rewarded referrals per account).</p>
+  <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+    <input id="refLink" class="field" type="text" readonly value="Loading…" style="flex:1;min-width:220px" data-no-tr>
+    <button id="refCopyBtn" class="primary" type="button" style="padding:9px 14px">Copy invite link</button>
+  </div>
+  <div id="refStats" class="muted" style="font-size:13px;margin-top:8px"></div>
+  <div id="refList" style="margin-top:8px;font-size:13px"></div>
+</div>
+
 <h3>Email</h3>
 <div class="c-card" style="margin-bottom:14px"><div id="emailState" class="muted">Loading…</div>
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="emailInput" class="field" type="email" maxlength="254" placeholder="you@example.com" style="flex:1;min-width:220px"><button id="emailSave" class="primary" type="button" style="padding:9px 14px">Send code</button><button id="emailRemove" class="secondary" type="button" style="padding:9px 14px">Remove</button></div>
@@ -2141,7 +2153,12 @@ async function boot(){try{const s=await api('/api/status');if(s.testSite&&!docum
 const keepGuestChoice=()=>!$('keepGuestRow').classList.contains('hidden')&&$('keepGuest').checked;
 async function afterAuth(d){let inv=null;try{inv=sessionStorage.getItem('ezer.invite')}catch{}if(inv){location.href='/invite#t='+inv;return}showApp(d.username);if(d.guestChatId){await loadConversations().catch(()=>{});openConversation(d.guestChatId).catch(()=>{})}}
 function showSuggestions(box,list,onPick){box.innerHTML='';(list||[]).forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>onPick(n);box.append(b)})}
-$('register').onclick=async()=>{if(!registering){setAuthMode(true);return}$('nameSugg').innerHTML='';try{const d=await api('/api/register',{method:'POST',body:JSON.stringify({username:$('username').value,email:$('regEmail').value,password:$('password').value,age:$('age').value,keepGuestChat:keepGuestChoice()})});afterAuth(d);if(d.emailSent)setTimeout(()=>openCodeModal(d.email),700)}catch(e){$('authMessage').textContent=e.message;if(e.data?.suggestions?.length)showSuggestions($('nameSugg'),e.data.suggestions,n=>{$('username').value=n;$('nameSugg').innerHTML='';$('authMessage').textContent=`"${n}" is free. Press Sign up to take it.`})}};
+function getStoredRef(){try{const q=new URLSearchParams(location.search).get('ref');if(q&&/^[a-zA-Z0-9]{4,16}$/.test(q.trim())){const clean=q.trim().toUpperCase();sessionStorage.setItem('ezer.ref',clean);return clean}return sessionStorage.getItem('ezer.ref')||''}catch{return ''}}
+function syncRefBanner(){const code=getStoredRef(),b=$('refBanner');if(!b)return;if(code){b.textContent='🎁 Invited by a friend (code '+code+') — create an account, confirm your email, and send your first message to earn 250 bonus Ezer Credits each.';b.classList.remove('hidden')}else b.classList.add('hidden')}
+syncRefBanner();
+async function loadReferrals(){if(guestMode||!myUsername)return;const linkEl=$('refLink'),statsEl=$('refStats'),listEl=$('refList');if(!linkEl)return;try{const r=await api('/api/referrals');linkEl.value=r.link||'';if($('refBonusAmt'))$('refBonusAmt').textContent=fmtN(r.bonusEach||250);if($('refCapAmt'))$('refCapAmt').textContent=fmtN(r.cap||10);statsEl.textContent=`${fmtN(r.rewardedCount)} of ${fmtN(r.cap)} rewarded · ${fmtN(r.pendingCount)} pending · ${fmtN(r.totalCreditsEarned)} bonus credits earned`;listEl.innerHTML='';if(r.referredBy){const rb=mk('div','muted','You joined via @'+(r.referredBy.username||'a friend')+' ('+(r.referredBy.status==='rewarded'?'+'+fmtN(r.referredBy.creditsEarned)+' credits awarded':r.referredBy.status==='pending'?'confirm your email and send your first message to unlock your bonus':r.referredBy.status)+').');rb.style.marginBottom='6px';listEl.append(rb)}if(r.referrals&&r.referrals.length){r.referrals.slice(0,15).forEach(x=>{const row=mk('div',null,'');row.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-top:1px solid var(--line)';row.append(mk('span',null,'@'+x.username),mk('span','muted',x.status==='rewarded'?'✅ +'+fmtN(x.credits)+' credits':x.status==='pending'?'⏳ Waiting for email & first message':x.status==='capped'?'Cap reached':x.status));listEl.append(row)})}}catch(e){if(statsEl)statsEl.textContent=e.message||"Couldn't load referrals."}}
+if($('refCopyBtn'))$('refCopyBtn').onclick=async()=>{const inp=$('refLink');if(!inp||!inp.value||inp.value==='Loading…')return;try{await navigator.clipboard.writeText(inp.value);$('refCopyBtn').textContent='Copied!';setTimeout(()=>{$('refCopyBtn').textContent='Copy invite link'},1800)}catch{inp.select();document.execCommand('copy');$('refCopyBtn').textContent='Copied!';setTimeout(()=>{$('refCopyBtn').textContent='Copy invite link'},1800)}};
+$('register').onclick=async()=>{if(!registering){setAuthMode(true);return}$('nameSugg').innerHTML='';try{const ref=getStoredRef();const d=await api('/api/register',{method:'POST',body:JSON.stringify({username:$('username').value,email:$('regEmail').value,password:$('password').value,age:$('age').value,keepGuestChat:keepGuestChoice(),ref:ref||undefined})});try{sessionStorage.removeItem('ezer.ref')}catch{}afterAuth(d);if(d.emailSent)setTimeout(()=>openCodeModal(d.email),700)}catch(e){$('authMessage').textContent=e.message;if(e.data?.suggestions?.length)showSuggestions($('nameSugg'),e.data.suggestions,n=>{$('username').value=n;$('nameSugg').innerHTML='';$('authMessage').textContent=`"${n}" is free. Press Sign up to take it.`})}};
 $('login').onclick=async()=>{if(registering){setAuthMode(false);return}try{const d=await api('/api/login',{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value,keepGuestChat:keepGuestChoice()})});afterAuth(d)}catch(e){$('authMessage').textContent=e.message}};
 // ---- Plan & Sam Credits: everything here comes from the server, so members see exactly the rules Sam applies ----
 let samCredits=null;
@@ -3617,7 +3634,7 @@ function showSection(name){
   if(name==='messages')dmOpenSection();else dmLeave();
   if(name==='command')window.commandCentre?.open();else window.commandCentre?.close();
   if(name==='memory')loadMemories();if(name==='pinned')loadPins();if(name==='library'||name==='models')loadLibrary();
-  if(name==='settings'){loadSettings().then(sbRender);loadCredits();loadEmail();pushLoad();dcCard();shopLoad()}
+  if(name==='settings'){loadSettings().then(sbRender);loadCredits();loadReferrals();loadEmail();pushLoad();dcCard();shopLoad()}
   if(name==='creator'){loadCreator();dcCreator()}if(name==='market')loadMarket();if(name==='upgrades')loadUpgrades();if(name==='history')loadHistoryView();if(name==='images')loadImageStudio();if(name==='productivity')loadProductivity();if(name==='appbuilder')loadAppBuilder();if(name==='productivity')designStudio.load();if(name==='quiz')quizStudio.load();if(name==='stocks')skOpen();else skLeave();if(name==='docs')docsStudio.load();if(name==='code')csLoad();if(name==='lessons')lsLoad();if(name==='translate')trLoad();
   if(currentLang!=='en')trSoon(60);
 }

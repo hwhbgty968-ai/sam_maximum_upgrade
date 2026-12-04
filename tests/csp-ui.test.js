@@ -17,6 +17,8 @@ const BASE = `http://127.0.0.1:${PORT}`;
 
 const MAIN_PAGES = [
   "/",
+  "/features",
+  "/pricing",
   "/admin",
   "/privacy",
   "/terms",

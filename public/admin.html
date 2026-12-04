@@ -106,6 +106,12 @@ body.view-only #app input:disabled,body.view-only #app select:disabled,body.view
       <div class="muted" style="display:flex;justify-content:space-between;font-size:12px"><span id="fChartA"></span><span>Time on Ezer each day (bar height); hover a bar for the exact time</span><span id="fChartB"></span></div>
       <h3>Who spends the most time (30 days)</h3>
       <table id="fTop"></table>
+      <h3>Signup-to-paid funnel <span class="muted" id="fFunnelSince"></span></h3>
+      <p class="muted">Privacy-friendly counts (daily-rotated one-way visitor hash, no cookies or third-party trackers): visit → signup → first message → paid upgrade.</p>
+      <div id="fFunnelCards" class="cards"></div>
+      <div class="panel"><table id="fFunnelTable"></table></div>
+      <h3>Top entry pages (30 days)</h3>
+      <div class="panel"><table id="fFunnelPages"></table></div>
     </section>
 
     <section id="s-arcadef" class="section admin-do">
@@ -774,6 +780,33 @@ async function loadFounders() {
   d.series.forEach(s => ch.append(el("div", { title: `${s.day}: ${hm(s.hours)}, ${s.users} active member${s.users === 1 ? "" : "s"}`, style: `flex:1;min-width:3px;border-radius:3px 3px 0 0;background:#4cc3e6;opacity:${s.hours ? 1 : .18};height:${Math.max(3, Math.round(s.hours / max * 126))}px` })));
   $("fChartA").textContent = d.series[0].day.slice(5); $("fChartB").textContent = d.series[d.series.length - 1].day.slice(5);
   table("fTop", ["Member", "Time on Ezer", "Days active"], d.top.map(r => [r.username, hm(r.hours), String(r.days)]));
+  const f = d.funnel;
+  if (f) {
+    $("fFunnelSince").textContent = f.trackingSince ? "· since " + f.trackingSince : "· nothing recorded yet";
+    const fp = v => v == null ? "—" : v + "%";
+    const fc = $("fFunnelCards"); fc.innerHTML = "";
+    const f30 = f.last30d || { visits: 0, signups: 0, firstMessages: 0, paidUpgrades: 0, conversion: {} };
+    fc.append(
+      card("Visits (30d)", n(f30.visits), `${n(f.last7d?.visits || 0)} in 7d · ${n(f.allTime?.visits || 0)} all time`),
+      card("Signups (30d)", n(f30.signups), `${fp(f30.conversion?.visitToSignupPct)} of visits`),
+      card("First message (30d)", n(f30.firstMessages), `${fp(f30.conversion?.signupToFirstMessagePct)} of signups`),
+      card("Paid upgrades (30d)", n(f30.paidUpgrades), `${fp(f30.conversion?.firstMessageToPaidPct)} of first-msg · ${fp(f30.conversion?.visitToPaidPct)} of visits`)
+    );
+    const fRow = (label, w) => [
+      label,
+      n(w.visits),
+      `${n(w.signups)} (${fp(w.conversion?.visitToSignupPct)})`,
+      `${n(w.firstMessages)} (${fp(w.conversion?.signupToFirstMessagePct)})`,
+      `${n(w.paidUpgrades)} (${fp(w.conversion?.signupToPaidPct)} of signups)`
+    ];
+    table("fFunnelTable", ["Window", "Visits", "Signups", "First message", "Paid upgrades"], [
+      fRow("Last 7 days", f.last7d || {}),
+      fRow("Last 30 days", f.last30d || {}),
+      fRow("All time", f.allTime || {})
+    ]);
+    const pages = (f.byPage30d || []).map(p => [p.page, n(p.visits)]);
+    table("fFunnelPages", ["Page", "Daily unique visits (30d)"], pages.length ? pages : [["—", "0"]]);
+  }
 }
 const loaders = { investors: loadInvestors, founders: loadFounders, arcadef: loadArcade, testing: loadTesting, reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
 document.querySelectorAll("nav .tab").forEach(b => b.onclick = () => {
