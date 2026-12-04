@@ -1675,12 +1675,12 @@ app.post("/api/chat/image-edit",requireAuth,imageLimiter,(req,res,next)=>upload.
   if(given&&!(await chats.ownsConversation(req.user.id,given)))return res.status(404).json({error:"Chat not found."});
   return imageRequest(req,res,"edit",async(asset,prompt)=>{
     const conversationId=given||await chats.createConversation(req.user.id,"chat");
-    const answer="Here's your edited picture. Tell me what to change next.";
-    const saved=await chats.saveExchange(req.user.id,conversationId,"chat","[Image edit] "+prompt,answer,asset.via_model||imageStudio.model(),{image:asset.id});
+    const answer="Here's your edited photo! Tap **Download photo** below to save it, or tell me what to change next.";
+    const saved=await chats.saveExchange(req.user.id,conversationId,"chat","[Image edit] "+prompt,answer,asset.via_model||imageStudio.model(),{image:asset.id,mime:asset.mime_type||"image/png"});
     return {answer,conversationId,title:saved.title,userMessageId:saved.userMessageId,assistantMessageId:saved.assistantMessageId};
   });
 }));
-app.get("/api/images/:id/content",requireAuth,wrap(async(req,res)=>{const a=await imageStudio.get(req.user.id,idOf(req.params.id));if(!a)return res.status(404).json({error:"Image not found."});try{const data=await imageStudio.read(a);res.set({"Content-Type":a.mime_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});res.send(data)}catch(e){res.status(410).json({error:"This picture is no longer stored. It was made before pictures were saved permanently, or picture storage was full."})}}));
+app.get("/api/images/:id/content",requireAuth,wrap(async(req,res)=>{const a=await imageStudio.get(req.user.id,idOf(req.params.id));if(!a)return res.status(404).json({error:"Image not found."});try{const data=await imageStudio.read(a);const ext=a.mime_type==="image/jpeg"||a.mime_type==="image/jpg"?".jpg":a.mime_type==="image/webp"?".webp":".png";const headers={"Content-Type":a.mime_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};if(req.query.download==="1"||req.query.download==="true")headers["Content-Disposition"]=`attachment; filename="ezer-photo-${a.id}${ext}"`;res.set(headers);res.send(data)}catch(e){res.status(410).json({error:"This picture is no longer stored. It was made before pictures were saved permanently, or picture storage was full."})}}));
 app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageStudio.remove(req.user.id,idOf(req.params.id)))return res.status(404).json({error:"Image not found."});res.json({ok:true})}));
 
 // ---------------- Sam Upgrades (Creator only) ----------------
