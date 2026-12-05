@@ -554,7 +554,9 @@ Using your Shop character	Usando tu personaje de la tienda	Personnage de la bout
 Set score	Fijar puntuación	Définir le score	Punktzahl setzen	Definir pontuação	スコアを設定
 Set my score	Fijar mi puntuación	Définir mon score	Meine Punktzahl setzen	Definir minha pontuação	スコアを設定
 Set	Fijar	Définir	Setzen	Definir	設定
-Close	Cerrar	Fermer	Schließen	Fechar	閉じる`;
+Close	Cerrar	Fermer	Schließen	Fechar	閉じる
+🧍 Skin: your Shop character  ·  tap for the game's own	🧍 Skin: tu personaje de la tienda  ·  toca para el del juego	🧍 Skin : votre personnage boutique  ·  touchez pour celui du jeu	🧍 Skin: deine Shop-Figur  ·  tippen für den des Spiels	🧍 Skin: seu personagem da loja  ·  toque para o do jogo	🧍 スキン：ショップのキャラ  ·  タップでゲームのスキンに
+🎮 Skin: this game's own  ·  tap for your Shop skin	🎮 Skin: el del juego  ·  toca para tu skin de la tienda	🎮 Skin : celui du jeu  ·  touchez pour votre skin boutique	🎮 Skin: der des Spiels  ·  tippen für deine Shop-Skin	🎮 Skin: o do jogo  ·  toque para seu skin da loja	🎮 スキン：ゲームのスキン  ·  タップでショップのスキンに`;
 var IDX={es:1,fr:2,de:3,pt:4,ja:5},D={};
 var NUM=/\d+(?:[.,]\d+)*/g;
 function nk(s){var nums=[];var k=s.replace(/\s+/g,' ').trim().replace(NUM,function(m){nums.push(m);return '#'});return{k:k,n:nums}}

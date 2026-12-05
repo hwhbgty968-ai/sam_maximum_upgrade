@@ -633,7 +633,10 @@ window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFIT
  // swap button: play with your Shop character, or with the game's own built-in skins
  (function(){var sb=null,pending=0;
   function lab(){return window.__ezNoChar?'Skin: Game':'Skin: Shop'}
-  function place(){if(!sb)return;var bx=null;try{bx=box}catch(e){}var vis=bx&&bx.style.display!=='none'&&bx.parentNode&&bx.offsetHeight>0;sb.style.bottom=(vis?bx.offsetHeight+18:10)+'px';if(sb.textContent!==lab())sb.textContent=lab()}
+  function pausebtn(){var P=document.getElementById('pause')||document.getElementById('paused');if(!P)return;var card=P.querySelector('.card')||P,pb=document.getElementById('ezSkinBig');
+   if(!pb||pb.parentNode!==card){if(pb)pb.remove();pb=document.createElement('button');pb.type='button';pb.id='ezSkinBig';pb.style.cssText='display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:16px 14px;font:800 17px system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#4f8cff,#8a5cff);border:0;border-radius:14px;cursor:pointer;box-shadow:0 4px 18px rgba(79,140,255,.45);letter-spacing:.2px';pb.onclick=function(e){e.stopPropagation();if(sb)sb.onclick(e);pausebtn()};var h=card.querySelector('h1,h2,h3');if(h&&h.parentNode===card)h.insertAdjacentElement('afterend',pb);else card.insertBefore(pb,card.firstChild)}
+   var t=window.__ezNoChar?'🎮 Skin: this game\'s own  ·  tap for your Shop skin':'🧍 Skin: your Shop character  ·  tap for the game\'s own';if(pb.textContent!==t)pb.textContent=t}
+  function place(){if(!sb)return;pausebtn();sb.style.display='none';var bx=null;try{bx=box}catch(e){}var vis=bx&&bx.style.display!=='none'&&bx.parentNode&&bx.offsetHeight>0;sb.style.bottom=(vis?bx.offsetHeight+18:10)+'px';if(sb.textContent!==lab())sb.textContent=lab()}
   function make(){if(sb||!document.body)return;
    sb=document.createElement('button');sb.type='button';sb.id='ezSkinSwap';sb.title='Switch between your Shop character and this game\'s own skins';
    sb.style.cssText='position:fixed;left:10px;z-index:9001;font:700 11px system-ui,sans-serif;color:#e8edf5;background:rgba(14,18,34,.88);border:1px solid rgba(120,160,255,.4);border-radius:999px;padding:6px 11px;cursor:pointer;backdrop-filter:blur(6px)';
