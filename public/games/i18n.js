@@ -546,7 +546,15 @@ Marathon	Maratón	Marathon	Marathon	Maratona	マラソン
 132 BPM, 48 bars, a long haul	132 BPM, 48 compases, un largo recorrido	132 BPM, 48 mesures, un long parcours	132 BPM, 48 Takte, eine lange Strecke	132 BPM, 48 compassos, um longo percurso	132 BPM、48小節、長丁場
 Pure white	Blanco puro	Blanc pur	Reinweiß	Branco puro	純白
 White, black eyes and lips	Blanco, ojos y labios negros	Blanc, yeux et lèvres noirs	Weiß, schwarze Augen und Lippen	Branco, olhos e lábios pretos	白、黒い目と唇
-Coins from nuking	Monedas por bombardear	Pièces gagnées en bombardant	Münzen fürs Atomschlagen	Moedas por bombardear	核攻撃で得たコイン`;
+Coins from nuking	Monedas por bombardear	Pièces gagnées en bombardant	Münzen fürs Atomschlagen	Moedas por bombardear	核攻撃で得たコイン
+Skin: Shop	Skin: Tienda	Skin : Boutique	Skin: Shop	Skin: Loja	スキン：ショップ
+Skin: Game	Skin: Juego	Skin : Jeu	Skin: Spiel	Skin: Jogo	スキン：ゲーム
+Using this game's own skin	Usando el skin propio del juego	Skin propre au jeu activé	Eigener Skin des Spiels aktiv	Usando o skin do próprio jogo	このゲームのスキンを使用中
+Using your Shop character	Usando tu personaje de la tienda	Personnage de la boutique activé	Shop-Figur aktiv	Usando seu personagem da loja	ショップのキャラを使用中
+Set score	Fijar puntuación	Définir le score	Punktzahl setzen	Definir pontuação	スコアを設定
+Set my score	Fijar mi puntuación	Définir mon score	Meine Punktzahl setzen	Definir minha pontuação	スコアを設定
+Set	Fijar	Définir	Setzen	Definir	設定
+Close	Cerrar	Fermer	Schließen	Fechar	閉じる`;
 var IDX={es:1,fr:2,de:3,pt:4,ja:5},D={};
 var NUM=/\d+(?:[.,]\d+)*/g;
 function nk(s){var nums=[];var k=s.replace(/\s+/g,' ').trim().replace(NUM,function(m){nums.push(m);return '#'});return{k:k,n:nums}}

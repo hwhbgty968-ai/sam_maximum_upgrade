@@ -630,12 +630,48 @@ window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFIT
   draw:function(g,x,y,h,o){o=o||{};if(window.__ezNoChar)return false;var f=Math.round((((o.t||0)%6.2832)+6.2832)%6.2832/6.2832*16)%16,s=window.EzerAvatar.sprite(o.view||'side',o.pose,f);if(!s)return false;if(!o.hud)window.__ezUsed=1;var z=h/1.9*3.16,bn=o.pose==='run'?-Math.abs(Math.sin(o.t||0))*h*.045:0;
    if(o.shadow){g.save();g.globalAlpha=o.shadow*(o.alpha==null?1:o.alpha);g.fillStyle='#000';g.beginPath();g.ellipse(x,y+1,h*.2*(1+bn/h*2),h*.045,0,0,6.3);g.fill();g.restore()}
    g.save();g.translate(x,y+bn);if(o.rot)g.rotate(o.rot);if(o.flip)g.scale(-1,1);if(o.sx||o.sy)g.scale(o.sx||1,o.sy||1);if(o.alpha!=null)g.globalAlpha=o.alpha;g.drawImage(s,-z/2,-.8165*z,z,z);g.restore();return true}};
+ // swap button: play with your Shop character, or with the game's own built-in skins
+ (function(){var sb=null,pending=0;
+  function lab(){return window.__ezNoChar?'Skin: Game':'Skin: Shop'}
+  function place(){if(!sb)return;var bx=null;try{bx=box}catch(e){}var vis=bx&&bx.style.display!=='none'&&bx.parentNode&&bx.offsetHeight>0;sb.style.bottom=(vis?bx.offsetHeight+18:10)+'px';if(sb.textContent!==lab())sb.textContent=lab()}
+  function make(){if(sb||!document.body)return;
+   sb=document.createElement('button');sb.type='button';sb.id='ezSkinSwap';sb.title='Switch between your Shop character and this game\'s own skins';
+   sb.style.cssText='position:fixed;left:10px;z-index:9001;font:700 11px system-ui,sans-serif;color:#e8edf5;background:rgba(14,18,34,.88);border:1px solid rgba(120,160,255,.4);border-radius:999px;padding:6px 11px;cursor:pointer;backdrop-filter:blur(6px)';
+   sb.onclick=function(e){e.stopPropagation();var E=window.EzerSettings;if(!E)return;E.set('char',window.__ezNoChar?1:0);try{window.dispatchEvent(new Event('ezer-avatar'))}catch(x){}place();
+    try{var K=typeof Kit!=='undefined'?Kit:null;if(K&&K.toast)K.toast(window.__ezNoChar?'Using this game\'s own skin':'Using your Shop character')}catch(x){}};
+   document.body.appendChild(sb);place();setInterval(place,600)}
+  if(document.body)make();else document.addEventListener('DOMContentLoaded',make)})();
+// admin score picker: admins can set what their score is during a run
+ (function(){var off=0,raw=null,hasNum=false,wrapped=false,pop=null,btn=null,KK=function(){try{return typeof Kit!=='undefined'?Kit:null}catch(e){return null}};
+  var RX=/^(\D*?)(-?\d[\d,]*(?:\.\d+)?)(\D*)$/;
+  function fmtLike(n,orig){var d=(orig.split('.')[1]||'').length,t=d?n.toFixed(d):String(Math.round(n));return orig.indexOf(',')>=0||Math.abs(n)>=10000&&!d?Number(t).toLocaleString('en-GB',{maximumFractionDigits:d}):t}
+  function adj(v){if(v==null||(typeof v!=='string'&&typeof v!=='number'))return v;var m=RX.exec(String(v));if(!m)return v;var n=parseFloat(m[2].replace(/,/g,''));raw=n;hasNum=true;return off?m[1]+fmtLike(n+off,m[2])+m[3]:v}
+  function wrap(){var K=KK();if(wrapped||!K||!K.hud||!K.gameOver||!K.start)return;wrapped=true;
+   var h=K.hud,g=K.gameOver,st=K.start;
+   K.hud=function(sc){var a=[].slice.call(arguments);a[0]=adj(a[0]);return h.apply(K,a)};
+   K.start=function(){off=0;raw=null;hasNum=false;return st.apply(K,arguments)};
+   K.gameOver=function(o){if(o&&off&&K.state==='play'){var n=Number(o.score)||0,nn=n+off;o.score=nn;o.noBest=true;if(typeof o.scoreText==='string')o.scoreText=o.scoreText.replace(/\d[\d,]*(?:\.\d+)?/,function(x){return fmtLike(nn,x)})}off=0;return g.call(K,o)}}
+  function setScore(t){var K=KK();
+   if(typeof window.__ezSetScore==='function'){window.__ezSetScore(t);return true}
+   wrap();if(!K||K.state!=='play'&&K.state!=='pause')return false;
+   if(!hasNum){return false}off=t-raw;return true}
+  function close(){if(pop){pop.remove();pop=null}}
+  function open(){if(pop){close();return}var K=KK();
+   pop=document.createElement('div');pop.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9500;background:#0e1222;border:1px solid rgba(120,160,255,.5);border-radius:14px;padding:16px;font:600 14px system-ui,sans-serif;color:#e8edf5;box-shadow:0 8px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:10px;min-width:230px';
+   pop.innerHTML='<div style="font-weight:800">Set my score</div><input type="number" step="any" placeholder="Score" style="font:700 16px system-ui;padding:8px;border-radius:8px;border:1px solid #456;background:#070a14;color:#fff"><div style="display:flex;gap:8px"><button data-a="ok" style="flex:1;padding:8px;border-radius:8px;border:0;background:#4f8cff;color:#fff;font-weight:800;cursor:pointer">Set</button><button data-a="x" style="padding:8px 12px;border-radius:8px;border:1px solid #456;background:none;color:#cfe0ff;cursor:pointer">Close</button></div><div style="font-size:11px;opacity:.7">Admin only. A run with a picked score does not count as a best or go on the leaderboard.</div>';
+   document.body.appendChild(pop);var inp=pop.querySelector('input');inp.focus();
+   function go(){var v=parseFloat(inp.value);if(!isFinite(v))return;var ok=setScore(v);try{if(K&&K.toast)K.toast(ok?'Score set to '+v:'Start a run first')}catch(e){}if(ok)close()}
+   pop.querySelector('[data-a=ok]').onclick=go;pop.querySelector('[data-a=x]').onclick=close;inp.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter')go();if(e.key==='Escape')close()}}
+  function tick(){var cx=document.getElementById('cheats'),admin=!!window.__ARCADE_ADMIN,card=cx&&(cx.querySelector('.card')||cx),shown=!!(cx&&admin&&cx.getBoundingClientRect().width>0&&getComputedStyle(cx).visibility!=='hidden'&&(cx.classList.contains('on')||getComputedStyle(cx).display!=='none'&&parseFloat(getComputedStyle(cx).opacity)>0.5));
+   if(card&&admin&&!btn){wrap();if(getComputedStyle(card).position==='static')card.style.position='relative';btn=document.createElement('i');btn.id='ezScoreSet';btn.title='';btn.setAttribute('aria-hidden','true');btn.style.cssText='position:absolute;right:5px;bottom:5px;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.18;cursor:pointer;z-index:5;padding:4px;box-sizing:content-box;margin:-4px;background-clip:content-box';btn.onclick=function(e){e.stopPropagation();open()};card.appendChild(btn)}
+   if(!shown&&pop)close()}
+  setInterval(tick,500)})();
  var gfx='high';try{gfx=localStorage.getItem('arcade.gfx')||'high'}catch(e){}
  if(!window.Avatar||gfx==='low')return;
  var box,cv,tt,hg,hidden=false,phase=0,cheerUntil=0,lastCoins=null,lastT=0;
  // the corner character lives in the game: it runs while you play, cheers when your coins go up, slumps when the run is over, and steps aside in games where it is already the player
  function loop(ts){requestAnimationFrame(loop);if(!box||!hg)return;
-  if(window.__ezUsed){box.style.display='none';return}box.style.display='';if(hidden||document.hidden)return;
+  if(window.__ezUsed||window.__ezNoChar){box.style.display='none';return}box.style.display='';if(hidden||document.hidden)return;
   var K=null;try{K=typeof Kit!=='undefined'?Kit:null}catch(e){}var st=K&&K.state,co=K&&K.save&&typeof K.save.coins==='number'?K.save.coins:null;
   if(co!=null&&lastCoins!=null&&co>lastCoins)cheerUntil=ts+1400;if(co!=null)lastCoins=co;
   var pose=st==='over'?'slump':ts<cheerUntil?'cheer':st==='play'?'run':'';

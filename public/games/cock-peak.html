@@ -911,7 +911,9 @@ const SK={parts:[]};
 })();
 /* the Shop character as the skier: the rig keeps doing the tricks and the lean, and the character rides along on it */
 (function(){let cur='',av=null,tries=0;
+ window.__ezSetScore=function(v){if(state!=='play'&&state!=='pause')return;run.score=v;cheat.scorePick=true};window.__ezIn=function(){return state==='play'||state==='pause'};
  function put(){try{if(!window.EzerAvatar||!EzerAvatar.verts)return false;
+  if(window.__ezNoChar){[SK.torso,SK.thighL,SK.thighR,SK.shinL,SK.shinR,SK.pelvis].forEach(n=>{if(n)n.vis=true});if(av){const i=SK.body.kids.indexOf(av);if(i>=0)SK.body.kids.splice(i,1);av=null;cur=''}return true}
   const k=JSON.stringify(EzerAvatar.get());if(k===cur&&av)return true;
   const A=EzerAvatar.verts({pose:{lt:.55,rt:.55,lk:.95,rk:.95,la:.65,ra:.65,le:.9,re:.9,lean:.3},h:1.78,ry:Math.PI,oy:.07});if(!A)return false;
   [SK.torso,SK.thighL,SK.thighR,SK.shinL,SK.shinR,SK.pelvis].forEach(n=>{if(n)n.vis=false});
