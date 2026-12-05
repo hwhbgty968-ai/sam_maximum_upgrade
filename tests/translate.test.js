@@ -48,5 +48,10 @@ const T = require(repo + "/lib/translate.js");
     const html = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "index.html"), "utf8");
     assert.match(html, /item\('Translate','translate',ev=>\{[^\n]*trPickLang\(anchor,async c=>\{[^\n]*trText\(m\.text,c\)/);
   });
+  await t("Desktop app: Ctrl/Cmd+Shift+E opens Ezer from anywhere (global shortcut, toggles, in menu and tray)", () => {
+    const m = require("fs").readFileSync(require("path").join(__dirname, "..", "desktop", "main.js"), "utf8");
+    assert.match(m, /OPEN_KEY = "CommandOrControl\+Shift\+E"/); assert.match(m, /globalShortcut\.register\(OPEN_KEY, toggleMain\)/);
+    assert.match(m, /function toggleMain\(\)/); assert.match(m, /accelerator: OPEN_KEY/);
+  });
   done("translate");
 })();
