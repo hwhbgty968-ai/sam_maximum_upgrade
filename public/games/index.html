@@ -1357,10 +1357,11 @@ note("Takes effect the next time you open a game.");
 sec("My character");
 tog("char","Show my character in games");tog("portrait","Show the little character in the corner");
 function pick(label,key,opts){var x=document.createElement("select");x.setAttribute("aria-label",label);opts.forEach(function(o){var y=document.createElement("option");y.value=o[0];y.textContent=o[1];x.appendChild(y)});try{x.value=localStorage.getItem(key)||""}catch(e){}x.onchange=function(){try{if(x.value)localStorage.setItem(key,x.value);else localStorage.removeItem(key)}catch(e){}};row(label,x)}
-pick("Pet","arcade.pet.v1",[["","No pet"],["dog","🐶 Dog"],["cat","🐱 Cat"],["dragon","🐉 Dragon"],["robot","🤖 Robot"],["duck","🦆 Duck"],["fox","🦊 Fox"],["penguin","🐧 Penguin"],["turtle","🐢 Turtle"]]);
+var PN={dog:"🐶 Dog",cat:"🐱 Cat",dragon:"🐉 Dragon",robot:"🤖 Robot",duck:"🦆 Duck",fox:"🦊 Fox",penguin:"🐧 Penguin",turtle:"🐢 Turtle"},po=[["","No pet"]],ow={};try{ow=(JSON.parse(localStorage.getItem("arcade.shop.v1"))||{}).owned||{}}catch(e){}
+Object.keys(PN).forEach(function(k){if(ow["pet_"+k])po.push([k,PN[k]])});pick("Pet","arcade.pet.v1",po);
 tog("emotes","Emote button in games");
 pick("Pointer trail","arcade.trail.v1",[["","None"],["sparkles","✨ Sparkles"],["fire","🔥 Fire"],["rainbow","🌈 Rainbow"],["snow","❄️ Snow"],["hearts","💖 Hearts"]]);
-note("Your pet sits next to your character in every game. Pets, emotes and trails are saved on this device.");
+note("Buy pets in the Item Shop. Your pet sits next to your character in every game. Pets, emotes and trails are saved on this device.");
 // accessibility
 sec("Accessibility");
 tog("reduce","Reduce motion");tog("big","Bigger text");tog("contrast","High contrast");

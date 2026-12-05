@@ -633,6 +633,8 @@ const ACCS=[['none','None','—',0],['cap','Snapback','🧢',300],['glasses','Sp
 const COLORS=[['none','None',null,0],['cyan','Cyan','#2fe6c8',300],['pink','Pink','#ff5fa8',300],['gold','Gold','#ffd23f',600],['lime','Lime','#b6ff3c',400],['violet','Violet','#b26bff',400],['orange','Orange','#ff7a3c',300],['ice','Ice','#7fd8ff',500],['red','Red','#ff3b6b',300],['rainbow','Rainbow','rainbow',1500]];
 const BADGES=[['none','None','',0],['star','Star','⭐',200],['fire','Fire','🔥',300],['bolt','Bolt','⚡',300],['heart','Heart','❤️',200],['skull','Skull','💀',400],['diamond','Diamond','💎',800],['rocket','Rocket','🚀',500],['crown','Crown','👑',1000],['goat','GOAT','🐐',1200]];
 const THEMES=[['default','Classic','🎮',0],['neon','Neon','🟣',500],['midnight','Midnight','🌙',500],['sunset','Sunset','🌇',700],['matrix','Matrix','🟩',900]];
+const PETS=[['none','No pet','—',0],['dog','Dog','🐶',200],['cat','Cat','🐱',200],['duck','Duck','🦆',250],['turtle','Turtle','🐢',300],['fox','Fox','🦊',400],['penguin','Penguin','🐧',400],['robot','Robot','🤖',600],['dragon','Dragon','🐉',1000]];
+function petGet(){try{return localStorage.getItem('arcade.pet.v1')||'none'}catch(e){return'none'}}
 const BOOSTS=[['x2_10','2× coins · 10 runs','✖️2',400],['skin','Random skin unlock','🎁',300],['refill','+250 coins (daily free)','🪙',0]];
 
 function owned(key){return shop().owned[key]}
@@ -671,6 +673,7 @@ function renderSections(){
  const colTiles=COLORS.map(([id,nm,sw,price])=>tile({k:'color_'+id,swatch:sw,name:nm,price:id==='none'?0:price,owned:id==='none'||owned('color_'+id),selected:s.color===id})).join('');
  const badgeTiles=BADGES.map(([id,nm,ic,price])=>tile({k:'badge_'+id,ic:ic||'—',name:nm,price:id==='none'?0:price,owned:id==='none'||owned('badge_'+id),selected:s.badge===id})).join('');
  const themeTiles=THEMES.map(([id,nm,ic,price])=>tile({k:'theme_'+id,ic,name:nm,price,owned:price===0||owned('theme_'+id),selected:s.theme===id})).join('');
+ const petTiles=PETS.map(([id,nm,ic,price])=>tile({k:'pet_'+id,ic,name:nm,price,owned:price===0||owned('pet_'+id),selected:petGet()===id})).join('');
  const boostTiles=BOOSTS.map(([id,nm,ic,price])=>{let lbl=price?('Buy · '+price):'Free',cls='';
    if(id==='x2_10'&&s.boost>0){lbl='Active ('+s.boost+')';cls='on'}
    if(id==='refill'&&s.refillDay===new Date().toISOString().slice(0,10)){lbl='Tomorrow';cls='owned'}
@@ -679,16 +682,18 @@ function renderSections(){
   <div><h2>Leaderboard name colour</h2><div class="hscroll" id="sCol">${colTiles}</div></div>
   <div><h2>Badge</h2><div class="hscroll" id="sBad">${badgeTiles}</div></div>
   <div><h2>Arcade themes</h2><div class="hscroll" id="sThm">${themeTiles}</div></div>
+  <div><h2>Pets</h2><div class="hscroll" id="sPet">${petTiles}</div></div>
   <div><h2>Boosts</h2><div class="hscroll" id="sBst">${boostTiles}</div></div>`;
  el.querySelectorAll('.tile[data-k]').forEach(t=>t.onclick=()=>pickItem(t.dataset.k));
  el.querySelectorAll('.tile[data-b]').forEach(t=>t.onclick=()=>boost(t.dataset.b,+t.dataset.price));
 }
 async function pickItem(k){const s=shop();const cat=k.slice(0,k.indexOf('_')),id=k.slice(k.indexOf('_')+1);
- const price=({color:COLORS,badge:BADGES,theme:THEMES})[cat].find(x=>x[0]===id)[3]||0;
+ const price=({color:COLORS,badge:BADGES,theme:THEMES,pet:PETS})[cat].find(x=>x[0]===id)[3]||0;
  if(!buyOwn(cat+'_'+id,price))return;
  if(cat==='color'||cat==='badge'){s[cat]=id;setShop(s);
    if(myName){try{await fetch('/api/arcade/cosmetic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:myName,color:shop().color,badge:shop().badge})})}catch(e){}}else msg('Tip: post a score first so your name is set.')}
  else if(cat==='theme'){s.theme=id;setShop(s)}
+ else if(cat==='pet'){try{if(id==='none')localStorage.removeItem('arcade.pet.v1');else localStorage.setItem('arcade.pet.v1',id)}catch(e){}}
  renderSections();paintPurse();
 }
 function boost(id,price){const s=shop();
