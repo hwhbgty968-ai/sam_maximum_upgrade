@@ -26,6 +26,20 @@ const M = require(repo + "/lib/messages.js");
     assert.equal(await M.unreadTotal(alex.id), 0);
     const r = await M.messages(ryder, dm); assert.ok(r.seen[0].upTo >= a.id);
   });
+  await t("photos stay out of the chat list and quotes; old snaps lose their picture", async () => {
+    const pic = "data:image/png;base64,iVBORw0KGgo=", id = (await M.startDirect(jo, "alex")).id;
+    const photo = await M.send(jo, id, { image: pic });
+    assert.equal((await M.threads(alex)).find(x => x.id === id).last.text, "📷 Photo");
+    await M.send(alex, id, { text: "nice", replyTo: photo.id });
+    const list = (await M.messages(alex, id)).messages;
+    assert.equal(list.find(m => m.id === photo.id).image, pic); assert.match(list.at(-1).reply.text, /Photo/);
+    const newer = (await M.messages(alex, id, { after: photo.id })).messages; assert.match(newer[0].reply.text, /Photo/);
+    const snap = await M.send(jo, id, { image: pic, snap: true });
+    await M.messages(alex, id); assert.match((await db.get("SELECT meta FROM dm_messages WHERE id=?", snap.id)).meta, /"image"/);
+    await db.run("UPDATE dm_messages SET created_at=datetime('now','-2 day') WHERE id=?", snap.id);
+    await M.messages(alex, id);
+    const meta = (await db.get("SELECT meta FROM dm_messages WHERE id=?", snap.id)).meta; assert.ok(!meta.includes('"image"') && meta.includes("snapGone"), meta);
+  });
   await t("outsiders can't read, send, react or see the thread", async () => {
     await assert.rejects(M.messages(eve, dm), /not found/); await assert.rejects(M.send(eve, dm, { text: "hi" }), /not found/);
     const [m] = (await M.messages(ryder, dm)).messages; await assert.rejects(M.react(eve, m.id, "👍"), /not found/);
