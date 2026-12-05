@@ -1503,6 +1503,7 @@ app.post("/api/ui/translate", uiTranslateLimiter, api(async (req, res) => {
     return ai.complete({ candidates, extra: { maxTokens: 6000 }, messages });
   }));
 }));
+const trCache = new Map(); // recent typed translations (text-only), newest last
 app.post("/api/translate", requireAuth, chatLimiter, api(async (req, res) => {
   const b = req.body || {}, to = translate.NAME[b.to] ? b.to : "en", from = translate.NAME[b.from] ? b.from : null, alt = translate.NAME[b.alt] ? b.alt : null;
   let speech = null;
@@ -1511,6 +1512,9 @@ app.post("/api/translate", requireAuth, chatLimiter, api(async (req, res) => {
     if (!m || m[2].length > 3900000) return res.status(400).json({ error: "That recording isn't valid (up to about a minute)." });
     speech = { data: m[2], format: /wav/.test(m[1]) ? "wav" : "mp3" };
   } else if (!String(b.text || "").trim()) return res.status(400).json({ error: "Say or type something to translate." });
+  // The same text into the same language is answered from memory: instant and free (typed text only, never audio).
+  const trKey = speech ? null : [to, from || "", alt || "", String(b.text).trim()].join("\u0001");
+  if (trKey && trCache.has(trKey)) { const hit = trCache.get(trKey); trCache.delete(trKey); trCache.set(trKey, hit); return res.json({ ...hit, cached: true }); }
   const candidates = speech ? audioModels() : ai.routeCandidates({ model: "auto", speed: "fast", mode: "chat", message: String(b.text).slice(0, 200), task: "writing" });
   if (!candidates.length) return res.status(503).json({ error: speech ? "Speech translation needs Ezer's Gemini connection, which isn't working right now. You can still type." : "No AI model is available right now." });
   const route = await planRoute(req.user.id, { feature: "chat", candidates });
@@ -1522,6 +1526,7 @@ app.post("/api/translate", requireAuth, chatLimiter, api(async (req, res) => {
   const out = translate.parse(result.text, to);
   if (!out.translation && !out.heard) { await route.charge.cancel().catch(() => {}); return res.json({ ...out, empty: true }); } // heard nothing: free
   const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  if (trKey && out.translation) { trCache.set(trKey, out); if (trCache.size > 300) trCache.delete(trCache.keys().next().value); }
   res.json({ ...out, credits: bill });
 }));
 // ---------------- 🎨 Shop: themes and Sam's look, paid with Ezer Credits ----------------
