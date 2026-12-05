@@ -37,6 +37,15 @@ const Z = require(repo + "/lib/zorple.js");
     assert.equal(out.length, 5); assert.ok(out.findIndex(x => /wikipedia/.test(x.link)) < 4); assert.ok(out.find(x => /wikipedia/.test(x.link)).trusted);
     assert.equal(F.ownMatches("free arcade games")[0].link, "/games/"); assert.deepEqual(F.ownMatches("bike chain"), []);
   });
+  await t("popular games: free ones only, most played first, no counts given away", async () => {
+    const G = require(repo + "/lib/zorple-games.js"), A = require(repo + "/lib/arcade-admin.js"), { FREE, PREMIUM } = require(repo + "/lib/arcade-access.js");
+    for (const g of [FREE[3], FREE[3], FREE[5], PREMIUM[0], PREMIUM[0], PREMIUM[0]]) await A.played(null, g);
+    const out = await G.createPopular({ db, ensure: A._ensure })();
+    assert.equal(out.ranked, true); assert.equal(out.games.length, G.SHOWN);
+    assert.deepEqual(out.games.slice(0, 2).map(x => x.link), ["/games/" + FREE[3] + ".html", "/games/" + FREE[5] + ".html"]);
+    assert.ok(!out.games.some(x => x.link === "/games/" + PREMIUM[0] + ".html"));
+    assert.deepEqual(Object.keys(out.games[0]).sort(), ["link", "tagline", "title"]);
+  });
   done("zorple");
   process.exit(process.exitCode || 0);
 })();
