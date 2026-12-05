@@ -63,5 +63,14 @@ const T = require(repo + "/lib/translate.js");
     const y = require("fs").readFileSync(require("path").join(__dirname, "..", ".github", "workflows", "desktop.yml"), "utf8");
     assert.match(y, /MAC_CSC_LINK/); assert.match(y, /APPLE_APP_SPECIFIC_PASSWORD/); assert.match(y, /-c\.mac\.notarize=true/); assert.match(y, /CSC_IDENTITY_AUTO_DISCOVERY=false/);
   });
+  await t("Desktop overlay: Ctrl/Cmd+Shift+J opens a standalone Sam overlay from anywhere; the page streams /api/chat; in-app panel uses it", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const m = rd("desktop/main.js"), o = rd("public/overlay.js"), pre = rd("desktop/preload.js"), idx = rd("public/index.html");
+    assert.match(m, /OVERLAY_KEYS = \["CommandOrControl\+Shift\+J"/); assert.match(m, /globalShortcut\.register\(k, toggleOverlay\)/); assert.match(m, /loadURL\(START \+ "\/overlay\.html"\)/);
+    assert.match(m, /fromOverlay\(e\)/); assert.doesNotMatch(m, /sysKey/);
+    assert.match(pre, /overlay: \{[\s\S]*clipboard:[\s\S]*openMain:/);
+    assert.match(o, /fetch\('\/api\/chat'/); assert.match(o, /message: text/); assert.doesNotMatch(o, /prompt: txt/);
+    assert.match(idx, /overlay\.html\?embed=1/); assert.ok(require("fs").existsSync(require("path").join(__dirname, "..", "public", "overlay.html")));
+  });
   done("translate");
 })();
