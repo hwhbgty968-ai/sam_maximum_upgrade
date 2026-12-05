@@ -644,6 +644,11 @@ window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFIT
     try{var K=typeof Kit!=='undefined'?Kit:null;if(K&&K.toast)K.toast(window.__ezNoChar?'Using this game\'s own skin':'Using your Shop character')}catch(x){}};
    document.body.appendChild(sb);place();setInterval(place,600)}
   if(document.body)make();else document.addEventListener('DOMContentLoaded',make)})();
+// cheat access: admins only, and only when the same can-play check that unlocks premium games says yes
+ (function(){if(location.protocol==='file:')return;var raw=!!window.__ARCADE_ADMIN,play=null,id=location.pathname.replace(/.*\//,'').replace('.html','');
+  function cached(){var pc=null;try{pc=JSON.parse(localStorage.getItem('arcade.paid.v1'))}catch(e){}return !!(pc&&pc.t&&Date.now()-pc.t<432e5)}
+  try{Object.defineProperty(window,'__ARCADE_ADMIN',{configurable:true,get:function(){return raw&&(play===true||play===null&&cached())},set:function(v){raw=!!v}})}catch(e){return}
+  try{fetch('/api/arcade/can-play?game='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(j&&typeof j.allowed==='boolean')play=j.allowed}).catch(function(){})}catch(e){}})();
 // admin score picker: admins can set what their score is during a run
  (function(){var off=0,raw=null,hasNum=false,wrapped=false,pop=null,btn=null,KK=function(){try{return typeof Kit!=='undefined'?Kit:null}catch(e){return null}};
   var RX=/^(\D*?)(-?\d[\d,]*(?:\.\d+)?)(\D*)$/;

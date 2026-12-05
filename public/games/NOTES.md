@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-05 · Ryder's Claude** · CHEAT ACCESS USES THE PREMIUM CHECK (Ryder: admins who pass the premium check). avatar-hud.js redefines window.__ARCADE_ADMIN as getter = admin flag from /api/status AND the same /api/arcade/can-play result that unlocks premium games (falls back to the arcade.paid.v1 cache until it answers). Applies to the cheat menu and the set-score dot in every game. Next: nothing pending.
+
 **2026-12-05 · Ryder's Claude** · SCORE PICKER BIGGER (Ryder). #ezScoreSet dot 6px -> 12px, opacity .45; its popup is larger. avatar-hud.js only. Next: nothing pending.
 
 **2026-12-05 · Ryder's Claude** · SKIN SWITCH MOVED TO PAUSE MENU (Ryder). avatar-hud.js injects a big #ezSkinBig button under the heading of #pause / #paused (all games); the small corner #ezSkinSwap is kept hidden and driven by it. 2 i18n rows. Next: nothing pending.
