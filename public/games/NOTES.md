@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-05 · Ryder's Claude** · SCORE PICKER BIGGER (Ryder). #ezScoreSet dot 6px -> 12px, opacity .45; its popup is larger. avatar-hud.js only. Next: nothing pending.
+
 **2026-12-05 · Ryder's Claude** · SKIN SWITCH MOVED TO PAUSE MENU (Ryder). avatar-hud.js injects a big #ezSkinBig button under the heading of #pause / #paused (all games); the small corner #ezSkinSwap is kept hidden and driven by it. 2 i18n rows. Next: nothing pending.
 
 **2026-12-05 · Ryder's Claude** · SET-SCORE DOT MOVED (Ryder). The #ezScoreSet speck now sits right beside the close/back button of every cheat menu (found via #chX, #cheatClose or [data-back]), 6px, ~30% opacity, admins only. rooftop-rush now exposes window.__ezSetScore too (hooks return false when no run is on). Next: nothing pending.
