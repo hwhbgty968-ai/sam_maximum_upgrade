@@ -76,7 +76,7 @@ const T = require(repo + "/lib/translate.js");
     const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
     const m = rd("desktop/main.js"), o = rd("public/overlay.js"), pre = rd("desktop/preload.js");
     assert.match(m, /desktopCapturer\.getSources/); assert.match(m, /ezer:ov-capture"[\s\S]*fromOverlay\(e\)/); assert.match(m, /Privacy_ScreenCapture/); assert.match(m, /overlay\.hide\(\); await new Promise/);
-    assert.match(pre, /capture: id => ipcRenderer\.invoke\("ezer:ov-capture"/);
+    assert.match(pre, /capture: \(id, opts\) => ipcRenderer\.invoke\("ezer:ov-capture"/);
     assert.match(o, /fetch\('\/api\/analyse-image'/); assert.match(o, /fd\.append\('image'/); assert.match(o, /getDisplayMedia/);
   });
   await t("Web app overlay can pop out (picture-in-picture window or popup) so it floats over other apps", () => {
@@ -84,6 +84,12 @@ const T = require(repo + "/lib/translate.js");
     const idx = rd("public/index.html"), o = rd("public/overlay.js"), h = rd("public/overlay.html");
     assert.match(idx, /documentPictureInPicture\.requestWindow/); assert.match(idx, /function overlayPopOut/); assert.match(idx, /ezerOverlay === 'popout'/);
     assert.match(o, /ezerOverlay: 'popout'/); assert.match(o, /get\('c'\)/); assert.match(h, /id="pop"/);
+  });
+  await t("Overlay live view: watches a chosen window/screen and sends a fresh frame with each question; overlay excluded from captures", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const m = rd("desktop/main.js"), o = rd("public/overlay.js");
+    assert.match(m, /setContentProtection\(true\)/); assert.match(m, /live = !!\(opts && opts\.live\)/); assert.match(m, /isScreen && wasVisible && !live/);
+    assert.match(o, /function startLive/); assert.match(o, /liveFrame\(true\)/); assert.match(o, /setInterval\(tickLive/); assert.match(o, /document\.hidden/);
   });
   done("translate");
 })();
