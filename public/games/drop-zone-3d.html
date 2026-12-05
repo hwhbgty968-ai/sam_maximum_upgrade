@@ -543,7 +543,7 @@ function shoot(e,ang){const w=WP[e.wp];if(e.cd>0)return;e.cd=w.rate*(e.human&&Ki
   bullets.push({x:e.x+Math.cos(ang)*(e.r+6),y:e.y+Math.sin(ang)*(e.r+6),vx:Math.cos(a)*w.spd,vy:Math.sin(a)*w.spd,life:w.range/w.spd,dmg:w.dmg,own:e,col:w.col,len:w.pel>1?8:w.tier>=2?22:14})}
  e.flash=.06;if(e.human||Math.hypot(e.x-E[0].x,e.y-E[0].y)<700)Kit.sfx(e.wp==='sniper'?160:e.wp==='shotgun'?120:e.wp==='smg'?420:300,.07,'square',e.human?.06:.025,80)}
 function hurt(e,d,by){if(!e.alive||run.grace>0&&e.human)return;if(e.human&&Kit.cheat.god)return;
- if(e.remote){if(!by)return;e.hurtT=.25;if(by.human){run.dmgDone+=d;run.hit++;e.hitT=performance.now()}floats.push({x:e.x+rr(-8,8),y:e.y-e.r-6,txt:Math.round(d),t:0,col:'#fff'});return}
+ if(e.remote){if(!by)return;e.hurtT=.25;if(by.human){run.dmgDone+=d;run.hit++;e.hitT=performance.now();e.cum=(e.cum||0)+d}floats.push({x:e.x+rr(-8,8),y:e.y-e.r-6,txt:Math.round(d),t:0,col:'#fff'});return}
  const s=Math.min(e.sh,d);e.sh-=s;e.hp-=d-s;e.hurtT=.25;if(by&&by.human){run.dmgDone+=d;run.hit++}
  floats.push({x:e.x+rr(-8,8),y:e.y-e.r-6,txt:Math.round(d),t:0,col:e.human?'#ff6a6a':'#fff'});
  if(e.human)Kit.sfx(110,.12,'sawtooth',.07,60);
@@ -628,7 +628,7 @@ function update(dt){if(!run)return;cam.yaw+=((Kit.K.qr?1:0)-(Kit.K.ql?1:0))*dt*2
  for(const b of bullets){if(b.dead)continue;const sp=Math.hypot(b.vx,b.vy),steps=Math.max(1,Math.ceil(sp*dt/8)),sx=b.vx*dt/steps,sy=b.vy*dt/steps;
   for(let i=0;i<steps&&!b.dead;i++){b.x+=sx;b.y+=sy;
    if(b.x<0||b.y<0||b.x>W_.S||b.y>W_.S||solidAt(b.x,b.y)){b.dead=true;for(let k=0;k<3;k++)parts.push({x:b.x,y:b.y,vx:rr(-60,60),vy:rr(-60,60),t:0,life:.25,col:'#ddd',s:2});break}
-   for(const e of E){if(!e.alive||e===b.own)continue;if((e.x-b.x)*(e.x-b.x)+(e.y-b.y)*(e.y-b.y)<(e.r+2)*(e.r+2)){hurt(e,b.dmg,b.own);b.dead=true;for(let k=0;k<4;k++)parts.push({x:b.x,y:b.y,vx:rr(-100,100),vy:rr(-100,100),t:0,life:.3,col:e.col,s:3});break}}}
+   for(const e of E){if(!e.alive||e===b.own)continue;if((e.x-b.x)*(e.x-b.x)+(e.y-b.y)*(e.y-b.y)<(e.r+2)*(e.r+2)){if(!(e.human&&b.own&&b.own.remote))hurt(e,b.dmg,b.own);b.dead=true;for(let k=0;k<4;k++)parts.push({x:b.x,y:b.y,vx:rr(-100,100),vy:rr(-100,100),t:0,life:.3,col:e.col,s:3});break}}}
   b.life-=dt;if(b.life<=0)b.dead=true}
  bullets=bullets.filter(b=>!b.dead);loot=loot.filter(l=>l.alive);stepFx(dt);
  const h=E[0];const sub=`${aliveN()} alive · ${run.kills} elims · ${zone.ph>=run.M.zone.length?'final zone':zone.shrinking?'storm closing':'storm in '+Math.max(0,Math.ceil(zone.wait-zone.t))+'s'}`;
@@ -815,7 +815,9 @@ const DUEL=(()=>{
  const peers=()=>{const l=L();if(!l||!l.active||!l.peers)return[];return l.peers.filter(p=>p.mode===run.mode&&p.extra)};
  const remotes=()=>E.filter(e=>e.remote);
  function send(){const l=L();if(!l||!l.active||!l.send||!run)return;const h=E[0];
-  l.send({x:h.x,y:h.y,a:h.ang,vx:h.vx||0,vy:h.vy||0,mode:run.mode,extra:{hp:Math.round(Math.max(0,h.hp)),sh:Math.round(h.sh||0),wp:Math.max(0,WK.indexOf(h.wp)),sn:run.sn||0,rn:run.rn,al:h.alive?1:0,sk:Math.max(0,SKINS.findIndex(s=>s.c===h.col))}})}
+  const nowT=performance.now(),rec=remotes().filter(r=>r.hitT&&nowT-r.hitT<1500&&r.rn!=null);let hr=0,hd=0;
+  if(rec.length){const r=rec[(run.rr=(run.rr||0)+1)%rec.length];hr=r.rn;hd=Math.round(r.cum||0)}
+  l.send({x:h.x,y:h.y,a:h.ang,vx:h.vx||0,vy:h.vy||0,mode:run.mode,extra:{hp:Math.round(Math.max(0,h.hp)),sh:Math.round(h.sh||0),wp:Math.max(0,WK.indexOf(h.wp))+8*Math.max(0,SKINS.findIndex(s=>s.c===h.col)),sn:run.sn||0,rn:run.rn,al:h.alive?1:0,hr,hd}})}
  function remote(p){let r=E.find(e=>e.remote&&e.pid===p.n);
   if(!r){r=mkPlayer(false,'@'+p.n,'#ffffff',p.x,p.y);r.remote=true;r.pid=p.n;r.rsn=null;r.alive=true;r.dead=false;r.seenAt=performance.now();E.push(r);feed.push({txt:'@'+p.n+' joined the fight',t:0})}
   return r}
@@ -834,7 +836,8 @@ const DUEL=(()=>{
     const age=Math.min(.4,(n-(p._at||n))/1000),tx=p.x+(p.vx||0)*age,ty=p.y+(p.vy||0)*age;
     if(!r.dead){r.x+=(tx-r.x)*Math.min(1,dt*14);r.y+=(ty-r.y)*Math.min(1,dt*14);r.hp=x.hp;r.sh=x.sh||0}
     let da=(p.a||0)-r.ang;da=Math.atan2(Math.sin(da),Math.cos(da));r.ang+=da*Math.min(1,dt*20);
-    r.wp=WK[x.wp]||'pistol';const sk=SKINS[x.sk|0];if(sk)r.col=sk.c;
+    r.wp=WK[(x.wp|0)&7]||'pistol';const sk=SKINS[(x.wp|0)>>3];if(sk)r.col=sk.c;r.rn=x.rn;
+    if(x.hr&&x.hr===run.rn){const prev=r.gotHd||0,d=(x.hd|0)-prev;if(d>0){r.gotHd=x.hd|0;if(d<=200&&!run.over)hurt(h,d,r)}}
     const sn=x.sn|0;if(r.rsn==null)r.rsn=sn;let k=sn-r.rsn;if(k<0||k>40)k=0;r.rsn=sn;if(!r.dead)for(let i=0;i<Math.min(k,6);i++){r.cd=0;shoot(r,r.ang)}
     if((x.al===0||x.hp<=0)&&!r.dead){r.dead=true;r.alive=false;r.hp=0;if(r.hitT&&n-r.hitT<2500){run.kills++}feed.push({txt:r.name+' was knocked out',t:0})}}
    for(const r of remotes())if(!r.dead&&n-r.seenAt>6000){r.dead=true;r.alive=false;feed.push({txt:r.name+' left',t:0})}
