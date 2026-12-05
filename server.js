@@ -2882,8 +2882,9 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
       const engine = search.PROVIDERS[metered.id === "news" && metered.capped ? "news" : engineId].label;
       send({ status: metered.capped ? `Daily ${search.PROVIDERS[engineId].label} search limit reached, using ${engine} instead.` : `Searching with ${engine}…` });
       // The free default keeps Ezer's original search chain; a connected or chosen engine is used strictly.
-      const found = await search.buildWebContext(asked, { provider: metered.provider });
+      let found = await search.buildWebContext(asked, { provider: metered.provider });
       if (found.failed) await metered.release();
+      if (!metered.provider) found = await ezerResearch.addBackground(asked, found); // free search only
       webContext = found.text;
       send({ status: found.failed ? `${engine} search didn't return results.` : `Searched with ${engine}`, plugin: "web-search" });
       const keep = !priv && settings.saveSearchHistory !== false; // never in Private Mode, never when switched off
