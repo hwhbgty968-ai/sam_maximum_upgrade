@@ -64,7 +64,7 @@ $("accept").onclick = async () => {
     const r = await fetch("/api/invites/accept", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, email: $("email").value }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { $("msg").textContent = d.error || "Something went wrong."; if (["INVITE_USED", "INVITE_REVOKED", "INVITE_EXPIRED"].includes(d.code)) done(d.error); return; }
-    done(investor ? "✅ You're now an Investor on Ezer. " : "✅ You're now an admin of Ezer. ");
+    done(investor ? "✓ You're now an Investor on Ezer. " : "✓ You're now an admin of Ezer. ");
     $("msg").append(Object.assign(document.createElement("a"), { href: "/", textContent: "Open Ezer" }), " · ", Object.assign(document.createElement("a"), { href: "/admin", textContent: investor ? "Admin dashboard (view only)" : "Admin dashboard" }));
   } finally { $("accept").disabled = false; }
 };

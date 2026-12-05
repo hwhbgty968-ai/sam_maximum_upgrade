@@ -13,7 +13,7 @@ go.onclick = async () => {
     const r = await fetch("/api/account/email/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw Error(d.error || "Something went wrong.");
-    t.textContent = "Email confirmed ✅"; m.textContent = d.email + " is confirmed. You can now log in with it and reset your password if you ever forget it.";
+    t.textContent = "Email confirmed ✓"; m.textContent = d.email + " is confirmed. You can now log in with it and reset your password if you ever forget it.";
     go.remove();
   } catch (e) { t.textContent = "Couldn't confirm"; m.textContent = e.message + " You can also type the 6-digit code from the email into Ezer (Settings → Email)."; go.remove(); }
 };

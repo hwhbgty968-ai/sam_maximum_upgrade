@@ -252,7 +252,7 @@
     if (!steps || !steps.length) return;
     for (const s of steps) {
       const row = mk("div", "cc-step");
-      const icon = s.status === "done" ? "✅" : s.status === "running" ? "🔎" : s.status === "failed" ? "⚠️" : s.status === "skipped" ? "⏭" : "⏳";
+      const icon = s.status === "done" ? "✓" : s.status === "running" ? "…" : s.status === "failed" ? "!" : s.status === "skipped" ? "–" : "○";
       row.append(
         mk("span", "cc-step-ic", icon),
         mk("span", "cc-step-q", `${s.index + 1}. ${s.query}`),
