@@ -59,6 +59,14 @@ const Z = require(repo + "/lib/zorple.js");
     const real = P.createPages({ fetchPage: async () => { throw new Error("should not fetch"); } });
     const inside = "https://127.0.0.1/"; assert.deepEqual((await real(inside, P.sign(inside))).blocks, []);
   });
+  await t("reader view keeps pictures and headline links as plain data", async () => {
+    const P = require("../lib/zorple-page");
+    const story = '<article><a href="/news/1"><img src="data:image/gif;base64,x" srcset="/a-320.jpg 320w, /a-800.jpg 800w"><h2>Big story</h2></a><p>' + "Words. ".repeat(10) + "</p></article>";
+    const out = P.readable("<title>News</title><main>" + story + story.replace("/news/1", "javascript:alert(1)").replace(/a-/g, "b-") + '<img width="20" src="/tiny.png"><p>' + "More words. ".repeat(40) + "</p></main>", "https://example.com/home");
+    assert.deepEqual(out.blocks.filter(b => b.t === "img").map(b => b.src), ["https://example.com/a-800.jpg", "https://example.com/b-800.jpg"]);
+    const heads = out.blocks.filter(b => b.t === "h");
+    assert.equal(heads[0].href, "https://example.com/news/1"); assert.equal(heads[0].k, P.sign(heads[0].href)); assert.equal(heads[1].href, undefined);
+  });
   done("zorple");
   process.exit(process.exitCode || 0);
 })();
