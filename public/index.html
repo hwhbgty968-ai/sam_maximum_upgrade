@@ -892,6 +892,9 @@ body.easy #easyColorBtn{padding:0;width:44px;justify-content:center}
 .vu-bar{height:4px;border-radius:999px;background:rgba(128,128,128,.2);overflow:hidden;margin-top:4px}
 .vu-bar>span{display:block;height:100%;border-radius:999px;background:#22c55e}
 .vu-bar>span.vu-warn{background:#f59e0b}.vu-bar>span.vu-bad{background:#ef4444}
+.md pre button.run-code{position:absolute;right:70px;top:8px;font-size:11px;padding:3px 9px;border-radius:7px;border:1px solid var(--line2);background:var(--panel);color:var(--muted);cursor:pointer;margin:0;width:auto}
+.md pre:has(.run-code){padding-top:38px}
+body.guest .run-code{display:none}
 </style><style id="crown-look">
 /* Ezer crown logo and the matching default look. Skins, chosen accents, light mode and the Arcade entry keep their own colours. */
 .logo{background:url(/icons/logo-256.png) center/cover no-repeat;border-radius:23%;font-size:0!important;color:transparent;box-shadow:0 8px 28px #6a45d855}
@@ -2703,7 +2706,8 @@ function renderMarkdown(src){
     if(i%2===1&&/^ezer-action\s*\n/.test(part)){html+='<div class="ezer-action" data-a="'+esc(part.replace(/^ezer-action\s*\n/,'').trim())+'"></div>';return}
     if(i%2===1&&/^ezer-chart\s*\n/.test(part)){html+='<div class="ezer-chart" data-c="'+esc(part.replace(/^ezer-chart\s*\n/,'').trim())+'"></div>';return}
     if(i%2===1){const nl=part.indexOf('\n');const lang=(nl>-1?part.slice(0,nl):'').trim().replace(/[^\w+#.-]/g,'').slice(0,20);const code=(nl>-1?part.slice(nl+1):part).replace(/\n$/,'');const n=code.split('\n').length;
-      const pre='<pre><button class="copy">Copy</button><code>'+esc(code)+'</code></pre>';
+      const run=/^(html|javascript|js|css)$/i.test(lang)?'<button class="run-code" type="button" data-lang="'+(lang.toLowerCase()==='js'?'javascript':lang.toLowerCase())+'">Run</button>':'';
+      const pre='<pre>'+run+'<button class="copy">Copy</button><code>'+esc(code)+'</code></pre>';
       // Long code folds away so it doesn't fill the chat: tap to open, tap again to close.
       html+=n>12?'<details class="codefold"><summary>'+(lang?esc(lang)+' · ':'')+n+' lines of code <span class="muted">(tap to show)</span></summary>'+pre+'</details>':pre;return}
     let list=null;
@@ -2948,7 +2952,7 @@ async function streamChat(body){
         if(d.status&&!answer){md().innerHTML='';const sp=document.createElement('span');sp.className='status-line';sp.textContent=d.status;md().append(sp)}
         if(d.model)setVia(el,d.model);
         if(d.final!=null){answer=d.final;setSamText(el,answer)} // the server rewrote the answer (e.g. started a Sam Upgrade)
-        if(d.delta){answer+=d.delta;setSamText(el,answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/,''));md().classList.add('typing');$('chatScroll').scrollTop=$('chatScroll').scrollHeight}
+        if(d.delta){answer+=d.delta;if(body.voiceMode&&window.ezerVoiceDelta)window.ezerVoiceDelta(answer);setSamText(el,answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/,''));md().classList.add('typing');$('chatScroll').scrollTop=$('chatScroll').scrollHeight}
         if(d.conversationId)meta={...meta,conversationId:d.conversationId,mode:d.mode};
         if(d.start&&clientId)obPatch(clientId,{phase:'sent',conversationId:d.conversationId});
         if(d.done&&clientId)obDrop(clientId);
@@ -3597,41 +3601,37 @@ $('mic').onclick=()=>{if(IN_DESKTOP){alert(IS_MAC?'To talk instead of typing: cl
     c.getContext('2d').drawImage(videoEl,0,0,c.width,c.height);
     return new Promise(res=>c.toBlob(b=>res(b),'image/jpeg',0.8));
   }
-  function cleanSpeech(text){
-    return String(text||'').replace(/```[\s\S]*?```/g,' (code block) ').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/[*#`_>|]/g,' ').replace(/\s+/g,' ').trim();
-  }
-  function speakLive(text){
-    return new Promise(resolve=>{
-      const clean=cleanSpeech(text);
-      if(!open||!clean||!('speechSynthesis'in window)){resolve();return}
-      stopSpeak();
-      const myGen=speakGen;
-      setOrb('speaking','Sam is speaking… tap orb to interrupt');
-      const rawSentences=(clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[clean]).map(s=>s.trim()).filter(Boolean);
-      const chunks=[];
-      rawSentences.forEach(s=>{
-        if(s.length<=200){chunks.push(s);return}
-        for(let i=0;i<s.length;i+=190){const slice=s.slice(i,i+190).trim();if(slice)chunks.push(slice)}
-      });
-      const chosen=voiceSel.value?(window.speechSynthesis.getVoices()||[]).find(v=>v.name===voiceSel.value):null;
-      const rate=Number(speedSel.value)||1.05;
-      let idx=0;
-      const next=()=>{
-        if(!open||myGen!==speakGen||idx>=chunks.length){resolve();return}
-        const u=new SpeechSynthesisUtterance(chunks[idx++]);
-        u.rate=rate;u.pitch=1.04;if(chosen)u.voice=chosen;
-        u.onend=next;u.onerror=next;
-        window.speechSynthesis.speak(u);
-      };
-      next();
-    });
+  const voiceLang=()=>{const l=typeof currentLang==='string'&&currentLang!=='en'?currentLang:'';return l?(TTS_LANG[l]||l):(navigator.language||'en-GB')};
+  // Speaks a reply sentence by sentence, so Sam can start before the whole answer has arrived.
+  function speaker(){
+    stopSpeak();
+    const gen=speakGen,queue=[];let from=0,talking=false,ended=false,done;
+    const finished=new Promise(r=>done=r);
+    const next=()=>{
+      if(!open||gen!==speakGen){done();return}
+      if(talking)return;
+      if(!queue.length){if(ended)done();return}
+      talking=true;setOrb('speaking','Sam is speaking… tap orb to interrupt');
+      const u=new SpeechSynthesisUtterance(queue.shift()),all=window.speechSynthesis.getVoices()||[];
+      const v=voiceSel.value?all.find(x=>x.name===voiceSel.value):EzerVoice.bestVoice(all,voiceLang());
+      u.rate=Number(speedSel.value)||1.05;u.pitch=1.04;u.lang=v?v.lang:voiceLang();if(v)u.voice=v;
+      u.onend=u.onerror=()=>{talking=false;next()};
+      window.speechSynthesis.speak(u);
+    };
+    const add=t=>{queue.push(...EzerVoice.pieces(t));next()};
+    const ok=()=>open&&'speechSynthesis'in window&&window.EzerVoice;
+    return{
+      feed(raw){if(!ok()||gen!==speakGen)return;const to=EzerVoice.cut(raw,from);if(to>from){const t=raw.slice(from,to);from=to;add(t)}},
+      finish(raw){if(!ok()||gen!==speakGen)return Promise.resolve();ended=true;add(String(raw||'').slice(from));return finished},
+      stopped:()=>gen!==speakGen
+    };
   }
   function startListen(){
     if(!open||muted||busy)return;
     stopRec();
     if(!SR){setOrb('idle','Speech recognition is unavailable in this browser — type below and Sam will speak back!');typeForm.classList.remove('hidden');typeIn.focus();return}
     setOrb('listening','Listening… speak naturally');
-    rec=new SR();rec.lang=navigator.language||'en-GB';rec.interimResults=true;rec.continuous=false;
+    rec=new SR();rec.lang=voiceLang();rec.interimResults=true;rec.continuous=false;
     let finalText='',sent=false;
     rec.onresult=e=>{
       let interim='';
@@ -3659,6 +3659,7 @@ $('mic').onclick=()=>{if(IN_DESKTOP){alert(IS_MAC?'To talk instead of typing: cl
     busy=true;stopRec();stopSpeak();
     trEl.textContent='You: '+q;
     setOrb('thinking','Sam is thinking…');
+    let voice=null;
     try{
       let answer='';
       const snap=await snapCamBlob();
@@ -3680,19 +3681,20 @@ $('mic').onclick=()=>{if(IN_DESKTOP){alert(IS_MAC?'To talk instead of typing: cl
         refreshRegen();loadConversations().catch(()=>{});
       }else{
         addMsg(q,'user');
-        const d=await streamChat({message:q,voiceMode:true,conversationId:currentConversationId,mode:messageMode(),council:false});
-        answer=d.answer||'';
+        voice=speaker();window.ezerVoiceDelta=raw=>{repEl.textContent=raw;voice.feed(raw)};
+        let d;try{d=await streamChat({message:q,voiceMode:true,conversationId:currentConversationId,mode:messageMode(),council:false})}finally{window.ezerVoiceDelta=null}
+        answer=d.answer||'';if(d.conversationId)currentConversationId=d.conversationId;
         if(d.assistantMessageId)decorate(d.el,{id:d.assistantMessageId,role:'assistant',content:answer,meta:d.council});
         refreshRegen();loadConversations().catch(()=>{});
       }
       repEl.textContent=answer;
       busy=false;
-      if(open&&answer)await speakLive(answer);
+      if(open&&answer)await (voice||speaker()).finish(answer);
       if(open&&!muted&&autoListen)startListen();
       else if(open&&!muted)setOrb('idle','Tap the orb to speak again');
       else if(open)setOrb('muted','Muted — tap orb or Unmute to talk');
     }catch(e){
-      busy=false;
+      busy=false;stopSpeak();
       repEl.textContent='⚠️ '+(e.message||'Could not reach Sam.');
       setOrb('idle','Tap the orb to try again');
     }
@@ -4480,6 +4482,9 @@ $('csCode').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();
 $('csLang').onchange=csRun;$('csRun').onclick=csRun;
 $('csClear').onclick=()=>{if($('csCode').value&&!confirm('Clear the code?'))return;csPrev=$('csCode').value;$('csUndo').disabled=!csPrev;$('csCode').value='';csNums();csRun()};
 $('csUndo').onclick=()=>{if(csPrev==null)return;const now=$('csCode').value;$('csCode').value=csPrev;csPrev=now;csNums();csRun()};
+// "Run" on a code block in chat: opens it in Code Studio and runs it (Undo brings back what was there).
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.run-code');if(!b)return;const c=b.closest('pre')?.querySelector('code');if(!c)return;const code=c.textContent,lang=b.dataset.lang;
+  showSection('code');csPrev=$('csCode').value;$('csUndo').disabled=!csPrev;$('csLang').value=lang;$('csCode').value=code;try{localStorage.setItem('ezer.code',code)}catch{}csNums();csRun();csTab(lang==='javascript')});
 function csLoad(){if(!$('csCode').value){try{$('csCode').value=localStorage.getItem('ezer.code')||''}catch{}}csNums();csRun()}
 function csLastCode(md){const m=[...String(md).matchAll(/```[\w+#.-]*\n([\s\S]*?)```/g)];return m.length?m[m.length-1][1].replace(/\n$/,''):null}
 async function csAsk(action,question){if(csBusy)return;const code=$('csCode').value;if(!code.trim()&&action!=='ask'){$('csStatusT').textContent='';alert('Paste some code on the left first.');return}
@@ -5896,7 +5901,7 @@ function wbRender(){const body=$('wbBody'),k=WB.kind;if(!k)return;const keep=bod
     if(WB.draft<0||WB.draft>=drafts.length)WB.draft=drafts.length-1;const d=drafts[WB.draft],raw=d._raw,words=(raw.match(/\b[\w'’-]+\b/g)||[]).length;
     const top=mk('div','wb-btns');if(drafts.length>1){const sel=document.createElement('select');sel.className='field';sel.style.cssText='padding:4px 8px;width:auto';drafts.forEach((_,i)=>{const o=document.createElement('option');o.value=i;o.textContent='Draft '+(i+1)+(i===drafts.length-1?' (latest)':'');sel.append(o)});sel.value=WB.draft;sel.onchange=()=>{WB.draft=Number(sel.value);wbRender()};top.append(sel)}
     const st=mk('div','wb-stats');st.append(mk('span',null,words+' words'),mk('span',null,Math.max(1,Math.round(words/200))+' min read'),mk('span',null,raw.length+' characters'));top.append(st);body.append(top);
-    const paper=mk('div','wb-paper');paper.innerHTML=renderMarkdown(raw.replace(/```[\s\S]*?```/g,''));paper.querySelectorAll('.copy').forEach(b=>b.remove());body.append(paper);
+    const paper=mk('div','wb-paper');paper.innerHTML=renderMarkdown(raw.replace(/```[\s\S]*?```/g,''));paper.querySelectorAll('.copy,.run-code').forEach(b=>b.remove());body.append(paper);
     const x=wbCard('Rewrite'),btns=mk('div','wb-btns');[['+ Longer','Make the latest draft longer and richer, keeping the same voice.'],['Shorter','Tighten the latest draft to about half the length without losing the best parts.'],['Funnier','Rewrite the latest draft to be funnier.'],['More dramatic','Rewrite the latest draft with more tension and drama.'],['➡️ Continue','Continue the latest draft from where it ends.'],['For kids','Rewrite the latest draft for a 9-year-old reader.']].forEach(([t,q])=>{const b=mk('button','secondary',t);b.onclick=()=>wbSend(q);btns.append(b)});x.append(btns);
     const u=mk('div','wb-btns');u.style.marginTop='8px';const cp=mk('button','primary','Copy');cp.onclick=async()=>{try{await navigator.clipboard.writeText(raw);cp.textContent='Copied'}catch{}};const dl=mk('button','secondary','⬇ Download');dl.onclick=()=>wbDownload('draft-'+(WB.draft+1)+'.md',raw);const ds=mk('button','secondary','Make a poster');ds.onclick=()=>{showSection('productivity');setTimeout(()=>{const ta=document.querySelector('#productivitySection textarea');if(ta){ta.value='A poster for this: '+raw.slice(0,600);ta.focus()}},250)};u.append(cp,dl,ds);x.append(u);body.append(x)}
   body.scrollTop=keep}
@@ -7758,4 +7763,5 @@ if($('installPwaBtn'))$('installPwaBtn').addEventListener('click',async()=>{
 </script>
 <script src="/command-centre.js" defer></script>
 <script src="/shortcuts.js" defer></script>
+<script src="/voice-text.js" defer></script>
 </body></html>

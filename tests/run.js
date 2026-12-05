@@ -77,6 +77,7 @@ const files = [
   "shortcuts",
   "my-avatar",
   "connect-notice",
+  "voice-text",
   "ai-backup",
   "admin-page",
   "billing",
