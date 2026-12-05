@@ -6475,6 +6475,9 @@ $v('vsExport').onclick=exportVideo;
 // ---- Prompt-to-Video Studio: AI visual scenes + Ken Burns / beat-synced motion + VFX + Web Audio soundtrack ----
 const vpCanvas=$v('vpCanvas'),vg=vpCanvas&&vpCanvas.getContext('2d');
 let vpJob=null,vpResultUrl='';
+// Pre-built lightweight 35mm film grain tile (zero per-frame allocation)
+const vpGrainTile=(()=>{try{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),id=g.createImageData(96,96);for(let i=0;i<id.data.length;i+=4){const v=(Math.random()*255)|0;id.data[i]=id.data[i+1]=id.data[i+2]=v;id.data[i+3]=14}g.putImageData(id,0,0);return c}catch{return null}})();
+const easeInOut=x=>x<0.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
 const vpSay=t=>{if($v('vpMsg'))$v('vpMsg').textContent=t};
 const VP_IDEAS=[
   {label:'🐒 Monkey dancing',prompt:'A cool cartoon monkey wearing sunglasses breakdancing under colorful disco spotlights on a glowing dance floor',style:'neon',dur:'10',caps:'none',music:'groove'},
@@ -6680,18 +6683,53 @@ function drawStoryboardFrame(ctx,w,h,sb,t,total,captionMode='none'){
     prev=idx>0?sb.scenes[idx-1]:null;
   }
   const p=Math.min(1,localT/Math.max(0.2,sd));
+  const ep=easeInOut(p);
   ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
   if(prev&&localT<xfade){
-    const blend=Math.max(0,Math.min(1,localT/xfade));
+    const rawBlend=Math.max(0,Math.min(1,localT/xfade));
+    const blend=easeInOut(rawBlend);
+    // Optical-feel motion-blur morph: subtle zoom-burst + soft motion ghost across the cut
+    const burst=Math.sin(rawBlend*Math.PI)*0.032;
+    ctx.save();
+    ctx.translate(w/2,h/2);ctx.scale(1+burst,1+burst);ctx.translate(-w/2,-h/2);
     drawSceneVisual(ctx,w,h,prev,pal,t,1,Math.max(0,idx-1),1);
-    drawSceneVisual(ctx,w,h,sc,pal,t,p,idx,blend);
+    drawSceneVisual(ctx,w,h,sc,pal,t,ep,idx,blend);
+    ctx.restore();
   }else{
-    drawSceneVisual(ctx,w,h,sc,pal,t,p,idx,1);
+    drawSceneVisual(ctx,w,h,sc,pal,t,ep,idx,1);
   }
   drawVfx(ctx,w,h,sc.vfx||'cinematic',pal,t);
+  // Subtle anamorphic lens flare sweep on cinematic / neon scenes
+  if(sb.style==='cinematic'||sb.style==='neon'){
+    ctx.save();
+    const fx=w*(0.2+0.6*((Math.sin(t*0.55)+1)/2)),fy=h*0.24;
+    const fl=ctx.createLinearGradient(fx-w*0.35,fy,fx+w*0.35,fy);
+    fl.addColorStop(0,'transparent');fl.addColorStop(0.5,pal.accent||'#38bdf8');fl.addColorStop(1,'transparent');
+    ctx.globalAlpha=0.11;ctx.fillStyle=fl;ctx.fillRect(0,fy-h*0.012,w,h*0.024);
+    ctx.restore();
+  }
+  // Beat-synced subtle light pulse on kick drum in groove / synth modes
+  if(sb.music==='groove'||sb.music==='synth'){
+    const kick=Math.pow(Math.max(0,Math.cos(t*Math.PI*2)),8);
+    if(kick>0.15){ctx.save();ctx.globalAlpha=kick*0.08;ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);ctx.restore()}
+  }
   // Soft cinematic vignette
   const vig=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.26,w/2,h/2,Math.max(w,h)*.78);
   vig.addColorStop(0,'transparent');vig.addColorStop(1,'rgba(0,0,0,0.42)');ctx.fillStyle=vig;ctx.fillRect(0,0,w,h);
+  // Lightweight 35mm film grain overlay
+  if(vpGrainTile){
+    ctx.save();
+    const ox=((t*317)%96)|0,oy=((t*211)%96)|0;
+    const pat=ctx.createPattern(vpGrainTile,'repeat');
+    if(pat){ctx.translate(-ox,-oy);ctx.fillStyle=pat;ctx.fillRect(ox,oy,w+96,h+96)}
+    ctx.restore();
+  }
+  // Subtle 2.35:1 cinema letterbox bars on 16:9 cinematic mode
+  if(sb.style==='cinematic'&&w>h){
+    const barH=Math.round(h*0.065);
+    ctx.fillStyle='rgba(0,0,0,0.88)';
+    ctx.fillRect(0,0,w,barH);ctx.fillRect(0,h-barH,w,barH);
+  }
 
   const fade=Math.min(1,localT/.35)*Math.min(1,Math.max(0,(sd-localT)/.3));
   if(captionMode==='headlines'){
@@ -6773,26 +6811,32 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
         }
       }catch(ve){if(ve.message==='Cancelled.')throw ve}
     }
-    let painted=0,artErr='';
+    let painted=0,anchoredCount=0,artErr='',anchorId=null;
     if(visualMode==='ai'&&d.aiVisuals){
-      vpSay(`🎨 Painting ${sb.scenes.length} AI animation poses (0 / ${sb.scenes.length})…`);
+      vpSay(`🎨 Painting hero frame (1 / ${sb.scenes.length})…`);
       let doneArt=0;
-      const paintOne=async(sc)=>{
-        if(run.cancelled)return;
+      const paintOne=async(sc,useAnchorId)=>{
+        if(run.cancelled)return null;
         try{
-          const ar=await fetch('/api/video/scene-art',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:sc.visualPrompt||prompt,style:styleVal,shape:shapeVal})});
+          const ar=await fetch('/api/video/scene-art',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:sc.visualPrompt||prompt,style:styleVal,shape:shapeVal,...(useAnchorId?{anchorId:useAnchorId}:{})})});
           const ad=await ar.json().catch(()=>({}));
           if(!ar.ok)throw Error(ad.error||('Scene art failed ('+ar.status+')'));
-          if(ad.url){sc._img=await loadImageEl(ad.url);painted++}
-        }catch(e){if(!artErr)artErr=e.message||'Scene art unavailable'}
-        doneArt++;
-        $v('vpProgress').value=10+Math.round(45*(doneArt/sb.scenes.length));
-        if(!run.cancelled)vpSay(`🎨 Painting ${sb.scenes.length} AI animation poses (${doneArt} / ${sb.scenes.length})…`);
+          if(ad.url){sc._img=await loadImageEl(ad.url);painted++;if(ad.anchored)anchoredCount++}
+          return ad.id||null;
+        }catch(e){if(!artErr)artErr=e.message||'Scene art unavailable';return null}
+        finally{
+          doneArt++;
+          $v('vpProgress').value=10+Math.round(45*(doneArt/sb.scenes.length));
+          if(!run.cancelled)vpSay(useAnchorId?`🔒 Painting character-locked motion poses (${doneArt} / ${sb.scenes.length})…`:`🎨 Painting AI animation poses (${doneArt} / ${sb.scenes.length})…`);
+        }
       };
-      // Paint 3 poses at a time so 6-pose action loops finish fast
-      for(let i=0;i<sb.scenes.length;i+=3){
+      // Paint Frame 1 (Hero Anchor) first so Frames 2..N can lock onto the exact same character & scene via img2img!
+      if(sb.scenes.length){
+        anchorId=await paintOne(sb.scenes[0],null);
+      }
+      for(let i=1;i<sb.scenes.length;i+=3){
         if(run.cancelled)break;
-        await Promise.all(sb.scenes.slice(i,i+3).map(paintOne));
+        await Promise.all(sb.scenes.slice(i,i+3).map(sc=>paintOne(sc,anchorId)));
       }
       if(run.cancelled)throw Error('Cancelled.');
     }
@@ -6840,7 +6884,7 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     const vid=node('video',{controls:true,src:vpResultUrl});vid.style.cssText='width:100%;max-height:50vh;margin-top:6px;border-radius:10px';
     $v('vpResult').replaceChildren(dl,editBtn,vid);
     $v('vpProgress').value=100;
-    vpSay(`✅ Done! Generated "${sb.title}" (${painted?painted+' AI visual scenes':'motion graphics'}${musicKind!=='none'?' · with soundtrack':''}${!painted&&artErr?' · AI visuals skipped: '+artErr:''}).`);
+    vpSay(`✅ Done! Generated "${sb.title}" (${painted?painted+(anchoredCount?' character-locked AI motion frames':' AI visual scenes'):'motion graphics'}${musicKind!=='none'?' · with soundtrack':''}${!painted&&artErr?' · AI visuals skipped: '+artErr:''}).`);
   }catch(err){
     if(recorder&&recorder.state!=='inactive'){try{recorder.stop()}catch{}}
     if(audioHandle){audioHandle.stop();audioHandle=null}

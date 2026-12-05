@@ -1892,9 +1892,33 @@ app.post("/api/video/scene-art", requireAuth, chatLimiter, api(async (req, res) 
   if (prompt.length < 3) return res.status(400).json({ error: "Scene visual prompt is required." });
   if (!imageStudio.configured()) return res.status(503).json({ error: "AI image generation is not configured on this server." });
   const style = VIDEO_ART_STYLE[req.body?.style] || "cinematic";
-  // 1024x1024 hits free Cloudflare Workers AI first and gives clean headroom for Ken Burns pan/zoom in 16:9, 9:16, and 1:1.
-  const asset = await imageStudio.generate({ userId: req.user.id, prompt, size: "1024x1024", style, quality: "fast" });
-  res.json({ id: asset.id, url: `/api/images/${asset.id}/content`, mime: asset.mime_type, provider: asset.provider || null });
+  const anchorId = req.body?.anchorId ? idOf(req.body.anchorId) : null;
+  let asset = null, anchored = false;
+  // Character-locked image-to-image chaining: edit Frame 1 so the exact character, face, outfit & background stay consistent!
+  if (anchorId) {
+    try {
+      const refRow = await imageStudio.get(req.user.id, anchorId);
+      if (refRow) {
+        const buf = await imageStudio.read(refRow);
+        const editPrompt = `Keep the EXACT same main character, face, outfit, art style, lighting, and background from this reference frame. ONLY change the character's pose and motion to: ${prompt}. Smooth cinematic film frame, no text, no watermark.`;
+        asset = await imageStudio.edit({
+          userId: req.user.id,
+          prompt: editPrompt.slice(0, 1000),
+          file: { buffer: buf, mimetype: refRow.mime_type || "image/png", originalname: "anchor.png" },
+          size: "1024x1024",
+          quality: "fast"
+        });
+        anchored = true;
+      }
+    } catch {
+      asset = null; // Fall back cleanly to fresh generation if edit provider fails
+    }
+  }
+  if (!asset) {
+    // 1024x1024 hits free Cloudflare Workers AI first and gives clean headroom for Ken Burns pan/zoom in 16:9, 9:16, and 1:1.
+    asset = await imageStudio.generate({ userId: req.user.id, prompt, size: "1024x1024", style, quality: "fast" });
+  }
+  res.json({ id: asset.id, url: `/api/images/${asset.id}/content`, mime: asset.mime_type, provider: asset.provider || null, anchored });
 }));
 
 // ---------------- Sam Upgrades (Creator only) ----------------
