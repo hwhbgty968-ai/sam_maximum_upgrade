@@ -38,6 +38,7 @@ const chats = require("./lib/chats");
 const library = require("./lib/library");
 const context = require("./lib/context"), appCheck = require("./lib/app-check"), appPatch = require("./lib/app-patch"), verify = require("./lib/verify"), profile = require("./lib/profile");
 const csp = require("./lib/csp");
+const { compressMiddleware } = require("./lib/compress");
 const schedules = require("./lib/schedules");
 const researchAgent = require("./lib/research-agent");
 const workspaces = require("./lib/workspaces");
@@ -154,6 +155,7 @@ app.use("/api", (req, res, next) => {
   res.status(403).json({ error: "Cross-site request blocked." });
 });
 
+app.use(compressMiddleware);
 // Sessions live in Sam's own database. The middleware is created at startup, once the database is ready
 // and the session secret has been read from it (see main() at the bottom).
 let sessionMiddleware = null;
