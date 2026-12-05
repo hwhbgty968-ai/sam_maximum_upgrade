@@ -55,6 +55,8 @@ const benchmark = require("./lib/benchmark");
 const searchHistory = require("./lib/search-history");
 const zorple = require("./lib/zorple");
 const zorpleLibrary = require("./lib/zorple-library");
+const zorpleConfig = require("./lib/zorple-config");
+const zorpleStats = require("./lib/zorple-stats");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
 const customConnections = require("./lib/custom-connections");
@@ -2122,7 +2124,7 @@ app.get("/api/settings", requireAuth, api(async (req, res) => res.json({ setting
 app.put("/api/settings", requireAuth, api(async (req, res) => res.json({ settings: await library.saveSettings(req.user.id, req.body || {}) })));
 // ---------------- Zorple: the search page powered by Ezer ----------------
 const zorpleEngine = zorple.createZorple({ db, newsSearch: q => search.searchWith("news", q) });
-const zorpleLimiter = rateLimit({ windowMs: 24 * 60 * 60 * 1000, limit: Number(process.env.ZORPLE_SEARCHES_PER_DAY) || 20, standardHeaders: true, legacyHeaders: false, message: { error: "That's today's Zorple searches used up from this network. Try again tomorrow." } });
+const zorpleLimiter = rateLimit({ windowMs: 24 * 60 * 60 * 1000, limit: () => zorpleConfig.limit("searchesPerDay"), standardHeaders: true, legacyHeaders: false, message: { error: "That's today's Zorple searches used up from this network. Try again tomorrow." } });
 const zorpleAnswerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Give Sam a few seconds, then try again." } });
 const zorplePage = require("./lib/zorple-page");
 const zorpleOpen = zorplePage.createPages();
@@ -2131,6 +2133,7 @@ const zorplePageLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, stand
 app.get("/api/zorple/search", requireAuth, zorpleLimiter, api(async (req, res) => {
   const found = await zorpleEngine.search(req.query.q, req.query.type === "news" ? "news" : "web");
   for (const r of found.results) r.k = zorplePage.sign(r.link);
+  await zorpleStats.countSearch(db, found).catch(e => console.warn("[zorple] count failed:", e.message)); // totals only
   res.json(found);
 }));
 // Zorple is for members. It shows their picture and follows the look they chose on Ezer.
@@ -2382,7 +2385,21 @@ app.post("/api/arcade/cosmetic", smallJson, api(async (req, res) => {
   }
   res.json(await arcadeShop.equip(req.body || {}, staff));
 }));
-app.get("/api/admin/overview", adminView, wrap(async (req, res) => res.json({ ...(await admin.overview()), providers: hideOwnerOnly(ai.providerStatus(), req), guests: await guests.stats(), credits: await credits.stats() })));
+app.get("/api/admin/overview", adminView, wrap(async (req, res) => res.json({ ...(await admin.overview()), providers: hideOwnerOnly(ai.providerStatus(), req), guests: await guests.stats(), credits: await credits.stats(), zorple: await zorpleNumbers(1) })));
+// Zorple on the admin dashboard. Admins manage the site lists; the limits decide spending, so only the Creator changes them.
+const zorpleNumbers = days => zorpleStats.stats(db, { days, braveReady: !!(process.env.BRAVE_SEARCH_API_KEY || process.env.BRAVE_API_KEY || "").trim() });
+const zorpleAdmin = async () => ({ ...(await zorpleNumbers(14)), config: zorpleConfig.describe() });
+app.get("/api/admin/zorple", adminView, wrap(async (req, res) => res.json(await zorpleAdmin())));
+app.put("/api/admin/zorple/sites", adminOnly, api(async (req, res) => {
+  await zorpleConfig.saveSites(db, req.body || {});
+  await roles.audit(db, { actorId: req.user.id, action: "zorple_sites", detail: zorpleConfig.sites() });
+  res.json(await zorpleAdmin());
+}));
+app.put("/api/admin/zorple/limits", [requireAuth, requireOwner], api(async (req, res) => {
+  await zorpleConfig.saveLimits(db, req.body?.limits);
+  await roles.audit(db, { actorId: req.user.id, action: "zorple_limits", detail: req.body?.limits });
+  res.json(await zorpleAdmin());
+}));
 app.get("/api/admin/credits/config", adminView, wrap(async (req, res) => res.json({ config: await credits.config(), defaults: credits.DEFAULTS, features: credits.FEATURES, limitTools: limits.TOOLS, stats: await credits.stats(), models: ai.listModels().filter(m => m.id !== "auto").map(m => ({ model: m.id.split(":")[1], tier: m.tier, provider: m.provider })) })));
 app.put("/api/admin/credits/config", adminOnly, api(async (req, res) => {
   const config = await credits.saveConfig(req.body?.config);
@@ -3635,6 +3652,7 @@ async function main() {
   await admin.ensureSetupCode();
   ai.loadTestResults(await loadProviderTests());
   await loadRouting();
+  await zorpleConfig.load(db).catch(e => logError({ route: "load zorple settings", error: e }));
   await require("./lib/fable").loadUsage();
   const server = app.listen(PORT, () => {
     console.log(`Sam is ready at http://localhost:${PORT}`);
