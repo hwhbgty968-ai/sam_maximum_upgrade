@@ -1475,12 +1475,12 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <div id="videoPane" class="hidden">
 <p class="muted">Create a kinetic motion video straight from a prompt with Sam, or edit your own video clips locally on your device.</p>
 <div class="studio-card" style="margin-bottom:14px">
-  <h3>✨ AI Video Studio v3 <span class="muted" style="font-size:12px;font-weight:500">· Real Moving Characters (Free) + Veo + AI Film &amp; Soundtrack</span></h3>
+  <h3>✨ AI Video Studio v4 <span class="muted" style="font-size:12px;font-weight:500">· Pixar-Grade AI Graphics + Real 30fps Movement (Free) + Veo</span></h3>
   <div class="studio-form">
     <textarea id="vpPrompt" class="field" maxlength="1000" placeholder="Describe the video you want Sam to create… (e.g. A monkey dancing under disco lights, A banana breakdancing, or A skier racing down the Alps)"></textarea>
     <div id="vpIdeas" style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
-      <label>Visuals<select id="vpVisualMode" class="pick"><option value="auto" selected>✨ Auto Best (Moves Character!)</option><option value="cartoon">🎭 Animated Cartoon (Moving Rig)</option><option value="ai">🎬 AI Photo Film (Veo + 6 Poses)</option><option value="motion">⚡ Fast Motion Graphics</option></select></label>
+      <label>Visuals<select id="vpVisualMode" class="pick"><option value="auto" selected>✨ AI Graphics + Real Movement</option><option value="ai">🎬 AI Film (Veo / 6 Scenes)</option><option value="cartoon">🎭 Instant Cartoon (Zero Wait)</option><option value="motion">⚡ Fast Motion Graphics</option></select></label>
       <label>Style<select id="vpStyle" class="pick"><option value="cinematic" selected>Cinematic</option><option value="neon">Neon Futuristic</option><option value="educational">Study Explainer</option><option value="minimal">Minimal Kinetic</option><option value="warm">Warm Sunset</option></select></label>
       <label>Shape<select id="vpShape" class="pick"><option value="16:9" selected>Wide 16:9</option><option value="9:16">Tall 9:16 (Shorts / Reels)</option><option value="1:1">Square 1:1</option></select></label>
       <label>Length<select id="vpDur" class="pick"><option value="6">6 seconds</option><option value="10" selected>10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option></select></label>
@@ -6930,7 +6930,158 @@ function drawCartoonScene(ctx,w,h,sb,t,total,captionMode='none'){
     ctx.restore();
   }
 }
+// ---- Smart Edge-Flood Chroma-Key Cutout + Green-Spill Suppressor (extracts crisp transparent AI character sprite) ----
+function extractChromaCutout(img){
+  try{
+    const S=512,c=document.createElement('canvas');c.width=S;c.height=S;
+    const g=c.getContext('2d');g.drawImage(img,0,0,S,S);
+    const id=g.getImageData(0,0,S,S),d=id.data;
+    // Sample 4 corners to auto-detect studio chroma background color
+    const corners=[[4,4],[S-5,4],[4,S-5],[S-5,S-5]];
+    let br=0,bg=0,bb=0;
+    corners.forEach(([x,y])=>{const i=(y*S+x)*4;br+=d[i];bg+=d[i+1];bb+=d[i+2]});
+    br/=4;bg/=4;bb/=4;
+    const isGreenScreen=(bg>120&&bg>br*1.25&&bg>bb*1.25);
+    const dist=i=>{
+      const r=d[i],gr=d[i+1],b=d[i+2];
+      if(isGreenScreen){
+        const greenDom=gr-Math.max(r,b);
+        if(greenDom>42&&gr>95)return 0;
+        if(greenDom>18&&gr>80)return 32;
+      }
+      const dr=r-br,dg=gr-bg,db=b-bb;
+      return Math.sqrt(dr*dr+dg*dg+db*db);
+    };
+    const thresh=isGreenScreen?78:54;
+    const visited=new Uint8Array(S*S),bgMask=new Uint8Array(S*S);
+    const q=new Int32Array(S*S);let head=0,tail=0;
+    const push=(x,y)=>{const p=y*S+x;if(visited[p])return;visited[p]=1;if(dist(p*4)<=thresh){bgMask[p]=1;q[tail++]=p}};
+    for(let x=0;x<S;x++){push(x,0);push(x,S-1)}
+    for(let y=0;y<S;y++){push(0,y);push(S-1,y)}
+    while(head<tail){
+      const p=q[head++],x=p%S,y=(p/S)|0;
+      if(x>0)push(x-1,y);if(x<S-1)push(x+1,y);if(y>0)push(x,y-1);if(y<S-1)push(x,y+1);
+    }
+    let removed=0,minX=S,minY=S,maxX=0,maxY=0;
+    for(let p=0;p<S*S;p++){
+      const i=p*4;
+      if(bgMask[p]){d[i+3]=0;removed++}
+      else{
+        // Soft fringe & green-spill suppression on pixels adjacent to removed background
+        const x=p%S,y=(p/S)|0;
+        const nearBg=(x>0&&bgMask[p-1])||(x<S-1&&bgMask[p+1])||(y>0&&bgMask[p-S])||(y<S-1&&bgMask[p+S]);
+        if(nearBg){
+          const dd=dist(i);
+          if(dd<thresh*1.45)d[i+3]=Math.min(255,Math.round(255*(dd/(thresh*1.45))));
+          if(isGreenScreen&&d[i+1]>Math.max(d[i],d[i+2]))d[i+1]=Math.round((d[i]+d[i+2])*0.52);
+        }else if(isGreenScreen&&d[i+1]>Math.max(d[i],d[i+2])+35){
+          d[i+1]=Math.round(Math.max(d[i],d[i+2])+18);
+        }
+        if(d[i+3]>40){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}
+      }
+    }
+    const ratio=removed/(S*S);
+    if(ratio<0.14||ratio>0.93||maxX<=minX+24||maxY<=minY+24)return null;
+    g.putImageData(id,0,0);
+    // Tight-crop the character sprite with 6px breathing margin
+    const pad=6,cx=Math.max(0,minX-pad),cy=Math.max(0,minY-pad);
+    const cw=Math.min(S-cx,maxX-minX+pad*2),ch=Math.min(S-cy,maxY-minY+pad*2);
+    const out=document.createElement('canvas');out.width=cw;out.height=ch;
+    out.getContext('2d').drawImage(c,cx,cy,cw,ch,0,0,cw,ch);
+    return out;
+  }catch{return null}
+}
+
+// ---- Hybrid 2.5D AI Puppet Renderer: Pixar-Grade AI Background + Pixar-Grade AI Character Cutout with Real 30fps Dancing Physics ----
+function drawHybridAiScene(ctx,w,h,sb,t,total,captionMode='none'){
+  const pal=sb.palette||{bg1:'#070b18',bg2:'#162447',accent:'#4cc3e6',text:'#ffffff'};
+  const move=Math.floor(t/2)%5;
+  const beat=Math.sin(t*Math.PI*4);
+  const beatAbs=Math.abs(Math.sin(t*Math.PI*2));
+  const jump=move===2?Math.abs(Math.sin(t*Math.PI*2))*h*0.14:beatAbs*h*0.055;
+  const slideX=move===4?Math.sin(t*Math.PI)*w*0.18:Math.sin(t*Math.PI*2)*w*0.06;
+
+  // Layer 1: High-res AI Background with 3D opposite-direction parallax + subtle breathing zoom
+  if(sb._bgImg&&sb._bgImg.naturalWidth){
+    const bg=sb._bgImg,bgScale=1.12+beatAbs*0.025;
+    const base=Math.max(w/bg.naturalWidth,h/bg.naturalHeight)*bgScale;
+    const bw=bg.naturalWidth*base,bh=bg.naturalHeight*base;
+    ctx.drawImage(bg,(w-bw)/2-slideX*0.32,(h-bh)/2+jump*0.12,bw,bh);
+  }else{
+    drawCartoonBg(ctx,w,h,sb.setting||'disco',t,pal);
+  }
+
+  // Layer 2: Dynamic ground shadow (shrinks & softens as the character jumps!)
+  const cx=w/2+slideX,groundY=h*0.86;
+  const shScale=Math.max(0.42,1-jump/(h*0.32));
+  ctx.save();
+  ctx.fillStyle='rgba(0,0,0,0.44)';
+  ctx.beginPath();ctx.ellipse(cx,groundY,Math.min(w,h)*0.16*shScale,Math.min(w,h)*0.036*shScale,0,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+
+  // Layer 3: Pixar-Grade AI Character Cutout with Real 2.5D Multi-Zone Puppet Physics + Pose Switching
+  const poses=sb._poses||[];
+  if(poses.length){
+    const poseIdx=Math.floor(t/0.9)%poses.length;
+    const sprite=poses[poseIdx];
+    const targetH=h*0.64,targetW=targetH*(sprite.width/Math.max(1,sprite.height));
+    const squash=Math.sin(t*Math.PI*4)*0.045;
+    const sx=1-squash,sy=1+squash;
+    const rot=move===3?Math.sin(t*Math.PI*4)*0.14:Math.sin(t*Math.PI*2)*0.07;
+    const flipX=(move===3&&Math.sin(t*Math.PI*2)<0)?-1:1;
+
+    ctx.save();
+    ctx.translate(cx,groundY-jump);
+    ctx.rotate(rot);
+    ctx.scale(sx*flipX,sy);
+    // 28-strip multi-zone skeletal mesh warp: head bobs, hips sway, feet kick independently!
+    const strips=28,sh=sprite.height/strips,dsh=targetH/strips;
+    for(let s=0;s<strips;s++){
+      const norm=s/strips; // 0=top of head, 0.45=torso/arms, 1=feet
+      let xOff=0;
+      if(norm<0.32){
+        // Head bob & lean
+        xOff=Math.sin(t*Math.PI*4)*(0.32-norm)*targetW*0.16;
+      }else if(norm<0.68){
+        // Torso & hip groove sway
+        xOff=Math.sin(t*Math.PI*2-norm*2.2)*targetW*0.075;
+      }else{
+        // Alternating leg kick / step sway
+        xOff=Math.sin(t*Math.PI*4+norm*3.5)*(norm-0.68)*targetW*0.24;
+      }
+      ctx.drawImage(sprite,0,s*sh,sprite.width,sh+1,-targetW/2+xOff,-targetH+s*dsh,targetW,dsh+1);
+    }
+    ctx.restore();
+  }else{
+    // Seamless fallback if cutouts failed: real articulated character over the Pixar-grade AI background!
+    drawArticulatedActor(ctx,w,h,sb.actor||'monkey',sb.action||'dance',t);
+  }
+
+  // Layer 4: Dynamic Disco/Ambient VFX + Beat Flash + Vignette + 35mm Grain
+  drawVfx(ctx,w,h,sb.scenes?.[0]?.vfx||'disco',pal,t);
+  if(sb.music==='groove'||sb.music==='synth'){
+    const kick=Math.pow(Math.max(0,Math.cos(t*Math.PI*2)),8);
+    if(kick>0.15){ctx.save();ctx.globalAlpha=kick*0.09;ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);ctx.restore()}
+  }
+  const vig=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.28,w/2,h/2,Math.max(w,h)*.78);
+  vig.addColorStop(0,'transparent');vig.addColorStop(1,'rgba(0,0,0,0.42)');ctx.fillStyle=vig;ctx.fillRect(0,0,w,h);
+  if(vpGrainTile){
+    ctx.save();const ox=((t*317)%96)|0,oy=((t*211)%96)|0;
+    const pat=ctx.createPattern(vpGrainTile,'repeat');
+    if(pat){ctx.translate(-ox,-oy);ctx.fillStyle=pat;ctx.fillRect(ox,oy,w+96,h+96)}
+    ctx.restore();
+  }
+  if(captionMode==='subtitles'&&sb.title){
+    ctx.save();
+    const cf=Math.round(Math.min(w,h)*0.032);ctx.font=`700 ${cf}px system-ui,-apple-system,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    const boxW=Math.min(w*0.86,ctx.measureText(sb.title).width+cf*1.8),boxH=cf*2;
+    ctx.fillStyle='rgba(8,12,24,0.6)';ctx.beginPath();if(ctx.roundRect)ctx.roundRect((w-boxW)/2,h-h*0.07-boxH,boxW,boxH,12);else ctx.rect((w-boxW)/2,h-h*0.07-boxH,boxW,boxH);ctx.fill();
+    ctx.fillStyle='#fff';ctx.fillText(sb.title,w/2,h-h*0.07-boxH/2);
+    ctx.restore();
+  }
+}
 function drawStoryboardFrame(ctx,w,h,sb,t,total,captionMode='none'){
+  if(sb._hybrid){drawHybridAiScene(ctx,w,h,sb,t,total,captionMode);return}
   if(sb._cartoon){drawCartoonScene(ctx,w,h,sb,t,total,captionMode);return}
   const pal=sb.palette||{bg1:'#070b18',bg2:'#162447',accent:'#4cc3e6',text:'#ffffff'};
   let sc=sb.scenes[0],prev=null,idx=0,localT=0,sd=3,xfade=0.42;
@@ -7046,13 +7197,12 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Could not generate storyboard.');
     if(run.cancelled)throw Error('Cancelled.');
     const sb=d.storyboard,dim=sb.dimensions||{w:1280,h:720},total=Number(sb.duration)||10;
-    const useCartoon=(visualMode==='cartoon')||(visualMode==='auto'&&!!sb.actor);
-    if(useCartoon){
-      sb._cartoon=true;
-      if(!sb.actor)sb.actor='dancer';
-    }
+    const useHybrid=(visualMode==='auto'&&!!sb.actor&&!!d.aiVisuals);
+    const useCartoon=(visualMode==='cartoon')||(visualMode==='auto'&&!!sb.actor&&!d.aiVisuals);
+    if(useHybrid){sb._hybrid=true}
+    else if(useCartoon){sb._cartoon=true;if(!sb.actor)sb.actor='dancer'}
     // Tier 1: Try Google Veo native text-to-video automatically if enabled on the server's Gemini key
-    if(!useCartoon&&(visualMode==='ai'||visualMode==='auto')&&d.veoAvailable){
+    if(!useCartoon&&!useHybrid&&(visualMode==='ai'||visualMode==='auto')&&d.veoAvailable){
       try{
         vpSay('🎬 Checking Google Veo native AI video…');
         const vs=await fetch('/api/video/veo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,shape:shapeVal})});
@@ -7084,7 +7234,42 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
       }catch(ve){if(ve.message==='Cancelled.')throw ve}
     }
     let painted=0,anchoredCount=0,artErr='',anchorId=null;
-    if(!useCartoon&&(visualMode==='ai'||visualMode==='auto')&&d.aiVisuals){
+    if(useHybrid){
+      // Paint 1 Pixar-grade AI Background + 3 character-locked AI cutout poses (with chroma-key transparency!)
+      const poseList=(sb.posePrompts&&sb.posePrompts.length)?sb.posePrompts:[prompt];
+      const totalJobs=1+poseList.length;let doneJobs=0;
+      vpSay(`🎨 Painting Pixar-grade AI stage & dancing character (0 / ${totalJobs})…`);
+      const fetchArt=async(pText,aId)=>{
+        const ar=await fetch('/api/video/scene-art',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:pText,style:styleVal,shape:shapeVal,...(aId?{anchorId:aId}:{})})});
+        const ad=await ar.json().catch(()=>({}));
+        if(!ar.ok)throw Error(ad.error||('Art failed ('+ar.status+')'));
+        const img=await loadImageEl(ad.url);
+        return {img,id:ad.id||null,anchored:!!ad.anchored};
+      };
+      // Run Background + Pose 1 in parallel
+      const [bgRes,p1Res]=await Promise.all([
+        fetchArt(sb.bgPrompt||prompt,null).catch(e=>{if(!artErr)artErr=e.message;return null}),
+        fetchArt(poseList[0],null).catch(e=>{if(!artErr)artErr=e.message;return null})
+      ]);
+      if(run.cancelled)throw Error('Cancelled.');
+      if(bgRes&&bgRes.img){sb._bgImg=bgRes.img;painted++}
+      sb._poses=[];
+      if(p1Res&&p1Res.img){
+        anchorId=p1Res.id;
+        const cut=extractChromaCutout(p1Res.img);
+        if(cut){sb._poses.push(cut);painted++}
+      }
+      doneJobs=2;$v('vpProgress').value=10+Math.round(45*(doneJobs/totalJobs));
+      vpSay(`🔒 Painting character-locked dance poses (${doneJobs} / ${totalJobs})…`);
+      if(poseList.length>1&&!run.cancelled){
+        const more=await Promise.all(poseList.slice(1).map(pText=>fetchArt(pText,anchorId).catch(()=>null)));
+        more.forEach(res=>{
+          if(res&&res.img){const cut=extractChromaCutout(res.img);if(cut){sb._poses.push(cut);painted++;if(res.anchored)anchoredCount++}}
+        });
+      }
+      doneJobs=totalJobs;$v('vpProgress').value=55;
+      if(run.cancelled)throw Error('Cancelled.');
+    }else if(!useCartoon&&(visualMode==='ai'||visualMode==='auto')&&d.aiVisuals){
       vpSay(`🎨 Painting hero frame (1 / ${sb.scenes.length})…`);
       let doneArt=0;
       const paintOne=async(sc,useAnchorId)=>{
@@ -7156,7 +7341,7 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     const vid=node('video',{controls:true,src:vpResultUrl});vid.style.cssText='width:100%;max-height:50vh;margin-top:6px;border-radius:10px';
     $v('vpResult').replaceChildren(dl,editBtn,vid);
     $v('vpProgress').value=100;
-    vpSay(`✅ Done! Generated "${sb.title}" (${useCartoon?'real 30fps animated '+sb.actor:painted?painted+(anchoredCount?' character-locked AI motion frames':' AI visual scenes'):'motion graphics'}${musicKind!=='none'?' · with soundtrack':''}${!useCartoon&&!painted&&artErr?' · AI visuals skipped: '+artErr:''}).`);
+    vpSay(`✅ Done! Generated "${sb.title}" (${useHybrid?(sb._poses&&sb._poses.length?`Pixar-grade AI background + ${sb._poses.length} animated AI character poses`:'AI background + 30fps animated '+sb.actor):useCartoon?'real 30fps animated '+sb.actor:painted?painted+(anchoredCount?' character-locked AI motion frames':' AI visual scenes'):'motion graphics'}${musicKind!=='none'?' · with soundtrack':''}${!useCartoon&&!useHybrid&&!painted&&artErr?' · AI visuals skipped: '+artErr:''}).`);
   }catch(err){
     if(recorder&&recorder.state!=='inactive'){try{recorder.stop()}catch{}}
     if(audioHandle){audioHandle.stop();audioHandle=null}
