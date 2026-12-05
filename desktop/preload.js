@@ -3,5 +3,14 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("ezerDesktop", {
   platform: process.platform,
   setBadge: n => ipcRenderer.send("ezer:badge", Number(n) || 0),
-  focus: () => ipcRenderer.send("ezer:focus")
+  focus: () => ipcRenderer.send("ezer:focus"),
+  // Only the overlay window's own page can use these (the main process checks who is asking).
+  overlay: {
+    clipboard: () => ipcRenderer.invoke("ezer:ov-clipboard"),
+    hide: () => ipcRenderer.send("ezer:ov-hide"),
+    openMain: convId => ipcRenderer.send("ezer:ov-open-main", convId == null ? null : String(convId)),
+    getPrefs: () => ipcRenderer.invoke("ezer:ov-prefs-get"),
+    setPrefs: p => ipcRenderer.send("ezer:ov-prefs-set", p || {}),
+    onShown: cb => ipcRenderer.on("ezer:ov-shown", () => cb())
+  }
 });
