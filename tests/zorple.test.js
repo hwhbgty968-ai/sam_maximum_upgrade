@@ -30,6 +30,13 @@ const Z = require(repo + "/lib/zorple.js");
     assert.equal(await Z.takeMonthly(db, 0), false);
   });
   await t("an empty search is refused", async () => { await assert.rejects(() => z.search("   "), e => e.status === 400); });
+  await t("Ezer filter: blocks, removes duplicates, limits one site and lifts trusted ones", async () => {
+    const F = require(repo + "/lib/zorple-filter.js"), r = link => ({ title: link, link, snippet: "" });
+    const out = F.filterResults([r("https://a.com/1"), r("https://www.a.com/1/?utm_source=x"), r("https://a.com/2"), r("https://a.com/3"), r("https://a.com/4"), r("https://bad.com/x"), r("https://sub.bad.com/y"), r("https://notbad.com/z"), r("https://en.wikipedia.org/wiki/B")], { env: { ZORPLE_BLOCK_SITES: "bad.com" } });
+    assert.deepEqual(out.map(x => x.link).sort(), ["https://a.com/1", "https://a.com/2", "https://a.com/3", "https://en.wikipedia.org/wiki/B", "https://notbad.com/z"]);
+    assert.equal(out.length, 5); assert.ok(out.findIndex(x => /wikipedia/.test(x.link)) < 4); assert.ok(out.find(x => /wikipedia/.test(x.link)).trusted);
+    assert.equal(F.ownMatches("free arcade games")[0].link, "/games/"); assert.deepEqual(F.ownMatches("bike chain"), []);
+  });
   done("zorple");
   process.exit(process.exitCode || 0);
 })();

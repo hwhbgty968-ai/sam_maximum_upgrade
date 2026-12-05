@@ -105,10 +105,12 @@
   say('Searching…');
   json('/api/zorple/search?q='+encodeURIComponent(q)).then(function(d){
     current=d.id;say(d.results.length?d.notice:'No results found.');$('tools').hidden=false;$('ask').hidden=!d.id;
-    $('credit').textContent=d.source==='brave'?'Web results by Brave Search, safe search on':'News headlines from Google News';
-    d.results.forEach(function(x){
+    $('credit').textContent=d.source==='brave'?'Results from Brave Search, filtered by Ezer, safe search on':'News headlines from Google News';
+    var own=(d.own||[]).map(function(x){return Object.assign({label:'From Zorple and Ezer'},x)});
+    own.concat(d.results).forEach(function(x){
       var box=el('div','r'),a=el('a',null,x.title),host='';
-      try{host=new URL(x.link).hostname}catch(e){}
+      try{host=new URL(x.link,location.origin).hostname}catch(e){}
+      if(x.label)host=x.label;else if(x.trusted)host+=' · Trusted site';
       a.href=x.link;a.rel='noopener noreferrer';
       box.append(el('div','u',host),a,el('p',null,x.snippet));$('results').append(box);
     });
