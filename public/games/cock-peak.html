@@ -58,6 +58,22 @@ button{font:inherit;color:inherit}
 #touch button.on{background:rgba(255,74,36,.8)}
 .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:flex-start;padding:max(4vw,16px);z-index:6;background:linear-gradient(90deg,rgba(16,40,60,.6),rgba(16,40,60,.1) 62%,rgba(16,40,60,0))}
 .screen.on{display:flex}
+/* ---- the cheat console (same look as every other game) ---- */
+#cheats{justify-content:center;align-items:center;background:rgba(1,6,3,.74);backdrop-filter:blur(3px)}
+#cheats .card{position:relative;overflow:auto;max-height:92vh;width:min(640px,100%);background:#040a07;border:1px solid #1cff8c;border-radius:14px;padding:18px;color:#c8ffe2;font:600 14px/1.45 ui-monospace,Menlo,Consolas,"Courier New",monospace;box-shadow:0 0 0 1px #0a3d22,0 0 48px rgba(28,255,140,.25),inset 0 0 70px rgba(28,255,140,.06)}
+#cheats .card::before,#cheats .card::after{display:none}
+.cx-title{font:800 30px ui-monospace,Menlo,Consolas,monospace;color:#1cff8c;letter-spacing:.06em;text-shadow:2px 0 #ff2bd6,-2px 0 #00e5ff}
+.cx-sub{color:#5fbf8f;font-size:12px;margin:2px 0 6px}
+.cx-sec{margin:16px 0 7px;color:#ff2bd6;font-size:11px;letter-spacing:.18em}
+.cx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:6px}
+.cx-tog{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:9px 10px;border:1px solid #13402a;border-radius:8px;background:#07130d;color:#c8ffe2;text-align:left;font:inherit;font-size:13px;cursor:pointer}
+.cx-tog i{width:34px;height:18px;border-radius:9px;background:#183326;position:relative;flex:none;transition:.15s}
+.cx-tog i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#5f7f6f;transition:.15s}
+.cx-tog.on{border-color:#1cff8c;box-shadow:0 0 12px rgba(28,255,140,.28)}.cx-tog.on i{background:#1cff8c}.cx-tog.on i::after{left:18px;background:#03140b}
+.cx-btn{padding:9px 10px;border:1px solid #1d5c3d;border-radius:8px;background:#0a1d13;color:#1cff8c;font:inherit;font-size:13px;text-align:center;cursor:pointer}
+.cx-btn:active,.cx-tog:active{transform:scale(.97)}.cx-btn.warn{color:#ff5a7a;border-color:#5c1d2c;background:#16070b}
+.cx-foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px;color:#5fbf8f;font-size:11px}
+
 .card{position:relative;background:var(--snow);color:var(--slate);border-radius:20px;padding:26px 26px 22px 46px;width:min(440px,100%);box-shadow:0 24px 60px rgba(8,24,40,.4);max-height:calc(100vh - 32px);overflow:auto}
 .card.wide{width:min(780px,100%)}
 .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:20px;background:var(--red);border-radius:20px 0 0 20px}
@@ -270,15 +286,17 @@ body.photo #hud,body.photo #touch,body.photo #pops{display:none!important}
 
 <section class="screen" id="cheats">
   <div class="card">
-    <h2>Cheats</h2>
-    <p class="sub" style="margin-bottom:4px">Switch them on and off any time, even mid-run.</p>
-    <div class="list" id="cheatList"></div>
-    <div class="row2" style="margin-top:10px">
-      <button class="btn ghost" id="cCoins">+10,000 coins</button>
-      <button class="btn ghost" id="cUnlock">Unlock all skins</button>
+    <div class="cx-title">CHEAT//CONSOLE</div>
+    <div class="cx-sub">// Cock Peak · switch them on and off any time, even mid-run</div>
+    <div class="cx-sec">» COCK PEAK</div>
+    <div class="cx-grid" id="cheatList"></div>
+    <div class="cx-sec">» ECONOMY</div>
+    <div class="cx-grid">
+      <button class="cx-btn" id="cCoins">+10,000 coins</button>
+      <button class="cx-btn" id="cUnlock">Unlock every skin</button>
+      <button class="cx-btn warn" id="cReset">Reset this game</button>
     </div>
-    <button class="btn ghost" id="cReset">Reset all progress</button>
-    <button class="btn primary" data-back>Back</button>
+    <div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX" data-back>[ close ]</button></div>
   </div>
 </section>
 
@@ -1805,11 +1823,12 @@ $('#upg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
 $('#skins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.eq){save.skin=b.dataset.eq;applySkin();persist();renderShop()}
  else if(b.dataset.buy){const s=skinById(b.dataset.buy);if(save.coins>=s.price&&!save.owned.includes(s.id)){save.coins-=s.price;save.owned.push(s.id);save.skin=s.id;applySkin();persist();SFX.bank();renderShop()}}});
-function renderCheats(){$('#cheatList').innerHTML=CHEATS.map(c=>`<label class="toggle"><span><b>${esc(c.name)}</b><small>${esc(c.d)}</small></span><input type="checkbox" data-ch="${c.id}" ${cheat[c.id]?'checked':''}></label>`).join('')}
-$('#cheatList').addEventListener('change',e=>{const id=e.target.dataset.ch;if(id)cheat[id]=e.target.checked});
+function renderCheats(){$('#cheatList').innerHTML=CHEATS.map(c=>`<button type="button" class="cx-tog${cheat[c.id]?' on':''}" data-ch="${c.id}" title="${esc(c.d)}"><span>${esc(c.name)}</span><i></i></button>`).join('')}
+$('#cheatList').addEventListener('click',e=>{const b=e.target.closest('[data-ch]');if(!b)return;const id=b.dataset.ch;cheat[id]=!cheat[id];b.classList.toggle('on',!!cheat[id])});
+addEventListener('keydown',e=>{if(e.code==='Escape'&&state!=='play'&&document.getElementById('cheats').classList.contains('on')&&!(e.target&&e.target.tagName==='INPUT'))show(back)});
 $('#cCoins').onclick=()=>{save.coins+=10000;persist();$('#cCoins').textContent='Added!';setTimeout(()=>$('#cCoins').textContent='+10,000 coins',900)};
 $('#cUnlock').onclick=()=>{save.owned=SKINS.map(s=>s.id).concat(GEAR.map(g=>g.id));persist();$('#cUnlock').textContent='All unlocked'};
-let resetArm=false;$('#cReset').onclick=()=>{if(!resetArm){resetArm=true;$('#cReset').textContent='Click again to wipe coins, skins and bests';setTimeout(()=>{resetArm=false;$('#cReset').textContent='Reset all progress'},3000);return}
+let resetArm=false;$('#cReset').onclick=()=>{if(!resetArm){resetArm=true;$('#cReset').textContent='Click again to wipe coins, skins and bests';setTimeout(()=>{resetArm=false;$('#cReset').textContent='Reset this game'},3000);return}
  save=freshSave();save.coins=Wallet.pull();normSave();ensureMissions();persist();applySkin();applyGear();applyRide();setTheme();setWx();resetArm=false;$('#cReset').textContent='Progress wiped'};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();
  if(b.dataset.go)start(b.dataset.go);
