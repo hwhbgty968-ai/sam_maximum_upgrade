@@ -1144,6 +1144,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 </div>
 <div class="nav-group">
 <a class="nav-item nav-arcade" href="/games/" title="Arcade" aria-label="Open the Arcade"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg>Arcade</a>
+<a class="nav-item" href="/zorple" title="Zorple search" aria-label="Open Zorple search" style="text-decoration:none"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Zorple Search</a>
 </div>
 <div class="nav-group"><button type="button" class="nav-title" aria-expanded="true"><svg class="ic lead" aria-hidden="true"><use href="#i-layers"/></svg><span>Studio</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item hidden" id="appbuilderNav" data-tab="appbuilder"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg>App Builder</button>
@@ -1214,6 +1215,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <button class="easy-act" type="button" id="easyHomework"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>Help with homework</button>
 <button class="easy-act alt" data-tab="images"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg>Make a picture</button>
 <button class="easy-act alt" data-tab="docs"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Write something</button>
+<a class="easy-act alt" href="/zorple" style="text-decoration:none"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Search with Zorple</a>
 <a class="easy-act arcade" href="/games/"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg>Play a game</a>
 </div>
 <div class="cards">
@@ -5737,7 +5739,7 @@ const CMDK={items:[],sel:0};
 function cmdkBase(){const go=(t)=>()=>showSection(t),tool=t=>()=>document.querySelector(`.nav-item[data-tool="${t}"]`)?.click();
   return[['Go to','','Messages',go('messages')],['Go to','','New Sam chat',()=>$('newChat').click()],['Go to','','Chat history',go('history')],['Tools','','Research',tool('research')],['Tools','','Study & learning',tool('study')],['Tools','','Quiz Maker',go('quiz')],['Tools','','Code Studio',go('code')],
   ['Tools','','File analysis',tool('vision')],['Tools','','Creative studio',tool('creative')],['Tools','','Image Studio',go('images')],['Tools','','Stocks (Max)',go('stocks')],['Tools','','Docs Studio (essays, CVs, letters)',go('docs')],['Tools','','Design Studio',go('productivity')],['Tools','','Ezer 44 App Builder',go('appbuilder')],['Go to','','Marketplace & accounts',go('market')],
-  ['Go to','','Memory',go('memory')],['Go to','','Pinned',go('pinned')],['Go to','','Settings & themes',go('settings')],['Do','','Keyboard shortcuts',()=>window.ezerShortcuts?.open()],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Do','','Merge chats',()=>mergeOpen(currentConversationId)],['Do','','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
+  ['Go to','','Memory',go('memory')],['Go to','','Pinned',go('pinned')],['Go to','','Settings & themes',go('settings')],['Do','','Keyboard shortcuts',()=>window.ezerShortcuts?.open()],['Go to','🕹️','Arcade',()=>{location.href='/games/'}],['Go to','','Zorple Search',()=>{location.href='/zorple'}],['Do','','Merge chats',()=>mergeOpen(currentConversationId)],['Do','','Suggest an idea for Ezer',()=>document.querySelector('[title*="idea" i],#ideaBtn')?.click()],
   ...(!$('creatorNav').classList.contains('hidden')?[['Creator','','Creator area',go('creator')],['Creator','','Sam Upgrades',go('upgrades')]]:[])]}
 async function cmdkOpen(){$('cmdk').classList.remove('hidden');$('cmdkIn').value='';CMDK.items=cmdkBase().map(([g,i,t,f])=>({g,i,t,f})).sort((a,b)=>['Go to','Tools','Do','Creator'].indexOf(a.g)-['Go to','Tools','Do','Creator'].indexOf(b.g));cmdkRender();$('cmdkIn').focus();
   const extra=[];try{(lastConvs||[]).slice(0,30).forEach(c=>extra.push({g:'Sam chats',i:'',t:c.title||'Untitled chat',f:()=>openConversation(c.id)}))}catch{}
