@@ -59,5 +59,9 @@ const T = require(repo + "/lib/translate.js");
     assert.equal(JSON.parse(rd("desktop/package.json")).build.mac.artifactName, "Ezer-mac.${ext}");
     assert.match(rd("server.js"), /mac: pick\(\/\^Ezer-mac\\\.dmg\$\/\)/); assert.match(rd("public/download.html"), /Download for Mac/);
   });
+  await t("Desktop CI: Mac app is signed + notarized when Apple secrets exist, unsigned build otherwise", () => {
+    const y = require("fs").readFileSync(require("path").join(__dirname, "..", ".github", "workflows", "desktop.yml"), "utf8");
+    assert.match(y, /MAC_CSC_LINK/); assert.match(y, /APPLE_APP_SPECIFIC_PASSWORD/); assert.match(y, /-c\.mac\.notarize=true/); assert.match(y, /CSC_IDENTITY_AUTO_DISCOVERY=false/);
+  });
   done("translate");
 })();
