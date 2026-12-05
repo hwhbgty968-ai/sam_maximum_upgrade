@@ -12,6 +12,7 @@ const ORIGIN = new URL(START).origin;
 const SMOKE = process.argv.includes("--smoke");
 const IS_MAC = process.platform === "darwin";
 const QUICK_KEY = "CommandOrControl+Shift+Space";
+const OPEN_KEY = "CommandOrControl+Shift+E"; // open Ezer from anywhere; press again while it is focused to hide it
 const RELEASES = "https://api.github.com/repos/hwhbgty968-ai/sam_maximum_upgrade/releases/latest";
 
 let win = null, quick = null, tray = null, quitting = false;
@@ -85,6 +86,7 @@ function createMain() {
   win.loadURL(START + "/?source=desktop");
   return win;
 }
+function toggleMain() { if (win && win.isVisible() && !win.isMinimized() && win.isFocused()) win.hide(); else showMain(); }
 function showMain() { if (!win) createMain(); else { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } }
 
 // Quick ask: a small window over everything, from anywhere, with ⌘/Ctrl + Shift + Space.
@@ -121,6 +123,7 @@ function buildMenu() {
     { label: "File", submenu: [
       { label: "New chat", accelerator: "CmdOrCtrl+N", click: () => go("newchat") },
       { label: "Quick ask", accelerator: QUICK_KEY, click: toggleQuick },
+      { label: "Open Ezer from anywhere", accelerator: OPEN_KEY, click: toggleMain },
       { label: "New window", accelerator: "CmdOrCtrl+Shift+N", click: () => { const w = new BrowserWindow({ width: 1100, height: 800, backgroundColor: "#0a0e16", webPreferences }); wire(w); w.loadURL(START + "/?source=desktop"); } },
       { type: "separator" },
       ...(IS_MAC ? [{ role: "close" }] : [{ label: "Settings", accelerator: "Ctrl+,", click: () => go("settings") }, { label: "Check for updates…", click: () => checkUpdates(true) }, { type: "separator" }, { role: "quit" }])] },
@@ -150,7 +153,7 @@ function buildTray() {
   tray = new Tray(img);
   tray.setToolTip("Ezer");
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "Open Ezer", click: showMain },
+    { label: "Open Ezer", accelerator: OPEN_KEY, click: showMain },
     { label: "Quick ask", accelerator: QUICK_KEY, click: toggleQuick },
     { label: "New chat", click: () => go("newchat") },
     { label: "Messages", click: () => go("messages") },
@@ -215,6 +218,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
   }
   buildMenu(); buildTray(); createMain();
   try { globalShortcut.register(QUICK_KEY, toggleQuick); } catch {}
+  try { globalShortcut.register(OPEN_KEY, toggleMain); } catch {}
   const sysKey = IS_MAC ? "CommandOrControl+Shift+J" : "Ctrl+Shift+J";
   try {
     globalShortcut.register(sysKey, () => {
