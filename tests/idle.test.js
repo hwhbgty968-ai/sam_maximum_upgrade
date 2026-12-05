@@ -28,6 +28,15 @@ const MIN = 60000;
     assert.equal(await S.nextDue(), null); assert.equal(await U.hasBackgroundWork(), false);
     await U.setAutopilot({ enabled: true }); assert.equal(await U.hasBackgroundWork(), true);
   });
+  await t("the list of upgrades downloads a proposal again only when it has changed", async () => {
+    const uid = await db.insert("INSERT INTO users(username,password_hash) VALUES(?,?)", "maker", "h");
+    const id = await db.insert("INSERT INTO self_upgrades(user_id, request, status, payload) VALUES(?,?,?,?)", uid, "tidy", "ready", JSON.stringify({ title: "one" }));
+    const first = (await U.list(uid))[0]; first.payload.title = "scribbled on";
+    assert.equal((await U.list(uid))[0].payload.title, "one");
+    await db.run("UPDATE self_upgrades SET payload=?, status=? WHERE id=?", JSON.stringify({ title: "two" }), "merged", id);
+    const after = (await U.list(uid))[0]; assert.equal(after.payload.title, "two"); assert.equal(after.status, "merged");
+    await db.run("DELETE FROM self_upgrades WHERE id=?", id); assert.deepEqual(await U.list(uid), []);
+  });
   done("idle");
   process.exit(process.exitCode || 0);
 })();
