@@ -1431,7 +1431,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
     <h3 style="margin:0">Your accounts &amp; apps</h3>
     <button id="accAddCustomBtn" class="primary" type="button" style="padding:7px 13px;font-size:13px">+ Add custom app</button>
   </div>
-  <p class="muted" style="margin:0 0 10px;font-size:13px">Log in to your own accounts (or add your own custom webhook, API, or MCP server) so Sam can really send, add, save and create things there for you. Nothing happens until you press a button on one of Sam's cards and confirm. Your logins are stored encrypted, and Disconnect deletes them.</p>
+  <p class="muted" style="margin:0 0 10px;font-size:13px">Log in to your own accounts (or add your own custom webhook, API, or MCP server) so Sam can really send, add, save and create things there for you. Nothing happens until you press a button on one of Sam's cards and confirm. Your logins are stored encrypted, and Disconnect deletes them. You get a confirmation in your notifications, and by email if yours is confirmed, whenever an account is connected or disconnected.</p>
   <div class="mk-bar" style="margin:0 0 8px"><input id="accSearch" class="field" placeholder="Search apps (Google Drive, Notion, Linear, Slack, Jira, Trello, custom…)" autocomplete="off"></div>
   <div id="accCats" class="mk-cats" style="margin-bottom:10px"></div>
   <div id="customConnBox" class="c-card hidden" style="margin-bottom:12px">
@@ -4107,7 +4107,7 @@ async function loadAccounts(render){try{const d=await api('/api/accounts');
   if(render){renderCustomPresets();renderAccCats();renderAccounts()}}catch(e){if(render)$('accGrid').textContent=e.message}}
 function renderAdminOAuthSetup(a,S){
   const d=document.createElement('details');d.className='acc-setup';
-  const sumLabel=S.configured?'Manage '+a.name.split(' (')[0]+' OAuth ('+(S.source==='env'?'Render env':'saved')+')':'Set up '+a.name.split(' (')[0]+' OAuth for everybody';
+  const sumLabel=S.configured?'Manage '+a.name.split(' (')[0]+' OAuth ('+(S.source==='env'?'Render env':'saved')+')':'Switch on login with '+a.name.split(' (')[0]+' (one-time setup)';
   d.append(mk('summary',null,sumLabel));
   const ol=document.createElement('ol');const li=(...k)=>{const x=document.createElement('li');x.append(...k);ol.append(x)};
   if(S.register){const reg=document.createElement('a');reg.href=S.register;reg.target='_blank';reg.rel='noopener noreferrer';reg.textContent='Open the developer page →';li(reg,mk('div','muted',S.how||''))}
@@ -4166,16 +4166,19 @@ function renderAccounts(){const g=$('accGrid');if(!g)return;g.innerHTML='';
         c.append(mk('div','st on','✓ Connected'+(a.account?' as '+a.account:'')));
         const b=mk('button','secondary','Disconnect');b.type='button';b.onclick=async()=>{if(!confirm('Disconnect '+a.name+'? Ezer deletes your login straight away.'))return;try{await api('/api/accounts/'+a.id,{method:'DELETE'});loadAccounts(true)}catch(e){alert(e.message)}};row.append(b);
       }else if(a.oauthAvailable){
-        const b=mk('button','primary','Log in & connect');b.type='button';b.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id),$('accMsg'));row.append(b);
-        if(a.keyAvailable){const kb=mk('button','secondary','Use token');kb.type='button';kb.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id)+'&mode=key',$('accMsg'));row.append(kb)}
-      }else if(a.keyAvailable){
-        const b=mk('button','primary',a.apiKey?'Connect':'Connect with personal token');b.type='button';b.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id)+'&mode=key',$('accMsg'));
-        c.append(mk('div','st muted','Connect your own '+a.name.split(' (')[0]+' account with a personal token (encrypted per account).'));
+        const b=mk('button','primary','Log in with '+a.name.split(' (')[0]);b.type='button';b.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id),$('accMsg'));row.append(b);
+      }else if(!a.apiKey){
+        // A real login exists for this service but hasn't been switched on yet: show it first, tokens only as a fallback.
+        const b=mk('button','primary','Log in with '+a.name.split(' (')[0]);b.type='button';
+        if(S)b.onclick=()=>{const d=c.querySelector('.acc-setup');if(d){d.open=true;d.scrollIntoView({block:'nearest',behavior:'smooth'})}};
+        else b.disabled=true;
         row.append(b);
-      }else if(!S){
-        c.append(mk('div','st muted','Coming soon: OAuth login not switched on by admin yet.'));
-      }else{
-        c.append(mk('div','st muted','OAuth not switched on yet. Only admins see these steps:'));
+        c.append(mk('div','st muted',S?'Do the one-time setup once and everyone can use this button.':'Login isn\'t switched on for this service yet.'));
+        if(a.keyAvailable){const kb=mk('button','linkish','Advanced: use a token instead');kb.type='button';kb.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id)+'&mode=key',$('accMsg'));row.append(kb)}
+      }else if(a.keyAvailable){
+        const b=mk('button','primary','Connect with API key');b.type='button';b.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id)+'&mode=key',$('accMsg'));
+        c.append(mk('div','st muted',a.name.split(' (')[0]+' has no login option here, so it needs a key (stored encrypted).'));
+        row.append(b);
       }
       if(S&&!a.apiKey&&(!a.oauthAvailable||samIsAdmin||samIsOwner))c.append(renderAdminOAuthSetup(a,S));
       c.append(row);g.append(c);
