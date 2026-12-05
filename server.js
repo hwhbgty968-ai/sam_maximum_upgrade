@@ -2597,6 +2597,8 @@ app.post("/api/admin/providers/test", adminOnly, wrap(async (req, res) => {
   res.json({ test: run, providers: ai.providerStatus(), missing: ai.missingProviders() });
 }));
 app.get("/api/admin/backups", adminView, (req, res) => res.json({ backups: admin.listBackups(), dir: admin.BACKUP_DIR, engine }));
+app.get("/api/admin/offsite-backups", adminOnly, api(async (req, res) => res.json({ enabled: require("./lib/object-storage").config().enabled, files: await require("./lib/offsite-backup").list() })));
+app.post("/api/admin/offsite-backups", adminOnly, api(async (req, res) => res.json(await require("./lib/offsite-backup").run())));
 app.post("/api/admin/backups", adminOnly, api(async (req, res) => res.json(await admin.runBackup())));
 // The whole database as one JSON file (works on SQLite and Postgres). Contains password hashes: keep it private.
 // Admins only, never Investors: this is a copy of every account and chat to take away, not something to look at.
@@ -3647,7 +3649,7 @@ process.on("unhandledRejection", err => logError({ route: "unhandledRejection", 
 // Automatic daily SQLite backup file (set AUTO_BACKUP=0 to turn off). First one runs an hour after startup.
 // On Postgres the provider keeps restore history, and admins can download full backups.
 if (engine === "sqlite" && process.env.AUTO_BACKUP !== "0") {
-  const autoBackup = () => admin.runBackup().then(r => log("info", "auto backup", r)).catch(e => logError({ route: "auto-backup", error: e }));
+  const autoBackup = () => (require("./lib/object-storage").config().enabled ? require("./lib/offsite-backup").run() : admin.runBackup()).then(r => log("info", "auto backup", r)).catch(e => logError({ route: "auto-backup", error: e }));
   setTimeout(() => { autoBackup(); setInterval(autoBackup, 24 * 60 * 60 * 1000).unref(); }, 60 * 60 * 1000).unref();
 }
 
