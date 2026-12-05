@@ -91,7 +91,6 @@
   <p id="notice" role="status" hidden></p>
   <div id="tools" hidden>
     <button id="ask" type="button">Ezer answer</button>
-    <a id="google" class="btn plain" rel="noopener noreferrer" target="_blank">Search on Google</a>
   </div>
   <div id="answer" aria-live="polite" hidden></div>
   <div id="results"></div>
@@ -122,7 +121,6 @@
   var q=(new URLSearchParams(location.search).get('q')||'').trim();
   if(!q){$('q').focus();return}
   document.body.classList.add('searched');$('q').value=q;document.title=q+' · Zorple';
-  $('google').href='https://www.google.com/search?safe=active&q='+encodeURIComponent(q);
   say('Searching…');
   for(var i=0;i<4;i++)$('results').append(el('div','skel'));
   json('/api/zorple/search?q='+encodeURIComponent(q)).then(function(d){
