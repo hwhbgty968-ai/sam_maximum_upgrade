@@ -166,7 +166,7 @@ c*=mix(vec3(.97,.99,1.05),vec3(1.05,1.01,.95),smoothstep(.25,.8,l));vec2 d=v-.5;
 (function(){
 const TAU=Math.PI*2;
 // palettes
-const SKINS={light:[.95,.78,.62],tan:[.82,.62,.46],brown:[.55,.38,.26],dark:[.36,.24,.18],pale:[.98,.88,.8]};
+const SKINS={light:[.95,.78,.62],tan:[.82,.62,.46],brown:[.55,.38,.26],dark:[.36,.24,.18],pale:[.98,.88,.8],white:[1,1,1],whiteface:[1,1,1]};
 const OUTFITS={blue:[.2,.45,.9],red:[.85,.2,.25],green:[.2,.7,.4],purple:[.6,.3,.85],black:[.12,.12,.16],white:[.92,.94,1],cyan:[.18,.85,.8],orange:[.95,.5,.15],pink:[1,.4,.7],gold:[.95,.78,.25]};
 const col=(m,d)=>Array.isArray(m)?m:(m||d);
 
@@ -500,6 +500,9 @@ function buildAvatar(cfg){
  const type=BUILDERS[cfg.type]?cfg.type:'human';
  const out=OUTFITS[cfg.outfit]||OUTFITS.blue;
  const head=BUILDERS[type](g,cfg.skin||'light',out,cfg.anim||null);
+ if(cfg.skin==='whiteface'&&head&&head.headR&&String(BUILDERS[type]).indexOf('SKINS[skin]')>=0){const r=head.headR,k=r/.26,bk=[.02,.02,.03];
+  for(const sx of[-1,1])g.sph([sx*.095*k,head.headY+.03*k,r*.94],.042*k,bk,1);
+  g.box(0,head.headY-.095*k,r*.95,.15*k,.04*k,.04*k,bk)}
  if(cfg.accessory&&cfg.accessory!=='none')accessory(g,cfg.accessory,head);
  return g;
 }
@@ -617,7 +620,7 @@ function startPreview(){let gl=false;try{gl=!!document.createElement('canvas').g
 
 // ---- catalogue ----
 const TYPES=[['human','Newcomer','🧑',0],['robot','Clank','🤖',800],['alien','Visitor','👽',1000],['skeleton','Bones','💀',1200],['ninja','Shadow Step','🥷',1500],['astronaut','Moonwalker','🧑‍🚀',2000],['zombie','Shambler','🧟',1200],['knight','Ironclad','🛡️',1800],['wizard','Spellweaver','🧙',2200],['pirate','Saltbeard','🏴‍☠️',2000],['mummy','Wraps','🧻',1600],['devil','Imp','😈',2500],['cyborg','Circuit','🦾',2800],['ghost','Wisp','👻',1400],['cat','Whiskers','🐱',1500],['clown','Giggles','🤡',1800],['king','Sovereign','👑',3000],['diver','Deep End','🤿',1700],['galaxy','Galaxy','🌌',0,'admin'],['viking','Raider','🪓',1800],['samurai','Ronin','🗡️',2200],['cowboy','Drifter','🤠',1600],['superhero','Skyline','🦸',2600],['vampire','Nightshade','🧛',2000],['panda','Bamboo','🐼',1500],['frog','Lily Pad','🐸',1200],['dinosaur','Chomp','🦖',2400],['penguin','Waddles','🐧',1400],['chef','Sous Chef','👨‍🍳',1300],['gx20','GX20','🏆',0,'code'],['jetblack','????','⬛',0,'code']];
-const SKINS=[['light','Light','#f2c79e'],['tan','Tan','#d19e75'],['brown','Brown','#8c6242'],['dark','Dark','#5c3e2e'],['pale','Pale','#fae1cc']];
+const SKINS=[['light','Light','#f2c79e'],['tan','Tan','#d19e75'],['brown','Brown','#8c6242'],['dark','Dark','#5c3e2e'],['pale','Pale','#fae1cc'],['white','Pure white','#ffffff'],['whiteface','White, black eyes and lips','#ffffff']];
 const OUTFITS=[['blue','Blue','#3372e6'],['red','Red','#d93340'],['green','Green','#33b366'],['purple','Purple','#9a4dd9'],['black','Black','#1f2029'],['white','White','#eaeeff'],['cyan','Cyan','#2ed9cc'],['orange','Orange','#f28026'],['pink','Pink','#ff66b3'],['gold','Gold','#f2c740']];
 const ACCS=[['none','None','—',0],['cap','Snapback','🧢',300],['glasses','Specs','🕶️',300],['headphones','Cans','🎧',500],['crown','Regalia','👑',1000],['tophat','Gent\'s Topper','🎩',700],['partyhat','Confetti Cone','🥳',400],['bowtie','Dapper Tie','🎀',300],['scarf','Winter Wrap','🧣',400],['backpack','Trail Pack','🎒',500],['jetpack','Rocket Rig','🚀',1500],['antlers','Stag Crown','🦌',800],['flower','Bloom','🌸',300],['bandana','Outlaw Rag','🟥',350],['shades','Cool Cats','😎',600],['gx20','GX20 (glow)','✨',0,'code'],['halo','Aura','😇',0,'admin'],['glowcrown','Neon Regalia','👑',0,'admin'],['wings','Featherfall','🪽',0,'admin'],['cape','Hero Drape','🦸',0,'admin']];
 const COLORS=[['none','None',null,0],['cyan','Cyan','#2fe6c8',300],['pink','Pink','#ff5fa8',300],['gold','Gold','#ffd23f',600],['lime','Lime','#b6ff3c',400],['violet','Violet','#b26bff',400],['orange','Orange','#ff7a3c',300],['ice','Ice','#7fd8ff',500],['red','Red','#ff3b6b',300],['rainbow','Rainbow','rainbow',1500]];

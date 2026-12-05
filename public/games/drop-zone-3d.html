@@ -666,11 +666,13 @@ function charGeo(gb,sh,e,t){const a=e.ang,ca=Math.cos(a),sa=Math.sin(a),al=e.alt
  const P=(f,u,s)=>[e.x+ca*f-sa*s,u+al,e.y+sa*f+ca*s];
  const col=e.hurtT>0?[1,1,1]:hex(e.col),dk=shade(col,.5),sp=Math.hypot(e.vx||0,e.vy||0),mv=sp>10&&al<2,ph=t*11+e.x*.07,bob=mv?Math.abs(Math.sin(ph))*2.4:0,sw=mv?Math.sin(ph)*7:0;
  const w=WP[e.wp],gl=w.tier>=3?30:w.tier===2?26:w.pel>1?24:18;
+ let AV=null;if(e.human&&window.EzerAvatar&&EzerAvatar.verts)AV=EzerAvatar.verts({pose:mv?'run':'',frame:Math.floor(t*13)%16,h:56,ry:Math.PI/2-a,ox:e.x,oy:al+bob*.5,oz:e.y});
+ if(AV){for(let i=0;i<AV.length;i++)gb.a.push(AV[i])}else{
  gb.seg(P(sw,0,-6),P(sw,11,-6),6,[.16,.17,.22]);gb.seg(P(-sw,0,6),P(-sw,11,6),6,[.16,.17,.22]);
  gb.sph(P(0,24+bob,0),14,col,1.15);gb.sph(P(0,23+bob,0),14.4,dk,.5);
  gb.sph(P(1,42+bob,0),10,col);
  for(const s of[-3.8,3.8]){gb.sph(P(8.5,44+bob,s),3,[1,1,1]);gb.sph(P(10.8,44+bob,s),1.4,[.05,.05,.08])}
- gb.seg(P(0,28+bob,9),P(9,25+bob,8),4.5,col);
+ gb.seg(P(0,28+bob,9),P(9,25+bob,8),4.5,col);}
  gb.seg(P(5,25+bob,8),P(5+gl,25+bob,8),5.5,[.17,.18,.23]);gb.seg(P(gl-2,25+bob,8),P(5+gl,25+bob,8),6.5,hex(w.col));
  if(al>3){gb.sph(P(0,78,0),30,col,.55);gb.sph(P(0,76,0),31,[1,1,1],.2);for(const[f,s]of[[-14,-14],[14,-14],[-14,14],[14,14]])gb.seg(P(f*.5,50+bob,s*.5),P(f,74,s*1.7),.9,[.9,.9,.9])}
  // blob shadow
