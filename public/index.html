@@ -4076,7 +4076,8 @@ $('bellSettings').onclick=e=>{e.stopPropagation();$('bellPanel').classList.add('
 $('bellBtn').onclick=e=>{e.stopPropagation();const p=$('bellPanel');p.classList.toggle('hidden');if(!p.classList.contains('hidden'))bellLoad()};
 
 document.addEventListener('click',e=>{const p=$('bellPanel');if(!p.classList.contains('hidden')&&!p.contains(e.target)&&e.target!==$('bellBtn'))p.classList.add('hidden')});
-setInterval(()=>{if(!$('appView').classList.contains('hidden')&&!guestMode)bellRefresh()},60000);
+setInterval(()=>{if(document.visibilityState==='visible'&&!$('appView').classList.contains('hidden')&&!guestMode)bellRefresh()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('appView').classList.contains('hidden')&&!guestMode)bellRefresh()});
 // ---- Ideas: anyone suggests, Sam filters, admins read, only the Creator sends one to Sam Upgrades ----
 async function ideaCount(){if(!samIsAdmin)return;try{const d=await api('/api/advice/count');$('ideaCount').textContent=d.count>9?'9+':d.count;$('ideaCount').classList.toggle('hidden',!d.count)}catch{}}
 async function renderIdeas(box,{labels=false}={}){box.textContent='Loading…';

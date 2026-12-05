@@ -54,6 +54,7 @@ const samStyle = require("./lib/sam-style");
 const benchmark = require("./lib/benchmark");
 const searchHistory = require("./lib/search-history");
 const zorple = require("./lib/zorple");
+const idle = require("./lib/idle");
 const zorpleLibrary = require("./lib/zorple-library");
 const jobTracker = require("./lib/job-tracker");
 const zorpleTools = require("./lib/zorple-tools");
@@ -165,6 +166,8 @@ app.use("/api", (req, res, next) => {
 });
 
 app.use(compressMiddleware);
+// Someone is here (a signed-in page, or anything calling the API), so background jobs run as normal.
+app.use((req, res, next) => { if (req.path.startsWith("/api/") || /(^|;\s*)sam\.sid=/.test(req.headers.cookie || "")) idle.touch(); next(); });
 // Sessions live in Sam's own database. The middleware is created at startup, once the database is ready
 // and the session secret has been read from it (see main() at the bottom).
 let sessionMiddleware = null;
@@ -1388,7 +1391,7 @@ app.get("/api/admin/csp", requireAuth, requireAdminView, (req, res) => res.json(
 async function learnRouting() {
   try { ai.setLearned(await db.all("SELECT provider, COUNT(*) AS n, SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS f FROM usage_log WHERE provider IS NOT NULL AND mode NOT LIKE 'image-%' AND created_at >= datetime('now', '-1 day') GROUP BY provider")); } catch (e) { logError({ route: "learnRouting", error: e }); }
 }
-setTimeout(learnRouting, 20 * 1000).unref(); setInterval(learnRouting, 5 * 60 * 1000).unref();
+setTimeout(learnRouting, 20 * 1000).unref(); setInterval(idle.whenBusy(learnRouting), 5 * 60 * 1000).unref();
 app.get("/api/admin/push", requireAuth, requireAdminView, wrap(async (req, res) => res.json(await push.stats())));
 // Bell notifications (friend requests, invites, the Creator's messages) also go to devices that want "alerts".
 notifications.onSend = (userId, n) => push.toUser(userId, "alerts", { title: n.title, body: n.body, url: "/?tab=notifications", tag: "ezer-alert" });
@@ -3650,8 +3653,11 @@ app.get("*", (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "publi
 app.use((err, req, res, next) => {
   logError({ requestId: req.id, userId: req.session?.userId, route: `${req.method} ${req.path}`, error: err });
   if (res.headersSent) return res.end();
+  // Someone opening a page gets a readable message, not a line of code.
+  if (req.method === "GET" && !req.path.startsWith("/api/") && req.accepts(["json", "html"]) === "html") return res.status(500).type("html").send(errorPage(req.id));
   res.status(500).json({ error: `Something went wrong on Ezer's server. Please try again. (ref: ${req.id})` });
 });
+const errorPage = ref => `<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ezer is having trouble</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0e14;color:#e8ebf2;font:16px/1.5 system-ui,sans-serif;text-align:center"><main style="padding:24px"><h1 style="font-size:22px">Ezer is having trouble</h1><p>Something went wrong on our side. Your account and chats haven't been changed by this page.</p><p><a href="" style="color:#8ab4ff">Try again</a></p><p style="opacity:.6;font-size:13px">ref: ${ref}</p></main></body></html>`;
 
 process.on("unhandledRejection", err => logError({ route: "unhandledRejection", error: err }));
 
@@ -3677,14 +3683,19 @@ async function main() {
   await connected.loadOAuthConfig().catch(e => logError({ route: "oauth-config-load", error: e }));
   guests.setSalt(secret); // network addresses are hashed with a secret, so the stored hashes can't be reversed
   funnel.setSalt(secret); // daily-rotated one-way visitor hashes for the signup-to-paid funnel
-  setInterval(() => guests.sweep().catch(e => logError({ route: "guest-sweep", error: e })), 5 * 60 * 1000).unref();
+  const sweepGuests = idle.whenBusy(() => guests.sweep()), releaseHolds = idle.whenBusy(() => credits.releaseStaleHolds());
+  setInterval(() => sweepGuests().catch(e => logError({ route: "guest-sweep", error: e })), 5 * 60 * 1000).unref();
   await credits.applyPlanUpdate();
   await credits.config(); // loaded once so the settings are ready for the first request
   credits.releaseStaleHolds().catch(e => logError({ route: "credits-holds", error: e }));
-  setInterval(() => credits.releaseStaleHolds().catch(e => logError({ route: "credits-holds", error: e })), 10 * 60 * 1000).unref();
+  setInterval(() => releaseHolds().catch(e => logError({ route: "credits-holds", error: e })), 10 * 60 * 1000).unref();
   schedules.recoverInterruptedRuns().catch(e => logError({ route: "schedules-recover", error: e }));
   if (process.env.SCHEDULER_ENABLED !== "0") {
-    setInterval(() => schedules.tick({ executor: executeScheduledTask }).catch(e => logError({ route: "schedules-tick", error: e })), Number(process.env.SCHEDULE_TICK_MS) || 60 * 1000).unref();
+    const runDue = idle.whenNeeded(() => schedules.tick({ executor: executeScheduledTask }), async () => {
+      const due = await schedules.nextDue();
+      return now => !!due && due <= schedules.toSqlUtc(new Date(now));
+    });
+    setInterval(() => runDue().catch(e => logError({ route: "schedules-tick", error: e })), Number(process.env.SCHEDULE_TICK_MS) || 60 * 1000).unref();
   }
   sessionMiddleware = session({
     store: new DbSessionStore(),
@@ -3722,10 +3733,11 @@ async function main() {
     console.log(`[ezer] provider test: ${summariseTests(run)}`);
   })().catch(e => console.warn("[sam] provider test failed:", e.message));
   // Sam Upgrades Autopilot: every 5 minutes, if the Creator switched it on (it's off by default).
-  setInterval(async () => {
+  const autopilotRound = idle.whenNeeded(async () => {
     try { const o = await db.get("SELECT id FROM users WHERE role='owner' AND COALESCE(disabled,0)=0"); if (o) { await upgrades.autopilotTick(o.id, m => log("info", m)); await upgrades.failedTestsTick(o.id, m => log("info", m)); await upgrades.keepWorkingTick(o.id, m => log("info", m)); } }
     catch (e) { logError({ route: "upgrade autopilot", error: e }); }
-  }, Number(process.env.UPGRADE_TICK_MS) || 5 * 60 * 1000).unref();
+  }, async () => { const waiting = await upgrades.hasBackgroundWork(); return () => waiting; });
+  setInterval(() => autopilotRound().catch(e => logError({ route: "upgrade autopilot", error: e })), Number(process.env.UPGRADE_TICK_MS) || 5 * 60 * 1000).unref();
   // Plugin health test on every new version (and every 6 hours), in the background: the Marketplace shows the result.
   if (process.env.PLUGIN_STARTUP_TEST !== "0") (async () => {
     const last = await plugins.loadTests();
