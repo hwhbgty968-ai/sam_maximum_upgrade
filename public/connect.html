@@ -16,25 +16,25 @@ label{display:block;font-size:13.5px;color:#cbd5e1;margin:0 0 4px}.field{width:1
 .muted{color:#a6aed0;font-size:13px}.err{color:#fca5a5;font-size:14px;min-height:1em}.hidden{display:none!important}
 .done{text-align:center;margin:auto 0}.done .big{font-size:56px}.spin{width:34px;height:34px;border:3px solid #2f3a70;border-top-color:#5ad1ee;border-radius:50%;animation:s 1s linear infinite;margin:40px auto 10px}@keyframes s{to{transform:rotate(360deg)}}
 </style></head><body>
-<header><img src="/icons/icon-192.png" alt=""><span>Ezer</span><span class="lock" id="host">🔒</span></header>
+<header><img src="/icons/icon-192.png" alt=""><span>Ezer</span><span class="lock" id="host"></span></header>
 <main id="main"><div class="spin"></div><p class="muted" style="text-align:center">Loading…</p></main>
 <script>
 (function(){
-  document.getElementById("host").textContent=(location.protocol==="https:"?"🔒 ":"")+location.host;
+  document.getElementById("host").textContent=(location.protocol==="https:"?"":"")+location.host;
   var q=new URLSearchParams(location.search),pluginId=q.get("plugin"),accountId=q.get("account"),mode=q.get("mode")||"",main=document.getElementById("main");
   var popup=!!window.opener&&!q.get("full");
   function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
   function api(url,opts){opts=opts||{};return fetch(url,Object.assign({credentials:"same-origin",headers:{"Content-Type":"application/json"}},opts)).then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok){var e=new Error(d.error||("Something went wrong ("+r.status+")"));e.status=r.status;throw e}return d})})}
   // Tell the Ezer window (if this is a pop-up), then close; otherwise go back to Ezer.
   function finish(ok,msg,kind){
-    main.innerHTML='<div class="done"><div class="big">'+(ok?"✅":"⚠️")+'</div><h1>'+esc(msg)+'</h1><p class="muted">'+(popup?"This window closes by itself.":"Taking you back to Ezer…")+'</p></div>';
+    main.innerHTML='<div class="done"><div class="big">'+(ok?"✓":"⚠️")+'</div><h1>'+esc(msg)+'</h1><p class="muted">'+(popup?"This window closes by itself.":"Taking you back to Ezer…")+'</p></div>';
     var d={type:"ezer-connect",ok:ok,msg:msg,kind:kind};try{new BroadcastChannel("ezer-connect").postMessage(d)}catch(e){}
     if(popup){try{window.opener.postMessage(d,location.origin)}catch(e){}setTimeout(function(){window.close()},ok?1100:2500)}
     else setTimeout(function(){location.replace("/?accounts="+encodeURIComponent((ok?"ok:":"error:")+msg))},1300);
   }
   function cancel(){if(popup)window.close();else location.replace("/?tab=market")}
   function header(icon,name,line){return '<div class="pair"><div class="ic">'+esc(icon)+'</div><span class="dots">• • •</span><div class="ic ezer">E</div></div><h1>'+esc(name)+'</h1><p class="sub">'+line+'</p>'}
-  function fail(e){if(e.status===401){main.innerHTML='<div class="done"><div class="big">🔑</div><h1>Log in to Ezer first</h1><p class="muted">Then press Connect again.</p><div class="bar"><a class="go" href="/" target="'+(popup?"_blank":"_self")+'">Open Ezer</a></div></div>';return}
+  function fail(e){if(e.status===401){main.innerHTML='<div class="done"><h1>Log in to Ezer first</h1><p class="muted">Then press Connect again.</p><div class="bar"><a class="go" href="/" target="'+(popup?"_blank":"_self")+'">Open Ezer</a></div></div>';return}
     main.innerHTML='<div class="done"><div class="big">⚠️</div><h1>'+esc(e.message)+'</h1><div class="bar"><button class="no" id="x">Close</button></div></div>';document.getElementById("x").onclick=cancel}
 
   // ---------- Built-in plugins: an "Allow access" screen ----------
@@ -71,7 +71,7 @@ label{display:block;font-size:13.5px;color:#cbd5e1;margin:0 0 4px}.field{width:1
       '<div class="box ok"><h3>Then you can</h3><ul>'+(a.does||[]).map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+'</ul></div>'+
       '<div class="box"><h3>How to get it</h3><ol class="steps">'+steps.map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+'</ol>'+(a.keyLink?'<a class="ext" href="'+esc(a.keyLink)+'" target="_blank" rel="noopener noreferrer">Open '+esc(a.name.split(" (")[0])+' ↗</a>':"")+'</div>'+
       fields.map(function(f,i){return'<div class="fw"><label for="f'+i+'">'+esc(f.label)+'</label><input class="field" id="f'+i+'" data-f="'+esc(f.id)+'" type="'+(f.secret?"password":"text")+'" autocomplete="off" spellcheck="false">'+(f.secret?'<button class="show" type="button" data-for="f'+i+'">Show</button>':"")+'</div>'}).join("")+
-      '<p class="muted">🔒 Ezer stores it encrypted and only uses it when you press a button on one of Sam\'s cards. Never paste it anywhere else.</p><div class="err" id="err"></div>'+
+      '<p class="muted">Ezer stores it encrypted and only uses it when you press a button on one of Sam\'s cards. Never paste it anywhere else.</p><div class="err" id="err"></div>'+
       '<div class="bar"><button class="no" id="no">Cancel</button><button class="go" id="go">Connect</button></div>';
     [].forEach.call(document.querySelectorAll(".show"),function(b){b.onclick=function(){var i=document.getElementById(b.getAttribute("data-for"));i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"Show":"Hide"}});
     document.getElementById("no").onclick=cancel;

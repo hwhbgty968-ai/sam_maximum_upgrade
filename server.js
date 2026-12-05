@@ -736,7 +736,7 @@ function oauthDone(req, res, ok, msg) {
   const js = s => JSON.stringify(s).replace(/</g, "\\u003c");
   const page = `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ezer</title></head>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0e16;color:#e8edf5;font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;text-align:center;padding:20px">
-<div><div style="font-size:56px">${ok ? "✅" : "⚠️"}</div><h1 style="font-size:20px" id="m"></h1><p style="color:#8d97aa;font-size:14px">This window closes by itself. <a style="color:#5ad1ee" href="${back.replace(/"/g, "&quot;")}">Back to Ezer</a></p></div>
+<div><div style="font-size:56px">${ok ? "✓" : "⚠️"}</div><h1 style="font-size:20px" id="m"></h1><p style="color:#8d97aa;font-size:14px">This window closes by itself. <a style="color:#5ad1ee" href="${back.replace(/"/g, "&quot;")}">Back to Ezer</a></p></div>
 <script>document.getElementById("m").textContent=${js(msg)};
 var d={type:"ezer-connect",ok:${ok},msg:${js(msg)},kind:"account"};
 try{new BroadcastChannel("ezer-connect").postMessage(d)}catch(e){}
@@ -899,13 +899,13 @@ app.get("/api/friends/search", requireAuth, wrap(async (req, res) => res.json({ 
 app.get("/api/friends/status/:username", requireAuth, api(async (req, res) => res.json(await friends.status(req.user, req.params.username))));
 app.post("/api/friends/request", requireAuth, dmLimiter, api(async (req, res) => {
   const r = await friends.request(req.user, req.body?.username);
-  if (r.status === "sent" && r.toId) note(r.toId, { kind: "friend", title: `👋 @${req.user.username} wants to be friends`, body: "Open Messages → Friends to accept or decline.", data: { from: req.user.username }, fromId: req.user.id });
-  if (r.accepted) { const u = await friends.byName(r.username); note(u.id, { kind: "friend", title: `🎉 @${req.user.username} accepted your friend request`, body: "You can message each other now.", fromId: req.user.id }); }
+  if (r.status === "sent" && r.toId) note(r.toId, { kind: "friend", title: `@${req.user.username} wants to be friends`, body: "Open Messages → Friends to accept or decline.", data: { from: req.user.username }, fromId: req.user.id });
+  if (r.accepted) { const u = await friends.byName(r.username); note(u.id, { kind: "friend", title: `@${req.user.username} accepted your friend request`, body: "You can message each other now.", fromId: req.user.id }); }
   res.json({ status: r.status, username: r.username });
 }));
 app.post("/api/friends/respond", requireAuth, api(async (req, res) => {
   const r = await friends.respond(req.user, req.body?.username, !!req.body?.accept);
-  if (r.status === "friends") note(r.toId, { kind: "friend", title: `🎉 @${req.user.username} accepted your friend request`, body: "You can message each other now.", fromId: req.user.id });
+  if (r.status === "friends") note(r.toId, { kind: "friend", title: `@${req.user.username} accepted your friend request`, body: "You can message each other now.", fromId: req.user.id });
   res.json({ status: r.status, username: r.username });
 }));
 app.delete("/api/friends/:username", requireAuth, api(async (req, res) => res.json(await friends.remove(req.user, req.params.username))));
@@ -955,7 +955,7 @@ async function reportTriage(reportId) {
   if (!verdict) verdict = { escalate: true, severity: ["selfharm", "grooming", "violence", "hate", "racism", "sexual"].includes(r.reason) ? "high" : "medium", summary: "Sam couldn't check this one automatically, so it has been passed to the admins." };
   await friends.setTriage(reportId, { ...verdict, messages: ctx.messages });
   if (verdict.escalate) for (const a of await db.all("SELECT id FROM users WHERE role IN ('admin','owner') AND (disabled IS NULL OR disabled=0)"))
-    note(a.id, { kind: "report", title: `🚩 ${verdict.severity === "urgent" || verdict.severity === "high" ? "Urgent: " : ""}report about @${reported} needs checking`, body: `${friends.REASONS[r.reason]}. ${verdict.summary} Review it in Admin → Reports.` });
+    note(a.id, { kind: "report", title: `${verdict.severity === "urgent" || verdict.severity === "high" ? "Urgent: " : ""}report about @${reported} needs checking`, body: `${friends.REASONS[r.reason]}. ${verdict.summary} Review it in Admin → Reports.` });
 }
 app.get("/api/admin/reports", requireAuth, requireAdminView, wrap(async (req, res) => {
   let reports = await friends.reports({ status: req.query.status });
@@ -1008,7 +1008,7 @@ app.post("/api/messages/groups", requireAuth, api(async (req, res) => {
   res.json(g);
   const others = await db.all("SELECT user_id FROM dm_members WHERE thread_id=? AND user_id<>?", g.id, req.user.id).catch(() => []);
   const t = await db.get("SELECT title FROM dm_threads WHERE id=?", g.id).catch(() => null);
-  for (const m of others) note(m.user_id, { kind: "group", title: `👥 @${req.user.username} added you to "${t?.title || "a group"}"`, body: "Open Messages to say hi.", data: { url: `/?dm=${g.id}` }, fromId: req.user.id });
+  for (const m of others) note(m.user_id, { kind: "group", title: `@${req.user.username} added you to "${t?.title || "a group"}"`, body: "Open Messages to say hi.", data: { url: `/?dm=${g.id}` }, fromId: req.user.id });
 }));
 app.get("/api/messages/search", requireAuth, wrap(async (req, res) => res.json({ results: await dms.search(req.user, req.query.q, { unlocked: chatUnlocked(req) }) })));
 app.get("/api/messages/blocked", requireAuth, wrap(async (req, res) => res.json({ blocked: await dms.blockedList(req.user) })));
@@ -1332,7 +1332,7 @@ app.post("/api/push/subscribe", requireAuth, authLimiter, api(async (req, res) =
 app.patch("/api/push/subscribe", requireAuth, api(async (req, res) => res.json(await push.setPrefs(req.user.id, req.body?.endpoint, req.body?.prefs || {}))));
 app.delete("/api/push/subscribe", requireAuth, api(async (req, res) => res.json(await push.unsubscribe(req.user.id, { endpoint: req.body?.endpoint, id: req.body?.id }))));
 app.post("/api/push/test", requireAuth, authLimiter, api(async (req, res) => {
-  const r = await push.toUser(req.user.id, null, { title: "🔔 Ezer notifications work", body: "This is what notifications from Ezer look like on this device.", url: "/?tab=settings", tag: "ezer-test" });
+  const r = await push.toUser(req.user.id, null, { title: "Ezer notifications work", body: "This is what notifications from Ezer look like on this device.", url: "/?tab=settings", tag: "ezer-test" });
   res.json({ ...r, errors: r.ok ? [] : await push.lastErrors(req.user.id) });
 }));
 // The Creator: a notification to everyone's devices (or just Max members / staff).
@@ -1370,10 +1370,10 @@ notifications.onSend = (userId, n) => push.toUser(userId, "alerts", { title: n.t
 async function pushDm(sender, threadId) {
   const t = await db.get("SELECT id, kind, title FROM dm_threads WHERE id=?", threadId); if (!t) return;
   const last = await db.get("SELECT kind, body, meta FROM dm_messages WHERE thread_id=? AND user_id=? ORDER BY id DESC LIMIT 1", t.id, sender.id);
-  const preview = !last ? "New message" : last.kind === "snap" ? "📸 Sent you a snap" : last.kind === "image" ? "📷 Photo" + (last.body ? ": " + last.body : "") : last.kind === "chat" ? "💬 Shared a Sam chat" : String(last.body || "").replace(/\s+/g, " ");
+  const preview = !last ? "New message" : last.kind === "snap" ? "Sent you a snap" : last.kind === "image" ? "Photo" + (last.body ? ": " + last.body : "") : last.kind === "chat" ? "Shared a Sam chat" : String(last.body || "").replace(/\s+/g, " ");
   const to = await db.all("SELECT user_id, locked FROM dm_members WHERE thread_id=? AND user_id<>? AND left_at IS NULL AND muted=0", t.id, sender.id);
   const title = t.kind === "direct" ? sender.username : `${sender.username} in ${t.title || "your group"}`;
-  for (const m of to) if (!isViewing(m.user_id, t.id)) await push.toUserMessage(m.user_id, { title, preview: m.locked ? "🔒 New message" : preview.slice(0, 140), url: `/?dm=${t.id}`, tag: "dm-" + t.id });
+  for (const m of to) if (!isViewing(m.user_id, t.id)) await push.toUserMessage(m.user_id, { title, preview: m.locked ? "New message" : preview.slice(0, 140), url: `/?dm=${t.id}`, tag: "dm-" + t.id });
 }
 // ---------------- Sam in Discord (slash commands: /ask, /arcade, /leaderboard, /ezer) ----------------
 async function discordAsk(q) {
@@ -1479,8 +1479,8 @@ app.post("/api/lessons/:id/notes", requireAuth, chatLimiter, api(async (req, res
   catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
   const bill = await settle(route.charge, route, { feature: "chat", result, req });
   res.json({ ...saved, model: result.model, credits: bill });
-  push.toUser(req.user.id, "sam", { title: "📒 Your lesson notes are ready", body: saved.title, url: "/?tab=lessons&lesson=" + saved.id, tag: "lesson-" + saved.id }).catch(() => {});
-  notifications.send(req.user.id, { kind: "sam", title: "📒 Your lesson notes are ready", body: saved.title, data: { url: "/?tab=lessons&lesson=" + saved.id }, push: false }).catch(() => {});
+  push.toUser(req.user.id, "sam", { title: "Your lesson notes are ready", body: saved.title, url: "/?tab=lessons&lesson=" + saved.id, tag: "lesson-" + saved.id }).catch(() => {});
+  notifications.send(req.user.id, { kind: "sam", title: "Your lesson notes are ready", body: saved.title, data: { url: "/?tab=lessons&lesson=" + saved.id }, push: false }).catch(() => {});
 }));
 // ---------------- Live translation: speak or type in any language → another, read out loud ----------------
 app.get("/api/translate/languages", (req, res) => res.json({ languages: translate.LANGS, speech: audioModels().length > 0 }));
@@ -1529,7 +1529,7 @@ app.post("/api/translate", requireAuth, chatLimiter, api(async (req, res) => {
   if (trKey && out.translation) { trCache.set(trKey, out); if (trCache.size > 300) trCache.delete(trCache.keys().next().value); }
   res.json({ ...out, credits: bill });
 }));
-// ---------------- 🎨 Shop: themes and Sam's look, paid with Ezer Credits ----------------
+// ---------------- Shop: themes and Sam's look, paid with Ezer Credits ----------------
 app.get("/api/shop", requireAuth, api(async (req, res) => res.json(await shop.catalog(req.user.id))));
 app.post("/api/shop/buy", requireAuth, authLimiter, api(async (req, res) => {
   const r = await shop.buy(req.user.id, req.body?.key);
@@ -1693,8 +1693,8 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
     recordAttempts(req.user.id,"app-builder",result.attempts);record(req.user.id,"app-builder",result);
     const bill=await settle(route.charge,route,{feature:"coding",result,req});
     const done={app:appDoc,model:result.model,plan:out.plan,credits:bill,checks:out.checks,patch:patchInfo};
-    push.toUser(req.user.id,"sam",{title:"🧩 Sam finished your app",body:appDoc.title||"Your app is ready",url:"/?tab=appbuilder&app="+appDoc.id,tag:"app-"+appDoc.id}).catch(()=>{});
-    notifications.send(req.user.id,{kind:"sam",title:"🧩 Sam finished your app",body:appDoc.title||"Your app is ready",data:{url:"/?tab=appbuilder&app="+appDoc.id},push:false}).catch(()=>{});
+    push.toUser(req.user.id,"sam",{title:"Sam finished your app",body:appDoc.title||"Your app is ready",url:"/?tab=appbuilder&app="+appDoc.id,tag:"app-"+appDoc.id}).catch(()=>{});
+    notifications.send(req.user.id,{kind:"sam",title:"Sam finished your app",body:appDoc.title||"Your app is ready",data:{url:"/?tab=appbuilder&app="+appDoc.id},push:false}).catch(()=>{});
     if(live){send({done});res.end()}else res.json(done);
   }catch(e){
     await route.charge.cancel().catch(()=>{});
@@ -1932,7 +1932,7 @@ app.post("/api/video/scene-art", requireAuth, chatLimiter, api(async (req, res) 
 upgrades.setAI({ complete: (...a) => ai.complete(...a), routeCandidates: (...a) => ai.routeCandidates(...a) });
 advice.setAI({ complete: (...a) => ai.complete(...a), routeCandidates: (...a) => ai.routeCandidates(...a), isConfigured: () => ai.isConfigured() });
 
-// ---------------- Member advice (💡 ideas for upgrades) ----------------
+// ---------------- Member advice (ideas for upgrades) ----------------
 app.post("/api/advice", requireAuth, authLimiter, api(async (req, res) => res.status(201).json(await advice.submit(req.user, req.body?.text))));
 app.get("/api/advice", requireAuth, requireAdminView, wrap(async (req, res) => {
   if (admin.isAdmin(req.user)) advice.reviewPending().catch(() => {}); // an Investor looking never starts Sam's review
@@ -2121,7 +2121,7 @@ app.delete("/api/assistants/:ref", requireAuth, api(async (req, res) => {
 }));
 app.get("/api/prompts", requireAuth, api(async (req, res) => res.json({ prompts: await library.listPrompts(req.user.id) })));
 app.post("/api/prompts", requireAuth, api(async (req, res) => res.json({ prompt: await library.createPrompt(req.user.id, req.body) })));
-// 📌 Pins and 🌍 Community picks
+// Pins and Community picks
 app.post("/api/prompts/:ref/pin", requireAuth, api(async (req, res) => res.json(await library.pinPrompt(req.user.id, req.params.ref, req.body?.on !== false))));
 app.get("/api/prompts/community", requireAuth, api(async (req, res) => res.json({ prompts: await library.community(req.user.id, { sort: req.query.sort, q: req.query.q }), staff: admin.isAdmin(req.user) })));
 // Before a prompt goes public, Sam checks it quickly (one cheap call, paid by Ezer).
@@ -2639,8 +2639,8 @@ async function settle(charge, route, { feature, result, req, stopped = false }) 
     const allowance = route.plan?.monthlyCredits, uid = req?.user?.id;
     if (out && !out.unlimited && allowance && uid && typeof out.balance === "number") {
       const m = credits.month(), name = cfg.creditName, reset = new Date(credits.nextReset()).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
-      if (out.balance <= cfg.costs.fast) notifications.sendOnce(uid, "credits-out:" + m, { kind: "credits", title: `⚡ You've used this month's ${name}`, body: `They come back on ${reset}. Bigger plans get more each month.`, data: { url: "/?tab=settings" } }).catch(() => {});
-      else if (out.balance < allowance * 0.2) notifications.sendOnce(uid, "credits-low:" + m, { kind: "credits", title: `⚡ ${out.balance.toLocaleString("en-GB")} ${name} left this month`, body: `That's under 20% of your ${allowance.toLocaleString("en-GB")}. They reset on ${reset}.`, data: { url: "/?tab=settings" } }).catch(() => {});
+      if (out.balance <= cfg.costs.fast) notifications.sendOnce(uid, "credits-out:" + m, { kind: "credits", title: `You've used this month's ${name}`, body: `They come back on ${reset}. Bigger plans get more each month.`, data: { url: "/?tab=settings" } }).catch(() => {});
+      else if (out.balance < allowance * 0.2) notifications.sendOnce(uid, "credits-low:" + m, { kind: "credits", title: `${out.balance.toLocaleString("en-GB")} ${name} left this month`, body: `That's under 20% of your ${allowance.toLocaleString("en-GB")}. They reset on ${reset}.`, data: { url: "/?tab=settings" } }).catch(() => {});
     }
     return out ? { ...out, creditName: cfg.creditName } : null;
   } catch (e) { logError({ requestId: req?.id, userId: req?.user?.id, route: "credits settle", error: e }); return null; }
@@ -2876,9 +2876,9 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     // Ezer v1 is a small open model, so for factual questions it reads Wikipedia (and the free web search when the question is
     // about something current) first. No credits. Off when Search is off; never logged in Private Mode.
     if (!webContext && searchOn && (ultra || /^fable:/.test(String(pickedModel || ""))) && ezerResearch.wantsKnowledge(asked)) {
-      send({ status: ultra ? "⚡ Ezer Ultra is researching Wikipedia & web sources…" : "Ezer v1 is checking Wikipedia…" });
+      send({ status: ultra ? "Ezer Ultra is researching Wikipedia & web sources…" : "Ezer v1 is checking Wikipedia…" });
       const rn = await ezerResearch.gather(asked, { deep: ultra, webSearch: q => search.buildWebContext(q, {}) }).catch(() => null);
-      if (rn) { webContext = rn.text; send({ status: (ultra ? "⚡ Ezer Ultra" : "Ezer v1") + " read " + rn.sources.length + " source" + (rn.sources.length === 1 ? "" : "s"), plugin: "web-search" }); }
+      if (rn) { webContext = rn.text; send({ status: (ultra ? "Ezer Ultra" : "Ezer v1") + " read " + rn.sources.length + " source" + (rn.sources.length === 1 ? "" : "s"), plugin: "web-search" }); }
     }
     // Other connected plugins Sam can use for this message (weather, Wikipedia, calculator…). Council and regenerate use them too.
     let pluginBlock = "";
@@ -2930,7 +2930,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
           const up = await upgrades.start(userId, { request: upTag[1].trim().slice(0, 6000), kind: "upgrade" });
           await roles.audit(db, { actorId: userId, action: "upgrade_requested", detail: `#${up.id} from chat: ${upTag[1].trim().slice(0, 120)}` });
           const auto = await upgrades.autopilot().catch(() => ({}));
-          answer += `\n\n⚙️ **Sam Upgrade #${up.id} started.** Sam is now working on the real code and running the tests. ` +
+          answer += `\n\n**Sam Upgrade #${up.id} started.** Sam is now working on the real code and running the tests. ` +
             (auto.enabled && auto.autoMerge ? "Auto merge & deploy is on, so if it passes the tests it goes live by itself (security files still wait for you)." : "Open **Sam Upgrades** to watch it and press Apply when it's ready.");
         } catch (e) { answer += `\n\n⚠️ I couldn't start the upgrade: ${e.message}`; }
       }
@@ -2973,7 +2973,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
                 await lim.release().catch(() => {});
                 answer += `\n\n_${imgCharge.message}_`;
               } else {
-                send({ status: op === "edit" ? "✨ Editing your photo…" : "🎨 Creating your image…" });
+                send({ status: op === "edit" ? "Editing your photo…" : "Creating your image…" });
                 try {
                   const asset = op === "edit"
                     ? await imageStudio.edit({ userId, prompt: imgPrompt, size: "1024x1024", file: sourceFile, quality: "fast" })
@@ -3005,7 +3005,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     const bill = await settle(charge, route, { feature, result, req });
     send({ done: true, conversationId, mode, title: saved.title, model: modelLabel, meta, userMessageId: saved.userMessageId || (regenerate ? historyBefore : undefined), assistantMessageId: saved.assistantMessageId, credits: bill, truncated: cut ? true : undefined });
     finishRun("done");
-    if (gone && !priv) push.toUser(userId, "sam", { title: "💬 Sam replied", body: String(saved.title || answer).slice(0, 100), url: "/?chat=" + conversationId, tag: "reply-" + conversationId }).catch(() => {});
+    if (gone && !priv) push.toUser(userId, "sam", { title: "Sam replied", body: String(saved.title || answer).slice(0, 100), url: "/?chat=" + conversationId, tag: "reply-" + conversationId }).catch(() => {});
     res.end();
   } catch (e) {
     if (controller.signal.aborted) {
