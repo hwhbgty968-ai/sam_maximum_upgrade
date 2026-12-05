@@ -12,7 +12,9 @@ const ORIGIN = new URL(START).origin;
 const SMOKE = process.argv.includes("--smoke");
 const IS_MAC = process.platform === "darwin";
 const QUICK_KEY = "CommandOrControl+Shift+Space";
-const OPEN_KEY = "CommandOrControl+Shift+E"; // opens Ezer from anywhere: a new window if it was closed, or straight to it if it's already open
+const OPEN_KEYS = ["CommandOrControl+Shift+E", "CommandOrControl+Alt+E", "CommandOrControl+Shift+Alt+E"]; // first one that is free wins
+let OPEN_KEY = OPEN_KEYS[0];
+const OPEN_KEY_DEFAULT = OPEN_KEYS[0]; // opens Ezer from anywhere: a new window if it was closed, or straight to it if it's already open
 const RELEASES = "https://api.github.com/repos/hwhbgty968-ai/sam_maximum_upgrade/releases/latest";
 
 let win = null, quick = null, tray = null, quitting = false;
@@ -184,6 +186,18 @@ function buildTray() {
   if (!IS_MAC) tray.on("click", showMain);
 }
 
+// Open-Ezer hotkey: try Cmd/Ctrl+Shift+E, and if another app already owns it fall back to the next free combo and say so.
+function registerOpenKey() {
+  for (const k of OPEN_KEYS) {
+    let ok = false; try { ok = globalShortcut.register(k, showMain) && globalShortcut.isRegistered(k); } catch {}
+    if (ok) { OPEN_KEY = k; if (k !== OPEN_KEY_DEFAULT && !SMOKE) setTimeout(() => dialog.showMessageBox({ type: "info", message: "Another app already uses " + niceKey(OPEN_KEY_DEFAULT), detail: "Ezer's open-from-anywhere shortcut is " + niceKey(k) + " instead." }).catch(() => {}), 6000); return true; }
+  }
+  OPEN_KEY = OPEN_KEY_DEFAULT;
+  if (!SMOKE) setTimeout(() => dialog.showMessageBox({ type: "warning", message: "Couldn't set the open-Ezer shortcut", detail: "Every shortcut Ezer tried is taken by another app. You can still open Ezer from the menu bar icon." }).catch(() => {}), 6000);
+  return false;
+}
+const niceKey = k => k.replace("CommandOrControl", IS_MAC ? "⌘" : "Ctrl").replace("Alt", IS_MAC ? "⌥" : "Alt").replace(/\+/g, " + ");
+
 // ---------------------------------------------------------------- updates (of this small shell only)
 const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 async function checkUpdates(manual) {
@@ -239,9 +253,8 @@ ipcMain.handle("ezer:capture-screen", async () => {
     });
     return;
   }
-  buildMenu(); buildTray(); createMain();
+  registerOpenKey(); buildMenu(); buildTray(); createMain();
   try { globalShortcut.register(QUICK_KEY, toggleQuick); } catch {}
-  try { globalShortcut.register(OPEN_KEY, showMain); } catch {}
   const sysKey = IS_MAC ? "CommandOrControl+Shift+J" : "Ctrl+Shift+J";
   try {
     globalShortcut.register(sysKey, () => {

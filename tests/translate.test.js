@@ -50,7 +50,7 @@ const T = require(repo + "/lib/translate.js");
   });
   await t("Desktop app: Ctrl/Cmd+Shift+E opens Ezer from anywhere (global shortcut, toggles, in menu and tray)", () => {
     const m = require("fs").readFileSync(require("path").join(__dirname, "..", "desktop", "main.js"), "utf8");
-    assert.match(m, /OPEN_KEY = "CommandOrControl\+Shift\+E"/); assert.match(m, /globalShortcut\.register\(OPEN_KEY, showMain\)/); assert.match(m, /accelerator: OPEN_KEY/);
+    assert.match(m, /OPEN_KEYS = \["CommandOrControl\+Shift\+E"/); assert.match(m, /globalShortcut\.register\(k, showMain\)/); assert.match(m, /function registerOpenKey/); assert.match(m, /accelerator: OPEN_KEY/);
     assert.match(m, /function askBackgroundOnce/); assert.match(m, /setLoginItemSettings\(\{ openAtLogin/); assert.match(m, /backgroundOn\(\)\) && !quitting/); assert.match(m, /window-all-closed", \(\) => \{ if \(!IS_MAC && !backgroundOn\(\)\)/);
   });
   await t("Desktop: Mac build (dmg) is built in CI, offered by the API and the download page", () => {
