@@ -96,5 +96,11 @@ const T = require(repo + "/lib/translate.js");
     assert.match(o, /NEEDS_SCREEN\.test\(text\)/); assert.match(o, /function askShare/); assert.match(o, /Share my screen/); assert.match(o, /Answer without it/);
     assert.match(o, /e\.key === 'Escape'[^\n]*if \(live \|\| shot\) \{ stopLive\(\)/);
   });
+  await t("Esc cuts off screen access from any app: global Escape only while sharing, released immediately", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const m = rd("desktop/main.js"), o = rd("public/overlay.js"), pre = rd("desktop/preload.js");
+    assert.match(m, /globalShortcut\.register\("Escape", stopSharing\)/); assert.match(m, /globalShortcut\.unregister\("Escape"\)/); assert.match(m, /"ezer:ov-sharing"/); assert.match(m, /"ezer:ov-stop-share"/);
+    assert.match(pre, /sharing: on =>/); assert.match(o, /D\.sharing\(true\)/); assert.match(o, /D\.sharing\(false\)/); assert.match(o, /D\.onStopShare\(/);
+  });
   done("translate");
 })();

@@ -88,14 +88,14 @@
   function renderLive(thumb) {
     const b = $('livebar'); if (!live) { b.classList.add('hidden'); b.innerHTML = ''; return; }
     if (!b.firstChild) {
-      const d = document.createElement('span'); d.className = 'dot'; const i = document.createElement('img'); i.id = 'liveimg'; i.alt = ''; const t = document.createElement('span'); t.textContent = 'Sam is watching: ' + live.name + '  ·  Esc stops';
+      const d = document.createElement('span'); d.className = 'dot'; const i = document.createElement('img'); i.id = 'liveimg'; i.alt = ''; const t = document.createElement('span'); t.textContent = 'Sam is watching: ' + live.name + '  ·  Esc stops it, anywhere';
       const x = document.createElement('button'); x.className = 'ib'; x.textContent = '✕'; x.title = 'Stop watching'; x.onclick = stopLive; b.append(d, i, t, x); b.classList.remove('hidden');
     }
     if (thumb) $('liveimg').src = thumb;
   }
   async function tickLive() { if (!live || document.hidden || busy) return; const f = await liveFrame(false); if (f && live) renderLive(f.url); }
-  function startLive(src) { stopLive(); live = src; renderLive(); tickLive(); liveTimer = setInterval(tickLive, 2500); }
-  function stopLive() { if (liveTimer) clearInterval(liveTimer); liveTimer = null; if (live && live.stream) live.stream.getTracks().forEach(t => t.stop()); live = null; renderLive(); }
+  function startLive(src) { stopLive(); live = src; renderLive(); tickLive(); liveTimer = setInterval(tickLive, 2500); if (D) D.sharing(true); }
+  function stopLive() { if (liveTimer) clearInterval(liveTimer); liveTimer = null; if (live && live.stream) live.stream.getTracks().forEach(t => t.stop()); live = null; renderLive(); if (D) D.sharing(false); }
 
   // ---- "Sam wants to look at your screen": asked only when your question is about what you're seeing; Esc stops it any time
   const NEEDS_SCREEN = /\b(my screen|the screen|on screen|on my display|this (page|window|tab|app|error|code|screen|image|site|website|chart|email|message|file|document)|what('s| is| am i) (this|that|wrong|happening|on|looking)|look(ing)? at (this|that|my|the)|(can|do) you see|take a look|see (this|what)|screenshot)\b/i;
@@ -194,6 +194,7 @@
     $('blurhide').onchange = () => D.setPrefs({ overlayBlurHide: $('blurhide').checked });
     $('pin').onclick = () => { const on = !$('pin').classList.contains('on'); $('pin').classList.toggle('on', on); D.setPrefs({ overlayPinned: on }); };
     $('speed').onchange = () => D.setPrefs({ speed: $('speed').value });
+    D.onStopShare(() => { stopLive(); shot = null; renderShot(); add('s', '<span class="hint">Stopped sharing your screen (Esc).</span>'); });
     D.onShown(() => { $('in').focus(); $('in').select(); refreshClip(); });
     refreshClip();
   } else { $('pin').classList.add('hidden'); document.querySelector('.opts').classList.add('hidden'); $('in').focus(); }
