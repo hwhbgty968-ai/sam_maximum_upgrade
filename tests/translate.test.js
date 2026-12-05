@@ -69,7 +69,7 @@ const T = require(repo + "/lib/translate.js");
     assert.match(m, /OVERLAY_KEYS = \["CommandOrControl\+Shift\+J"/); assert.match(m, /globalShortcut\.register\(k, toggleOverlay\)/); assert.match(m, /loadURL\(START \+ "\/overlay\.html"\)/);
     assert.match(m, /fromOverlay\(e\)/); assert.doesNotMatch(m, /sysKey/);
     assert.match(pre, /overlay: \{[\s\S]*clipboard:[\s\S]*openMain:/);
-    assert.match(o, /fetch\('\/api\/chat'/); assert.match(o, /message: text/); assert.doesNotMatch(o, /prompt: txt/);
+    assert.match(o, /fetch\('\/api\/chat'/); assert.match(o, /message: sendText/); assert.doesNotMatch(o, /prompt: txt/);
     assert.match(idx, /overlay\.html\?embed=1/); assert.ok(require("fs").existsSync(require("path").join(__dirname, "..", "public", "overlay.html")));
   });
   await t("Overlay can see a window/screen: capture runs in the main process, the page posts a JPEG to /api/analyse-image", () => {
@@ -107,6 +107,17 @@ const T = require(repo + "/lib/translate.js");
     const sv = rd("server.js"), o = rd("public/overlay.js");
     assert.match(sv, /req\.body\.screenAware \? /); assert.match(sv, /\[\[NEED_SCREEN\]\]/); assert.match(sv, /send\(\{ needScreen: true \}\)/); assert.match(sv, /voicePrompt \+ screenPrompt/);
     assert.match(o, /screenAware: !opts\.noScreenAI/); assert.match(o, /d\.needScreen/); assert.match(o, /askShare\(text\)/);
+  });
+  await t("Overlay quick bar: light rounded card, big input + New, 'Quickly share content with Ezer' row (screenshots, files), grows to fit", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const h = rd("public/overlay.html"), o = rd("public/overlay.js"), m = rd("desktop/main.js"), c = rd("public/overlay.css");
+    assert.match(h, /What can I help you with today\?/); assert.match(h, /Quickly share content with Ezer/); assert.match(h, /Turn on screenshots/); assert.match(h, /Turn on file sharing/); assert.match(h, /id="newc"[^>]*>New</);
+    assert.match(c, /prefers-color-scheme:dark/); assert.match(o, /\/api\/documents\/text/); assert.match(o, /D\.requestScreen\(\)/); assert.match(o, /new ResizeObserver/);
+    assert.match(m, /transparent: true/); assert.match(m, /"ezer:ov-resize"/); assert.match(m, /"ezer:ov-screen-request"/);
+  });
+  await t("Overlay polish: starter suggestions, resume recent chat, drag-and-drop files, live status, code copy", () => {
+    const o = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "overlay.js"), "utf8");
+    assert.match(o, /function showStart/); assert.match(o, /ezerOvConv/); assert.match(o, /async function handleFiles/); assert.match(o, /addEventListener\('drop'/); assert.match(o, /d\.status && !answer/); assert.match(o, /class=\\"cc\\"|class="cc"/);
   });
   done("translate");
 })();
