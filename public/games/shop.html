@@ -37,7 +37,7 @@ h2{font:800 15px var(--body);text-transform:uppercase;letter-spacing:.1em;color:
 #msg.on{opacity:1}
 .note{color:var(--muted);font-size:12px;max-width:1200px;margin:16px auto 0;padding:0 16px}
 .top>*,.custom,.row,.hscroll{min-width:0}.preview canvas{max-width:100%;height:auto;aspect-ratio:330/360}@media(max-width:420px){.top{padding:0 8px}.sections{padding:0 8px}.bar{padding:0 8px}.hscroll{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}.tile{padding:8px 6px}}
-</style><script src="i18n.js"></script><script src="settings.js"></script></head><body>
+</style><script src="i18n.js"></script><script src="settings.js"></script><script src="pets3d.js"></script></head><body>
 <div class="bar"><a class="back" href="./">← Arcade</a><h1>🛒 ITEM SHOP</h1><div class="purse"><span class="coin"></span><span id="purse">0</span></div></div>
 <div class="top">
  <div class="preview"><canvas id="av" width="330" height="360"></canvas><div id="pvpet" aria-hidden="true"></div><div class="pvname" id="pvname">Your avatar</div></div>
@@ -691,9 +691,14 @@ function renderSections(){
  el.querySelectorAll('.tile[data-k]').forEach(t=>t.onclick=()=>pickItem(t.dataset.k));
  el.querySelectorAll('.tile[data-b]').forEach(t=>t.onclick=()=>boost(t.dataset.b,+t.dataset.price));
  el.querySelectorAll('.tile[data-e]').forEach(t=>t.onclick=()=>{const id=t.dataset.e,pr=+t.dataset.price;if(pr>0&&!owned('emote_'+id)&&!buyOwn('emote_'+id,pr))return;if(window.EzerSettings)try{EzerSettings.set('emotes',1)}catch(e){}if(pr===0||true)msg('Emote ready: use the 😀 button in a game');renderSections();paintPurse()});
- paintPvPet();
+ paintPvPet();petArt();
 }
-function paintPvPet(){const e=document.getElementById('pvpet');if(!e)return;const p=PETS.find(x=>x[0]===petGet());e.textContent=p&&p[0]!=='none'?p[2]:''}
+function paintPvPet(){const e=document.getElementById('pvpet');if(!e)return;const p=PETS.find(x=>x[0]===petGet());if(!p||p[0]==='none'){e.textContent='';e.__k='';return}
+ // 3D animal (falls back to the emoji if the 3D file or WebGL isn't there)
+ if(window.EzerPets&&EzerPets.sprite(p[0],{size:96})){if(e.__k!==p[0]){e.__k=p[0];e.textContent='';const im=document.createElement('img');im.alt='';im.style.cssText='width:120px;height:120px;display:block;margin:-34px 14px -10px 0';e.appendChild(im)}petFrame()}else e.textContent=p[2]}
+let _pf=0;function petFrame(){const e=document.getElementById('pvpet'),im=e&&e.firstChild;if(!im||!e.__k||!window.EzerPets)return;const c=EzerPets.sprite(e.__k,{size:240,yaw:-.5+Math.sin(_pf/14)*.5,run:false});if(c)im.src=c.toDataURL()}
+setInterval(()=>{_pf++;if(document.hidden||_pf%2)return;petFrame()},120);
+function petArt(){if(!window.EzerPets)return;document.querySelectorAll('.tile[data-k^="pet_"]').forEach(t=>{const id=t.dataset.k.slice(4);if(id==='none')return;const c=EzerPets.sprite(id,{size:160,yaw:-.55});const ic=t.querySelector('.ic');if(c&&ic){ic.textContent='';const im=document.createElement('img');im.alt='';im.src=c.toDataURL();im.style.cssText='width:70px;height:70px;display:block;margin:-8px auto 2px';ic.appendChild(im)}})}
 async function pickItem(k){const s=shop();const cat=k.slice(0,k.indexOf('_')),id=k.slice(k.indexOf('_')+1);
  const price=({color:COLORS,badge:BADGES,theme:THEMES,pet:PETS})[cat].find(x=>x[0]===id)[3]||0;
  if(!buyOwn(cat+'_'+id,price))return;

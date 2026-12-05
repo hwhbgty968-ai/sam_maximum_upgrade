@@ -423,7 +423,7 @@ function think(st,level,budget){const ms=legal(st);if(!ms.length)return null;
 // ---------------- game state ----------------
 let G=null;
 function newGame(mode){const lvl={cpu1:0,cpu2:1,cpu3:2}[mode];let side='w';if(mode!=='pass'&&mode!=='online'){const pref=Kit.save.side||'w';side=pref==='r'?(Math.random()<.5?'w':'b'):pref}
- G={mode,lvl,human:mode==='pass'?'both':mode==='online'?null:side,nonce:1+Math.floor(Math.random()*99000),mv:0,promoCode:0,opp:'',oppNonce:0,st:startPos(),hist:[],sans:[],keys:[],sel:-1,targets:[],last:null,anim:null,promo:null,over:false,thinking:false,takebacks:0,hint:null,flip:mode!=='pass'&&mode!=='online'&&side==='b',caps:{w:[],b:[]},t0:performance.now()};
+ G={mode,lvl,human:mode==='pass'?'both':mode==='online'?null:side,nonce:1+Math.floor(Math.random()*4900),mv:0,promoCode:0,opp:'',oppNonce:0,st:startPos(),hist:[],sans:[],keys:[],sel:-1,targets:[],last:null,anim:null,promo:null,over:false,thinking:false,takebacks:0,hint:null,flip:mode!=='pass'&&mode!=='online'&&side==='b',caps:{w:[],b:[]},t0:performance.now()};
  G.keys.push(posKey(G.st));if(mode!=='pass'&&mode!=='online'&&side==='b')setTimeout(cpuMove,500)}
 const humanTurn=()=>G&&!G.over&&G.human&&(G.human==='both'||(G.human==='w')===G.st.w);
 function doMove(m){if(G.mode==='online'&&(G.human==='w')===G.st.w){G.mv=m.f*64+m.t;G.promoCode=m.pr?('qrbn'.indexOf(m.pr.toLowerCase())+1):0}const st=G.st,all=legal(st),s=san(st,m,all);G.hist.push({st,last:G.last,caps:{w:G.caps.w.slice(),b:G.caps.b.slice()}});G.sans.push(s);
@@ -463,12 +463,12 @@ function tap(x,y){if(!G||G.over)return;Kit.audio();
  if(pc&&isW(pc)===G.st.w){G.sel=s;G.targets=legal(G.st).filter(m=>m.f===s);Kit.sfx(600,.03,'sine',.03)}else{G.sel=-1;G.targets=[]}}
 
 function net(){const L=window.EzerLive;G.netMsg='';
- if(!L||!L.active){G.netMsg='Start or join a party on the Arcade first, then both pick Online';return}
+ if(!L||!L.active){G.netMsg='Start or join a party on the Arcade, and the party leader picks Chess as the party game';return}
  const ps=(L.peers||[]).filter(p=>p.mode==='chess'),p=ps[0];
  if(!G.over)L.send({mode:'chess',x:G.sans.length,y:G.mv,vx:G.promoCode,vy:G.nonce,a:0});
  if(!G.human){if(!p){G.netMsg='Waiting for a friend in your party to pick Online…';return}
   if(p.x!==0||p.vx!==0){G.netMsg='Waiting for your friend to start a new game…';return}
-  if(p.vy===G.nonce){G.nonce=1+Math.floor(Math.random()*99000);return}
+  if(p.vy===G.nonce){G.nonce=1+Math.floor(Math.random()*4900);return}
   G.human=G.nonce>p.vy?'w':'b';G.oppNonce=p.vy;G.opp=p.n||'friend';G.flip=G.human==='b';Kit.sfx(520,.12,'triangle',.08,780);return}
  if(G.over||!p||p.vy!==G.oppNonce)return;
  if(p.vx===9){G.over=true;setTimeout(()=>{Kit.gameOver({title:'@'+G.opp+' resigned. You win!',scoreText:G.human==='w'?'1–0':'0–1',score:0,noBest:true,coins:80,lines:[['Moves',String(Math.ceil(G.sans.length/2))]]})},400);return}
@@ -521,11 +521,11 @@ Kit.setup({id:'chess.v1',title:'Chess',tagline:'Real chess against the computer,
   {id:'cpu2',label:'vs Computer: Club',sub:'thinks two moves ahead'},
   {id:'cpu3',label:'vs Computer: Master',sub:'thinks hard · beat it for big coins'},
   {id:'pass',label:'Two players',sub:'pass the device between moves'},
-  {id:'online',label:'Online: play a friend',sub:'both of you join the same party on the Arcade, then pick this'}],
+  {id:'online',label:'Online: play a friend',sub:'same party, leader picks Chess as the party game, then both pick this'}],
  menuExtra:[{label:()=>'Play as: '+({w:'White',b:'Black',r:'Random'}[Kit.save.side||'w']),fn:()=>{const o=['w','b','r'];Kit.save.side=o[(o.indexOf(Kit.save.side||'w')+1)%3];Kit.persist()}}],
  keys:{KeyU:'undo',KeyF:'flip',KeyH:'hint',KeyR:'none'},
  pad:{r:[{k:'undo',label:'UNDO'},{k:'flip',label:'FLIP'}]},
- help:'<p><b>Online:</b> start a party on the Arcade (or join a friend’s), then both of you open Chess and pick <b>Online: play a friend</b>. The game pairs you up and gives one of you White. Leaving the game counts as resigning.</p><p>Tap or click one of your pieces to see where it can go, then tap the square you want. All the real rules are here: castling, en passant, promotion (you choose the piece), check, checkmate, stalemate and draws.</p><p><b>Undo</b> (U) takes your last move back. Against the computer each takeback costs you 100 points. <b>Flip</b> (F) turns the board round.</p><p>Win against the computer for coins and a score: harder levels and quicker wins score more. Choose White, Black or Random from the menu.</p>',
+ help:'<p><b>Online:</b> start a party on the Arcade (or join a friend’s), the party leader picks <b>Chess</b> as the party game, then both of you open Chess and pick <b>Online: play a friend</b>. The game pairs you up and gives one of you White. Leaving the game counts as resigning.</p><p>Tap or click one of your pieces to see where it can go, then tap the square you want. All the real rules are here: castling, en passant, promotion (you choose the piece), check, checkmate, stalemate and draws.</p><p><b>Undo</b> (U) takes your last move back. Against the computer each takeback costs you 100 points. <b>Flip</b> (F) turns the board round.</p><p>Win against the computer for coins and a score: harder levels and quicker wins score more. Choose White, Black or Random from the menu.</p>',
  cheats:[{id:'hints',label:'Hint key (H shows the best move)'},{id:'weak',label:'Computer plays like a beginner'}],
  cheatActions:[['Show best move',()=>{if(Kit.state==='pause')Kit.pause(false);setTimeout(showHint,50)}]],
  onStart:m=>newGame(m),

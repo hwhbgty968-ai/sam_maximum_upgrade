@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Lobby - Arcade</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1024;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;transform:translate(-50%,-100%);font:800 13px system-ui;color:#7dffb0;text-shadow:0 1px 4px #000,0 0 2px #000;white-space:nowrap;text-align:center}
+.tag.me{color:#ffe27d}
+.tag small{display:block;font:700 10px system-ui;opacity:.75;color:#fff}
+.em{position:absolute;transform:translate(-50%,-50%);pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+#top{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);text-align:center;pointer-events:none;width:min(560px,92vw)}
+#top h1{margin:0;font:900 20px system-ui;letter-spacing:.5px}
+#top p{margin:3px 0 0;font:600 12px system-ui;opacity:.8;line-height:1.35}
+#st{display:inline-block;margin-top:5px;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.45);font:800 11px system-ui}
+#eb{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(20,26,52,.9);color:#fff;font-size:30px;line-height:1;cursor:pointer;padding:0;touch-action:manipulation}
+#eb small{position:absolute;right:-2px;top:-6px;background:#ffd23f;color:#111;border-radius:6px;font:900 11px system-ui;padding:2px 5px}
+#ep{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 76px);display:none;flex-wrap:wrap;gap:6px;max-width:min(330px,88vw);justify-content:flex-end;background:rgba(14,18,38,.94);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:10px}
+#ep button{border:0;background:rgba(255,255,255,.08);border-radius:12px;font-size:30px;padding:6px 10px;color:#fff;cursor:pointer;position:relative;touch-action:manipulation}
+#ep button small{position:absolute;right:3px;bottom:1px;font:800 10px system-ui;opacity:.6}
+#ctl{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px}
+#ctl button{width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,26,52,.85);color:#fff;font:900 22px system-ui;padding:0;touch-action:manipulation}
+#hint{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);font:600 11px system-ui;opacity:.55;pointer-events:none;white-space:nowrap}
+@media(pointer:coarse){#hint{display:none}}
+@media(pointer:fine){#ctl{display:none}#eb{width:56px;height:56px;font-size:26px}}
+#ezEmo,#ezEmoP,#ezPet,#ezTrail,[aria-label='Your character']{display:none!important}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div id="tags"></div>
+<div id="top"><h1>Lobby</h1><p id="sub">Everyone in your party stands on their own board. Send emotes and watch them pop.</p><span id="st">Solo</span></div>
+<div id="ctl"><button id="bl" aria-label="Turn left">◀</button><button id="bj" aria-label="Jump">⤒</button><button id="br" aria-label="Turn right">▶</button></div>
+<div id="ep"></div>
+<button id="eb" aria-label="Emotes">😀<small>E</small></button>
+<div id="hint">E emotes · A / D turn · Space jump · drag to look around</div>
+<script src="/games/live.js"></script>
+<script src="/games/pets3d.js"></script>
+<script>
+window.__ezLobby = 1;
+(function () {
+  'use strict';
+  var cv = document.getElementById('gl'), tags = document.getElementById('tags'), P = window.EzerPets, M = P && P.M;
+  var R = P && P.Renderer(cv);
+  if (!R) { document.getElementById('sub').textContent = 'This device cannot draw 3D graphics.'; return; }
+  var EMO = { clap: '👏', fire: '🔥', heart: '❤️', laugh: '😂', party: '🎉', cool: '😎', star: '⭐', wow: '😮', rocket: '🚀', crown: '👑', ghost: '👻', gg: '🏆' };
+  function emoMap() { return (window.EzerEmote && window.EzerEmote.emoji) || EMO }
+  function ekeys() { return Object.keys(emoMap()) }
+  function owned() { try { if (window.EzerEmote) return window.EzerEmote.keys() } catch (e) {} return ['clap'] }
+  function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v } catch (e) { return d } }
+
+  // ---- who am I
+  function myCfg() { var a = jget('arcade.avatar.v1', {}); if (!a || typeof a !== 'object') a = {}; return { type: a.type || 'human', skin: a.skin || 'light', outfit: a.outfit || 'blue', accessory: a.accessory || 'none' } }
+  function myPet() { try { var v = localStorage.getItem('arcade.pet.v1'); return v && P.KINDS.indexOf(v) >= 0 ? v : '' } catch (e) { return '' } }
+  function myName() { try { return (localStorage.getItem('arcade.name') || 'You').slice(0, 14) } catch (e) { return 'You' } }
+  function A() { return window.Avatar }
+  function idx(list, v, d) { var i = list.indexOf(v); return i < 0 ? d : i }
+  function enc(c, pet) { var a = A(); if (!a) return {}; return { t: idx(a.TYPES, c.type, 0), s: idx(Object.keys(a.SKINS), c.skin, 0), o: idx(Object.keys(a.OUTFITS), c.outfit, 0), a: idx(a.ACCESSORIES, c.accessory, 0), p: pet ? P.KINDS.indexOf(pet) + 1 : 0 } }
+  function dec(x) { var a = A(); if (!a) return { cfg: { type: 'human' }, pet: '' }; var sk = Object.keys(a.SKINS), ou = Object.keys(a.OUTFITS); return { cfg: { type: a.TYPES[x.t | 0] || 'human', skin: sk[x.s | 0] || 'light', outfit: ou[x.o | 0] || 'blue', accessory: a.ACCESSORIES[x.a | 0] || 'none' }, pet: x.p ? P.KINDS[(x.p | 0) - 1] || '' : '' } }
+
+  // ---- meshes
+  var MC = {}, pets = {};
+  function avMesh(cfg, pose) {
+    var k = [cfg.type, cfg.skin, cfg.outfit, cfg.accessory, pose].join('|');
+    if (MC[k]) return MC[k];
+    var a = A(), m = null;
+    try { var f = a.build(cfg).f32(); if (pose !== 'idle') f = a.poseMesh(f, a.poseOf(pose, 0)); m = R.mesh(f) } catch (e) { m = null }
+    return MC[k] = m;
+  }
+  function petMesh(kind, fr, run) { var k = kind + '|' + fr + '|' + run; return pets[k] || (pets[k] = R.mesh(P.verts(kind, fr / 8 * 6.2832, run, 0))) }
+  var BOXM = {};
+  function boxMesh(key, parts) { return BOXM[key] || (BOXM[key] = R.mesh(P.boxVerts(parts, 0))) }
+  function hsl(h, s, l) { var a = s * Math.min(l, 1 - l), f = function (n) { var k = (n + h * 12) % 12, v = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255) }; return '#' + [f(0), f(8), f(4)].map(function (v) { return ('0' + v.toString(16)).slice(-2) }).join('') }
+  function hueOf(n) { var h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 360; return h / 360 }
+  function boardMesh(name) {
+    var h = name === '' ? -1 : hueOf(name), top = h < 0 ? '#2a3150' : hsl(h, .7, .55), rim = h < 0 ? '#1a2038' : hsl(h, .6, .32);
+    return boxMesh('b' + name, [[0, .06, 0, 1.9, .12, 1.9, rim], [0, .15, 0, 1.7, .08, 1.7, top], [0, .11, .96, 1.2, .1, .04, '#ffffff'], [0, .2, 0, .5, .02, .5, rim]]);
+  }
+  var CONF = [];
+  var CF = ['#ff5a5a', '#ffd23f', '#5affb0', '#5ab4ff', '#d65aff', '#ff9a3f'].map(function (c, i) { return boxMesh('cf' + i, [[0, 0, 0, .09, .05, .14, c]]) });
+
+  // ---- the party (me + peers)
+  var L = window.EzerLive, me = { id: '', name: myName(), cfg: myCfg(), pet: myPet(), yaw: 0, jump: 0, jv: 0, em: 0, en: 0, emT: -99, me: 1, seen: 0 };
+  var others = {}, seenEm = {};
+  var emN = 0, emUntil = 0, emSent = 0, t0 = performance.now();
+
+  function members() {
+    var ps = (L && L.active ? L.peers : []) || [], list = [me];
+    ps.slice().sort(function (a, b) { return a.n < b.n ? -1 : 1 }).forEach(function (p) {
+      var o = others[p.n] || (others[p.n] = { id: p.n, name: p.n, yaw: 0, jump: 0, jv: 0, em: 0, en: 0, emT: -99, seen: 0 });
+      var x = p.extra || {}, d = dec(x); o.cfg = d.cfg; o.pet = d.pet; o.yaw = (p.x || 0) / 100; o.jump = Math.max(0, (p.y || 0) / 100);
+      if (x.en && o.seen !== x.en) { var first = o.seen === 0; o.seen = x.en; if (!first || (p.age || 0) < 1500) { o.em = x.em | 0; o.emT = now(); burst(o, x.em | 0) } }
+      list.push(o);
+    });
+    return list.slice(0, 12);
+  }
+  function now() { return (performance.now() - t0) / 1000 }
+
+  // ---- layout: me at the front-middle, friends fan out and climb in rows behind
+  function slot(i) {
+    var row = Math.floor((i + (i ? 0 : 0)) / 5), col = i % 5, order = [0, -1, 1, -2, 2], c = order[col], sp = 2.35;
+    // row 0 has me at the centre; further rows sit behind and higher like a small stage
+    return { x: c * sp + (row % 2 ? sp / 2 : 0), y: row * .45, z: -row * 2.3 };
+  }
+  var boardTick = 0;
+
+  // ---- particles & emoji floaters
+  var parts = [], floats = [];
+  function burst(o, k) {
+    var s = slotOf(o); if (!s) return; var n = 26;
+    for (var i = 0; i < n; i++) { var a = Math.random() * 6.28, sp = 1.2 + Math.random() * 2.4; parts.push({ x: s.x, y: s.y + 1.2, z: s.z, vx: Math.cos(a) * sp, vy: 2.5 + Math.random() * 3, vz: Math.sin(a) * sp, t: 0, life: 1.3 + Math.random() * .6, m: CF[i % 6], r: Math.random() * 6 }) }
+    var em = emoMap()[ekeys()[k - 1]] || '✨';
+    floats.push({ e: em, x: s.x, y: s.y + 2.2, z: s.z, t: 0, name: o.name });
+    o.hop = 1;
+  }
+  var posOf = {};
+  function slotOf(o) { return posOf[o.id] }
+
+  // ---- input
+  var keys = {}, drag = null, cam = { yaw: 0, pitch: .32, d: 0 };
+  function jumpMe() { if (me.jump <= 0.001) me.jv = 3.4 }
+  addEventListener('keydown', function (e) {
+    var t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA') return;
+    if (e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) toggleP(); return }
+    if (epOpen() && /^Digit[1-9]$/.test(e.code)) { var k = owned()[+e.code.slice(5) - 1]; if (k) { e.preventDefault(); sendEmote(k) } return }
+    if (e.code === 'Escape') { showP(false); return }
+    if (e.code === 'Space') { e.preventDefault(); jumpMe() }
+    keys[e.code] = 1;
+  });
+  addEventListener('keyup', function (e) { keys[e.code] = 0 });
+  cv.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, cy: cam.yaw, cp: cam.pitch }; cv.setPointerCapture && cv.setPointerCapture(e.pointerId); showP(false) });
+  cv.addEventListener('pointermove', function (e) { if (!drag) return; cam.yaw = Math.max(-1.1, Math.min(1.1, drag.cy - (e.clientX - drag.x) / 260)); cam.pitch = Math.max(.08, Math.min(.9, drag.cp + (e.clientY - drag.y) / 300)) });
+  cv.addEventListener('pointerup', function () { drag = null }); cv.addEventListener('pointercancel', function () { drag = null });
+  function hold(id, code) { var b = document.getElementById(id), on = function (e) { e.preventDefault(); keys[code] = 1 }, off = function () { keys[code] = 0 }; b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off) }
+  hold('bl', 'ArrowLeft'); hold('br', 'ArrowRight');
+  document.getElementById('bj').addEventListener('pointerdown', function (e) { e.preventDefault(); jumpMe() });
+
+  // ---- emote picker
+  var ep = document.getElementById('ep'), eb = document.getElementById('eb');
+  function epOpen() { return ep.style.display === 'flex' }
+  function showP(v) { if (v) build(); ep.style.display = v ? 'flex' : 'none' }
+  function toggleP() { showP(!epOpen()) }
+  eb.addEventListener('click', function (e) { e.stopPropagation(); toggleP() });
+  function build() {
+    var o = owned(), sig = o.join(); if (ep.__s === sig) return; ep.__s = sig; ep.innerHTML = '';
+    o.forEach(function (k, i) { var b = document.createElement('button'); b.type = 'button'; b.innerHTML = (emoMap()[k] || '?') + '<small>' + (i + 1) + '</small>'; b.addEventListener('click', function (e) { e.stopPropagation(); sendEmote(k) }); ep.appendChild(b) })
+  }
+  function sendEmote(k) {
+    showP(false); var i = ekeys().indexOf(k); if (i < 0) return;
+    emN++; me.em = i + 1; me.en = emN + (Math.floor(Date.now() / 1000) % 1000) * 1000; me.emT = now(); emUntil = performance.now() + 3500; burst(me, i + 1);
+    push(true);
+  }
+  // keep the emote shown for a few seconds in every message we send, so friends who are a moment late still catch it
+  function push(force) {
+    if (!L || !L.send) return; var t = performance.now(); if (!force && t - emSent < 100) return; emSent = t;
+    var x = enc(me.cfg, me.pet); if (t < emUntil) { x.em = me.em; x.en = me.en }
+    L.send({ x: Math.round(me.yaw * 100), y: Math.round(me.jump * 100), mode: 'lobby', extra: x });
+  }
+
+  // ---- loop
+  var W = 0, H = 0, last = performance.now(), PL = [], petFr = 0;
+  function size() { var d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d) }
+  addEventListener('resize', size); size();
+
+  function frame(tn) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(.05, (tn - last) / 1000); last = tn; var tt = now();
+    if (keys.ArrowLeft || keys.KeyA) me.yaw -= dt * 3; if (keys.ArrowRight || keys.KeyD) me.yaw += dt * 3;
+    if (me.jv || me.jump > 0) { me.jv -= 9.8 * dt; me.jump += me.jv * dt; if (me.jump <= 0) { me.jump = 0; me.jv = 0 } }
+    me.cfg = me.cfg; if (((tn / 1000) | 0) % 4 === 0 && !me.__r) { me.__r = 1; me.cfg = myCfg(); me.pet = myPet(); me.name = myName() } else if (((tn / 1000) | 0) % 4 === 1) me.__r = 0;
+    push(false);
+    PL = members();
+    var n = PL.length, rows = Math.ceil(Math.max(n, 4) / 5), wide = Math.min(Math.max(n, 4), 5);
+    // empty boards fill the first rows so a solo player still sees a group to grow into
+    var total = Math.max(n, 4), ghosts = total - n;
+    posOf = {}; PL.forEach(function (o, i) { var s = slot(i); posOf[o.id] = s });
+    var span = wide * 2.35 + 1, depth = (rows - 1) * 2.3, asp = W / H, fov = .75;
+    var dist = Math.max(8, Math.max(span / (2 * Math.tan(fov / 2) * Math.min(1, asp)) * 1.0, depth * 1.7 + 6));
+    var cy = cam.yaw, cp = cam.pitch, tx = 0, ty = 1.0 + (rows - 1) * .3, tz = -depth / 2;
+    var eye = [tx + Math.sin(cy) * Math.cos(cp) * dist, ty + Math.sin(cp) * dist, tz + Math.cos(cy) * Math.cos(cp) * dist];
+    var V = M.look(eye, [tx, ty, tz]), Pm = M.persp(fov, asp, .5, 80), VP = M.mul(Pm, V);
+    R.begin(VP, [.04, .06, .14, 1], cv.width, cv.height);
+    // floor disc of tiles
+    R.draw(boxMesh('floor', [[0, -.2, -depth / 2, span + 8, .2, depth + 14, '#141c3c'], [0, -.09, -depth / 2, span + 4, .02, depth + 10, '#1a2450']]), M.ID(), 0);
+    petFr = ((tn / 90) | 0) % 8;
+    var labels = [];
+    PL.forEach(function (o, i) {
+      var s = slot(i), m = M.T(s.x, s.y, s.z), up = Math.max(o.jump, 0), cheer = tt - o.emT < 2.4, hopT = cheer ? Math.abs(Math.sin((tt - o.emT) * 7)) * .35 * Math.max(0, 1 - (tt - o.emT) / 2.4) : 0;
+      R.draw(boardMesh(o.me ? 'me' : o.name), m, o.me ? .08 : 0);
+      var pose = up > .05 ? 'air' : (cheer ? 'hang' : 'idle'), am = avMesh(o.cfg, pose), bob = pose === 'idle' ? Math.sin(tt * 1.6 + i) * .015 : 0;
+      var yw = o.yaw;
+      if (am) R.draw(am, M.mul(M.T(s.x, s.y + .19 + up + hopT + bob, s.z), M.mul(M.RY(yw), M.S(1))), 0);
+      if (o.pet) { var pm = petMesh(o.pet, petFr, 0), pw = Math.sin(tt * 1.3 + i) * .25; R.draw(pm, M.mul(M.T(s.x + .62, s.y + .2, s.z + .55), M.mul(M.RY(-.6 + pw), M.S(.55))), 0) }
+      labels.push([o, s, up + hopT]);
+    });
+    // empty boards
+    for (var g = 0; g < ghosts; g++) { var s2 = slot(n + g); R.draw(boardMesh(''), M.T(s2.x, s2.y, s2.z), 0) }
+    // confetti
+    for (var q = parts.length - 1; q >= 0; q--) { var p = parts[q]; p.t += dt; if (p.t > p.life) { parts.splice(q, 1); continue } p.vy -= 7 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += dt * 9; R.draw(p.m, M.mul(M.T(p.x, Math.max(p.y, .05), p.z), M.mul(M.RY(p.r), M.RX(p.r * .7))), .1) }
+    // overlays
+    var html = '';
+    function proj(x, y, z) { var v = [x, y, z, 1], c = [0, 0, 0, 0]; for (var r = 0; r < 4; r++) c[r] = VP[r] * v[0] + VP[4 + r] * v[1] + VP[8 + r] * v[2] + VP[12 + r]; if (c[3] <= .01) return null; return { x: (c[0] / c[3] * .5 + .5) * W, y: (1 - (c[1] / c[3] * .5 + .5)) * H, s: 1 / c[3] } }
+    labels.forEach(function (l) { var p = proj(l[1].x, l[1].y + 2.25 + l[2], l[1].z); if (!p) return; var sc = Math.max(.7, Math.min(1.25, 9 * p.s / 1.0 * .13 + .55)); html += '<div class="tag' + (l[0].me ? ' me' : '') + '" style="left:' + p.x.toFixed(0) + 'px;top:' + p.y.toFixed(0) + 'px;transform:translate(-50%,-100%) scale(' + sc.toFixed(2) + ')">' + (l[0].me ? 'You' : '@' + esc(l[0].name)) + '</div>' });
+    for (var f = floats.length - 1; f >= 0; f--) { var fl = floats[f]; fl.t += dt; if (fl.t > 2.4) { floats.splice(f, 1); continue } var pp = proj(fl.x, fl.y + fl.t * 1.1, fl.z); if (!pp) continue; var sz = Math.max(26, Math.min(110, 36 * 9 * pp.s * .5)), op = fl.t > 1.8 ? (2.4 - fl.t) / .6 : 1; html += '<div class="em" style="left:' + pp.x.toFixed(0) + 'px;top:' + pp.y.toFixed(0) + 'px;font-size:' + sz.toFixed(0) + 'px;opacity:' + op.toFixed(2) + '">' + fl.e + '</div>' }
+    if (ghosts > 0) for (var h2 = 0; h2 < Math.min(ghosts, 4); h2++) { var s3 = slot(n + h2), pg = proj(s3.x, s3.y + .6, s3.z); if (pg) html += '<div class="tag" style="left:' + pg.x.toFixed(0) + 'px;top:' + pg.y.toFixed(0) + 'px;color:#8ea0d8;font-size:11px;opacity:.7">Free spot</div>' }
+    tags.innerHTML = html;
+    var st = document.getElementById('st'); st.textContent = L && L.active ? (n > 1 ? 'LIVE · ' + n + ' in the lobby' : 'Party lobby · waiting for friends') : 'Solo · start a party to bring friends';
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] }) }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body></html>
