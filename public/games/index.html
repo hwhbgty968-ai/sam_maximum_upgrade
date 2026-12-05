@@ -532,7 +532,7 @@ c*=mix(vec3(.97,.99,1.05),vec3(1.05,1.01,.95),smoothstep(.25,.8,l));vec2 d=v-.5;
 const TAU=Math.PI*2;
 // palettes
 const SKINS={light:[.95,.78,.62],tan:[.82,.62,.46],brown:[.55,.38,.26],dark:[.36,.24,.18],pale:[.98,.88,.8],white:[1,1,1],whiteface:[1,1,1]};
-const OUTFITS={blue:[.2,.45,.9],red:[.85,.2,.25],green:[.2,.7,.4],purple:[.6,.3,.85],black:[.12,.12,.16],white:[.92,.94,1],cyan:[.18,.85,.8],orange:[.95,.5,.15],pink:[1,.4,.7],gold:[.95,.78,.25]};
+const OUTFITS={blue:[.2,.45,.9],red:[.85,.2,.25],green:[.2,.7,.4],purple:[.6,.3,.85],black:[.12,.12,.16],white:[.92,.94,1],cyan:[.18,.85,.8],orange:[.95,.5,.15],pink:[1,.4,.7],gold:[.95,.78,.25],santa:[.8,.08,.12],elf:[.08,.55,.18],frost:[.55,.82,1],berry:[.5,.1,.35]};
 const col=(m,d)=>Array.isArray(m)?m:(m||d);
 
 // ---- character builders. Each returns nothing; it adds to the GB g. Centered at origin, standing on y=0, ~2 tall. ----
@@ -1356,6 +1356,11 @@ note("Takes effect the next time you open a game.");
 // character
 sec("My character");
 tog("char","Show my character in games");tog("portrait","Show the little character in the corner");
+function pick(label,key,opts){var x=document.createElement("select");x.setAttribute("aria-label",label);opts.forEach(function(o){var y=document.createElement("option");y.value=o[0];y.textContent=o[1];x.appendChild(y)});try{x.value=localStorage.getItem(key)||""}catch(e){}x.onchange=function(){try{if(x.value)localStorage.setItem(key,x.value);else localStorage.removeItem(key)}catch(e){}};row(label,x)}
+pick("Pet","arcade.pet.v1",[["","No pet"],["dog","🐶 Dog"],["cat","🐱 Cat"],["dragon","🐉 Dragon"],["robot","🤖 Robot"],["duck","🦆 Duck"],["fox","🦊 Fox"],["penguin","🐧 Penguin"],["turtle","🐢 Turtle"]]);
+tog("emotes","Emote button in games");
+pick("Pointer trail","arcade.trail.v1",[["","None"],["sparkles","✨ Sparkles"],["fire","🔥 Fire"],["rainbow","🌈 Rainbow"],["snow","❄️ Snow"],["hearts","💖 Hearts"]]);
+note("Your pet sits next to your character in every game. Pets, emotes and trails are saved on this device.");
 // accessibility
 sec("Accessibility");
 tog("reduce","Reduce motion");tog("big","Bigger text");tog("contrast","High contrast");
@@ -1400,10 +1405,11 @@ function filter(){var f=favs();cards().forEach(function(a){var id=a.dataset.game
  var n=document.getElementById('fvN');if(n){var vis=0;cards().forEach(function(a){if(!a.hasAttribute('data-fvh')&&a.style.display!=='none')vis++});n.textContent=(fOnly&&!f.length)?'No favourites yet. Tap the ☆ on a game to add it.':''}}
 function bar(){var t=document.getElementById('apx2Tools');if(!t||document.getElementById('fvBar'))return false;var row=t.firstElementChild;if(!row)return false;
  var w=document.createElement('span');w.id='fvBar';w.style.cssText='display:contents';
- w.innerHTML='<button type="button" class="fvb" data-k="fav">★ Favourites</button><button type="button" class="fvb" data-k="free">Free</button><button type="button" class="fvb" data-k="prem">Premium</button><button type="button" class="fvb" data-k="prof">👤 Profile</button>';
+ w.innerHTML='<button type="button" class="fvb" data-k="fav">★ Favourites</button><button type="button" class="fvb" data-k="free">Free</button><button type="button" class="fvb" data-k="prem">Premium</button><button type="button" class="fvb" data-k="prof">👤 Profile</button><button type="button" class="fvb" data-k="mix">🔀 Endless Mix</button>';
  row.appendChild(w);var nn=document.createElement('div');nn.id='fvN';nn.style.cssText='margin-top:6px;color:#9aa6bd;font:600 13px system-ui,sans-serif';t.appendChild(nn);
- w.onclick=function(e){var b=e.target.closest('button');if(!b)return;var k=b.dataset.k;if(k==='fav')fOnly=!fOnly;else if(k==='free')pr=pr==='free'?'':'free';else if(k==='prem')pr=pr==='prem'?'':'prem';else if(k==='prof'){profile();return}
+ w.onclick=function(e){var b=e.target.closest('button');if(!b)return;var k=b.dataset.k;if(k==='fav')fOnly=!fOnly;else if(k==='free')pr=pr==='free'?'':'free';else if(k==='prem')pr=pr==='prem'?'':'prem';else if(k==='prof'){profile();return}else if(k==='mix'){mix();return}
   w.querySelectorAll('button').forEach(function(x){var kk=x.dataset.k;x.classList.toggle('on',(kk==='fav'&&fOnly)||(kk==='free'&&pr==='free')||(kk==='prem'&&pr==='prem'))});filter()};return true}
+function mix(){var ids=[];try{ids=G.map(function(g){return g.f}).filter(function(f){return !/splitscreen/.test(f)&&!isPrem(f.replace('.html',''))})}catch(e){}if(!ids.length)return;try{sessionStorage.setItem('arcade.mix',JSON.stringify({n:1,total:5,secs:120,end:Date.now()+120000}))}catch(e){}location.href=ids[Math.floor(Math.random()*ids.length)]}
 function rd(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 function profile(){var m=document.getElementById('prfM');if(!m){m=document.createElement('div');m.id='prfM';m.onclick=function(e){if(e.target===m)m.classList.remove('on')};document.body.appendChild(m)}
  var name='';try{name=localStorage.getItem('arcade.name')||''}catch(e){}var coins=(document.getElementById('coins')||{}).textContent||'0',tried=0,skins=0,rows='',gm=[];

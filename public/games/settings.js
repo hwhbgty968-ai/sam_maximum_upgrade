@@ -1,7 +1,7 @@
 /* Ezer Arcade settings: one saved set of choices that every game and the Arcade obey. */
 (function(){
 if(window.EzerSettings)return;
-var KEY='arcade.set.v1',DEF={vol:100,mute:0,char:1,portrait:1,reduce:0,big:0,contrast:0,left:0,bigTouch:0,fps:0};
+var KEY='arcade.set.v1',DEF={vol:100,mute:0,char:1,portrait:1,reduce:0,big:0,contrast:0,left:0,bigTouch:0,fps:0,emotes:0};
 function load(){var o={};try{o=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}var s={};for(var k in DEF)s[k]=(typeof o[k]===typeof DEF[k])?o[k]:DEF[k];return s}
 var S=load(),masters=[];
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
