@@ -37,5 +37,12 @@ const T = require(repo + "/lib/translate.js");
     assert.match(html, /body:JSON\.stringify\(\{text:String\(text\|\|''\)\.slice\(0,4000\),to:to\|\|trTarget\(\)\}\)/);
     assert.match(html, /l\.onclick=\(\)=>trPickLang\(l,/);
   });
+  await t("Messages: long-press/hover menu is an emoji pill over a labelled menu card (Reply, Copy, Translate, Edit, Report, Delete)", () => {
+    const html = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "index.html"), "utf8");
+    assert.match(html, /\.dm-rx\{display:flex/); assert.match(html, /\.dm-ms\{display:flex;flex-direction:column/);
+    for (const l of ["Reply", "Copy", "Translate", "Edit", "Report", "Delete"]) assert.match(html, new RegExp("item\\('" + l + "'"), l);
+    assert.match(html, /item\('Report','flag'[^\n]*'danger'\)/); assert.match(html, /item\('Delete','trash'/);
+    assert.doesNotMatch(html, /add\('Report','Report this message'/, "old flat bar is gone");
+  });
   done("translate");
 })();
