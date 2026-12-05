@@ -1,0 +1,35 @@
+// Zorple search: Brave with safe search, the monthly cap, the news fallback and the short-lived result memory.
+const assert = require("node:assert/strict");
+const repo = process.argv[2] || require("path").join(__dirname, "..");
+const { t, done } = require("./_env")("zorple");
+const { db, init } = require(repo + "/lib/db.js");
+const Z = require(repo + "/lib/zorple.js");
+(async () => {
+  await init();
+  delete process.env.BRAVE_API_KEY; delete process.env.BRAVE_SEARCH_API_KEY; delete process.env.ZORPLE_MONTHLY_SEARCHES;
+  const news = async () => [{ title: "Headline", link: "https://example.com/n", snippet: "today" }];
+  let seen = "", clock = 0;
+  const fetchImpl = async url => { seen = url; return { ok: true, json: async () => ({ web: { results: [{ title: "A &amp; B", url: "https://example.com/a", description: "<strong>bold</strong> text" }, { title: "bad", url: "javascript:alert(1)" }] } }) }; };
+  const z = Z.createZorple({ db, newsSearch: news, fetchImpl, now: () => clock });
+
+  await t("without a key, Zorple shows news and says so", async () => {
+    const r = await z.search("hello"); assert.equal(r.source, "news"); assert.match(r.notice, /news headlines/);
+  });
+  await t("with a key: Brave, strict safe search, clean text, web links only", async () => {
+    process.env.BRAVE_SEARCH_API_KEY = "test"; process.env.ZORPLE_MONTHLY_SEARCHES = "2";
+    const r = await z.search("  dirt   bikes ");
+    assert.equal(r.source, "brave"); assert.match(seen, /safesearch=strict/); assert.equal(r.query, "dirt bikes");
+    assert.deepEqual(r.results, [{ title: "A & B", link: "https://example.com/a", snippet: "bold text" }]);
+    assert.equal(z.recall(r.id).q, "dirt bikes");
+    clock += Z.KEEP_MS + 1; assert.equal(z.recall(r.id), null);
+  });
+  await t("past the monthly cap, no more paid searches", async () => {
+    assert.equal((await z.search("two")).source, "brave");
+    seen = ""; const r = await z.search("three");
+    assert.equal(r.source, "news"); assert.equal(seen, ""); assert.match(r.notice, /this month/);
+    assert.equal(await Z.takeMonthly(db, 0), false);
+  });
+  await t("an empty search is refused", async () => { await assert.rejects(() => z.search("   "), e => e.status === 400); });
+  done("zorple");
+  process.exit(process.exitCode || 0);
+})();

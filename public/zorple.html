@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zorple · Powered by Ezer</title>
+<meta name="description" content="Zorple is a web search page powered by Ezer.">
+<style>
+  :root{--bg:#fff;--fg:#17181c;--muted:#5f6368;--line:#dfe1e5;--card:#f6f7f9;--accent:#4f46e5;--link:#1a0dab}
+  @media (prefers-color-scheme:dark){:root{--bg:#121317;--fg:#e9eaee;--muted:#a2a6b0;--line:#33363f;--card:#1c1e24;--accent:#8b85ff;--link:#9db4ff}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+  main{max-width:680px;margin:0 auto;padding:18vh 18px 60px}
+  body.searched main{padding-top:24px}
+  h1{margin:0;text-align:center;font-size:56px;letter-spacing:-2px;color:var(--accent)}
+  h1 a{color:inherit;text-decoration:none}
+  body.searched h1{text-align:left;font-size:30px}
+  .by{text-align:center;color:var(--muted);margin:0 0 22px;font-size:14px}
+  body.searched .by{text-align:left;margin-bottom:14px}
+  form{display:flex;gap:8px}
+  input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:12px 18px}
+  button,.btn{font:inherit;border:0;border-radius:999px;padding:11px 20px;background:var(--accent);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+  button:disabled{opacity:.6;cursor:default}
+  #notice{color:var(--muted);font-size:14px;margin:18px 0 0}
+  #tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .plain{background:var(--card);color:var(--fg)}
+  #answer{background:var(--card);border-radius:14px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .r{margin-top:24px;overflow-wrap:anywhere}
+  .r .u{color:var(--muted);font-size:13px}
+  .r a{color:var(--link);font-size:19px;text-decoration:none}
+  .r a:hover{text-decoration:underline}
+  .r p{margin:2px 0 0;color:var(--muted)}
+  footer{margin-top:40px;color:var(--muted);font-size:13px;text-align:center}
+  footer a{color:inherit}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1><a href="/zorple">Zorple</a></h1>
+  <p class="by">Powered by Ezer</p>
+  <form id="f" action="/zorple" role="search">
+    <input id="q" name="q" type="search" maxlength="200" placeholder="Search the web" aria-label="Search the web" autocomplete="off" required>
+    <button type="submit">Search</button>
+  </form>
+  <p id="notice" role="status" hidden></p>
+  <div id="tools" hidden>
+    <button id="ask" type="button">Ezer answer</button>
+    <a id="google" class="btn plain" rel="noopener noreferrer" target="_blank">Search on Google</a>
+  </div>
+  <div id="answer" aria-live="polite" hidden></div>
+  <div id="results"></div>
+  <footer><span id="credit">Safe search is on for web results.</span> · <a href="/">Open Ezer</a> · <a href="/privacy">Privacy</a></footer>
+</main>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)}, current=null;
+  var el=function(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
+  var say=function(text){$('notice').textContent=text||'';$('notice').hidden=!text};
+  async function json(url,opts){var r=await fetch(url,opts),d=await r.json().catch(function(){return{}});if(!r.ok){var e=new Error(d.error||'Something went wrong. Try again.');e.status=r.status;throw e}return d}
+  var q=(new URLSearchParams(location.search).get('q')||'').trim();
+  if(!q){$('q').focus();return}
+  document.body.classList.add('searched');$('q').value=q;document.title=q+' · Zorple';
+  $('google').href='https://www.google.com/search?safe=active&q='+encodeURIComponent(q);
+  say('Searching…');
+  json('/api/zorple/search?q='+encodeURIComponent(q)).then(function(d){
+    current=d.id;say(d.results.length?d.notice:'No results found.');$('tools').hidden=false;$('ask').hidden=!d.id;
+    $('credit').textContent=d.source==='brave'?'Web results by Brave Search, safe search on':'News headlines from Google News';
+    d.results.forEach(function(x){
+      var box=el('div','r'),a=el('a',null,x.title),host='';
+      try{host=new URL(x.link).hostname}catch(e){}
+      a.href=x.link;a.rel='noopener noreferrer';
+      box.append(el('div','u',host),a,el('p',null,x.snippet));$('results').append(box);
+    });
+  }).catch(function(e){say(e.message);$('tools').hidden=false;$('ask').hidden=true});
+  $('ask').onclick=async function(){
+    var b=$('ask'),out=$('answer');b.disabled=true;out.hidden=false;out.textContent='Ezer is reading the results…';
+    try{
+      var d=await json('/api/zorple/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:current})});
+      out.textContent=d.answer+'\n\nAI answers can be wrong. Check the links below. Numbers like [1] match the results in order.';
+    }catch(e){
+      out.textContent=e.status===401?'Log in to Ezer to get an Ezer answer: use Open Ezer below, then search again.':e.message;b.disabled=false;
+    }
+  };
+})();
+</script>
+</body>
+</html>

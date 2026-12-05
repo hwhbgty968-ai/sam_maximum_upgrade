@@ -12,6 +12,7 @@ const files = [
   "db-retry",
   "show-picture",
   "search-limits",
+  "zorple",
   "ezer-research",
   "game-kit",
   "image-store",
