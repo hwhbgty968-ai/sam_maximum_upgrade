@@ -51,6 +51,26 @@ const find = async q => (await call("GET", "/api/zorple/search?q=" + q)).data.id
       assert.match((await call("POST", "/api/zorple/answer", { id: first, follow: "How long does it take?", history: [{ q: "chain", a: "Oil it." }] })).text, /"done":true/);
       const r = await call("POST", "/api/zorple/answer", { id: await find("three") }); assert.equal(r.status, 429); assert.match(r.data.error, /tomorrow/);
     });
+    await t("the admin dashboard shows Zorple's totals and its settings take effect", async () => {
+      assert.equal((await call("GET", "/api/admin/zorple")).status, 403);
+      const member = cookie; cookie = "";
+      await call("POST", "/api/register", { username: "zadm" + Date.now().toString(36), password: "zorple-password-123", age: 30 });
+      const Sqlite = require(require.resolve("better-sqlite3", { paths: [repo] })), file = new Sqlite(path.join(dir, "sam.sqlite"));
+      file.prepare("UPDATE users SET role='owner' WHERE id=(SELECT MAX(id) FROM users)").run(); file.close();
+      let d = (await call("GET", "/api/admin/zorple")).data;
+      assert.ok(d.today.web >= 3, JSON.stringify(d.today)); assert.ok(d.today.answers >= 1); assert.ok(d.month.used >= 3); assert.equal(d.library.members, 1);
+      assert.ok(!JSON.stringify(d).includes("chain"), "totals only, never what was searched");
+      assert.equal((await call("PUT", "/api/admin/zorple/limits", { limits: { monthlySearches: -1 } })).status, 400);
+      d = (await call("PUT", "/api/admin/zorple/limits", { limits: { answersPerDay: "7" } })).data;
+      assert.equal(d.config.limits.find(l => l.name === "answersPerDay").value, 7);
+      assert.equal((await call("PUT", "/api/admin/zorple/sites", { blocked: "not a site!" })).status, 400);
+      d = (await call("PUT", "/api/admin/zorple/sites", { blocked: "https://www.Example.com/page", trusted: "" })).data;
+      assert.deepEqual(d.config.blocked, ["example.com"]);
+      assert.equal((await call("GET", "/api/zorple/search?q=again")).data.results.length, 0, "a blocked site disappears from results");
+      assert.ok((await call("GET", "/api/admin/overview")).data.zorple.today.web >= 4);
+      cookie = member;
+      assert.equal((await call("PUT", "/api/admin/zorple/limits", { limits: {} })).status, 403);
+    });
   } finally { srv.kill(); }
   done("zorple-server");
   process.exit(process.exitCode || 0);

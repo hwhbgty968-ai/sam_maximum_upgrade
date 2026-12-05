@@ -69,6 +69,7 @@ body.view-only #app input:disabled,body.view-only #app select:disabled,body.view
       <button class="tab" data-s="providers">AI providers</button>
       <button class="tab" data-s="credits">Plans &amp; credits</button>
       <button class="tab" data-s="plugins">Plugins</button>
+      <button class="tab" data-s="zorple">Zorple</button>
       <button class="tab" data-s="ideas">Ideas</button>
       <button class="tab" data-s="testing">Testing <span id="tsCount" class="muted"></span></button>
       <button class="tab" data-s="reports">Reports <span id="repCount" class="muted"></span></button>
@@ -131,6 +132,28 @@ body.view-only #app input:disabled,body.view-only #app select:disabled,body.view
       <table id="aGames"></table>
       <h3>Who plays the most (30 days)</h3>
       <table id="aTop"></table>
+    </section>
+
+    <section id="s-zorple" class="section">
+      <p class="muted"><a href="/zorple" target="_blank" rel="noopener">Open Zorple</a> · Searches are counted as daily totals. What people searched for is never kept.</p>
+      <div id="zNotice" class="notice" hidden></div>
+      <div id="zCards" class="cards"></div>
+      <h3>Last 14 days</h3>
+      <p class="muted">Search counts start from the day this tab was added. Days are in UTC.</p>
+      <div class="panel" style="margin-bottom:14px"><table id="zDays"></table></div>
+      <div class="fieldset"><h3>Limits <span class="muted" id="zOwnerNote"></span></h3>
+        <div id="zLimits" class="form-grid"></div>
+        <div class="bar admin-do"><button id="zLimitsSave">Save limits</button><span class="muted" id="zLimitsMsg"></span></div>
+        <p class="muted">Leave a box empty to use the server's own setting. Raising the monthly web searches can add to your Brave bill.</p>
+      </div>
+      <div class="fieldset"><h3>Websites</h3>
+        <div class="form-grid">
+          <div><label for="zBlocked">Blocked: never shown on Zorple (one per line)</label><textarea id="zBlocked" class="wide" placeholder="example.com"></textarea></div>
+          <div><label for="zTrusted">Trusted: moved up the results (one per line)</label><textarea id="zTrusted" class="wide" placeholder="example.org"></textarea></div>
+        </div>
+        <div class="bar admin-do"><button id="zSitesSave">Save websites</button><span class="muted" id="zSitesMsg"></span></div>
+        <p class="muted">These add to the built-in trusted sites and any set on the server.</p>
+      </div>
     </section>
 
     <section id="s-usage" class="section">
@@ -333,6 +356,7 @@ async function loadOverview() {
     card("Errors (24h)", el("span", { class: o.errors24h ? "warn" : "ok" }, n(o.errors24h))),
     ...(o.credits ? [card("Credits used this month", n(o.credits.creditsUsed), `${n(o.credits.plans.free || 0)} Free · ${n(o.credits.plans.premium || 0)} Premium · ${n(o.credits.plans.max || 0)} Max · ${n(o.credits.includedAnswers)} Max answers included`)] : []),
     ...(o.guests ? [card("Guest messages today", o.guests.enabled ? `${n(o.guests.messagesToday)} of ${n(o.guests.dailyTotal)}` : "off", o.guests.enabled ? `${o.guests.perGuest} per guest, ${o.guests.perNetwork} per network · ${n(o.guests.openChats)} open guest chats` : "GUEST_MODE=0")] : []),
+    ...(o.zorple ? [card("Zorple searches today", n(o.zorple.today.web + o.zorple.today.news), `${n(o.zorple.today.answers)} Ezer answers · ${n(o.zorple.month.used)} of ${n(o.zorple.month.cap)} web searches this month`)] : []),
     card("AI providers", `${provs.filter(p => p.key !== "invalid").length} of ${provs.length} working`, provs.map(p => p.label + (p.key === "invalid" ? " (key rejected)" : "")).join(", ") || "None configured!")
   );
   $("sysline").textContent = `Database: ${o.database?.engine === "postgres" ? "Postgres (permanent)" : "SQLite file"}, ${bytes(o.dbSizeBytes)} · up ${Math.floor(o.uptimeSeconds / 3600)}h ${Math.floor(o.uptimeSeconds % 3600 / 60)}m · Node ${o.node} · Admins: ${o.admins.join(", ")}`;
@@ -620,6 +644,34 @@ $("cfSave").onclick = async () => {
   catch (e) { $("cfMsg").textContent = e.message; }
 };
 
+// ---- Zorple ----
+function drawZorple(d) {
+  const t = d.today;
+  $("zNotice").hidden = d.braveReady; $("zNotice").textContent = "Full web results are off: no Brave Search key is set on the server, so Zorple shows news headlines.";
+  const c = $("zCards"); c.innerHTML = "";
+  c.append(
+    card("Searches today", n(t.web + t.news), `${n(t.web)} web · ${n(t.news)} news · ${n(t.fallback)} shown as headlines instead`),
+    card("Web searches this month", `${n(d.month.used)} of ${n(d.month.cap)}`, d.braveReady ? "Brave" : "Brave key not set"),
+    card("Ezer answers today", `${n(t.answers)} of ${n(t.answerCap)}`, `${n(t.membersAsked)} members asked`),
+    card("Members' Zorple", n(d.library.members), `${n(d.library.savedPages)} saved pages · ${n(d.library.ownLinks)} changed their quick links`)
+  );
+  table("zDays", ["Day", "Web searches", "News searches", "Headlines instead", "Ezer answers"], d.daily.map(x => [x.date, n(x.web), n(x.news), n(x.fallback), n(x.answers)]));
+  const box = $("zLimits"); box.innerHTML = "";
+  for (const l of d.config.limits) box.append(el("div", {}, el("label", { for: "z_" + l.name }, l.label), el("input", { id: "z_" + l.name, "data-zlimit": l.name, type: "number", min: l.min, max: l.max, value: l.saved ?? "", placeholder: `${l.fallback} (server setting)` })));
+  if (!iAmOwner) for (const x of box.querySelectorAll("input")) x.disabled = true;
+  $("zOwnerNote").textContent = iAmOwner ? "" : "Only the Creator can change these.";
+  $("zLimitsSave").disabled = !iAmOwner;
+  $("zBlocked").value = d.config.blocked.join("\n"); $("zTrusted").value = d.config.trusted.join("\n");
+}
+async function loadZorple() { $("zLimitsMsg").textContent = $("zSitesMsg").textContent = ""; drawZorple(await api("/api/admin/zorple")); }
+async function saveZorple(path, body, msg, button) {
+  button.disabled = true; $(msg).textContent = "Saving…";
+  try { drawZorple(await api("/api/admin/zorple/" + path, { method: "PUT", body: JSON.stringify(body) })); $(msg).textContent = "Saved. Applies straight away."; button.disabled = false; }
+  catch (e) { $(msg).textContent = e.message; button.disabled = false; }
+}
+$("zLimitsSave").onclick = () => saveZorple("limits", { limits: Object.fromEntries([...document.querySelectorAll("[data-zlimit]")].map(i => [i.dataset.zlimit, i.value.trim()])) }, "zLimitsMsg", $("zLimitsSave"));
+$("zSitesSave").onclick = () => saveZorple("sites", { blocked: $("zBlocked").value, trusted: $("zTrusted").value }, "zSitesMsg", $("zSitesSave"));
+
 let pluginData = null;
 async function loadPlugins() {
   pluginData = await api("/api/admin/plugins");
@@ -857,7 +909,7 @@ async function loadFounders() {
     table("fEconRetention", ["Cohort", "Eligible members", "Retained", "Retention %"], retRows);
   }
 }
-const loaders = { investors: loadInvestors, founders: loadFounders, arcadef: loadArcade, testing: loadTesting, reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
+const loaders = { investors: loadInvestors, founders: loadFounders, arcadef: loadArcade, testing: loadTesting, reports: loadReports, ideas: loadIdeas, plugins: (...a) => loadPlugins(...a), zorple: loadZorple, overview: loadOverview, users: loadUsers, usage: loadUsage, providers: loadProviders, credits: loadCredits, errors: loadErrors, backups: loadBackups };
 document.querySelectorAll("nav .tab").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav .tab").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === "s-" + b.dataset.s));

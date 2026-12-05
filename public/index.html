@@ -896,7 +896,7 @@ body.easy #easyColorBtn{padding:0;width:44px;justify-content:center}
 .vu-sub{font-size:11px;color:var(--muted)}
 .vu-pct{font-size:12px;font-weight:700;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
 .vu-ok{color:#22c55e}.vu-warn{color:#f59e0b}.vu-bad{color:#ef4444}
-.vu-bar{height:4px;border-radius:999px;background:rgba(128,128,128,.2);overflow:hidden;margin-top:4px}
+.vu-det>summary{cursor:pointer;padding:4px 0;list-style:none}.vu-det[open]>summary{margin-bottom:6px}.vu-det{display:flex;flex-direction:column}.vu-bar{height:6px;border-radius:999px;background:rgba(128,128,128,.2);overflow:hidden;margin-top:4px}
 .vu-bar>span{display:block;height:100%;border-radius:999px;background:#22c55e}
 .vu-bar>span.vu-warn{background:#f59e0b}.vu-bar>span.vu-bad{background:#ef4444}
 .md pre button.run-code{position:absolute;right:70px;top:8px;font-size:11px;padding:3px 9px;border-radius:7px;border:1px solid var(--line2);background:var(--panel);color:var(--muted);cursor:pointer;margin:0;width:auto}
@@ -7701,7 +7701,7 @@ function fmtResetCountdown(iso){
   return `Resets in ${Math.max(1,m)}m`;
 }
 function vuTone(pct){return pct<=15?'vu-bad':pct<=40?'vu-warn':'vu-ok'}
-function vuRow(title,sub,pct,unlimited=false){
+function vuRow(title,sub,pct,unlimited=false,bar=true){
   const wrap=document.createElement('div');
   const top=mk('div','vu-row');
   const left=document.createElement('div');
@@ -7709,7 +7709,7 @@ function vuRow(title,sub,pct,unlimited=false){
   if(sub)left.append(mk('div','vu-sub',sub));
   const right=mk('span','vu-pct '+(unlimited?'vu-ok':vuTone(pct)),unlimited?'Unlimited':pct+'% left');
   top.append(left,right);wrap.append(top);
-  if(!unlimited){
+  if(!unlimited&&bar){
     const bar=mk('div','vu-bar'),fill=document.createElement('span');
     fill.className=vuTone(pct);fill.style.width=Math.max(0,Math.min(100,pct))+'%';
     bar.append(fill);wrap.append(bar);
@@ -7723,37 +7723,45 @@ async function loadUsageView(){
   try{
     const u=await api('/api/usage/live');
     body.innerHTML='';
+    // Overall usage: ONE bar (monthly credits cap everything); the per-item numbers sit under Details without bars
+    const ov=mk('div','vu-sec');
+    if(u.credits.unlimited){
+      ov.append(mk('div','vu-sec-t','Overall usage'),vuRow(u.plan.label+' Plan',u.plan.fullAccess?'Full access (Admin / Creator)':'No monthly cap',100,true));
+    }else{
+      const used=Math.max(0,Math.min(100,100-Math.round(u.credits.pctLeft)));
+      ov.append(mk('div','vu-sec-t','Overall usage this month'));
+      const top=mk('div','vu-row'),l=document.createElement('div');l.append(mk('div',null,u.plan.label+' Plan'),mk('div','vu-sub',`${fmtN(u.credits.monthly-u.credits.balance)} / ${fmtN(u.credits.monthly)} ${u.credits.name} used · ${fmtResetCountdown(u.credits.resetsAt)}`));
+      top.append(l,mk('span','vu-pct '+vuTone(100-used),used+'% used'));ov.append(top);
+      const bar=mk('div','vu-bar'),fill=document.createElement('span');fill.className=vuTone(100-used);fill.style.width=Math.max(used?2:0,used)+'%';bar.append(fill);ov.append(bar);
+    }
+    body.append(ov);
+    const det=document.createElement('details');det.className='vu-det';det.append(mk('summary','vu-sub','Details'));
     // 1. Credits & AI Models
     const s1=mk('div','vu-sec');
     s1.append(mk('div','vu-sec-t',`${u.plan.label} Plan · AI Models`));
-    if(u.credits.unlimited){
-      s1.append(vuRow(u.credits.name,u.plan.fullAccess?'Full access (Admin / Creator)':'No monthly cap',100,true));
-    }else{
-      s1.append(vuRow('Monthly '+u.credits.name,`${fmtN(u.credits.balance)} / ${fmtN(u.credits.monthly)} left · ${fmtResetCountdown(u.credits.resetsAt)}`,u.credits.pctLeft,false));
-    }
-    s1.append(vuRow('Ezer v1 (0 credits)',u.ezerV1.limit==null?`Used ${u.ezerV1.used} today · Unlimited`:`${u.ezerV1.left} / ${u.ezerV1.limit} left today · ${fmtResetCountdown(u.ezerV1.resetsAt)}`,u.ezerV1.pctLeft,u.ezerV1.limit==null));
+    s1.append(vuRow('Ezer v1 (0 credits)',u.ezerV1.limit==null?`Used ${u.ezerV1.used} today · Unlimited`:`${u.ezerV1.left} / ${u.ezerV1.limit} left today · ${fmtResetCountdown(u.ezerV1.resetsAt)}`,u.ezerV1.pctLeft,u.ezerV1.limit==null,false));
     if(u.fairUse){
-      s1.append(vuRow('Top-model Deep fair use',`${u.fairUse.left} / ${u.fairUse.limit} left · ${fmtResetCountdown(u.fairUse.resetsAt)}`,u.fairUse.pctLeft,false));
+      s1.append(vuRow('Top-model Deep fair use',`${u.fairUse.left} / ${u.fairUse.limit} left · ${fmtResetCountdown(u.fairUse.resetsAt)}`,u.fairUse.pctLeft,false,false));
     }
-    body.append(s1);
+    det.append(s1);
 
     // 2. Daily AI Tools
     const s2=mk('div','vu-sec');
     s2.append(mk('div','vu-sec-t',`Daily Tools · ${fmtResetCountdown(u.dailyResetsAt)}`));
     (u.daily||[]).forEach(t=>{
       const sub=t.limit==null?'Unlimited':t.limit===0?'Upgrade to unlock':`${t.left} / ${t.limit} left today`;
-      s2.append(vuRow(`${t.icon||''} ${t.label}`.trim(),sub,t.pctLeft,t.limit==null));
+      s2.append(vuRow(`${t.icon||''} ${t.label}`.trim(),sub,t.pctLeft,t.limit==null,false));
     });
-    body.append(s2);
+    det.append(s2);
 
     // 3. Workspace Caps
     const s3=mk('div','vu-sec');
     s3.append(mk('div','vu-sec-t','Saved Workspace Limits'));
     (u.caps||[]).forEach(c=>{
       const sub=c.limit==null?`${c.used} saved · Unlimited`:`${c.used} / ${c.limit} used`;
-      s3.append(vuRow(c.label,sub,c.pctLeft,c.limit==null));
+      s3.append(vuRow(c.label,sub,c.pctLeft,c.limit==null,false));
     });
-    body.append(s3);
+    det.append(s3);body.append(det);
 
     if(!u.plan.unlimited&&!u.plan.fullAccess){
       const up=mk('button','primary','Upgrade for higher limits →');up.type='button';up.style.width='100%';
