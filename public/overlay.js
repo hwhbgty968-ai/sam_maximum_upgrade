@@ -4,7 +4,7 @@
   const D = window.ezerDesktop && window.ezerDesktop.overlay || null; // only the desktop app's overlay window has this
   const EMBED = /[?&]embed=1/.test(location.search);
   if (EMBED || !D) document.body.classList.add('embed');
-  let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '', shot = null, live = null; // live = { id?, name, stream? } // shot = { blob, url, name }
+  let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '', shot = null, live = null, docs = []; // live = { id?, name, stream? } // shot = { blob, url, name }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function md(src) { // small, safe markdown: code blocks, inline code, bold, links, bullets
     const blocks = []; let t = esc(src).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => { blocks.push('<pre><code>' + c.replace(/\n$/, '') + '</code></pre>'); return '\u0000' + (blocks.length - 1) + '\u0000'; });
@@ -14,20 +14,21 @@
     return t.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[+i]);
   }
   function add(cls, html) { const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = html; const log = $('log'); log.querySelector('.hint')?.remove(); log.append(d); log.scrollTop = log.scrollHeight; return d; }
-  function setBusy(b) { busy = b; $('send').textContent = b ? 'Stop' : 'Send'; }
+  function setBusy(b) { busy = b; $('send').textContent = b ? '■' : '↑'; $('send').title = b ? 'Stop' : 'Send (Enter)'; }
   async function ask(text, opts) {
     opts = opts || {};
     text = String(text || '').trim(); if (!text && shot) text = 'What is on my screen? Explain it and point out anything important or wrong.';
     if (!text || busy) return;
     if (!shot && !live && NEEDS_SCREEN.test(text)) { const c = await askShare(text); if (c === 'cancel') return; }
+    let sendText = text; if (docs.length) { sendText = docs.map(d => '[File: ' + d.name + ']\n' + d.text.slice(0, 12000)).join('\n\n') + '\n\n' + text; docs = []; }
     let pic = shot; shot = null; renderShot(); closePicker();
     if (!pic && live) pic = await liveFrame(true);
     lastQ = text; $('in').value = ''; grow(); if (!opts.reuse) add('u', (pic ? '<img src="' + pic.url + '" alt="" style="max-width:100%;border-radius:8px;display:block;margin-bottom:6px">' : '') + esc(text)); hideClip();
-    if (pic) return askAboutImage(text, pic);
+    if (pic) return askAboutImage(sendText, pic);
     const el = add('s typing', '…'); let answer = '', needScreen = false; setBusy(true); ctrl = new AbortController();
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, credentials: 'same-origin',
-        body: JSON.stringify({ message: text, conversationId: convId || undefined, speed: $('speed').value, mode: 'chat', screenAware: !opts.noScreenAI }) });
+        body: JSON.stringify({ message: sendText, conversationId: convId || undefined, speed: $('speed').value, mode: 'chat', screenAware: !opts.noScreenAI }) });
       if (r.status === 401) { el.className = 'm s err'; el.innerHTML = 'You need to sign in to Ezer first. <button id="signin" class="ib">Open Ezer</button>'; $('signin').onclick = () => D ? D.openMain() : window.open('/', '_blank'); return; }
       if (!r.ok || !r.body) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'Sam couldn’t answer just now.'); }
       const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
@@ -73,10 +74,11 @@
     finally { el.classList?.remove('typing'); setBusy(false); ctrl = null; $('in').focus(); }
   }
   function renderShot() {
-    const b = $('shotbar'); b.innerHTML = ''; if (!shot) { b.classList.add('hidden'); return; }
-    const i = document.createElement('img'); i.src = shot.url; i.alt = ''; const t = document.createElement('span'); t.textContent = 'Sam will see: ' + (shot.name || 'your screen');
-    const x = document.createElement('button'); x.className = 'ib'; x.textContent = '✕'; x.title = 'Remove'; x.onclick = () => { shot = null; renderShot(); };
-    b.append(i, t, x); b.classList.remove('hidden');
+    const b = $('shotbar'); b.innerHTML = ''; if (!shot && !docs.length) { b.classList.add('hidden'); return; }
+    if (shot) { const i = document.createElement('img'); i.src = shot.url; i.alt = ''; b.append(i); }
+    const t = document.createElement('span'); t.textContent = 'Sam will see: ' + [shot ? (shot.name || 'your screen') : '', ...docs.map(d => d.name)].filter(Boolean).join(', ');
+    const x = document.createElement('button'); x.className = 'ib'; x.textContent = '✕'; x.title = 'Remove'; x.onclick = () => { shot = null; docs = []; renderShot(); };
+    b.append(t, x); b.classList.remove('hidden');
   }
 
   // ---- live watching: pick a window/screen once; Sam sees a fresh view every time you ask (the preview updates every few seconds)
@@ -122,6 +124,29 @@
       $('log').scrollTop = $('log').scrollHeight;
     });
   }
+
+  // ---- "Quickly share content with Ezer" row: screenshots + files, each only after you click
+  const shareStatus = t => { $('shareStatus').textContent = t; };
+  let screenOn = !D; // web: the browser asks every time; desktop: depends on the Mac's Screen Recording switch
+  async function refreshShareRow() {
+    if (D) { try { screenOn = !!(await D.screenStatus()).granted; } catch { screenOn = false; } }
+    $('cam').textContent = screenOn ? 'Share screen or window' : 'Turn on screenshots'; $('cam').classList.toggle('on', screenOn);
+    $('files').textContent = filesUsed ? 'Add a file' : 'Turn on file sharing';
+    shareStatus(screenOn ? 'Sam only sees what you pick · Esc stops sharing' : 'Needs additional permission');
+  }
+  let filesUsed = false; try { filesUsed = localStorage.getItem('ezerOvFiles') === '1'; } catch {}
+  $('files').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = async () => {
+    const list = [...$('fileInput').files]; $('fileInput').value = ''; if (!list.length) return;
+    try { localStorage.setItem('ezerOvFiles', '1'); filesUsed = true; } catch {} refreshShareRow();
+    for (const f of list.slice(0, 5)) {
+      if (/^image\//.test(f.type)) { setShot(f, f.name); continue; }
+      try { const fd = new FormData(); fd.append('file', f); const r = await fetch('/api/documents/text', { method: 'POST', body: fd, credentials: 'same-origin' }); const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.text) throw new Error(d.error || 'No readable text in ' + f.name); docs.push({ name: f.name, text: d.text }); renderShot(); }
+      catch (e) { add('s err', esc(e.message || 'Couldn\u2019t read that file.')); }
+    }
+    $('in').focus();
+  };
   function closePicker() { $('picker').classList.add('hidden'); $('picker').innerHTML = ''; }
   function setShot(blob, name) { shot = { blob, url: URL.createObjectURL(blob), name }; renderShot(); closePicker(); $('in').focus(); }
   const dataUrlToBlob = u => { const [h, b] = u.split(','), m = /:(.*?);/.exec(h)[1], bin = atob(b), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: m }); };
@@ -152,7 +177,7 @@
           setShot(dataUrlToBlob(c.jpeg), c.name || s.name); }; g.append(b); }); pk.append(h, g); };
     mk('Whole screen', r.sources.filter(s => s.screen)); mk('Windows', r.sources.filter(s => !s.screen));
   }
-  $('cam').onclick = pickScreen;
+  $('cam').onclick = async () => { if (D && !screenOn) { await D.requestScreen().catch(() => {}); await refreshShareRow(); if (!screenOn) { shareStatus('Turn on Ezer under Screen Recording, then reopen Ezer'); return; } } pickScreen(); };
   // ---- clipboard shortcuts
   const ACTIONS = [['Explain', 'Explain this simply:'], ['Summarize', 'Summarize this in a few bullet points:'], ['Fix writing', 'Fix the spelling and grammar, keep my tone, and give only the corrected text:'], ['Translate', 'Translate this into English (or into Spanish if it is already English):'], ['Reply', 'Write a short, friendly reply to this message:']];
   function showClip(t) {
@@ -195,6 +220,7 @@
     else if ((e.metaKey || e.ctrlKey) && (e.key === 'n' || e.key === 'N') && !e.shiftKey) { e.preventDefault(); reset(); }
     else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); ask($('in').value); }
   });
+  if (D && window.ResizeObserver) new ResizeObserver(() => { const h = Math.ceil($('ov').getBoundingClientRect().height) + 14; D.resize(h); }).observe($('ov'));
   // ---- desktop-only extras: pin, hide-when-click-away, refresh clipboard each time it opens
   if (D) {
     D.getPrefs().then(p => { $('blurhide').checked = !!p.overlayBlurHide; $('pin').classList.toggle('on', p.overlayPinned !== false); if (p.speed) $('speed').value = p.speed; }).catch(() => {});
@@ -202,7 +228,9 @@
     $('pin').onclick = () => { const on = !$('pin').classList.contains('on'); $('pin').classList.toggle('on', on); D.setPrefs({ overlayPinned: on }); };
     $('speed').onchange = () => D.setPrefs({ speed: $('speed').value });
     D.onStopShare(() => { stopLive(); shot = null; renderShot(); add('s', '<span class="hint">Stopped sharing your screen (Esc).</span>'); });
-    D.onShown(() => { $('in').focus(); $('in').select(); refreshClip(); });
+    D.onShown(() => { $('in').focus(); $('in').select(); refreshClip(); refreshShareRow(); });
     refreshClip();
+    window.addEventListener('focus', refreshShareRow);
   } else { $('pin').classList.add('hidden'); document.querySelector('.opts').classList.add('hidden'); $('in').focus(); }
+  refreshShareRow();
 })();
