@@ -416,7 +416,7 @@ function destroy(c,b){c.alive=false;c.dead=now();run.hit++;
  run.wc[b.wid]=(run.wc[b.wid]||0)+1;const k=run.wc[b.wid];run.bestChain=Math.max(run.bestChain,k);
  let pts;
  if(run.mode==='blitz')pts=100+25*Math.min(run.combo,20)+b.depth*20;else pts=100*k;
- run.score+=pts;run.coins+=1;
+ run.score+=pts;run.coins+=Math.min(25,1+Math.floor(k/2));
  pops.push({x:c.cx,y:c.cy,txt:(k<=3||run.mode==='blitz'?c.n+' ':'')+'+'+pts,t:0});
  if(k>=3)callout={txt:'CHAIN x'+k,t:0,k};
  Kit.sfx(520+Math.min(k,12)*35,.08,'square',.05,900);
@@ -444,7 +444,7 @@ function update(dt){if(!run||run.over)return;
   Kit.hud(fmt(run.score),run.started?`${Math.ceil(run.time)}s left · ${run.hit} countries · combo x${run.combo&&now()-run.comboAt<1.4?run.combo:0}`:'click or tap anywhere to launch',run.waves?'wave '+(run.waves+1):'');
  }else{
   const left=run.heads-run.fired,idle=!missiles.length&&!blasts.length&&!timers.length;
-  if(left<=0&&idle){const clear=!alive().length;if(clear)run.score+=2000;return end(clear?'TOTAL ANNIHILATION +2000':'Out of warheads')}
+  if(left<=0&&idle){const clear=!alive().length;if(clear){run.score+=2000;run.coins+=100}return end(clear?'TOTAL ANNIHILATION +2000':'Out of warheads')}
   Kit.hud(fmt(run.score),`${left} warhead${left===1?'':'s'} left · ${run.hit}/${total()} destroyed · best chain ${run.bestChain}`,left===run.heads&&!run.started?'pick the spot where one blast sets off the most neighbours':'');
  }}
 function end(title){if(run.over)return;run.over=true;

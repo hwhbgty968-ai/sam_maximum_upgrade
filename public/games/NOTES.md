@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-05 · Ryder's Claude** · red-button: coins per destroyed country = min(25, 1+floor(chainSize/2)) (was 1); +100 coins for total annihilation. Ryder asked 'make money from the more you nuke'; I read it as payout growing with chain size.
+
 **2026-12-05 · Ryder's Claude** · White skins now whiten the whole character: buildAvatar sets every vertex colour to white for skin white/whiteface (before the black eyes/lips and the accessory are added), in avatar-hud.js, shop.html and index.html.
 
 **2026-12-05 · Ryder's Claude** · WHITE SKINS + CHARACTER IN BATTLE ROYALE (Ryder). New skin tones 'white' ([1,1,1]) and 'whiteface' (white with black eyes and lips, added in buildAvatar from the builder's headY/headR for any builder that uses SKINS[skin]). Added to SKINS in avatar-hud.js, shop.html and index.html (each has its own copy of the avatar code, keep them in step) and to the shop's skin picker. drop-zone-3d: charGeo uses EzerAvatar.verts for the human player (run pose while moving, faces e.ang), bots unchanged. squad-drop (2D top-down): the human circle is replaced by EzerAvatar.draw 'three' view, ring and gun kept. Bots/teammates keep coloured circles.
