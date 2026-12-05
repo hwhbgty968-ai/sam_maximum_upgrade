@@ -349,6 +349,7 @@ body.photo #hud,body.photo #touch,body.photo #pops{display:none!important}
 </section>
 
 <div id="photoUI" hidden><div class="ph-hint">Drag to move the camera · scroll or − + to zoom</div><div class="ph-row"><button class="btn" id="phOut" aria-label="Zoom out">−</button><button class="btn" id="phIn" aria-label="Zoom in">+</button><button class="btn primary" id="phSave">Save photo</button><button class="btn ghost" id="phDone">Done</button></div></div>
+<script src="/games/live.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -1664,6 +1665,7 @@ function render(){resize();
  for(const b of balls){b.n.p=[b.x,b.y,-b.d];upd(b.n);drawNode(b.n)}
  if(cat.on)drawCat();
  if(AV.on&&(state==='play'||state==='pause'||state==='results')){AV.n.p=[P.x*.25,0,-Y.d];AV.n.q=qx(TH);upd(AV.n);drawNode(AV.n)}
+ if(window.__cpLive){try{__cpLive.tick();__cpLive.draw()}catch(e){}}
  drawTree(SK.root,false);
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
  if(save.tod==='night')for(const f of feats)if(f.pools&&f.d1>P.d-25)for(const n of f.pools)drawNode(n);
@@ -1875,6 +1877,33 @@ for(const b of document.querySelectorAll('#touch [data-k]')){const k=b.dataset.k
 // ================= go
 // handy for poking at the game from the browser console
 window.CP={get save(){return save},SKINS,P,K,run,feats,cheat,cam,get state(){return state},get mode(){return mode},start,step,endRun,heightAt,spawnKicker,SZ,save};
+/* Party skiers: friends in your party who are also in Cock Peak show up on the slope with their name. */
+(function(){
+ var G={},tags=null;
+ function idx(l,v){var i=l.indexOf(v);return i<0?0:i}
+ function enc(){var a=window.Avatar,c=window.EzerAvatar&&EzerAvatar.get&&EzerAvatar.get();if(!a||!c)return{};return{t:idx(a.TYPES,c.type),s:idx(Object.keys(a.SKINS),c.skin),o:idx(Object.keys(a.OUTFITS),c.outfit),a:idx(a.ACCESSORIES,c.accessory)}}
+ function cfgOf(x){var a=window.Avatar;if(!a)return null;var sk=Object.keys(a.SKINS),ou=Object.keys(a.OUTFITS);return{type:a.TYPES[x.t|0]||'human',skin:sk[x.s|0]||'light',outfit:ou[x.o|0]||'blue',accessory:a.ACCESSORIES[x.a|0]||'none'}}
+ function build(x){
+  var root=node(null),cfg=cfgOf(x),ok=false;
+  if(cfg){try{var f=Avatar.build(cfg).f32(),a=Avatar.poseMesh(f,Object.assign(Avatar.poseOf(''),{lt:.55,rt:.55,lk:.95,rk:.95,la:.65,ra:.65,le:.9,re:.9,lean:.3})),n=a.length/9,o=new Array(a.length),sc=1.78/1.85;
+   for(var i=0;i<n;i++){var j=i*9;o[j]=-a[j]*sc;o[j+1]=a[j+1]*sc+.07;o[j+2]=-a[j+2]*sc;o[j+3]=-a[j+3];o[j+4]=a[j+4];o[j+5]=-a[j+5];o[j+6]=a[j+6];o[j+7]=a[j+7];o[j+8]=a[j+8]}
+   root.kids.push(node(mesh({a:o}),null,{p:[0,0,0]}));ok=true}catch(e){}}
+  if(!ok)root.kids.push(node(mesh(box(.5,1.5,.4,[.9,.3,.3])),null,{p:[0,.75,0]}));
+  var sm=mesh(box(.12,.04,1.4,[.15,.16,.22]));[-1,1].forEach(function(sx){root.kids.push(node(sm,null,{p:[sx*.13,.02,0]}))});
+  return root}
+ function peers(){var L=window.EzerLive;if(!L||!L.active||!L.peers)return[];return L.peers.filter(function(p){return p.mode===mode})}
+ var DOM=null;
+ function tagsEl(){if(!DOM){DOM=document.createElement('div');DOM.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden';document.body.appendChild(DOM)}return DOM}
+ function proj(x,y,z){var c=[0,0,0,0];for(var r=0;r<4;r++)c[r]=VP[r]*x+VP[4+r]*y+VP[8+r]*z+VP[12+r];if(c[3]<=.01)return null;return{x:(c[0]/c[3]*.5+.5)*innerWidth,y:(1-(c[1]/c[3]*.5+.5))*innerHeight,w:c[3]}}
+ window.__cpLive={tick:function(){var L=window.EzerLive;if(!L||!L.active||typeof P==='undefined')return;
+   if(state==='play'&&L.send){var air=P.air;L.send({x:P.x,y:P.d,a:air?P.airPsi:P.psi,vx:air?P.vx:P.v*Math.sin(P.psi),vy:air?P.vd:P.v*Math.cos(P.psi),mode:mode,extra:Object.assign(enc(),{h:Math.round(P.y*10)})})}},
+  draw:function(){var el=tagsEl(),html='',list=(state==='play'||state==='pause')?peers():[];var now=performance.now();
+   list.forEach(function(p){var x=p.extra||{},dt=Math.min(.4,(now-(p._at||now))/1000),px=p.x+(p.vx||0)*dt,pd=p.y+(p.vy||0)*dt;if(Math.abs(pd-P.d)>500)return;
+    var g=G[p.n];var key=JSON.stringify([x.t,x.s,x.o,x.a]);if(!g||g.k!==key){g=G[p.n]={k:key,root:build(x)}}
+    var py=(x.h||0)/10;g.root.p=[px,py,-pd];g.root.q=qy(-(p.a||0));upd(g.root);drawTree(g.root,false);
+    var q=proj(px,py+2.3,-pd);if(q&&state==='play')html+='<div style="position:absolute;left:'+q.x.toFixed(0)+'px;top:'+q.y.toFixed(0)+'px;transform:translate(-50%,-100%);font:800 13px system-ui;color:#7dffb0;text-shadow:0 1px 4px #000,0 0 2px #000;white-space:nowrap">@'+String(p.n).replace(/[&<>"]/g,'')+'<small style="display:block;text-align:center;font:700 10px system-ui;color:#fff;opacity:.8">'+Math.round(Math.abs(pd-P.d))+(pd>P.d?' m ahead':' m behind')+'</small></div>'});
+   if(el.__h!==html){el.__h=html;el.innerHTML=html}}};
+})();
 ensureMissions();setTheme();setWx();resetWorld();show('menu');requestAnimationFrame(frame);
 })();
 </script>
