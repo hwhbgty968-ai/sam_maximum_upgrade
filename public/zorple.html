@@ -28,6 +28,8 @@
   body[data-skin=neon]{--bg:#07060d;--side:#0a0912;--panel:#100e1b;--panel2:#161325;--line:#2a1f3d;--line2:#3a2b55;--text:#f5f0ff;--muted:#a79bc4;--accent:#f0abfc;--accent-ink:#2a0631;--grad:linear-gradient(135deg,#f0abfc,#22d3ee)}
   body[data-skin=paper]{--bg:#f7f3ea;--side:#fbf8f2;--panel:#fffdf8;--panel2:#f3eee3;--line:#e6dfd0;--line2:#d8cfbd;--text:#1f2937;--muted:#6b6458;--dim:#9a9184;--accent:#b45309;--accent-ink:#fff7ed;--grad:linear-gradient(135deg,#b45309,#1f2937)}
   body[data-skin=paper]{color-scheme:light}
+  body.bright{--shadow:0 10px 28px #1b254718}
+  body.bright .fact svg{color:#15753c}
   body.cc-bg{--bg:var(--cbg);--side:color-mix(in srgb,var(--cbg) 96%,var(--ctx));--panel:color-mix(in srgb,var(--cbg) 92%,var(--ctx));--panel2:color-mix(in srgb,var(--cbg) 86%,var(--ctx));--line:color-mix(in srgb,var(--cbg) 82%,var(--ctx));--line2:color-mix(in srgb,var(--cbg) 70%,var(--ctx));--text:var(--ctx);--muted:color-mix(in srgb,var(--ctx) 72%,var(--cbg));--dim:color-mix(in srgb,var(--ctx) 58%,var(--cbg))}
   body.themed{--card:var(--panel);--soft:var(--panel2);--bar:color-mix(in srgb,var(--bg) 90%,transparent);--blue:var(--accent2);--cyan:var(--accent2);--visited:var(--accent2);--box:var(--panel);--track:var(--side);--tile:var(--panel);--answer:var(--panel);--answer-line:var(--accent);--strip:var(--panel);--prose:var(--text);--btn:var(--fill);--btn-ink:var(--fill-ink)}
   *{box-sizing:border-box}
@@ -647,7 +649,7 @@
   };
 
   // The member's picture, and the look they chose on Ezer.
-  var LOOK=['--accent','--accent-ink','--accent2','--fill','--fill-ink','--grad','--cbg','--ctx'],ACCENTS={blue:1,purple:1,green:1,orange:1,silver:1};
+  var LOOK=['--accent','--accent-ink','--accent2','--fill','--fill-ink','--grad','--cbg','--ctx','--muted','--dim'],ACCENTS={blue:1,purple:1,green:1,orange:1,silver:1};
   function hex(v){return/^#[0-9a-f]{6}$/i.test(v||'')?v.toLowerCase():null}
   function lum(h){var v=[1,3,5].map(function(i){var c=parseInt(h.substr(i,2),16)/255;return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4)});return.2126*v[0]+.7152*v[1]+.0722*v[2]}
   function mix(a,b,t){var p=function(i){return Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')};return'#'+p(1)+p(3)+p(5)}
@@ -655,13 +657,41 @@
   function ink(c){return contrast(c,'#ffffff')>=contrast(c,'#0b1020')?'#ffffff':'#0b1020'}
   function applyLook(L){
     L=L||{};var b=document.body,st=b.style,skin=L.skin||'midnight',accent=ACCENTS[L.accent]?L.accent:'cyan',light=L.theme==='light'&&skin==='midnight',c=L.colors||{},a=hex(c.accent),bg=hex(c.bg);
-    LOOK.forEach(function(p){st.removeProperty(p)});
-    b.dataset.skin=skin;b.dataset.accent=accent;b.classList.toggle('light',light);b.classList.toggle('cc-bg',!!bg);
-    b.classList.toggle('themed',light||skin!=='midnight'||accent!=='cyan'||!!a||!!bg);
-    var text=light?'#121722':'#f2f4ff',base=light?'#f4f6fb':'#0a0e1f';
-    if(bg){text=lum(bg)>.4?'#121722':'#f2f4ff';base=bg;st.setProperty('--cbg',bg);st.setProperty('--ctx',text);st.colorScheme=lum(bg)>.4?'light':'dark'}else st.colorScheme='';
-    if(a){var t=a;for(var i=0;i<10&&contrast(t,base)<4.5;i++)t=mix(t,text,.15);var f=contrast(a,base)<1.6?t:a;
-      [['--accent',t],['--accent2',t],['--accent-ink',ink(t)],['--fill',f],['--fill-ink',ink(f)],['--grad','linear-gradient(135deg,'+a+','+mix(a,'#ffffff',.45)+')']].forEach(function(x){st.setProperty(x[0],x[1])})}
+    var themed=light||skin!=='midnight'||accent!=='cyan'||!!a||!!bg,set=function(k,v){st.setProperty(k,v)};
+    LOOK.forEach(function(p){st.removeProperty(p)});st.colorScheme='';
+    b.dataset.skin=skin;b.dataset.accent=accent;b.classList.toggle('light',light);b.classList.toggle('cc-bg',!!bg);b.classList.toggle('themed',themed);b.classList.remove('bright');
+    if(bg){set('--cbg',bg);set('--ctx',ink(bg))}
+    if(!themed)return paintLogo(null);
+    // Whatever was picked, it has to stay readable: text and accent colours are checked against the background.
+    var css=getComputedStyle(b),read=function(k){return hex(css.getPropertyValue(k).trim())};
+    var base=bg||read('--bg')||'#0a0e1f',text=bg?ink(bg):read('--text')||ink(base),raw=a||read('--accent')||'#a78bfa',bright=lum(base)>.35;
+    b.classList.toggle('bright',bright);if(bg)st.colorScheme=bright?'light':'dark';
+    if(bg&&contrast(text,base)<9){set('--muted',text);set('--dim',mix(text,base,.1))}
+    var t=raw;for(var i=0;i<20&&contrast(t,base)<4.8;i++)t=mix(t,text,.15);
+    var fill=contrast(raw,base)<1.9?t:raw;
+    set('--accent',t);set('--accent2',t);set('--accent-ink',ink(t));set('--fill',fill);set('--fill-ink',ink(fill));set('--grad','linear-gradient(100deg,'+t+','+mix(t,text,.3)+')');
+    paintLogo(a||accent!=='cyan'||skin!=='midnight'?fill:null);
+  }
+  // The logos take on the chosen colour, as Ezer's does. The default colours keep the original artwork.
+  var logoColour=null,ezerArt=null;
+  function zorpleArt(c){
+    var mark=ink(c);
+    return'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+mix(c,'#ffffff',.22)+'"/><stop offset=".55" stop-color="'+c+'"/><stop offset="1" stop-color="'+mix(c,'#000000',.22)+'"/></linearGradient></defs><rect width="64" height="64" rx="17" fill="url(#b)"/><g fill="none" stroke="'+mark+'" stroke-linecap="round" stroke-linejoin="round"><circle cx="28" cy="28" r="18" stroke-width="5"/><path d="M41.5 41.5 52 52" stroke-width="8"/><path d="M21.5 21h13l-13 14h13" stroke-width="5.5"/></g><path d="M52 7c.9 4.2 2 5.3 6.2 6.2-4.2.9-5.3 2-6.2 6.2-.9-4.2-2-5.3-6.2-6.2 4.2-.9 5.3-2 6.2-6.2z" fill="'+mark+'"/></svg>');
+  }
+  function paintEzer(){
+    var tile=document.querySelector('.tile img');if(!tile)return;
+    if(!logoColour){tile.src='/icons/logo-256.png';return}
+    if(!ezerArt){ezerArt=new Image();ezerArt.onload=paintEzer;ezerArt.src='/icons/logo-256.png';return}
+    if(!ezerArt.complete||!ezerArt.naturalWidth)return;
+    var c=logoColour,cv=document.createElement('canvas');cv.width=cv.height=128;var x=cv.getContext('2d');x.drawImage(ezerArt,0,0,128,128);var img=x.getImageData(0,0,128,128),p=img.data;
+    var stops=[[0,mix(c,'#000000',.88)],[.1,mix(c,'#000000',.7)],[.42,c],[.72,mix(c,'#ffffff',.5)],[1,'#ffffff']].map(function(s){return[s[0],[1,3,5].map(function(i){return parseInt(s[1].substr(i,2),16)})]});
+    for(var n=0;n<p.length;n+=4){var l=(.2126*p[n]+.7152*p[n+1]+.0722*p[n+2])/255,k=1;while(k<stops.length-1&&l>stops[k][0])k++;var u=stops[k-1],v=stops[k],f=Math.min(1,Math.max(0,(l-u[0])/(v[0]-u[0])));for(var j=0;j<3;j++)p[n+j]=Math.round(u[1][j]+(v[1][j]-u[1][j])*f)}
+    x.putImageData(img,0,0);tile.src=cv.toDataURL('image/png');
+  }
+  function paintLogo(c){
+    logoColour=c;var url=c?zorpleArt(c):'/icons/zorple.svg';
+    document.querySelectorAll('.mark img,#gate img,link[rel=icon]').forEach(function(n){var k=n.tagName==='LINK'?'href':'src';if(n.getAttribute(k)!==url)n.setAttribute(k,url)});
+    paintEzer();
   }
   function stored(key){try{return localStorage.getItem(key)}catch(e){return null}}
   try{applyLook(JSON.parse(stored('zorple-look')))}catch(e){}
