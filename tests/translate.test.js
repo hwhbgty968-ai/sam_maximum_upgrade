@@ -53,5 +53,11 @@ const T = require(repo + "/lib/translate.js");
     assert.match(m, /OPEN_KEY = "CommandOrControl\+Shift\+E"/); assert.match(m, /globalShortcut\.register\(OPEN_KEY, toggleMain\)/);
     assert.match(m, /function toggleMain\(\)/); assert.match(m, /accelerator: OPEN_KEY/);
   });
+  await t("Desktop: Mac build (dmg) is built in CI, offered by the API and the download page", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    assert.match(rd(".github/workflows/desktop.yml"), /macos-latest/); assert.match(rd(".github/workflows/desktop.yml"), /Ezer-mac\.dmg/);
+    assert.equal(JSON.parse(rd("desktop/package.json")).build.mac.artifactName, "Ezer-mac.${ext}");
+    assert.match(rd("server.js"), /mac: pick\(\/\^Ezer-mac\\\.dmg\$\/\)/); assert.match(rd("public/download.html"), /Download for Mac/);
+  });
   done("translate");
 })();
