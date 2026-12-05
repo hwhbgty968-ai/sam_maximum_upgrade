@@ -29,5 +29,13 @@ const T = require(repo + "/lib/translate.js");
     assert.match(route, /if \(trKey && out\.translation\) \{ trCache\.set/);
     assert.match(route, /trCache\.size > 300/);
   });
+  await t("Translate button opens a searchable pop-down of every language; the label changes language, ✕ hides it", () => {
+    const html = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "index.html"), "utf8");
+    assert.match(html, /function trPickLang\(anchor,onPick/);
+    assert.match(html, /btn\('Translate'[^\n]*trInline\(el\._raw,el,null,trBtn\)/);
+    assert.match(html, /placeholder='Translate into… \(type to search\)'/);
+    assert.match(html, /body:JSON\.stringify\(\{text:String\(text\|\|''\)\.slice\(0,4000\),to:to\|\|trTarget\(\)\}\)/);
+    assert.match(html, /l\.onclick=\(\)=>trPickLang\(l,/);
+  });
   done("translate");
 })();
