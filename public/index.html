@@ -205,6 +205,7 @@ body.light .md pre{background:#f6f8fb}
 .md th,.md td{border:1px solid var(--line2);padding:6px 10px;text-align:left;vertical-align:top}
 .md th{background:var(--panel2)}
 .copy{position:absolute;top:8px;right:8px;font-size:11px;padding:3px 9px;border-radius:7px;border:1px solid var(--line2);background:var(--panel);color:var(--muted)}
+.tr-pop{position:fixed;z-index:200;width:min(300px,calc(100vw - 16px));max-height:min(380px,60vh);display:flex;flex-direction:column;background:var(--panel,#111826);border:1px solid var(--line2);border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.45);overflow:hidden}.tr-pop input{border:0;border-bottom:1px solid var(--line2);background:transparent;color:inherit;padding:11px 14px;font-size:14px;outline:0}.tr-pop .tl{overflow:auto}.tr-pop .hd{font-size:11px;opacity:.6;padding:8px 14px 2px;text-transform:uppercase;letter-spacing:.04em}.tr-pop button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:none;border:0;color:inherit;padding:9px 14px;font-size:14px;cursor:pointer}.tr-pop button:hover,.tr-pop button.on{background:rgba(127,127,127,.16)}.tr-pop .sub{opacity:.6;font-size:12px}.trans-l{cursor:pointer}.trans .tr-x{float:right;background:none;border:0;color:inherit;opacity:.6;cursor:pointer;font-size:14px}
 .trans{margin-top:8px;padding:8px 10px;border-left:3px solid var(--accent,#22d3ee);background:rgba(127,127,127,.12);border-radius:6px;font-size:.92em;white-space:pre-wrap}.trans-l{opacity:.7;font-size:.85em}
 .msg-actions{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap}
 .msg-actions button{font-size:12px;padding:4px 9px;border-radius:8px;background:transparent;border:1px solid var(--line2);color:var(--muted)}
@@ -3360,7 +3361,7 @@ function decorateMsg(el,m){
     if(r.left<8)bar.style.left='8px';
   },10);
   btn('Copy','Copy this message',e=>{navigator.clipboard.writeText(el._raw);e.target.textContent='Copied!';setTimeout(()=>e.target.textContent='Copy',1200)});
-  btn('Translate','Translate this message into your language',()=>trInline(el._raw,el));
+  const trBtn=btn('Translate','Translate this message: pick any language',()=>trInline(el._raw,el,null,trBtn));
   const pin=btn(m.pinned?'Pinned':'Pin','Pin this message',async()=>{const on=!pin.classList.contains('on');try{await api('/api/messages/'+el.dataset.id,{method:'PATCH',body:JSON.stringify({pinned:on})});pin.classList.toggle('on',on);pin.textContent=on?'Pinned':'Pin'}catch(err){alert(err.message)}},m.pinned?'on':'');
   if(m.role==='user'&&!String(m.content).startsWith('[Image]'))btn('Edit','Edit and resend',()=>startEdit(el));
   if(m.role!=='user'&&(el._raw||'').length>=80)btn('Canvas','Open and edit this reply side-by-side in Canvas',()=>openChatCanvas(el._raw));
@@ -5618,10 +5619,54 @@ async function dcCreator(){const box=$('crDcBody');if(!box)return;try{const d=aw
 const TRL={langs:[],rec:null,busy:false};
 // Translate any message into the member's language (their Sam language setting, else their browser's, else English).
 function trTarget(){const s=(typeof samSettings!=='undefined'&&samSettings&&samSettings.language)||'auto';if(s!=='auto')return s;return((navigator.language||'en').split('-')[0]||'en').toLowerCase()}
-async function trText(text){const d=await api('/api/translate',{method:'POST',body:JSON.stringify({text:String(text||'').slice(0,4000),to:trTarget()})});return d}
-async function trInline(text,host){let box=host.querySelector(':scope > .trans');if(box){box.remove();return}
-  box=document.createElement('div');box.className='trans';box.textContent='Translating…';host.append(box);
-  try{const d=await trText(text);box.textContent='';const l=document.createElement('span');l.className='trans-l';l.textContent=''+(d.fromName?d.fromName+' → ':'')+(d.toName||'')+'  ';box.append(l,document.createTextNode(d.translation||'(nothing to translate)'))}
+async function trText(text,to){const d=await api('/api/translate',{method:'POST',body:JSON.stringify({text:String(text||'').slice(0,4000),to:to||trTarget()})});return d}
+// Pop-down with every translation language (like the username picker): type to filter, ↑↓ Enter or tap to pick.
+// "Your language" and the ones you used lately come first. onPick(code).
+function trRecent(){try{return JSON.parse(localStorage.getItem('ezer.tr.recent')||'[]').filter(c=>typeof c==='string').slice(0,5)}catch{return[]}}
+function trRemember(c){try{localStorage.setItem('ezer.tr.recent',JSON.stringify([c,...trRecent().filter(x=>x!==c)].slice(0,5)))}catch{}}
+let trPopEl=null;
+function trClosePop(){if(trPopEl){trPopEl.remove();trPopEl=null}document.removeEventListener('mousedown',trPopAway,true);document.removeEventListener('keydown',trPopEsc,true)}
+function trPopAway(e){if(trPopEl&&!trPopEl.contains(e.target))trClosePop()}
+function trPopEsc(e){if(e.key==='Escape'){e.stopPropagation();trClosePop()}}
+async function trPickLang(anchor,onPick,{current=''}={}){
+  trClosePop();
+  let langs=UI_LANGS.length>1?UI_LANGS:null;
+  if(!langs){try{const r=await fetch('/api/translate/languages');const d=await r.json();if(d.languages){UI_LANGS=d.languages;langs=d.languages}}catch{}}
+  langs=(langs||[['en','English'],['es','Spanish'],['fr','French'],['de','German']]).slice();
+  const mine=trTarget(),pop=document.createElement('div');pop.className='tr-pop';pop.setAttribute('role','listbox');
+  const input=document.createElement('input');input.placeholder='Translate into… (type to search)';input.autocomplete='off';input.setAttribute('aria-label','Search languages');
+  const listEl=document.createElement('div');listEl.className='tl';pop.append(input,listEl);document.body.append(pop);trPopEl=pop;
+  const by=new Map(langs);let items=[],sel=0;
+  const label=c=>{const eng=by.get(c)||c,nat=(typeof langName==='function'?langName(c,eng):eng);return[nat,nat.toLowerCase()===String(eng).toLowerCase()?'':eng]};
+  const draw=()=>{listEl.innerHTML='';const q=input.value.trim().toLowerCase();let rows=[];
+    if(!q){const seen=new Set(),add=(c,h)=>{if(!by.has(c)||seen.has(c))return;seen.add(c);rows.push({c,h})};add(mine,'Your language');trRecent().forEach((c,i)=>add(c,i?'':'Recent'));langs.forEach(([c],i)=>add(c,seen.size&&!rows.some(r=>r.h==='All languages')?'All languages':''))}
+    else langs.forEach(([c,n])=>{const[nat]=label(c);if(n.toLowerCase().includes(q)||nat.toLowerCase().includes(q)||c.toLowerCase()===q)rows.push({c,h:''})});
+    items=rows.map(r=>r.c);if(sel>=items.length)sel=Math.max(0,items.length-1);
+    if(!rows.length){const e=document.createElement('div');e.className='hd';e.textContent='No language called that';listEl.append(e);return}
+    rows.forEach((r,i)=>{if(r.h){const h=document.createElement('div');h.className='hd';h.textContent=r.h;listEl.append(h)}
+      const[nat,eng]=label(r.c),b=document.createElement('button');b.type='button';b.setAttribute('role','option');if(i===sel)b.className='on';
+      const a=document.createElement('span');a.textContent=nat+(r.c===current?' ✓':'');const z=document.createElement('span');z.className='sub';z.textContent=eng;b.append(a,z);
+      b.onmousedown=e=>e.preventDefault();b.onclick=()=>pick(r.c);listEl.append(b)});
+    listEl.querySelector('.on')?.scrollIntoView({block:'nearest'})};
+  const pick=c=>{trRemember(c);trClosePop();onPick(c)};
+  input.addEventListener('input',()=>{sel=0;draw()});
+  input.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();sel=Math.min(sel+1,items.length-1);draw()}else if(e.key==='ArrowUp'){e.preventDefault();sel=Math.max(sel-1,0);draw()}else if(e.key==='Enter'&&items[sel]){e.preventDefault();pick(items[sel])}});
+  draw();
+  const r=anchor.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+  let left=Math.min(Math.max(8,r.left),window.innerWidth-w-8),top=r.bottom+6;if(top+h>window.innerHeight-8)top=Math.max(8,r.top-h-6);
+  pop.style.left=left+'px';pop.style.top=top+'px';
+  setTimeout(()=>{document.addEventListener('mousedown',trPopAway,true);document.addEventListener('keydown',trPopEsc,true)},0);
+  input.focus()}
+// Show (or change) the translation under a message. Tap the language label to pick another one; ✕ hides it.
+async function trInline(text,host,to,anchor){
+  let box=host.querySelector(':scope > .trans');
+  if(!to){trPickLang(anchor||host,c=>trInline(text,host,c,anchor),{current:box?.dataset.to||''});return}
+  if(!box){box=document.createElement('div');box.className='trans';host.append(box)}
+  box.dataset.to=to;box.textContent='Translating…';
+  try{const d=await trText(text,to);if(box.dataset.to!==to)return;box.textContent='';
+    const x=document.createElement('button');x.type='button';x.className='tr-x';x.title='Hide translation';x.textContent='✕';x.onclick=()=>box.remove();
+    const l=document.createElement('span');l.className='trans-l';l.title='Choose another language';l.textContent=''+(d.fromName?d.fromName+' → ':'')+(d.toName||'')+' ▾  ';l.onclick=()=>trPickLang(l,c=>trInline(text,host,c,anchor),{current:to});
+    box.append(x,l,document.createTextNode(d.translation||'(nothing to translate)'))}
   catch(e){box.textContent='Couldn\'t translate that: '+(e.message||'try again')}}
 const TTS_LANG={zh:'zh-CN',yue:'zh-HK',en:'en-GB',pt:'pt-PT',es:'es-ES',fr:'fr-FR',de:'de-DE',ar:'ar-SA',no:'nb-NO',tl:'fil-PH'};
 async function trLoad(){if(TRL.langs.length)return;try{const d=await api('/api/translate/languages');TRL.langs=d.languages;
