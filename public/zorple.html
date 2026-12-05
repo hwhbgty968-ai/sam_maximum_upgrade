@@ -8,11 +8,10 @@
 <link rel="icon" type="image/svg+xml" href="/icons/zorple.svg">
 <style>
   @font-face{font-family:"Space Grotesk";src:url(/fonts/space-grotesk.woff2) format("woff2");font-weight:300 700;font-display:swap}
-  /* Calm, Safari-like start page. Light by default; follows the device into dark mode. */
-  :root{--bg:#f2f2f5;--bar:#fbfbfdd9;--card:#fff;--soft:#e9e9ee;--hover:#00000009;--line:#0000001a;--text:#1d1d1f;--muted:#55555c;--dim:#76767e;--blue:#0a66d6;--accent:#6b4ee6;--visited:#6b3fa8;--shadow:0 1px 2px #0000000f,0 8px 24px #0000000f;--display:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color-scheme:light}
-  @media(prefers-color-scheme:dark){:root{--bg:#161618;--bar:#222225e0;--card:#222225;--soft:#303035;--hover:#ffffff0d;--line:#ffffff1c;--text:#f5f5f7;--muted:#bdbdc4;--dim:#94949c;--blue:#6cb0ff;--accent:#a996ff;--visited:#c3a6ee;--shadow:0 1px 2px #0006,0 8px 24px #0005;color-scheme:dark}}
+  /* Ezer style: navy panels, blue to violet gradient, sidebar, tabs on top and the search box at the bottom. */
+  :root{--bg:#0a0e1f;--bar:#0b1024e6;--side:#0d1226;--card:#121838;--soft:#1a2150;--hover:#ffffff0b;--line:#222a55;--line2:#323d75;--text:#f2f4ff;--muted:#b4bbdd;--dim:#8d95bd;--blue:#8fb4ff;--accent:#a78bfa;--cyan:#5fd6f5;--visited:#c3a6fa;--btn:linear-gradient(135deg,#3b66d6,#7c4dff);--shadow:0 12px 32px #02041066;--display:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color-scheme:dark}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+  body{margin:0;background:radial-gradient(800px 520px at 100% 100%,#2b1f6366,transparent 70%),radial-gradient(760px 420px at 40% -180px,#1d3a6e55,transparent 70%),var(--bg);background-attachment:fixed;color:var(--text);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
   a{color:var(--blue)}
   svg{flex:none;width:18px;height:18px}
   button{font:inherit;cursor:pointer;color:inherit}
@@ -20,45 +19,48 @@
   :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
   .app{display:flex;min-height:100vh;min-height:100dvh}
   .col{flex:1;min-width:0;display:flex;flex-direction:column}
-  /* Sidebar, tucked away until asked for. */
-  .side{position:fixed;top:0;bottom:0;left:0;z-index:10;width:272px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:18px 12px;background:var(--card);border-right:1px solid var(--line);transform:translateX(-100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}
-  body.menu .side{transform:none;visibility:visible;box-shadow:0 0 60px #0004}
-  #shade{display:block;position:fixed;inset:0;z-index:9;border:0;background:#00000040;opacity:0;visibility:hidden;transition:opacity .28s,visibility .28s}
-  body.menu #shade{opacity:1;visibility:visible}
-  .mark{display:flex;align-items:center;gap:12px;padding:0 8px 18px;color:var(--text);text-decoration:none}
-  .mark img{width:38px;height:38px}
-  .mark b{display:block;font:700 19px var(--display);line-height:1.2}
-  .mark small{display:block;font-size:12px;color:var(--dim)}
-  #new{display:flex;align-items:center;justify-content:center;min-height:40px;margin-bottom:10px;border:0;border-radius:10px;background:var(--soft);font-weight:600}
+  /* Sidebar: always there on a computer, a drawer on a phone. */
+  .side{width:264px;flex:none;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:20px 14px;background:var(--side);border-right:1px solid var(--line)}
+  #shade,#menu{display:none}
+  .mark{display:flex;align-items:center;gap:12px;padding:0 6px 20px;color:var(--text);text-decoration:none}
+  .mark img{width:42px;height:42px}
+  .mark b{display:block;font:700 17px var(--display);letter-spacing:3px;line-height:1.3}
+  .mark small{display:block;font-size:10px;letter-spacing:1.7px;text-transform:uppercase;color:var(--dim)}
+  #new{display:flex;align-items:center;justify-content:center;min-height:44px;margin-bottom:14px;border:0;border-radius:12px;background:var(--btn);color:#fff;font-weight:600;box-shadow:0 10px 26px #7c4dff3d;transition:filter .2s,transform .2s}
+  #new:hover,.send:hover{filter:brightness(1.12)}
   .side nav{display:flex;flex-direction:column;gap:2px}
-  .side nav a{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:9px;color:var(--text);font-size:14.5px;text-decoration:none}
-  .side nav a:hover{background:var(--hover)}
-  .side nav svg{color:var(--blue)}
+  .side nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:var(--muted);font-weight:500;font-size:14px;text-decoration:none;transition:background .2s,color .2s}
+  .side nav a:hover{background:var(--card);color:var(--text)}
+  .side nav a.home{background:var(--soft);color:var(--text)}
+  body.searched .side nav a.home,body.paged .side nav a.home{background:none;color:var(--muted)}
+  .side nav svg{color:var(--accent)}
   .side hr{width:100%;border:0;border-top:1px solid var(--line);margin:10px 0}
-  /* Toolbar with the address bar in the middle, tab strip underneath. */
-  .top{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line)}
-  .toolbar{display:grid;grid-template-columns:1fr minmax(0,640px) 1fr;align-items:center;gap:12px;padding:10px 14px}
-  .tools{display:flex;align-items:center;gap:2px}
-  .tools.end{justify-content:flex-end}
-  .icon{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border:0;border-radius:9px;background:none;color:var(--muted)}
-  .icon:hover:not(:disabled){background:var(--hover);color:var(--text)}
-  .icon svg{width:20px;height:20px}
-  .search{position:relative;min-width:0}
-  form{display:flex;align-items:center;gap:6px;height:42px;padding:0 5px 0 13px;border:1px solid transparent;border-radius:12px;background:var(--soft);transition:background .2s,border-color .2s,box-shadow .2s}
-  form:focus-within{background:var(--card);border-color:var(--blue);box-shadow:0 0 0 4px #0a84ff26}
-  form>svg{width:16px;height:16px;color:var(--dim)}
-  input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--text);background:transparent;border:0;outline:0;padding:8px 2px;text-overflow:ellipsis}
+  /* Top row: back, forward, tabs, new tab. */
+  div.top{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+  .toolbar{display:flex;align-items:center;gap:6px;padding:9px 14px}
+  .icon{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border:0;border-radius:10px;background:none;color:var(--muted);transition:background .2s,color .2s}
+  .icon:hover:not(:disabled){background:var(--soft);color:var(--text)}
+  .icon svg{width:19px;height:19px}
+  /* The search box, built like Ezer's message box. */
+  .dock{position:sticky;bottom:0;z-index:4;width:100%;max-width:820px;margin:0 auto;padding:14px 24px 10px;background:linear-gradient(transparent,var(--bg) 24px)}
+  .search{position:relative}
+  form{padding:8px 10px 10px 14px;border:1px solid var(--line2);border-radius:22px;background:#131940f5;box-shadow:var(--shadow);transition:border-color .2s,box-shadow .2s}
+  form:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px #7c4dff26,var(--shadow)}
+  .field{display:flex;align-items:center;gap:6px}
+  input{flex:1;min-width:0;font:inherit;font-size:16.5px;color:var(--text);background:transparent;border:0;outline:0;padding:10px 2px;text-overflow:ellipsis}
   input::placeholder{color:var(--dim)}
   input:focus-visible{outline:0}
   input::-webkit-search-cancel-button{display:none}
-  #clear{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--dim);font-size:20px;line-height:1}
-  #auto{display:inline-flex;align-items:center;gap:6px;flex:none;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--dim);font-size:12.5px;font-weight:600;white-space:nowrap}
-  #auto svg{width:15px;height:15px}
-  #auto[aria-pressed=true]{background:#7c5cff24;color:var(--accent)}
-  .send{width:32px;height:32px;flex:none;display:grid;place-items:center;border:0;border-radius:9px;background:var(--blue);color:#fff}
-  .send svg{width:17px;height:17px}
-  @media(prefers-color-scheme:dark){.send{background:#0a6fe0}}
-  #sug{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:8;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 18px 50px #00000030}
+  .bar{display:flex;align-items:center;gap:8px;margin-top:2px}
+  .mode{display:inline-flex;align-items:center;gap:7px;padding:0 8px 0 0;color:var(--muted);font-size:13px;font-weight:500}
+  .mode svg{width:15px;height:15px;color:var(--cyan)}
+  #clear{flex:none;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;color:var(--dim);font-size:21px;line-height:1}
+  #auto{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border:1px solid var(--line2);border-radius:999px;background:none;color:var(--muted);font-size:13px;font-weight:600;white-space:nowrap;transition:background .2s,border-color .2s}
+  #auto svg{width:15px;height:15px;color:var(--accent)}
+  #auto[aria-pressed=true]{background:#7c4dff33;border-color:var(--accent);color:#fff}
+  .send{margin-left:auto;width:42px;height:42px;flex:none;display:grid;place-items:center;border:0;border-radius:13px;background:var(--btn);color:#fff;transition:filter .2s}
+  .send svg{width:19px;height:19px}
+  #sug{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:8;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 18px 50px #00000030}
   .opt{display:flex;align-items:center;border-radius:9px}
   .opt:hover,.opt.sel{background:var(--soft)}
   .opt button{border:0;background:none}
@@ -66,52 +68,58 @@
   .pick svg{color:var(--dim);width:15px;height:15px}
   .pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .opt .drop{padding:6px 12px;color:var(--dim);font-size:18px;line-height:1}
-  #tabs{display:flex;align-items:center;gap:2px;overflow-x:auto;scrollbar-width:none;position:relative;padding:0 8px 6px}
+  #tabs{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;position:relative;margin:0 6px;padding:3px;border:1px solid var(--line);border-radius:13px;background:#080b1acc}
   #tabs::-webkit-scrollbar{display:none}
-  .tab{position:relative;display:flex;align-items:center;flex:1 0 0;min-width:130px;height:30px;padding:0 4px;border-radius:8px;background:var(--hover);color:var(--muted);transition:background .2s,color .2s}
-  .tab:hover{background:var(--soft)}
-  .tab.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px #0000002e}
+  .tab{position:relative;display:flex;align-items:center;flex:1 0 0;min-width:130px;max-width:280px;height:30px;padding:0 4px;border-radius:9px;color:var(--muted);transition:background .2s,color .2s}
+  .tab:hover{background:var(--card)}
+  .tab.on{background:var(--soft);color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
   #tabs button{background:none;border:0;color:inherit;border-radius:6px}
-  #tabs .open{flex:1;min-width:0;height:100%;padding:0 26px 0 4px;text-align:center;font-weight:500;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tabs .open{flex:1;min-width:0;height:100%;padding:0 6px 0 8px;text-align:left;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tab .open{order:1}.tab .x{order:2}
   #tabs .x{flex:none;width:22px;height:22px;padding:0;font-size:16px;line-height:1;opacity:0}
   #tabs .tab:hover .x,#tabs .tab.on .x,#tabs .x:focus-visible{opacity:1}
   #tabs .add{display:none}
-  #tabs .x:hover{background:var(--soft)}
+  #tabs .x:hover{background:#9d7cff40}
   #tabs :focus-visible{outline-offset:-2px}
   @media(hover:none){#tabs .x{opacity:1}}
-  /* With a single tab the strip stays out of the way, as in Safari. */
-  body.solo #tabs{display:none}
-  main{flex:1;width:100%;max-width:820px;margin:0 auto;padding:46px 24px 40px}
+  main{flex:1;width:100%;max-width:820px;margin:0 auto;padding:40px 24px 16px}
   body.searched main{padding-top:20px}
   body.searched #home{display:none}
   #home{animation:rise .45s cubic-bezier(.2,.8,.2,1)}
   @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-  h1,h2{font-family:var(--sans);letter-spacing:-.3px}
-  h2{margin:0 0 16px;font-size:21px}
-  section{margin-bottom:40px}
-  .favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:18px 12px}
-  .favs a{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--text);font-size:12.5px;text-align:center;text-decoration:none}
-  .tile{display:grid;place-items:center;width:68px;height:68px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);font:600 28px var(--sans);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
-  .favs a:hover .tile{transform:translateY(-3px) scale(1.03)}
-  .tile img{width:40px;height:40px;border-radius:9px}
-  .tile.c1{background:#fff;color:#1d1d1f;font-family:Georgia,serif}.tile.c2{background:#b3261e;color:#fff}.tile.c3{background:#14406b;color:#fff}.tile.c4{background:#1d1d1f;color:#fff}.tile.c5{background:#1667b7;color:#fff}.tile.c6{background:#3f7d58;color:#fff}.tile.c7{background:#6b4ee6;color:#fff}
-  .panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;border-radius:18px;background:var(--card);box-shadow:var(--shadow)}
-  .fact{display:flex;gap:12px;padding:14px;border-radius:12px;background:var(--hover)}
-  .fact svg{width:22px;height:22px;color:#2e9e5b}
-  .fact b{display:block;font-size:14px}
-  .fact small{display:block;color:var(--muted);font-size:12.5px;line-height:1.45}
-  .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-  .head h2{margin:0}
-  .more{padding:5px 14px;border:0;border-radius:8px;background:var(--card);box-shadow:var(--shadow);font-size:13px}
-  .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-  .chips button{display:flex;align-items:center;gap:12px;min-width:0;padding:14px;border:0;border-radius:14px;background:var(--card);box-shadow:var(--shadow);text-align:left}
+  .hello{margin:2vh 0 38px}
+  h1{margin:0;font:700 clamp(32px,5vw,46px)/1.15 var(--display);letter-spacing:-1.2px}
+  h1 span{background:linear-gradient(100deg,#5fd6f5,#7d8cff 50%,#c08bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hello p{margin:8px 0 0;color:var(--muted);font-size:16px}
+  h2{margin:0 2px 13px;font:700 11px var(--display);letter-spacing:2.2px;text-transform:uppercase;color:var(--cyan)}
+  section{margin-bottom:34px}
+  .favs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .favs a{display:flex;align-items:center;gap:12px;min-width:0;padding:13px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(165deg,#171d47,#11163a);color:var(--text);text-decoration:none;transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s}
+  .favs a:hover{transform:translateY(-2px);border-color:#6a5cd0}
+  .favs b{display:block;font-size:13.5px;line-height:1.35}
+  .favs small{display:block;color:var(--dim);font-size:12px;line-height:1.35}
+  .favs a>span:last-child{min-width:0}
+  .tile{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;border:1px solid var(--line2);background:var(--soft);font:700 16px var(--display);color:var(--accent)}
+  .tile img{width:26px;height:26px;border-radius:7px}
+  .tile.c2,.tile.c5{color:var(--cyan)}
+  .panel{display:flex;flex-wrap:wrap;gap:6px 28px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:#0f1433b3}
+  .fact{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px}
+  .fact svg{width:17px;height:17px;color:#6fe0ae}
+  .fact b{display:block;font-weight:600;color:var(--text)}
+  .fact small{display:none}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+  .head h2{margin:0 2px}
+  .more{padding:4px 14px;border:1px solid var(--line2);border-radius:999px;background:var(--card);font-size:12px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips button{display:inline-flex;align-items:center;gap:9px;max-width:100%;padding:8px 15px;border:1px solid var(--line2);border-radius:999px;background:var(--card);font-size:13.5px;transition:border-color .2s}
+  .chips button:hover{border-color:var(--accent)}
   .chips span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .chips svg{color:var(--dim)}
+  .chips svg{width:14px;height:14px;color:var(--dim)}
   #notice{color:var(--muted);font-size:13.5px;margin:0 2px 10px}
   #tools{display:flex;justify-content:flex-end}
   #ask{display:inline-flex;align-items:center;gap:8px;padding:8px 15px;border:0;border-radius:999px;background:var(--card);box-shadow:var(--shadow);color:var(--accent);font-weight:600;font-size:13.5px}
-  #answer{margin:4px 0 14px;padding:18px 20px 16px;border-radius:18px;background:var(--card);box-shadow:var(--shadow);overflow-wrap:anywhere;animation:rise .35s ease}
-  #answer::before{content:"Ezer answer";display:block;margin-bottom:8px;font-weight:700;font-size:13px;color:var(--accent)}
+  #answer{margin:4px 0 14px;padding:18px 20px 16px;border:1px solid #5a4ba8;border-radius:18px;background:linear-gradient(165deg,#20205c,#131840 75%);box-shadow:var(--shadow);overflow-wrap:anywhere;animation:rise .35s ease}
+  #answer::before{content:"Ezer answer";display:block;margin-bottom:9px;font:700 11px var(--display);letter-spacing:2.2px;text-transform:uppercase;color:var(--accent)}
   #answer p{margin:0 0 10px}
   #answer h3{margin:16px 0 6px;font-size:15px}
   #answer ul,#answer ol{margin:0 0 10px;padding-left:20px}
@@ -121,7 +129,7 @@
   .sources a{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:5px 12px 5px 6px;border-radius:999px;background:var(--soft);color:var(--text);font-size:12.5px;text-decoration:none}
   .sources i{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--card);font:700 11px var(--sans)}
   #answer .fine{margin:12px 0 0;color:var(--dim);font-size:12px}
-  #answer .login{display:inline-block;padding:8px 18px;border-radius:999px;background:var(--accent);color:var(--card);font-weight:600;font-size:13.5px;text-decoration:none}
+  #answer .login{display:inline-block;padding:8px 18px;border-radius:999px;background:var(--btn);color:#fff;font-weight:600;font-size:13.5px;text-decoration:none}
   #answer .body.clip{max-height:230px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent)}
   #answer .body>:last-child{margin-bottom:0}
   .fold{display:block;width:100%;margin-top:10px;padding:8px;border:0;border-radius:10px;background:var(--soft);font-weight:600;font-size:13.5px}
@@ -131,13 +139,13 @@
   .line{height:12px;margin:10px 0;border-radius:6px;background:linear-gradient(100deg,var(--soft) 30%,var(--hover) 50%,var(--soft) 70%);background-size:300% 100%;animation:shine 1.3s linear infinite}
   .r{padding:16px 4px;overflow-wrap:anywhere}
   .r+.r{border-top:1px solid var(--line)}
-  .r.own{margin:8px 0;padding:15px 18px;border:0;border-radius:16px;background:var(--card);box-shadow:var(--shadow)}
+  .r.own{margin:8px 0;padding:15px 18px;border:1px solid #6a55c8;border-radius:16px;background:var(--card);box-shadow:var(--shadow)}
   .site{display:flex;align-items:center;gap:11px;margin-bottom:5px}
-  .fav{width:28px;height:28px;flex:none;border-radius:8px;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center;font:700 13px var(--sans);color:var(--muted);text-transform:uppercase}
+  .fav{width:30px;height:30px;flex:none;border-radius:50%;border:1px solid var(--line2);background:var(--soft);display:grid;place-items:center;font:700 13px var(--sans);color:var(--muted);text-transform:uppercase}
   .where{min-width:0;line-height:1.35}
   .u{font-size:13.5px}
   .path{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .r a{font-size:19.5px;font-weight:500;line-height:1.32;color:var(--blue);text-decoration:none}
+  .r a{font:700 18.5px/1.35 var(--display);color:var(--blue);text-decoration:none}
   .r a:hover{text-decoration:underline;text-underline-offset:3px}
   .r a:visited{color:var(--visited)}
   .r p{margin:4px 0 0;color:var(--muted);font-size:14.5px}
@@ -145,54 +153,57 @@
   .chip{display:inline-block;margin-left:8px;padding:0 7px;border-radius:5px;background:#2e9e5b24;color:var(--text);font-size:11px;vertical-align:1px}
   .skel{height:92px;margin-top:12px;border-radius:14px;background:linear-gradient(100deg,var(--soft) 30%,var(--hover) 50%,var(--soft) 70%);background-size:300% 100%;animation:shine 1.3s linear infinite}
   @keyframes shine{from{background-position:100% 0}to{background-position:0 0}}
-  footer{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 16px;padding:14px 20px 16px;color:var(--dim);font-size:12px;text-align:center}
+  footer{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px;padding:9px 0 0;color:var(--dim);font-size:12px;text-align:center}
   footer a{color:var(--muted);text-decoration:none}
   footer a:hover{color:var(--text)}
   /* A page opened in a Zorple tab fills the space under the toolbar. */
   body.paged .col{height:100vh;height:100dvh}
-  body.paged main,body.paged footer{display:none}
+  body.paged main,body.paged .dock{display:none}
   #views{display:none}
   body.paged #views{display:flex;flex:1;min-height:0;flex-direction:column}
   .view{display:flex;flex:1;min-height:0;flex-direction:column;animation:rise .3s ease}
   .nav{display:flex;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid var(--line);background:var(--card)}
   .nav button,.nav a,.stuck a{flex:none;padding:5px 13px;border:0;border-radius:8px;background:var(--soft);color:var(--text);font-size:13px;text-decoration:none;white-space:nowrap}
   .nav .at{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:var(--dim);font-size:13px}
-  .page{flex:1;min-height:0;overflow:auto;background:var(--card)}
+  .page{flex:1;min-height:0;overflow:auto}
   .view iframe{flex:1;width:100%;min-height:0;border:0;background:#fff}
   .view iframe.ours{background:var(--bg)}
   .reader{max-width:680px;margin:0 auto;padding:30px 22px 60px;font-size:17.5px;line-height:1.7;overflow-wrap:anywhere}
-  .reader h2{margin:26px 0 8px;font-size:20px;line-height:1.35}
+  .reader h2{margin:26px 0 8px;font:700 20px/1.35 var(--display);letter-spacing:0;text-transform:none;color:var(--text)}
   .reader h2.top{margin-top:4px;font-size:31px;letter-spacing:-.6px}
+  .reader p,.reader li{color:#dde0f6}
   .reader p{margin:0 0 16px}
   .reader li{margin:5px 0 5px 20px}
   .reader pre{overflow:auto;padding:13px;border-radius:12px;background:var(--soft);font-size:13.5px}
   .reader small{display:block;margin-bottom:6px;color:var(--dim)}
   .stuck{max-width:440px;margin:12vh auto 0;padding:0 24px;text-align:center;color:var(--muted)}
   .stuck a{display:inline-block;margin-top:8px}
-  @media(max-width:760px){
-    /* On phones the address bar sits at the bottom, as in Safari. */
-    .top{display:contents}
-    .toolbar{order:3;position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 6px;background:var(--bar);border-top:1px solid var(--line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
-    .search{order:-1;flex:1 0 100%}
-    .tools{flex:1;justify-content:space-around}
-    .tools.end{flex:0 0 25%;justify-content:center}
-    #tabs{position:sticky;top:0;z-index:5;padding:7px 8px;background:var(--bar);border-bottom:1px solid var(--line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
-    #views,main{order:1}
-    footer{order:2}
-    #sug{top:auto;bottom:calc(100% + 6px)}
-    #auto span{display:none}
-    main{padding:28px 16px 24px}
-    .panel{grid-template-columns:minmax(0,1fr)}
-    .favs{grid-template-columns:repeat(4,minmax(0,1fr))}
-    .tile{width:62px;height:62px}
-    .r a{font-size:18px}
+  @media(max-width:1100px){.favs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:820px){
+    .side{position:fixed;left:0;z-index:10;width:272px;transform:translateX(-100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}
+    body.menu .side{transform:none;visibility:visible;box-shadow:20px 0 60px #000a}
+    #shade{display:block;position:fixed;inset:0;z-index:9;border:0;background:#030514a6;opacity:0;visibility:hidden;transition:opacity .28s,visibility .28s}
+    body.menu #shade{opacity:1;visibility:visible}
+    #menu{display:grid}
+    .toolbar{gap:2px;padding:8px}
+    #prev,#next{width:32px}
+    #tabs{margin:0 3px}
+    .tab{min-width:112px}
+    main{padding:24px 16px 12px}
+    .hello{margin:0 0 26px}
+    .dock{padding:10px 10px 8px}
+    .mode{display:none}
+    .favs{gap:9px}
+    .favs a{gap:10px;padding:11px}
+    .panel{flex-direction:column;gap:11px}
+    footer{font-size:11px}
   }
-  @media(max-height:520px){.top,.toolbar,#tabs{position:static}}
+  @media(max-height:520px){.dock{position:static}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
   [hidden]{display:none!important}
 </style>
 </head>
-<body class="solo">
+<body>
 <div class="app">
 <aside class="side" id="side">
   <a class="mark" href="/zorple"><img src="/icons/zorple.svg" alt=""><span><b>ZORPLE</b><small>Powered by Ezer</small></span></a>
@@ -211,40 +222,32 @@
 <div class="col">
 <div class="top">
 <header class="toolbar">
-  <div class="tools">
-    <button id="menu" class="icon" type="button" aria-label="Sidebar" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14"/></svg></button>
-    <button id="prev" class="icon" type="button" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button id="next" class="icon" type="button" aria-label="Forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-  </div>
-  <div class="search"><form id="f" action="/zorple" role="search">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-    <input id="q" name="q" type="search" maxlength="200" placeholder="Search the web with Zorple" aria-label="Search the web" autocomplete="off" required>
-    <button id="clear" type="button" aria-label="Clear" hidden>×</button>
-    <button id="auto" type="button" aria-pressed="true" title="Show an Ezer answer with every search (free with an Ezer login)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span>Answers</span></button>
-    <button class="send" type="submit" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
-  </form><div id="sug" role="group" aria-label="Recent searches" hidden></div></div>
-  <div class="tools end"><button id="plus" class="icon" type="button" aria-label="New tab" title="New tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <button id="menu" class="icon" type="button" aria-label="Sidebar" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14"/></svg></button>
+  <button id="prev" class="icon" type="button" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="next" class="icon" type="button" aria-label="Forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div id="tabs" role="group" aria-label="Search tabs"></div>
+  <button id="plus" class="icon" type="button" aria-label="New tab" title="New tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 </header>
-<div id="tabs" role="group" aria-label="Search tabs"></div>
 </div>
 <div id="views"></div>
 <main>
   <div id="home">
+    <div class="hello"><h1>Search with <span>Zorple</span></h1><p>Clear results and instant answers, powered by Ezer.</p></div>
     <section>
-      <h2>Favourites</h2>
+      <h2>Quick links</h2>
       <div class="favs">
-        <a href="/"><span class="tile"><img src="/icons/logo-256.png" alt=""></span>Ezer AI</a>
-        <a href="https://en.wikipedia.org/wiki/Main_Page" rel="noopener"><span class="tile c1" aria-hidden="true">W</span>Wikipedia</a>
-        <a href="https://www.bbc.co.uk/news" rel="noopener"><span class="tile c2" aria-hidden="true">B</span>BBC News</a>
-        <a href="https://www.gov.uk/" rel="noopener"><span class="tile c3" aria-hidden="true">G</span>GOV.UK</a>
-        <a href="https://www.theguardian.com/uk" rel="noopener"><span class="tile c4" aria-hidden="true">G</span>The Guardian</a>
-        <a href="https://www.nhs.uk/" rel="noopener"><span class="tile c5" aria-hidden="true">N</span>NHS</a>
-        <a href="https://www.metoffice.gov.uk/" rel="noopener"><span class="tile c6" aria-hidden="true">M</span>Met Office</a>
-        <a href="https://sites.google.com/view/zorple-hub/about-us" rel="noopener"><span class="tile c7" aria-hidden="true">Z</span>About Zorple</a>
+        <a href="/"><span class="tile"><img src="/icons/logo-256.png" alt=""></span><span><b>Ezer AI</b><small>Ask Sam</small></span></a>
+        <a href="https://en.wikipedia.org/wiki/Main_Page" rel="noopener"><span class="tile c1" aria-hidden="true">W</span><span><b>Wikipedia</b><small>Reference</small></span></a>
+        <a href="https://www.bbc.co.uk/news" rel="noopener"><span class="tile c2" aria-hidden="true">B</span><span><b>BBC News</b><small>News</small></span></a>
+        <a href="https://www.gov.uk/" rel="noopener"><span class="tile c3" aria-hidden="true">G</span><span><b>GOV.UK</b><small>Government</small></span></a>
+        <a href="https://www.theguardian.com/uk" rel="noopener"><span class="tile c4" aria-hidden="true">G</span><span><b>The Guardian</b><small>News</small></span></a>
+        <a href="https://www.nhs.uk/" rel="noopener"><span class="tile c5" aria-hidden="true">N</span><span><b>NHS</b><small>Health</small></span></a>
+        <a href="https://www.metoffice.gov.uk/" rel="noopener"><span class="tile c6" aria-hidden="true">M</span><span><b>Met Office</b><small>Weather</small></span></a>
+        <a href="https://sites.google.com/view/zorple-hub/about-us" rel="noopener"><span class="tile c7" aria-hidden="true">Z</span><span><b>About Zorple</b><small>Who we are</small></span></a>
       </div>
     </section>
     <section>
-      <h2>Privacy</h2>
+      <h2>Your privacy</h2>
       <div class="panel">
         <div class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/></svg><span><b>Safe search</b><small>Strict filtering is on for web results.</small></span></div>
         <div class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Not saved to your account</b><small>Zorple doesn’t keep a search history on your Ezer account.</small></span></div>
@@ -260,7 +263,13 @@
   <div id="answer" aria-live="polite" hidden></div>
   <div id="results"></div>
 </main>
-<footer><span>Zorple · Powered by Ezer</span><span id="credit">Safe search is on for web results.</span><a href="/">Open Ezer</a><a href="/privacy">Privacy</a><a href="https://www.tiktok.com/@ezer.ai007" rel="noopener">TikTok</a></footer>
+<div class="dock">
+  <div class="search"><form id="f" action="/zorple" role="search">
+    <div class="field"><input id="q" name="q" type="search" maxlength="200" placeholder="Search anything..." aria-label="Search the web" autocomplete="off" required><button id="clear" type="button" aria-label="Clear" hidden>×</button></div>
+    <div class="bar"><span class="mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Web</span><button id="auto" type="button" aria-pressed="true" title="Show an Ezer answer with every search (free with an Ezer login)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span>Ezer answers</span></button><button class="send" type="submit" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+  </form><div id="sug" role="group" aria-label="Recent searches" hidden></div></div>
+  <footer><span>Zorple · Powered by Ezer</span><span id="credit">Safe search is on for web results.</span><a href="/">Open Ezer</a><a href="/privacy">Privacy</a><a href="https://www.tiktok.com/@ezer.ai007" rel="noopener">TikTok</a></footer>
+</div>
 </div>
 </div>
 <script>
@@ -301,7 +310,7 @@
       x.onclick=function(){close(t)};
       box.append(x,open);bar.append(box);
     });
-    $('plus').disabled=state.tabs.length>=MAX;document.body.classList.toggle('solo',state.tabs.length<2);
+    $('plus').disabled=state.tabs.length>=MAX;
     var add=el('button','add','+');add.type='button';add.setAttribute('aria-label','New tab');
     add.disabled=state.tabs.length>=MAX;add.title=add.disabled?'Close a tab to open another':'New tab';
     add.onclick=function(){var t=newTab();state.active=t.n;address(t,true);render();$('q').focus()};
