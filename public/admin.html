@@ -293,6 +293,11 @@ body.view-only #app input:disabled,body.view-only #app select:disabled,body.view
       </div>
       <div class="bar admin-do"><a id="backupDownload" class="btnlink" href="/api/admin/backup/download" download>⬇ Download full backup</a><span class="muted">One JSON file with every account, chat, memory and setting. It contains password hashes, so keep it private.</span></div>
       <p class="muted" id="backupPg" hidden>Ezer's database is <b>Postgres</b>, which keeps its own restore history (on Neon's free plan: the last 6 hours). For copies you keep, download a full backup here, or run <code>npm run backup</code> on your computer with <code>DATABASE_URL</code> set. To restore one: <code>npm run restore -- file.json</code> into an empty database.</p>
+      <div id="offsiteBox" hidden>
+        <div class="bar"><button id="offsiteNow">Back up to Neon storage now</button><span class="muted" id="offsiteMsg"></span></div>
+        <p class="muted">Ezer also saves a full copy to Neon Object Storage once a day and keeps the newest 14 (private Creator data is never included).</p>
+        <div class="panel"><table id="offsiteTable"></table></div>
+      </div>
       <div id="backupSqlite" hidden>
         <div class="bar"><button id="backupNow">Back up now</button><span class="muted" id="backupMsg"></span></div>
         <p class="muted">Ezer also copies its SQLite file automatically once a day and keeps the newest 14, on the server at <code id="backupDir"></code>. Download a full backup too, so a copy lives somewhere else.</p>
@@ -589,6 +594,7 @@ async function loadBackups() {
   $("backupPg").hidden = d.engine !== "postgres"; $("backupSqlite").hidden = d.engine === "postgres";
   $("backupDir").textContent = d.dir;
   table("backupTable", ["File", "Size"], d.backups.map(b => [b.file, bytes(b.bytes)]));
+  try { const o = await api("/api/admin/offsite-backups"); $("offsiteBox").hidden = !o.enabled; table("offsiteTable", ["File", "Size", "Saved"], o.files.map(f => [f.key.replace("backups/", ""), bytes(f.size), String(f.modified || "").replace("T", " ").slice(0, 19)])); } catch { $("offsiteBox").hidden = true; }
 }
 
 let creditData = null;
@@ -957,6 +963,11 @@ $("benchRun").onclick = async () => {
     await api("/api/admin/benchmark", { method: "POST" });
     $("benchMsg").textContent = "Running… it takes several minutes. Press Show last result to check."; await benchShow();
   } catch (e) { $("benchMsg").textContent = e.message; }
+};
+$("offsiteNow").onclick = async () => {
+  $("offsiteNow").disabled = true; $("offsiteMsg").textContent = "Backing up…";
+  try { const d = await api("/api/admin/offsite-backups", { method: "POST" }); $("offsiteMsg").textContent = "Saved " + d.key.replace("backups/", "") + " (" + bytes(d.bytes) + ")"; loadBackups(); }
+  catch (e) { $("offsiteMsg").textContent = e.message; } finally { $("offsiteNow").disabled = false; }
 };
 $("backupNow").onclick = async () => {
   $("backupNow").disabled = true; $("backupMsg").textContent = "Backing up…";
