@@ -12,7 +12,7 @@ const ORIGIN = new URL(START).origin;
 const SMOKE = process.argv.includes("--smoke");
 const IS_MAC = process.platform === "darwin";
 const QUICK_KEY = "CommandOrControl+Shift+Space";
-const OPEN_KEY = "CommandOrControl+Shift+E"; // open Ezer from anywhere; press again while it is focused to hide it
+const OPEN_KEY = "CommandOrControl+Shift+E"; // opens Ezer from anywhere: a new window if it was closed, or straight to it if it's already open
 const RELEASES = "https://api.github.com/repos/hwhbgty968-ai/sam_maximum_upgrade/releases/latest";
 
 let win = null, quick = null, tray = null, quitting = false;
@@ -23,6 +23,24 @@ app.setName("Ezer");
 // ---------------------------------------------------------------- window size memory
 const stateFile = () => path.join(app.getPath("userData"), "window-state.json");
 function loadState() { try { return JSON.parse(fs.readFileSync(stateFile(), "utf8")); } catch { return { width: 1280, height: 820 }; } }
+// Background mode: Ezer keeps running (tray / menu bar) after the window is closed and starts hidden at login,
+// so the open-Ezer hotkey always works. Asked once; the choice is remembered and can be changed from the menu.
+const prefsFile = () => path.join(app.getPath("userData"), "prefs.json");
+function loadPrefs() { try { return JSON.parse(fs.readFileSync(prefsFile(), "utf8")); } catch { return {}; } }
+function savePrefs(p) { try { fs.writeFileSync(prefsFile(), JSON.stringify({ ...loadPrefs(), ...p })); } catch {} }
+const backgroundOn = () => loadPrefs().background === true;
+function setBackground(on) {
+  savePrefs({ background: !!on, asked: true });
+  try { app.setLoginItemSettings({ openAtLogin: !!on, openAsHidden: !!on }); } catch {}
+  buildMenu(); if (tray) tray.setContextMenu(trayMenu());
+}
+async function askBackgroundOnce() {
+  if (SMOKE || loadPrefs().asked) return;
+  const { response } = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: "question", buttons: ["Yes, keep Ezer ready", "No thanks"], defaultId: 0, cancelId: 1,
+    message: "Open Ezer from anywhere with " + (IS_MAC ? "⌘" : "Ctrl") + " + Shift + E?",
+    detail: "Ezer will keep running quietly in the " + (IS_MAC ? "menu bar" : "tray") + " when you close the window, and start hidden when you log in. Then the shortcut opens Ezer even if you closed it, or jumps to it if it's already open. You can change this any time from the menu." });
+  setBackground(response === 0);
+}
 function saveState() {
   if (!win || win.isDestroyed() || win.isMinimized()) return;
   try { fs.writeFileSync(stateFile(), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() })); } catch {}
@@ -79,14 +97,14 @@ function createMain() {
   });
   if (s.maximized) win.maximize();
   wire(win);
-  win.once("ready-to-show", () => { if (!SMOKE) win.show(); });
+  const startHidden = !!(app.getLoginItemSettings().wasOpenedAtLogin || app.getLoginItemSettings().wasOpenedAsHidden) && backgroundOn();
+  win.once("ready-to-show", () => { if (!SMOKE && !startHidden) { win.show(); setTimeout(() => askBackgroundOnce().catch(() => {}), 4000); } });
   win.on("resize", saveState); win.on("move", saveState);
-  win.on("close", e => { saveState(); if (IS_MAC && !quitting && !SMOKE) { e.preventDefault(); win.hide(); } });
+  win.on("close", e => { saveState(); if ((IS_MAC || backgroundOn()) && !quitting && !SMOKE) { e.preventDefault(); win.hide(); } });
   win.on("closed", () => { win = null; });
   win.loadURL(START + "/?source=desktop");
   return win;
 }
-function toggleMain() { if (win && win.isVisible() && !win.isMinimized() && win.isFocused()) win.hide(); else showMain(); }
 function showMain() { if (!win) createMain(); else { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } }
 
 // Quick ask: a small window over everything, from anywhere, with ⌘/Ctrl + Shift + Space.
@@ -123,7 +141,8 @@ function buildMenu() {
     { label: "File", submenu: [
       { label: "New chat", accelerator: "CmdOrCtrl+N", click: () => go("newchat") },
       { label: "Quick ask", accelerator: QUICK_KEY, click: toggleQuick },
-      { label: "Open Ezer from anywhere", accelerator: OPEN_KEY, click: toggleMain },
+      { label: "Open Ezer from anywhere", accelerator: OPEN_KEY, click: showMain },
+      { label: "Keep Ezer running in the background (start at login)", type: "checkbox", checked: backgroundOn(), click: m => setBackground(m.checked) },
       { label: "New window", accelerator: "CmdOrCtrl+Shift+N", click: () => { const w = new BrowserWindow({ width: 1100, height: 800, backgroundColor: "#0a0e16", webPreferences }); wire(w); w.loadURL(START + "/?source=desktop"); } },
       { type: "separator" },
       ...(IS_MAC ? [{ role: "close" }] : [{ label: "Settings", accelerator: "Ctrl+,", click: () => go("settings") }, { label: "Check for updates…", click: () => checkUpdates(true) }, { type: "separator" }, { role: "quit" }])] },
@@ -146,18 +165,22 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(t));
 }
 
+function trayMenu() {
+  return Menu.buildFromTemplate([
+    { label: "Open Ezer", accelerator: OPEN_KEY, click: showMain },
+    { label: "Quick ask", accelerator: QUICK_KEY, click: toggleQuick },
+    { label: "New chat", click: () => go("newchat") },
+    { label: "Messages", click: () => go("messages") },
+    { label: "Keep running in the background", type: "checkbox", checked: backgroundOn(), click: m => setBackground(m.checked) },
+    { type: "separator" }, { label: "Quit Ezer", role: "quit" }]);
+}
 function buildTray() {
   const file = path.join(__dirname, "assets", IS_MAC ? "trayTemplate.png" : "tray.png");
   const img = nativeImage.createFromPath(file);
   if (IS_MAC) img.setTemplateImage(true);
   tray = new Tray(img);
   tray.setToolTip("Ezer");
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "Open Ezer", accelerator: OPEN_KEY, click: showMain },
-    { label: "Quick ask", accelerator: QUICK_KEY, click: toggleQuick },
-    { label: "New chat", click: () => go("newchat") },
-    { label: "Messages", click: () => go("messages") },
-    { type: "separator" }, { label: "Quit Ezer", role: "quit" }]));
+  tray.setContextMenu(trayMenu());
   if (!IS_MAC) tray.on("click", showMain);
 }
 
@@ -181,7 +204,7 @@ app.on("before-quit", () => { quitting = true; });
 app.on("will-quit", () => {
   try { globalShortcut.unregisterAll(); } catch {}
 });
-app.on("window-all-closed", () => { if (!IS_MAC) app.quit(); });
+app.on("window-all-closed", () => { if (!IS_MAC && !backgroundOn()) app.quit(); });
 
 app.whenReady().then(() => {
   // Identify as the desktop app (Ezer hides "install" prompts) without the Electron token some sign-in pages dislike.
@@ -218,7 +241,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
   }
   buildMenu(); buildTray(); createMain();
   try { globalShortcut.register(QUICK_KEY, toggleQuick); } catch {}
-  try { globalShortcut.register(OPEN_KEY, toggleMain); } catch {}
+  try { globalShortcut.register(OPEN_KEY, showMain); } catch {}
   const sysKey = IS_MAC ? "CommandOrControl+Shift+J" : "Ctrl+Shift+J";
   try {
     globalShortcut.register(sysKey, () => {
