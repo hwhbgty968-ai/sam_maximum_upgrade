@@ -102,5 +102,11 @@ const T = require(repo + "/lib/translate.js");
     assert.match(m, /globalShortcut\.register\("Escape", stopSharing\)/); assert.match(m, /globalShortcut\.unregister\("Escape"\)/); assert.match(m, /"ezer:ov-sharing"/); assert.match(m, /"ezer:ov-stop-share"/);
     assert.match(pre, /sharing: on =>/); assert.match(o, /D\.sharing\(true\)/); assert.match(o, /D\.sharing\(false\)/); assert.match(o, /D\.onStopShare\(/);
   });
+  await t("Sam decides when it needs your screen: [[NEED_SCREEN]] -> overlay asks permission -> answers with a fresh frame", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const sv = rd("server.js"), o = rd("public/overlay.js");
+    assert.match(sv, /req\.body\.screenAware \? /); assert.match(sv, /\[\[NEED_SCREEN\]\]/); assert.match(sv, /send\(\{ needScreen: true \}\)/); assert.match(sv, /voicePrompt \+ screenPrompt/);
+    assert.match(o, /screenAware: !opts\.noScreenAI/); assert.match(o, /d\.needScreen/); assert.match(o, /askShare\(text\)/);
+  });
   done("translate");
 })();
