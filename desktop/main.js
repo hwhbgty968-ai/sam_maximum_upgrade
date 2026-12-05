@@ -3,7 +3,7 @@
 // reaches the app straight away. The shell adds what a website can't: a Dock/taskbar icon with an
 // unread badge, native menus and shortcuts, a menu-bar icon, a "Quick ask" hotkey from anywhere,
 // a right-click menu with spelling fixes, remembered window size, and a friendly offline screen.
-const { app, BrowserWindow, Menu, Tray, shell, session, globalShortcut, ipcMain, nativeImage, dialog, net } = require("electron");
+const { app, BrowserWindow, Menu, Tray, shell, session, globalShortcut, ipcMain, nativeImage, dialog, net, clipboard, screen } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -14,10 +14,12 @@ const IS_MAC = process.platform === "darwin";
 const QUICK_KEY = "CommandOrControl+Shift+Space";
 const OPEN_KEYS = ["CommandOrControl+Shift+E", "CommandOrControl+Alt+E", "CommandOrControl+Shift+Alt+E"]; // first one that is free wins
 let OPEN_KEY = OPEN_KEYS[0];
+const OVERLAY_KEYS = ["CommandOrControl+Shift+J", "CommandOrControl+Alt+J", "CommandOrControl+Shift+Alt+J"]; // the Ezer overlay, from anywhere
+let OVERLAY_KEY = OVERLAY_KEYS[0];
 const OPEN_KEY_DEFAULT = OPEN_KEYS[0]; // opens Ezer from anywhere: a new window if it was closed, or straight to it if it's already open
 const RELEASES = "https://api.github.com/repos/hwhbgty968-ai/sam_maximum_upgrade/releases/latest";
 
-let win = null, quick = null, tray = null, quitting = false;
+let win = null, quick = null, overlay = null, tray = null, quitting = false;
 
 if (!SMOKE && !app.requestSingleInstanceLock()) app.quit();
 app.setName("Ezer");
@@ -109,6 +111,52 @@ function createMain() {
 }
 function showMain() { if (!win) createMain(); else { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } }
 
+// Ezer overlay: a small always-on-top chat with Sam. Works from anywhere, even when the main window is closed
+// (Ezer just has to be running; "Keep Ezer running in the background" does that).
+function toggleOverlay() {
+  if (overlay && !overlay.isDestroyed() && overlay.isVisible() && overlay.isFocused()) { overlay.hide(); return; }
+  showOverlay();
+}
+function showOverlay() {
+  if (!overlay || overlay.isDestroyed()) {
+    const p = loadPrefs(), pin = p.overlayPinned !== false;
+    overlay = new BrowserWindow({ width: p.ovW || 520, height: p.ovH || 620, minWidth: 360, minHeight: 320, frame: false, show: false, alwaysOnTop: pin, skipTaskbar: true,
+      minimizable: false, fullscreenable: false, backgroundColor: "#0a0e16", title: "Ezer overlay", webPreferences, roundedCorners: true });
+    wire(overlay);
+    if (IS_MAC) { try { overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {} }
+    if (pin) { try { overlay.setAlwaysOnTop(true, "floating"); } catch {} }
+    overlay.loadURL(START + "/overlay.html");
+    overlay.on("blur", () => { if (loadPrefs().overlayBlurHide && overlay && !overlay.isDestroyed() && !overlay.webContents.isDevToolsFocused()) overlay.hide(); });
+    const keep = () => { if (!overlay || overlay.isDestroyed()) return; const b = overlay.getBounds(); savePrefs({ ovW: b.width, ovH: b.height, ovX: b.x, ovY: b.y }); };
+    overlay.on("resized", keep); overlay.on("moved", keep);
+    overlay.on("closed", () => { overlay = null; });
+    placeOverlay(true);
+    overlay.webContents.once("did-finish-load", () => { overlay.show(); overlay.focus(); overlay.webContents.send("ezer:ov-shown"); });
+    return;
+  }
+  placeOverlay(false);
+  overlay.show(); overlay.focus(); overlay.webContents.send("ezer:ov-shown");
+}
+// Open on the screen the mouse is on: where you left it last time if that spot is still on screen, otherwise top-centre.
+function placeOverlay(first) {
+  if (!overlay || overlay.isDestroyed()) return;
+  const p = loadPrefs(), cursor = screen.getCursorScreenPoint(), disp = screen.getDisplayNearestPoint(cursor), wa = disp.workArea, [w, h] = overlay.getSize();
+  let x = Math.round(wa.x + (wa.width - w) / 2), y = Math.round(wa.y + Math.min(80, wa.height * 0.1));
+  if (typeof p.ovX === "number" && typeof p.ovY === "number") {
+    const d2 = screen.getDisplayMatching({ x: p.ovX, y: p.ovY, width: w, height: h });
+    if (d2.id === disp.id && p.ovX >= wa.x - 20 && p.ovY >= wa.y - 20 && p.ovX + w <= wa.x + wa.width + 20 && p.ovY + h <= wa.y + wa.height + 20) { x = p.ovX; y = p.ovY; }
+  }
+  overlay.setPosition(x, y);
+}
+const fromOverlay = e => overlay && !overlay.isDestroyed() && e.sender === overlay.webContents;
+function registerOverlayKey() {
+  for (const k of OVERLAY_KEYS) {
+    let ok = false; try { ok = globalShortcut.register(k, toggleOverlay) && globalShortcut.isRegistered(k); } catch {}
+    if (ok) { OVERLAY_KEY = k; if (k !== OVERLAY_KEYS[0] && !SMOKE) setTimeout(() => dialog.showMessageBox({ type: "info", message: "Another app already uses " + niceKey(OVERLAY_KEYS[0]), detail: "Ezer's overlay shortcut is " + niceKey(k) + " instead." }).catch(() => {}), 9000); return true; }
+  }
+  OVERLAY_KEY = OVERLAY_KEYS[0]; return false;
+}
+
 // Quick ask: a small window over everything, from anywhere, with ⌘/Ctrl + Shift + Space.
 function toggleQuick() {
   if (quick && !quick.isDestroyed()) { if (quick.isVisible() && quick.isFocused()) quick.hide(); else { quick.show(); quick.focus(); } return; }
@@ -144,6 +192,7 @@ function buildMenu() {
       { label: "New chat", accelerator: "CmdOrCtrl+N", click: () => go("newchat") },
       { label: "Quick ask", accelerator: QUICK_KEY, click: toggleQuick },
       { label: "Open Ezer from anywhere", accelerator: OPEN_KEY, click: showMain },
+      { label: "Ezer overlay", accelerator: OVERLAY_KEY, click: toggleOverlay },
       { label: "Keep Ezer running in the background (start at login)", type: "checkbox", checked: backgroundOn(), click: m => setBackground(m.checked) },
       { label: "New window", accelerator: "CmdOrCtrl+Shift+N", click: () => { const w = new BrowserWindow({ width: 1100, height: 800, backgroundColor: "#0a0e16", webPreferences }); wire(w); w.loadURL(START + "/?source=desktop"); } },
       { type: "separator" },
@@ -170,6 +219,7 @@ function buildMenu() {
 function trayMenu() {
   return Menu.buildFromTemplate([
     { label: "Open Ezer", accelerator: OPEN_KEY, click: showMain },
+    { label: "Ezer overlay", accelerator: OVERLAY_KEY, click: showOverlay },
     { label: "Quick ask", accelerator: QUICK_KEY, click: toggleQuick },
     { label: "New chat", click: () => go("newchat") },
     { label: "Messages", click: () => go("messages") },
@@ -236,6 +286,23 @@ ipcMain.handle("ezer:capture-screen", async () => {
   return img.toDataURL();
 });
   ipcMain.on("ezer:system-overlay-toggle", () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.send("ezer:toggle-overlay"); } });
+  ipcMain.handle("ezer:ov-clipboard", e => fromOverlay(e) ? String(clipboard.readText() || "").slice(0, 20000) : "");
+  ipcMain.on("ezer:ov-hide", e => { if (fromOverlay(e)) overlay.hide(); });
+  ipcMain.on("ezer:ov-open-main", (e, convId) => {
+    if (!fromOverlay(e)) return; overlay.hide(); showMain();
+    if (convId && /^[A-Za-z0-9_-]{1,64}$/.test(String(convId))) {
+      const run = () => win.webContents.executeJavaScript("typeof openConversation==='function'&&openConversation(" + JSON.stringify(String(convId)) + ")").catch(() => {});
+      if (win.webContents.isLoading()) win.webContents.once("did-finish-load", run); else run();
+    }
+  });
+  ipcMain.handle("ezer:ov-prefs-get", e => { if (!fromOverlay(e)) return {}; const p = loadPrefs(); return { overlayBlurHide: !!p.overlayBlurHide, overlayPinned: p.overlayPinned !== false, speed: ["fast", "balanced", "deep"].includes(p.speed) ? p.speed : "" }; });
+  ipcMain.on("ezer:ov-prefs-set", (e, p) => {
+    if (!fromOverlay(e) || !p || typeof p !== "object") return;
+    const o = {}; if (typeof p.overlayBlurHide === "boolean") o.overlayBlurHide = p.overlayBlurHide;
+    if (typeof p.overlayPinned === "boolean") { o.overlayPinned = p.overlayPinned; try { overlay.setAlwaysOnTop(p.overlayPinned, "floating"); } catch {} }
+    if (["fast", "balanced", "deep"].includes(p.speed)) o.speed = p.speed;
+    savePrefs(o);
+  });
   app.setAboutPanelOptions({ applicationName: "Ezer", applicationVersion: app.getVersion(), copyright: "Ezer: one platform, endless possibilities", website: START });
 
   if (SMOKE) { // CI check: the app starts, loads Ezer, and the page is really Ezer.
@@ -253,19 +320,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
     });
     return;
   }
-  registerOpenKey(); buildMenu(); buildTray(); createMain();
+  registerOpenKey(); registerOverlayKey(); buildMenu(); buildTray(); createMain();
   try { globalShortcut.register(QUICK_KEY, toggleQuick); } catch {}
-  const sysKey = IS_MAC ? "CommandOrControl+Shift+J" : "Ctrl+Shift+J";
-  try {
-    globalShortcut.register(sysKey, () => {
-      if (win) {
-        if (win.isMinimized()) win.restore();
-        win.show();
-        win.focus();
-        try { win.setAlwaysOnTop(true, "screen-saver"); } catch {}
-        win.webContents.send("ezer:toggle-overlay");
-      }
-    });
-  } catch {}
   setTimeout(() => checkUpdates(false), 8000);
 });
