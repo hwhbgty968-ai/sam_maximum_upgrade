@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-05 · Ryder's Claude** · red-button: coins grow with nuking (Ryder). destroy() pays min(25,1+k/2) plus min(60,floor(run.hit/3)) coins per country; earn() = run.coins + score/500 is shown live in the HUD coin slot and used for the game over payout; results list 'Coins from nuking'.
+
 **2026-12-05 · Ryder's Claude** · red-button: coins per destroyed country = min(25, 1+floor(chainSize/2)) (was 1); +100 coins for total annihilation. Ryder asked 'make money from the more you nuke'; I read it as payout growing with chain size.
 
 **2026-12-05 · Ryder's Claude** · White skins now whiten the whole character: buildAvatar sets every vertex colour to white for skin white/whiteface (before the black eyes/lips and the accessory are added), in avatar-hud.js, shop.html and index.html.
