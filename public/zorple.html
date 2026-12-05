@@ -66,8 +66,20 @@
   .motto{text-align:center;margin:52px 0 0;font:700 24px var(--display);color:transparent;background:var(--grad);-webkit-background-clip:text;background-clip:text}
   footer{border-top:1px solid var(--line);padding:22px 18px 30px;color:var(--muted);font-size:13px;text-align:center}
   footer a{color:inherit}
-  @media(max-width:520px){nav{gap:0}nav a{padding:4px 8px}.hero{padding-top:38px}form>svg{display:none}input{padding-left:14px}button{padding:11px 18px}}
+  @media(max-width:520px){nav{gap:0;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none;font-size:12px}nav a{white-space:nowrap}nav a{padding:4px 8px}.hero{padding-top:38px}form>svg{display:none}input{padding-left:14px}button{padding:11px 18px}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  header{padding-bottom:0}
+  #tabs{display:flex;gap:4px;align-items:flex-end;flex-basis:100%;min-width:0;overflow-x:auto;scrollbar-width:none;position:relative}
+  #tabs::-webkit-scrollbar{display:none}
+  .tab{display:flex;align-items:center;flex:0 1 200px;min-width:112px;border:1px solid transparent;border-bottom:0;border-radius:12px 12px 0 0;color:var(--muted)}
+  .tab:hover{background:#12183399}
+  .tab.on{background:var(--panel2);border-color:var(--line2);color:var(--text);box-shadow:inset 0 2px 0 var(--accent)}
+  #tabs button{background:none;border:0;box-shadow:none;color:inherit;border-radius:8px;transform:none;cursor:pointer}
+  #tabs .open{flex:1;min-width:0;text-align:left;padding:8px 4px 8px 12px;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tabs .x{flex:none;width:28px;height:28px;margin-right:4px;padding:0;font-size:17px;line-height:1}
+  #tabs .add{flex:none;width:34px;height:34px;margin-bottom:2px;padding:0;font-size:20px;line-height:1;color:var(--muted)}
+  #tabs .x:hover,#tabs .add:hover{background:#9d7cff33;color:var(--text)}
+  #tabs :focus-visible{outline-offset:-2px}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -75,6 +87,7 @@
 <header>
   <a class="mark" href="/zorple"><span class="z"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 18h28L18 46h28" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>ZORPLE</a>
   <nav aria-label="Zorple"><a href="https://sites.google.com/view/zorple-hub/community-creations" rel="noopener">Community Creations</a><a href="https://sites.google.com/view/zorple-hub/submit-your-creation" rel="noopener">Submit Your Creation</a><a href="https://sites.google.com/view/zorple-hub/updates" rel="noopener">Updates</a><a href="https://sites.google.com/view/zorple-hub/about-us" rel="noopener">About Us</a></nav>
+  <div id="tabs" role="group" aria-label="Search tabs"></div>
 </header>
 <main>
   <div class="hero">
@@ -114,17 +127,67 @@
   <footer><span id="credit">Safe search is on for web results.</span> · <a href="/">Open Ezer</a> · <a href="/privacy">Privacy</a> · <a href="https://www.tiktok.com/@ezer.ai007" rel="noopener">TikTok</a></footer>
 <script>
 (function(){
-  var $=function(id){return document.getElementById(id)}, current=null;
+  var $=function(id){return document.getElementById(id)};
   var el=function(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
   var say=function(text){$('notice').textContent=text||'';$('notice').hidden=!text};
   async function json(url,opts){var r=await fetch(url,opts),d=await r.json().catch(function(){return{}});if(!r.ok){var e=new Error(d.error||'Something went wrong. Try again.');e.status=r.status;throw e}return d}
-  var q=(new URLSearchParams(location.search).get('q')||'').trim();
-  if(!q){$('q').focus();return}
-  document.body.classList.add('searched');$('q').value=q;document.title=q+' · Zorple';
-  say('Searching…');
-  for(var i=0;i<4;i++)$('results').append(el('div','skel'));
-  json('/api/zorple/search?q='+encodeURIComponent(q)).then(function(d){
-    $('results').textContent='';current=d.id;say(d.results.length?d.notice:'No results found.');$('tools').hidden=false;$('ask').hidden=!d.id;
+  var KEY='zorple-tabs',MAX=8,KEEP=16,CREDIT=$('credit').textContent;
+  // Open tabs and their results are kept for this browser tab only, so switching or reloading doesn't search again.
+  var state={tabs:[],active:0,next:1,cache:[]};
+  try{var s=JSON.parse(sessionStorage.getItem(KEY));if(s&&Array.isArray(s.tabs)&&s.tabs.length&&Array.isArray(s.cache))state=s}catch(e){}
+  state.tabs.forEach(function(t){t.loading=false;t.error='';if(t.answer&&t.answer.asking)t.answer=null});
+  function save(){try{sessionStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+  function newTab(q){var t={n:state.next++,q:q||''};state.tabs.push(t);return t}
+  function tab(){return state.tabs.find(function(t){return t.n===state.active})||state.tabs[0]}
+  function cached(q){var c=state.cache.find(function(x){return x.q===q});return c&&c.d}
+  function remember(q,d){state.cache=state.cache.filter(function(x){return x.q!==q});state.cache.push({q:q,d:d});state.cache=state.cache.slice(-KEEP)}
+  function address(t,push){history[push?'pushState':'replaceState']({tab:t.n},'',t.q?'/zorple?q='+encodeURIComponent(t.q):'/zorple')}
+  function setQuery(t,q){if(t.q!==q){t.q=q;t.answer=null;t.error='';t.loading=false}}
+
+  function load(t){
+    var q=t.q;t.loading=true;t.error='';
+    return json('/api/zorple/search?q='+encodeURIComponent(q)).then(function(d){
+      remember(q,d);if(t.q!==q)return;t.loading=false;
+    },function(e){if(t.q!==q)return;t.loading=false;t.error=e.message}).then(function(){save();if(tab()===t)render()});
+  }
+
+  function drawTabs(){
+    var bar=$('tabs');bar.textContent='';
+    state.tabs.forEach(function(t){
+      var on=t===tab(),box=el('div',on?'tab on':'tab'),open=el('button','open',t.q||'New tab'),x=el('button','x','×');
+      open.type=x.type='button';open.title=t.q||'New tab';if(on)open.setAttribute('aria-current','page');
+      x.setAttribute('aria-label','Close tab: '+(t.q||'New tab'));
+      open.onclick=function(){if(tab()===t)return;state.active=t.n;address(t);render()};
+      x.onclick=function(){close(t)};
+      box.append(open,x);bar.append(box);
+    });
+    var add=el('button','add','+');add.type='button';add.setAttribute('aria-label','New tab');
+    add.disabled=state.tabs.length>=MAX;add.title=add.disabled?'Close a tab to open another':'New tab';
+    add.onclick=function(){var t=newTab();state.active=t.n;address(t,true);render();$('q').focus()};
+    bar.append(add);
+    var cur=bar.querySelector('.on');if(cur)bar.scrollLeft=Math.max(0,cur.offsetLeft+cur.offsetWidth+50-bar.clientWidth);
+  }
+
+  function close(t){
+    var i=state.tabs.indexOf(t),was=t===tab();
+    state.tabs.splice(i,1);t.q='';
+    if(!state.tabs.length)newTab();
+    if(was){state.active=state.tabs[Math.min(i,state.tabs.length-1)].n;address(tab())}
+    render();
+  }
+
+  function render(){
+    var t=tab(),d=t.q&&!t.loading&&!t.error?cached(t.q):null;
+    if(t.q&&!d&&!t.loading&&!t.error)load(t);
+    drawTabs();save();
+    document.body.classList.toggle('searched',!!t.q);$('q').value=t.q;document.title=(t.q||'Search')+' · Zorple';
+    say('');$('results').textContent='';$('credit').textContent=CREDIT;
+    $('tools').hidden=!(d&&d.id);
+    var a=d&&t.answer;$('answer').hidden=!a;$('answer').textContent=a?a.text:'';$('ask').disabled=!!(a&&(a.asking||a.done));
+    if(!t.q)return;
+    if(t.loading){say('Searching…');for(var i=0;i<4;i++)$('results').append(el('div','skel'));return}
+    if(!d){say(t.error);return}
+    say(d.results.length?d.notice:'No results found.');
     $('credit').textContent=d.source==='brave'?'Results from Brave Search, filtered by Ezer, safe search on':'News headlines from Google News';
     var own=(d.own||[]).map(function(x){return Object.assign({label:'From Zorple and Ezer'},x)});
     own.concat(d.results).forEach(function(x){
@@ -134,17 +197,55 @@
       a.href=x.link;a.rel='noopener noreferrer';
       box.append(el('div','u',host),a,el('p',null,x.snippet));$('results').append(box);
     });
-  }).catch(function(e){$('results').textContent='';say(e.message);$('tools').hidden=false;$('ask').hidden=true});
-  $('ask').onclick=async function(){
-    var b=$('ask'),out=$('answer');b.disabled=true;out.hidden=false;out.textContent='Ezer is reading the results…';
-    try{
-      var d=await json('/api/zorple/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:current})});
-      out.textContent=d.answer+'\n\nAI answers can be wrong. Check the links below. Numbers like [1] match the results in order.';
-    }catch(e){
-      out.textContent=e.status===401?'Log in to Ezer to get an Ezer answer: use Open Ezer below, then search again.':e.message;b.disabled=false;
-    }
+  }
+
+  $('f').onsubmit=function(e){
+    e.preventDefault();var q=$('q').value.trim();if(!q)return;
+    var t=tab(),same=t.q===q;
+    state.cache=state.cache.filter(function(x){return x.q!==q});
+    setQuery(t,q);t.answer=null;t.loading=false;t.error='';address(t,!same);$('q').blur();render();
   };
+
+  $('ask').onclick=async function(){
+    var t=tab(),q=t.q,d=cached(q);if(!d)return;
+    var a=t.answer={text:'Ezer is reading the results…',asking:true};render();
+    var post=function(id){return json('/api/zorple/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})})};
+    try{
+      var r;
+      try{r=await post(d.id)}catch(e){
+        if(e.status!==410)throw e;
+        // The server only holds results for a few minutes: search again, then ask once more.
+        d=await json('/api/zorple/search?q='+encodeURIComponent(q));remember(q,d);r=await post(d.id);
+      }
+      a.text=r.answer+'\n\nAI answers can be wrong. Check the links below. Numbers like [1] match the results in order.';a.done=true;
+    }catch(e){
+      a.text=e.status===401?'Log in to Ezer to get an Ezer answer: use Open Ezer below, then try again.':e.message;
+    }
+    a.asking=false;save();if(tab()===t&&t.answer===a)render();
+  };
+
+  document.querySelectorAll('.mark,h1 a').forEach(function(link){link.onclick=function(e){
+    if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;
+    e.preventDefault();var t=tab();if(t.q){setQuery(t,'');address(t,true);render()}$('q').focus();
+  }});
+
+  function fromAddress(){return(new URLSearchParams(location.search).get('q')||'').trim().slice(0,200)}
+  window.onpopstate=function(e){
+    var n=e.state&&e.state.tab;if(state.tabs.some(function(t){return t.n===n}))state.active=n;
+    setQuery(tab(),fromAddress());render();
+  };
+
+  if(!state.tabs.length)state.active=newTab().n;
+  var q=fromAddress();
+  if(q&&tab().q!==q){
+    var t=state.tabs.find(function(x){return x.q===q});
+    if(!t){t=!tab().q||state.tabs.length>=MAX?tab():newTab();setQuery(t,q)}
+    state.active=t.n;
+  }
+  state.active=tab().n;address(tab());render();
+  if(!tab().q)$('q').focus();
 })();
 </script>
+
 </body>
 </html>
