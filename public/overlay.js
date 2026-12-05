@@ -7,13 +7,13 @@
   let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '', shot = null, live = null, docs = []; // live = { id?, name, stream? } // shot = { blob, url, name }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function md(src) { // small, safe markdown: code blocks, inline code, bold, links, bullets
-    const blocks = []; let t = esc(src).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => { blocks.push('<pre><code>' + c.replace(/\n$/, '') + '</code></pre>'); return '\u0000' + (blocks.length - 1) + '\u0000'; });
+    const blocks = []; let t = esc(src).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => { blocks.push('<pre><button class="cc" type="button">Copy</button><code>' + c.replace(/\n$/, '') + '</code></pre>'); return '\u0000' + (blocks.length - 1) + '\u0000'; });
     t = t.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
       .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-      .replace(/^[ \t]*[-*] +/gm, '• ').replace(/\n/g, '<br>');
+      .replace(/^#{1,3} +(.+)$/gm, '<b>$1</b>').replace(/^[ \t]*[-*] +/gm, '• ').replace(/\n/g, '<br>');
     return t.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[+i]);
   }
-  function add(cls, html) { const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = html; const log = $('log'); log.querySelector('.hint')?.remove(); log.append(d); log.scrollTop = log.scrollHeight; return d; }
+  function add(cls, html) { const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = html; const log = $('log'); log.querySelectorAll('.hint,.chips2').forEach(n => n.remove()); log.append(d); log.scrollTop = log.scrollHeight; return d; }
   function setBusy(b) { busy = b; $('send').textContent = b ? '■' : '↑'; $('send').title = b ? 'Stop' : 'Send (Enter)'; }
   async function ask(text, opts) {
     opts = opts || {};
@@ -38,8 +38,9 @@
         for (const ev of evs) {
           if (!ev.startsWith('data: ')) continue; let d; try { d = JSON.parse(ev.slice(6)); } catch { continue; }
           if (d.error) throw new Error(d.error);
-          if (d.conversationId) convId = d.conversationId;
+          if (d.conversationId) { convId = d.conversationId; saveConv(); }
           if (d.needScreen) needScreen = true;
+          if (d.status && !answer) el.innerHTML = '<span class="hint">' + esc(d.status) + '</span>';
           if (d.final != null) { answer = d.final; if (!/^\s*\[\[/.test(answer)) el.innerHTML = md(answer); }
           if (d.delta) { answer += d.delta; if (!/^\s*\[\[/.test(answer)) el.innerHTML = md(answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/, '')); $('log').scrollTop = $('log').scrollHeight; }
         }
@@ -68,7 +69,7 @@
       const r = await fetch('/api/analyse-image', { method: 'POST', body: fd, signal: ctrl.signal, credentials: 'same-origin' });
       if (r.status === 401) { el.className = 'm s err'; el.textContent = 'Sign in to Ezer first.'; return; }
       const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Sam couldn\u2019t read that image.');
-      if (d.conversationId) convId = d.conversationId; el.classList.remove('typing'); el.innerHTML = md(d.answer || '');
+      if (d.conversationId) { convId = d.conversationId; saveConv(); } el.classList.remove('typing'); el.innerHTML = md(d.answer || '');
       const a = document.createElement('div'); a.className = 'acts'; const cp = document.createElement('button'); cp.textContent = 'Copy'; cp.onclick = () => navigator.clipboard.writeText(d.answer || '').catch(() => {}); a.append(cp); el.append(a);
     } catch (e) { if (e.name === 'AbortError') el.remove(); else { el.className = 'm s err'; el.textContent = e.message || 'Something went wrong.'; } }
     finally { el.classList?.remove('typing'); setBusy(false); ctrl = null; $('in').focus(); }
@@ -136,8 +137,9 @@
   }
   let filesUsed = false; try { filesUsed = localStorage.getItem('ezerOvFiles') === '1'; } catch {}
   $('files').onclick = () => $('fileInput').click();
-  $('fileInput').onchange = async () => {
-    const list = [...$('fileInput').files]; $('fileInput').value = ''; if (!list.length) return;
+  $('fileInput').onchange = () => { const l = [...$('fileInput').files]; $('fileInput').value = ''; handleFiles(l); };
+  async function handleFiles(list) {
+    if (!list.length) return;
     try { localStorage.setItem('ezerOvFiles', '1'); filesUsed = true; } catch {} refreshShareRow();
     for (const f of list.slice(0, 5)) {
       if (/^image\//.test(f.type)) { setShot(f, f.name); continue; }
@@ -146,7 +148,7 @@
       catch (e) { add('s err', esc(e.message || 'Couldn\u2019t read that file.')); }
     }
     $('in').focus();
-  };
+  }
   function closePicker() { $('picker').classList.add('hidden'); $('picker').innerHTML = ''; }
   function setShot(blob, name) { shot = { blob, url: URL.createObjectURL(blob), name }; renderShot(); closePicker(); $('in').focus(); }
   const dataUrlToBlob = u => { const [h, b] = u.split(','), m = /:(.*?);/.exec(h)[1], bin = atob(b), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: m }); };
@@ -178,6 +180,22 @@
     mk('Whole screen', r.sources.filter(s => s.screen)); mk('Windows', r.sources.filter(s => !s.screen));
   }
   $('cam').onclick = async () => { if (D && !screenOn) { await D.requestScreen().catch(() => {}); await refreshShareRow(); if (!screenOn) { shareStatus('Turn on Ezer under Screen Recording, then reopen Ezer'); return; } } pickScreen(); };
+
+  // ---- empty state: suggestions, and pick up the last chat if it was recent
+  const SUGGEST = [['What\u2019s on my screen?', 'What is on my screen? Explain it and point out anything important or wrong.'], ['Summarize my clipboard', null], ['Explain this error', 'Explain the error on my screen and how to fix it.'], ['Write a reply', null], ['Plan my day', 'Help me plan my day. Ask me what I have on first.']];
+  function showStart(resumed) {
+    const log = $('log'); log.innerHTML = '';
+    const h = document.createElement('div'); h.className = 'hint';
+    h.textContent = resumed ? 'Continuing your last chat \u00b7 press New to start fresh' : 'Enter sends \u00b7 Shift+Enter new line \u00b7 \u2191 repeats your last question \u00b7 Esc stops sharing, then hides';
+    log.append(h);
+    if (!resumed) { const row = document.createElement('div'); row.className = 'chips2';
+      SUGGEST.forEach(([label, prompt]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+        b.onclick = () => { if (prompt) ask(prompt); else if (clipText) ask((label.startsWith('Summ') ? 'Summarize this in a few bullet points:' : 'Write a short, friendly reply to this message:') + '\n\n' + clipText.slice(0, 8000)); else { $('in').value = label.startsWith('Summ') ? 'Summarize: ' : 'Write a reply to: '; grow(); $('in').focus(); } };
+        row.append(b); }); log.append(row); }
+  }
+  const saveConv = () => { try { if (convId) localStorage.setItem('ezerOvConv', JSON.stringify({ id: convId, t: Date.now() })); else localStorage.removeItem('ezerOvConv'); } catch {} };
+  try { const r = JSON.parse(localStorage.getItem('ezerOvConv') || 'null'); if (r && r.id && Date.now() - r.t < 10 * 60 * 1000 && /^[A-Za-z0-9_-]{1,64}$/.test(String(r.id)) && !new URLSearchParams(location.search).get('c')) { convId = String(r.id); } } catch {}
+  $('log').addEventListener('click', e => { const b = e.target.closest && e.target.closest('.cc'); if (!b) return; const c = b.parentElement.querySelector('code'); navigator.clipboard.writeText(c ? c.textContent : '').then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1200); }).catch(() => {}); });
   // ---- clipboard shortcuts
   const ACTIONS = [['Explain', 'Explain this simply:'], ['Summarize', 'Summarize this in a few bullet points:'], ['Fix writing', 'Fix the spelling and grammar, keep my tone, and give only the corrected text:'], ['Translate', 'Translate this into English (or into Spanish if it is already English):'], ['Reply', 'Write a short, friendly reply to this message:']];
   function showClip(t) {
@@ -197,9 +215,12 @@
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask($('in').value); }
     else if (e.key === 'ArrowUp' && !$('in').value && lastQ) { e.preventDefault(); $('in').value = lastQ; grow(); }
   });
-  $('in').addEventListener('paste', e => { const f = [...(e.clipboardData && e.clipboardData.files || [])].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); setShot(f, 'the pasted image'); } });
+  $('in').addEventListener('paste', e => { const fl = [...(e.clipboardData && e.clipboardData.files || [])]; if (fl.length) { e.preventDefault(); handleFiles(fl); } });
+  ['dragenter', 'dragover'].forEach(n => document.addEventListener(n, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('drop'); } }));
+  ['dragleave', 'drop'].forEach(n => document.addEventListener(n, e => { if (n === 'drop' || e.target === document.documentElement) document.body.classList.remove('drop'); }));
+  document.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); handleFiles([...e.dataTransfer.files]); } });
   $('send').onclick = () => busy ? ctrl && ctrl.abort() : ask($('in').value);
-  function reset() { if (ctrl) ctrl.abort(); convId = null; $('log').innerHTML = '<div class="hint">New chat. Ask Sam anything.</div>'; $('in').focus(); }
+  function reset() { if (ctrl) ctrl.abort(); convId = null; saveConv(); showStart(false); $('in').focus(); }
   $('newc').onclick = reset;
   const POPUP = !D && window.parent === window && !!window.opener; // opened with window.open as a separate small window
   $('close').onclick = () => { if (D) D.hide(); else if (POPUP) window.close(); else parent.postMessage({ ezerOverlay: 'close' }, '*'); };
@@ -219,6 +240,8 @@
     if (e.key === 'Escape') { e.preventDefault(); if (live || shot) { stopLive(); shot = null; renderShot(); add('s', '<span class="hint">Stopped sharing your screen.</span>'); } else if (!$('picker').classList.contains('hidden')) closePicker(); else $('close').click(); }
     else if ((e.metaKey || e.ctrlKey) && (e.key === 'n' || e.key === 'N') && !e.shiftKey) { e.preventDefault(); reset(); }
     else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); ask($('in').value); }
+    else if ((e.metaKey || e.ctrlKey) && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); $('in').focus(); $('in').select(); }
+    else if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'c' || e.key === 'C')) { const a = [...document.querySelectorAll('.m.s:not(.err)')].pop(); if (a) { e.preventDefault(); navigator.clipboard.writeText(a.innerText.replace(/Copy\s*Ask again\s*$/, '').trim()).catch(() => {}); } }
   });
   if (D && window.ResizeObserver) new ResizeObserver(() => { const h = Math.ceil($('ov').getBoundingClientRect().height) + 14; D.resize(h); }).observe($('ov'));
   // ---- desktop-only extras: pin, hide-when-click-away, refresh clipboard each time it opens
@@ -233,4 +256,5 @@
     window.addEventListener('focus', refreshShareRow);
   } else { $('pin').classList.add('hidden'); document.querySelector('.opts').classList.add('hidden'); $('in').focus(); }
   refreshShareRow();
+  showStart(!!convId);
 })();

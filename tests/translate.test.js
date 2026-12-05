@@ -115,5 +115,9 @@ const T = require(repo + "/lib/translate.js");
     assert.match(c, /prefers-color-scheme:dark/); assert.match(o, /\/api\/documents\/text/); assert.match(o, /D\.requestScreen\(\)/); assert.match(o, /new ResizeObserver/);
     assert.match(m, /transparent: true/); assert.match(m, /"ezer:ov-resize"/); assert.match(m, /"ezer:ov-screen-request"/);
   });
+  await t("Overlay polish: starter suggestions, resume recent chat, drag-and-drop files, live status, code copy", () => {
+    const o = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "overlay.js"), "utf8");
+    assert.match(o, /function showStart/); assert.match(o, /ezerOvConv/); assert.match(o, /async function handleFiles/); assert.match(o, /addEventListener\('drop'/); assert.match(o, /d\.status && !answer/); assert.match(o, /class=\\"cc\\"|class="cc"/);
+  });
   done("translate");
 })();
