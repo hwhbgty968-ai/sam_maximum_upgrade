@@ -47,9 +47,11 @@ h2{font-size:22px;margin:40px 0 12px}.steps{background:#121833;border:1px solid 
       <li>Download <b>Ezer-windows-setup.exe</b> and open it. Ezer installs and opens by itself (no admin password needed).</li>
       <li>If Windows shows "Windows protected your PC", press <b>More info → Run anyway</b>. That shows because Ezer isn't registered with Microsoft yet.</li>
       <li>Ezer is now in your Start menu and on your desktop.</li></ol></div>
-    <div data-s="mac" class="hidden"><h3>Mac</h3><ol>
+    <div data-s="mac" class="hidden"><h3>Mac</h3>
+      <p><b>Easiest (no warnings):</b> open <a href="/">ezer.uk</a> in <b>Safari</b> and choose File → <b>Add to Dock</b> (or in Chrome press the install icon in the address bar). You get the Ezer icon and its own window.</p>
+      <p><b>Mac app (adds the Cmd + Shift + E hotkey to open Ezer from any app):</b></p><ol>
       <li>Download <b>Ezer-mac.dmg</b>, open it and drag Ezer into Applications.</li>
-      <li>First launch: the app isn't signed with an Apple developer certificate yet, so macOS blocks it. Click <b>Done</b> (not Move to Bin), then open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b> next to Ezer. Or, quicker, paste this in Terminal once: <code>xattr -cr /Applications/Ezer.app</code>, then open Ezer normally.</li>
+      <li>Open Ezer. macOS will say it can't verify it, because the app isn't signed with a paid Apple certificate. Click <b>Done</b> (not Move to Bin), then go to <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>. You only do this once.</li>
       <li>Then <b>Cmd + Shift + E</b> opens Ezer from any app, and <b>Cmd + Shift + Space</b> is quick ask.</li>
     </ol></div>
     <div data-s="linux" class="hidden"><h3>Linux</h3><ol>
@@ -74,8 +76,8 @@ h2{font-size:22px;margin:40px 0 12px}.steps{background:#121833;border:1px solid 
   function link(f,label,sub){var a=document.createElement("a");a.className="btn";a.href=f.url;a.innerHTML="⬇ "+label+(sub?" <small>"+sub+"</small>":"");return a}
   fetch("/api/desktop/latest").then(function(r){return r.json()}).then(function(d){
     var p=document.getElementById("primary"),o=document.getElementById("others");p.innerHTML="";
-    if(os==="chromebook"||(os==="mac"&&!(d.available&&d.files&&d.files.mac))){var b=document.createElement("button");b.className="btn";b.textContent="+ Install Ezer from your browser";b.onclick=function(){tab("web");document.getElementById("tabs").scrollIntoView({behavior:"smooth"})};p.append(b);
-      document.getElementById("ver").textContent=(os==="mac"?"The Mac app is on its way. Meanwhile, add Ezer to your Dock from Safari or Chrome in a few seconds.":"Chromebooks install Ezer straight from Chrome in a few seconds.");return}
+    if(os==="chromebook"||os==="mac"){var b=document.createElement("button");b.className="btn";b.textContent="+ Install Ezer from your browser";b.onclick=function(){tab("web");document.getElementById("tabs").scrollIntoView({behavior:"smooth"})};p.append(b);if(os==="mac"&&d.available&&d.files&&d.files.mac){o.append("Mac app with hotkey: ");var m=document.createElement("a");m.href=d.files.mac.url;m.textContent="Download Ezer-mac.dmg"+mb(d.files.mac.size);o.append(m)}
+      document.getElementById("ver").textContent=(os==="mac"?"Add Ezer to your Dock from Safari or Chrome in a few seconds, no warnings. Want the Cmd + Shift + E hotkey? Use the Mac app below.":"Chromebooks install Ezer straight from Chrome in a few seconds.");return}
     if(!d.available){p.innerHTML='<span class="btn off">The first build is on its way: check back soon</span>';document.getElementById("ver").textContent="Meanwhile you can install Ezer from your browser (see \"No download\" below).";return}
     var f=d.files,main=null;
     if(os==="win")main=f.windows&&link(f.windows,"Download for Windows",mb(f.windows.size).slice(3));
