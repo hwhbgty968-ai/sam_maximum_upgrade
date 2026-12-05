@@ -168,6 +168,29 @@
   #tabs .x:hover,#tabs .add:hover{background:#9d7cff40;color:var(--text)}
   #tabs :focus-visible{outline-offset:-2px}
   @media(hover:none){#tabs .x{opacity:1}}
+  /* A page opened in a Zorple tab fills the space under the tab bar. */
+  body.paged .col{height:100vh;height:100dvh}
+  body.paged #hero,body.paged .dock,body.paged main,body.paged footer{display:none}
+  #views{display:none}
+  body.paged #views{display:flex;flex:1;min-height:0;flex-direction:column}
+  .view{display:flex;flex:1;min-height:0;flex-direction:column}
+  .nav{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);background:#0d1226}
+  .nav button,.nav a,.stuck a{flex:none;padding:6px 14px;border:1px solid var(--line2);border-radius:999px;background:#111739;color:#dfe3fa;font-size:13px;text-decoration:none;white-space:nowrap}
+  .nav button:hover,.nav a:hover{border-color:var(--accent)}
+  .nav .at{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:var(--muted);font-size:13px}
+  .page{flex:1;min-height:0;overflow:auto}
+  .view iframe{flex:1;width:100%;min-height:0;border:0;background:#fff}
+  .view iframe.ours{background:var(--bg)}
+  .reader{max-width:700px;margin:0 auto;padding:26px 22px 60px;font-size:17px;line-height:1.7;overflow-wrap:anywhere}
+  .reader h2{margin:26px 0 8px;font:700 20px/1.35 var(--display);letter-spacing:0;text-transform:none;color:var(--text)}
+  .reader h2.top{margin-top:4px;font-size:30px}
+  .reader p{margin:0 0 15px;color:#d5d9f3}
+  .reader li{color:#d5d9f3;margin:5px 0 5px 20px}
+  .reader pre{overflow:auto;padding:13px;border-radius:12px;background:#070a17;font-size:13.5px}
+  .reader small{display:block;margin-bottom:6px;color:var(--dim)}
+  .stuck{max-width:440px;margin:12vh auto 0;padding:0 24px;text-align:center;color:var(--muted)}
+  .stuck a{display:inline-block;margin-top:8px}
+
   @media(max-width:820px){
     .side{position:fixed;left:0;z-index:10;transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility .2s}
     body.menu .side{transform:none;visibility:visible;box-shadow:20px 0 60px #000a}
@@ -233,6 +256,7 @@
   </form><div id="sug" role="group" aria-label="Recent searches" hidden></div></div>
   <div class="starters"><button id="auto" type="button" aria-pressed="true" title="Show an Ezer answer with every search (free with an Ezer login)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>Auto Ezer answer</button><button type="button" data-start="Explain "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Explain a topic</button><button type="button" data-start="Research "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Research</button><button type="button" data-start="How to fix code "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg>Fix some code</button><button type="button" data-start="How to plan "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Plan my week</button></div>
 </div>
+<div id="views"></div>
 <main>
   <div id="home">
     <h2>Favourites</h2>
@@ -282,7 +306,7 @@
   function cached(q){var c=state.cache.find(function(x){return x.q===q});return c&&c.d}
   function remember(q,d){state.cache=state.cache.filter(function(x){return x.q!==q});state.cache.push({q:q,d:d});state.cache=state.cache.slice(-KEEP)}
   function address(t,push){history[push?'pushState':'replaceState']({tab:t.n},'',t.q?'/zorple?q='+encodeURIComponent(t.q):'/zorple')}
-  function setQuery(t,q){if(t.q!==q){t.q=q;t.answer=null;t.error='';t.loading=false}}
+  function setQuery(t,q){if(t.page){t.page=null;t.q=null}if(t.q!==q){t.q=q;t.answer=null;t.error='';t.loading=false}}
 
   function load(t){
     var q=t.q;t.loading=true;t.error='';
@@ -294,9 +318,9 @@
   function drawTabs(){
     var bar=$('tabs');bar.textContent='';
     state.tabs.forEach(function(t){
-      var on=t===tab(),box=el('div',on?'tab on':'tab'),open=el('button','open',t.q||'New tab'),x=el('button','x','×');
-      open.type=x.type='button';open.title=t.q||'New tab';if(on)open.setAttribute('aria-current','page');
-      x.setAttribute('aria-label','Close tab: '+(t.q||'New tab'));
+      var on=t===tab(),name=t.page?t.page.title:t.q||'New tab',box=el('div',on?'tab on':'tab'),open=el('button','open',name),x=el('button','x','×');
+      open.type=x.type='button';open.title=name;if(on)open.setAttribute('aria-current','page');
+      x.setAttribute('aria-label','Close tab: '+name);
       open.onclick=function(){if(tab()===t)return;state.active=t.n;address(t);render()};
       x.onclick=function(){close(t)};
       box.append(x,open);bar.append(box);
@@ -310,7 +334,7 @@
 
   function close(t){
     var i=state.tabs.indexOf(t),was=t===tab();
-    state.tabs.splice(i,1);t.q='';
+    state.tabs.splice(i,1);t.q='';t.page=null;
     if(!state.tabs.length)newTab();
     if(was){state.active=state.tabs[Math.min(i,state.tabs.length-1)].n;address(tab())}
     render();
@@ -319,7 +343,9 @@
   function render(){
     var t=tab(),d=t.q&&!t.loading&&!t.error?cached(t.q):null;
     if(t.q&&!d&&!t.loading&&!t.error)load(t);
-    drawTabs();save();
+    drawTabs();save();drawViews();
+    document.body.classList.toggle('paged',!!t.page);
+    if(t.page){document.title=t.page.title+' · Zorple';return}
     document.body.classList.toggle('searched',!!t.q);$('q').value=t.q;drawClear();hideSuggest();drawRecent();document.title=(t.q||'Search')+' · Zorple';
     say('');$('results').textContent='';$('credit').textContent=CREDIT;
     $('tools').hidden=true;$('answer').hidden=true;
@@ -331,7 +357,7 @@
     $('credit').textContent=d.source==='brave'?'Results from Brave Search, filtered by Ezer, safe search on':'News headlines from Google News';
     var own=(d.own||[]).map(function(x){return Object.assign({label:'From Zorple and Ezer'},x)});
     own.concat(d.results).forEach(function(x){
-      var box=el('div',x.label?'r own':'r'),a=el('a',null,x.title),host='',path='';
+      var box=el('div',x.label?'r own':'r'),a=el('a',null,x.title),host='',path='';if(x.k)a.dataset.k=x.k;
       try{var u=new URL(x.link,location.origin);host=u.hostname.replace(/^www\./,'');path=u.pathname.split('/').filter(Boolean).slice(0,3).join(' \u203a ')}catch(e){}
       if(x.label){host=x.label;path=''}
       try{path=decodeURIComponent(path)}catch(e){}
@@ -405,7 +431,7 @@
       if(!bit)return;
       if(/^\*\*[^*]+\*\*$/.test(bit)){node.append(el('strong',null,bit.slice(2,-2)));return}
       if(/^\[[\d,\s]+\]$/.test(bit)){bit.slice(1,-1).split(',').forEach(function(n){n=+n;var r=results[n-1];if(!r){node.append('['+n+']');return}
-        var a=el('a','cite',String(n));a.href=r.link;a.rel='noopener noreferrer';a.title=r.title;node.append(a);if(used.indexOf(n)<0)used.push(n)});return}
+        var a=el('a','cite',String(n));a.href=r.link;if(r.k)a.dataset.k=r.k;a.rel='noopener noreferrer';a.title=r.title;node.append(a);if(used.indexOf(n)<0)used.push(n)});return}
       node.append(bit);
     });
   }
@@ -426,13 +452,13 @@
     $('tools').hidden=!(d&&d.id&&(!a||a.failed));
     box.hidden=!a;box.textContent='';box.setAttribute('aria-busy',String(!!(a&&a.asking)));
     if(!a||!d)return;
-    if(a.login){box.append(el('p',null,'Log in to Ezer to get an instant, detailed answer with every search. It’s free.'));var go=el('a','login','Log in to Ezer');go.href='/';box.append(go);return}
+    if(a.login){box.append(el('p',null,'Log in to Ezer to get an instant, detailed answer with every search. It’s free.'));var go=el('a','login','Log in to Ezer');go.href='/';go.setAttribute('data-out','');box.append(go);return}
     var body=el('div','body');box.append(body);var used=write(body,a.text||'',d.results);
     if(a.asking){if(!a.text)[92,100,78,86].forEach(function(w){var l=el('div','line');l.style.width=w+'%';box.append(l)});fold(t,box,body);return}
     if(a.failed){box.append(el('p',null,a.failed));return}
     var row=el('div','sources');
     (used.length?used.sort(function(x,y){return x-y}):[1,2,3]).forEach(function(n){var r=d.results[n-1];if(!r)return;var host='';try{host=new URL(r.link,location.origin).hostname.replace(/^www\./,'')}catch(e){}
-      var link=el('a');link.href=r.link;link.rel='noopener noreferrer';link.title=r.title;link.append(el('i',null,String(n)),el('span',null,host));row.append(link)});
+      var link=el('a');link.href=r.link;if(r.k)link.dataset.k=r.k;link.rel='noopener noreferrer';link.title=r.title;link.append(el('i',null,String(n)),el('span',null,host));row.append(link)});
     var foot=el('div','foot'),copy=el('button','copy','Copy');copy.type='button';
     copy.onclick=function(){navigator.clipboard.writeText(a.text.replace(/\*\*|^## /gm,'')).then(function(){copy.textContent='Copied'},function(){copy.textContent='Couldn\u2019t copy'})};
     foot.append(el('p','fine','AI answers can be wrong. Check the sources.'),copy);
@@ -486,12 +512,12 @@
 
   document.querySelectorAll('.mark,.side .home').forEach(function(link){link.onclick=function(e){
     if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;
-    e.preventDefault();menu(false);var t=tab();if(t.q){setQuery(t,'');address(t,true);render()}$('q').focus();
+    e.preventDefault();menu(false);var t=tab();if(t.q||t.page){setQuery(t,'');address(t,true);render()}$('q').focus();
   }});
 
   $('new').onclick=function(){
     menu(false);
-    if(tab().q){if(state.tabs.length<MAX){state.active=newTab().n}else setQuery(tab(),'');address(tab(),true);render()}
+    if(tab().q||tab().page){if(state.tabs.length<MAX){state.active=newTab().n}else setQuery(tab(),'');address(tab(),true);render()}
     $('q').focus();
   };
 
@@ -506,21 +532,90 @@
   function drawAuto(){$('auto').setAttribute('aria-pressed',String(!!state.auto))}
   $('auto').onclick=function(){state.auto=!state.auto;drawAuto();save();if(state.auto)render()};
 
+  // Links open in a new Zorple tab instead of leaving. Each tab keeps its page while you look at others.
+  var views={};
+  function openPage(url,title,k){
+    var from=tab(),t;
+    if(state.tabs.length<MAX){t=newTab();t.page={url:url,title:title,k:k,from:from.n};state.active=t.n}
+    else{t=from;t.page={url:url,title:title,k:k,was:from.page?from.page.was:from.q};t.q=''}
+    address(t,true);render();
+  }
+  function back(t){
+    if(t.page.was!==undefined){var was=t.page.was;setQuery(t,was||'');address(t);render();return}
+    var from=t.page.from;close(t);
+    if(state.tabs.some(function(x){return x.n===from})){state.active=from;address(tab());render()}
+  }
+  function outside(url,text){var a=el('a',null,text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('data-out','');return a}
+  function stuck(box,url,why){var s=el('div','stuck');s.append(el('p',null,why),outside(url,'Open original site'));box.append(s)}
+  function frame(url,title,ours){
+    var f=document.createElement('iframe');f.title=title;f.setAttribute('allowfullscreen','');
+    // Other sites are sandboxed so they can't take over the Zorple window.
+    if(ours){f.className='ours';f.setAttribute('allow','fullscreen; autoplay; gamepad; microphone; camera; clipboard-write')}
+    else f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
+    f.src=url;return f;
+  }
+  function reader(d){
+    var wrap=el('div','page'),art=el('article','reader');art.append(el('small',null,'Reader view: text only'),el('h2','top',d.title||new URL(d.url).hostname));
+    d.blocks.forEach(function(b,i){if(!i&&b.t==='h'&&b.x===d.title)return;art.append(el(b.t==='h'?'h2':b.t==='li'?'li':b.t==='pre'?'pre':'p',null,b.x))});
+    wrap.append(art);return wrap;
+  }
+  function build(t){
+    var p=t.page,u=new URL(p.url,location.origin),ours=u.origin===location.origin,view=el('div','view'),nav=el('div','nav'),body=el('div','view');
+    var b=el('button',null,'‹ Back');b.type='button';b.onclick=function(){back(t)};
+    nav.append(b,el('span','at',u.hostname.replace(/^www\./,'')+(ours?u.pathname.replace(/\/$/,''):'')));
+    view.append(nav,body);
+    if(ours){
+      var f=frame(u.href,p.title,true);
+      // Going to Zorple from inside a tab shows the Zorple home page, not Zorple inside Zorple.
+      f.onload=function(){var at='';try{at=f.contentWindow.location.pathname}catch(e){}if(at==='/zorple'&&t.page){setQuery(t,'');address(t);render()}};
+      body.append(f);return view;
+    }
+    nav.append(outside(p.url,'Open original ↗'));
+    var wait=el('div','stuck');wait.append(el('p',null,'Opening…'));body.append(wait);
+    json('/api/zorple/page?u='+encodeURIComponent(p.url)+'&k='+encodeURIComponent(p.k||'')).then(function(d){
+      var mode=d.framable?'site':'reader';
+      function show(){
+        body.textContent='';
+        if(mode==='site')body.append(frame(d.url,p.title,false));
+        else if(d.blocks.length)body.append(reader(d));
+        else stuck(body,d.url,'This site won’t open inside another page, and there’s no text Zorple can show.');
+      }
+      if(d.framable&&d.blocks.length){var swap=el('button',null,'Reader');swap.type='button';swap.onclick=function(){mode=mode==='site'?'reader':'site';swap.textContent=mode==='site'?'Reader':'Website';show()};nav.insertBefore(swap,nav.lastChild)}
+      show();
+    }).catch(function(e){body.textContent='';stuck(body,p.url,e.message)});
+    return view;
+  }
+  function drawViews(){
+    var now=tab();
+    Object.keys(views).forEach(function(n){var t=state.tabs.find(function(x){return x.n===+n});if(!t||!t.page||t.page.url!==views[n].url){views[n].node.remove();delete views[n]}});
+    if(now.page&&!views[now.n]){views[now.n]={url:now.page.url,node:build(now)};$('views').append(views[now.n].node)}
+    Object.keys(views).forEach(function(n){views[n].node.hidden=+n!==now.n});
+  }
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a[href]');
+    if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.hasAttribute('data-out'))return;
+    var u=new URL(a.href,location.href);
+    if(!/^https?:$/.test(u.protocol)||(u.origin===location.origin&&u.pathname==='/zorple'))return;
+    e.preventDefault();menu(false);
+    var name=a.querySelector('b');
+    openPage(u.href,((name&&name.textContent)||a.title||a.textContent||u.hostname).trim().slice(0,80),a.dataset.k||'');
+  });
+
   function fromAddress(){return(new URLSearchParams(location.search).get('q')||'').trim().slice(0,200)}
   window.onpopstate=function(e){
     var n=e.state&&e.state.tab;if(state.tabs.some(function(t){return t.n===n}))state.active=n;
-    setQuery(tab(),fromAddress());render();
+    var want=fromAddress();if(!tab().page||want)setQuery(tab(),want);render();
   };
 
   if(!state.tabs.length)state.active=newTab().n;
   var q=fromAddress();
-  if(q&&tab().q!==q){
+  if(q&&(tab().q!==q||tab().page)){
     var t=state.tabs.find(function(x){return x.q===q});
-    if(!t){t=!tab().q||state.tabs.length>=MAX?tab():newTab();setQuery(t,q)}
+    if(!t){t=(!tab().q&&!tab().page)||state.tabs.length>=MAX?tab():newTab();setQuery(t,q)}
     state.active=t.n;
   }
   state.active=tab().n;drawAuto();address(tab());render();
-  if(!tab().q)$('q').focus();
+  if(!tab().q&&!tab().page)$('q').focus();
 })();
 </script>
 

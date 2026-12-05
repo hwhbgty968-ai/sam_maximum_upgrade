@@ -2125,7 +2125,16 @@ const zorpleLimiter = rateLimit({ windowMs: 24 * 60 * 60 * 1000, limit: Number(p
 const zorpleAnswerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Give Sam a few seconds, then try again." } });
 const zorpleGames = require("./lib/zorple-games").createPopular({ db, ensure: arcadeAdmin._ensure });
 app.get("/api/zorple/games", api(async (req, res) => res.json(await zorpleGames())));
-app.get("/api/zorple/search", zorpleLimiter, api(async (req, res) => res.json(await zorpleEngine.search(req.query.q))));
+const zorplePage = require("./lib/zorple-page");
+const zorpleOpen = zorplePage.createPages();
+const zorplePageLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of pages. Wait a few minutes and try again." } });
+// Each link gets a signature, so /api/zorple/page only ever fetches pages Zorple itself listed.
+app.get("/api/zorple/search", zorpleLimiter, api(async (req, res) => {
+  const found = await zorpleEngine.search(req.query.q);
+  for (const r of found.results) r.k = zorplePage.sign(r.link);
+  res.json(found);
+}));
+app.get("/api/zorple/page", zorplePageLimiter, api(async (req, res) => res.json(await zorpleOpen(req.query.u, req.query.k))));
 // "Ezer answer": signed-in only, because it uses the same Sam Credits as a web answer in chat.
 // Free for members (no Sam Credits), capped per day, and written out as it arrives. Visitors without a login get 401.
 app.post("/api/zorple/answer", requireAuth, zorpleAnswerLimiter, api(async (req, res) => {
@@ -2156,7 +2165,7 @@ app.post("/api/zorple/answer", requireAuth, zorpleAnswerLimiter, api(async (req,
     send({ error: "Sam couldn't finish an answer just now. Try again in a moment." }); res.end();
   }
 }));
-app.get(["/zorple", "/zorple.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "zorple.html")));
+app.get(["/zorple", "/zorple.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "zorple.html"), { frameSites: true }));
 
 app.get("/api/search/history", requireAuth, api(async (req, res) => res.json({ searches: await searchHistory.list(req.user.id), saving: (await library.getSettings(req.user.id)).saveSearchHistory !== false })));
 app.delete("/api/search/history", requireAuth, api(async (req, res) => { await searchHistory.clear(req.user.id); await db.run("UPDATE plugin_activity SET detail='' WHERE user_id=? AND plugin_id='web-search'", req.user.id); res.json({ ok: true }); }));

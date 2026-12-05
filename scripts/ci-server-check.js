@@ -22,6 +22,7 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   r = await a("GET", "/zorple"); check("Zorple search page loads", r.status === 200 && /Powered by Ezer/.test(String(r.data)), r.status);
   r = await a("GET", "/api/zorple/games"); check("Zorple lists free Arcade games", r.status === 200 && r.data.games?.length === 3, r.status + " " + JSON.stringify(r.data));
   r = await a("GET", "/api/zorple/search?q="); check("Zorple refuses an empty search", r.status === 400, r.status + " " + JSON.stringify(r.data));
+  r = await a("GET", "/api/zorple/page?u=https://example.com/&k=nope"); check("Zorple tabs only open links Zorple listed", r.status === 403, r.status);
   r = await a("POST", "/api/zorple/answer", { id: "x" }); check("Zorple answers need a login", r.status === 401, r.status);
   r = await a("GET", "/robots.txt"); check("robots.txt allows SEO landing pages", r.status === 200 && /Allow: \/features/.test(String(r.data)) && /Allow: \/pricing/.test(String(r.data)) && /Allow: \/study/.test(String(r.data)) && /Allow: \/app-builder/.test(String(r.data)) && /Allow: \/research/.test(String(r.data)), r.status);
   r = await a("GET", "/sitemap.xml"); check("sitemap.xml lists SEO landing pages", r.status === 200 && /\/features<\/loc>/.test(String(r.data)) && /\/pricing<\/loc>/.test(String(r.data)) && /\/study<\/loc>/.test(String(r.data)) && /\/app-builder<\/loc>/.test(String(r.data)) && /\/research<\/loc>/.test(String(r.data)), r.status);
