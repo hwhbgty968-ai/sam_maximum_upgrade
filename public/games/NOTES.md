@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-05 · Ryder's Claude** · LOBBY OPEN TO ANY PARTY MEMBER + LEAVE BUTTON (Ryder, who OK'd the server edit). lib/arcade-live.js (outside games/, at Ryder's explicit request): new inRoom(c,game) = party exists AND (game==='lobby' OR leader's game===game); used by hello().active and the peers loop; peers are matched on the viewer's page game (p.game===st.game) so lobby only shows people who are in the Lobby. Not tested end-to-end (no deps in my sandbox), node --check only. lobby.html: red '🚪 Leave lobby' button (top-left), Esc leaves, stops sending on leave. index.html party box text updated.
+
 **2026-12-05 · Ryder's Claude** · LOBBY BUTTON IN PARTY BOX (Ryder). index.html party panel: '🏠 Go to the Lobby' for every member; leader also sets the party game to lobby via /api/arcade/party/game, then everyone goes to lobby.html?party=1. LIMIT: lib/arcade-live.js only delivers peers when the LEADER's chosen game equals the page, and setGame is leader-only, so non-leaders see friends only while the leader is in the Lobby. To make the Lobby open to any member any time, lib/arcade-live.js needs a small change (treat game 'lobby' as always matching for party members) — server file, Ryder must OK. lobby.html: clearer party-waiting status.
 
 **2026-12-05 · Ryder's Claude** · BRIGHTER LOBBY (Ryder). lobby.html only: sky clear colour/page gradient, lighter floor and empty boards, label shadows. Nothing else changed.
