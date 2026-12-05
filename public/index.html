@@ -5091,7 +5091,29 @@ addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data || !e.data.ezerOverlay) return;
   const el = $('ezerTopRightOverlay'); if (e.data.ezerOverlay === 'close') el?.classList.add('hidden');
   if (e.data.ezerOverlay === 'open') { el?.classList.add('hidden'); if (e.data.convId && typeof openConversation === 'function') openConversation(String(e.data.convId)).catch(() => {}); }
+  if (e.data.ezerOverlay === 'popout') overlayPopOut(e.data.convId);
 });
+// Pop the overlay out so it floats over your other apps: a Document Picture-in-Picture window (Chrome/Edge), or a small popup window.
+async function overlayPopOut(convId) {
+  const cq = convId && /^[A-Za-z0-9_-]{1,64}$/.test(String(convId)) ? '&c=' + encodeURIComponent(convId) : '', url = '/overlay.html?embed=1' + cq;
+  $('ezerTopRightOverlay')?.classList.add('hidden');
+  try {
+    if (window.documentPictureInPicture) {
+      const pw = await window.documentPictureInPicture.requestWindow({ width: 440, height: 640 });
+      pw.document.body.dataset.pip = '1'; pw.document.body.style.cssText = 'margin:0;background:#0a0e16';
+      const f = pw.document.createElement('iframe'); f.src = location.origin + url; f.title = 'Ezer overlay'; f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+      pw.document.body.append(f);
+      pw.addEventListener('message', ev => {
+        if (ev.origin !== location.origin || !ev.data || !ev.data.ezerOverlay) return;
+        if (ev.data.ezerOverlay === 'close') pw.close();
+        if (ev.data.ezerOverlay === 'open') { pw.close(); window.focus(); if (ev.data.convId && typeof openConversation === 'function') openConversation(String(ev.data.convId)).catch(() => {}); }
+      });
+      return;
+    }
+  } catch {}
+  const w = window.open(url, 'ezerOverlay', 'popup=yes,width=440,height=640'); if (!w) alert('Your browser blocked the pop-out window. Allow pop-ups for ezer.uk and try again.');
+}
+
 $('ezerOverlayToggle')?.addEventListener('click', overlayToggle);
 $('ezerOverlayClose')?.addEventListener('click', () => $('ezerOverlay').classList.add('hidden'));
 
