@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-05 · Ryder's Claude** · PET FOLLOWS THE PLAYER (Ryder). avatar-hud.js wraps EzerAvatar.draw (non-hud calls) to record the player's screen position in window.__ezPlayer {sx,sy,sh,dir,t}; a rAF loop (follow()) moves #ezPet behind the player with easing, flips direction and uses the ezr run keyframes; with no fresh position (3D games, or not playing) it stays in the corner and only runs on the spot while Kit.state==='play'. Tested in Kerb (follows) and Barrel (corner). Next: nothing pending.
+
 **2026-12-05 · Ryder's Claude** · SHOP: STICKY PREVIEW, MORE ANIMALS, EMOTES (Ryder). shop.html: .preview is position:sticky inside .top, #sections moved into the right column (.rcol) so the preview stays while scrolling; #pvpet shows the equipped pet; PETS now 16 animals; EMOTES list (emote_<id> owned keys, 12 emotes, clap free) in a new Emotes section; buying one sets the emotes setting on. avatar-hud.js: PETS map extended, emote popup built from owned emotes (ownedEmotes()). index.html Settings pet picker knows the new animals. Next: nothing pending.
 
 **2026-12-05 · Ryder's Claude** · PETS IN THE ITEM SHOP (Ryder). shop.html: PETS list + a Pets section in renderSections (pet_<id> owned keys in arcade.shop.v1, equipped = localStorage arcade.pet.v1, prices 200-1000). index.html Settings Pet picker now lists only owned pets (anyone who already picked a pet keeps it). Next: nothing pending.
