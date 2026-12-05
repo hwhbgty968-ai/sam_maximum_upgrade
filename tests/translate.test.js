@@ -79,5 +79,11 @@ const T = require(repo + "/lib/translate.js");
     assert.match(pre, /capture: id => ipcRenderer\.invoke\("ezer:ov-capture"/);
     assert.match(o, /fetch\('\/api\/analyse-image'/); assert.match(o, /fd\.append\('image'/); assert.match(o, /getDisplayMedia/);
   });
+  await t("Web app overlay can pop out (picture-in-picture window or popup) so it floats over other apps", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const idx = rd("public/index.html"), o = rd("public/overlay.js"), h = rd("public/overlay.html");
+    assert.match(idx, /documentPictureInPicture\.requestWindow/); assert.match(idx, /function overlayPopOut/); assert.match(idx, /ezerOverlay === 'popout'/);
+    assert.match(o, /ezerOverlay: 'popout'/); assert.match(o, /get\('c'\)/); assert.match(h, /id="pop"/);
+  });
   done("translate");
 })();

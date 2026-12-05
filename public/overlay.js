@@ -119,8 +119,20 @@
   $('send').onclick = () => busy ? ctrl && ctrl.abort() : ask($('in').value);
   function reset() { if (ctrl) ctrl.abort(); convId = null; $('log').innerHTML = '<div class="hint">New chat. Ask Sam anything.</div>'; $('in').focus(); }
   $('newc').onclick = reset;
-  $('close').onclick = () => D ? D.hide() : parent.postMessage({ ezerOverlay: 'close' }, '*');
-  $('openmain').onclick = () => { if (D) { D.openMain(convId); } else parent.postMessage({ ezerOverlay: 'open', convId }, '*'); };
+  const POPUP = !D && window.parent === window && !!window.opener; // opened with window.open as a separate small window
+  $('close').onclick = () => { if (D) D.hide(); else if (POPUP) window.close(); else parent.postMessage({ ezerOverlay: 'close' }, '*'); };
+  $('openmain').onclick = () => {
+    if (D) { D.openMain(convId); return; }
+    if (POPUP) { try { window.opener.focus(); if (convId && typeof window.opener.openConversation === 'function') window.opener.openConversation(String(convId)); } catch {} window.close(); return; }
+    parent.postMessage({ ezerOverlay: 'open', convId }, '*');
+  };
+  // Web app: "pop out" keeps the overlay floating above other apps (Chrome/Edge "picture-in-picture" window; a small separate window elsewhere).
+  (function () {
+    if (D || POPUP) return; let inPip = false; try { inPip = !!parent.document.body.dataset.pip; } catch {}
+    if (inPip) return; $('pop').classList.remove('hidden');
+    $('pop').onclick = () => parent.postMessage({ ezerOverlay: 'popout', convId }, '*');
+  })();
+  { const c = new URLSearchParams(location.search).get('c'); if (c && /^[A-Za-z0-9_-]{1,64}$/.test(c)) convId = c; } // continue the chat you popped out
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); if (!$('picker').classList.contains('hidden')) closePicker(); else $('close').click(); }
     else if ((e.metaKey || e.ctrlKey) && (e.key === 'n' || e.key === 'N') && !e.shiftKey) { e.preventDefault(); reset(); }
