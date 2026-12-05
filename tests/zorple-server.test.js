@@ -15,7 +15,7 @@ const find = async q => (await call("GET", "/api/zorple/search?q=" + q)).data.id
   try {
     for (let i = 0; i < 300 && !/Sam is ready/.test(log); i++) await new Promise(r => setTimeout(r, 100));
     await t("visitors without a login can't use Zorple", async () => {
-      for (const [m, u] of [["GET", "/api/zorple/search?q=chain"], ["GET", "/api/zorple/me"], ["GET", "/api/zorple/page?u=https://example.com/&k=x"], ["POST", "/api/zorple/answer"], ["GET", "/api/zorple/library"], ["PUT", "/api/zorple/links"], ["POST", "/api/zorple/saved"], ["DELETE", "/api/zorple/saved"]]) assert.equal((await call(m, u)).status, 401, u);
+      for (const [m, u] of [["GET", "/api/zorple/search?q=chain"], ["GET", "/api/zorple/me"], ["GET", "/api/zorple/page?u=https://example.com/&k=x"], ["POST", "/api/zorple/answer"], ["GET", "/api/zorple/library"], ["PUT", "/api/zorple/links"], ["POST", "/api/zorple/saved"], ["DELETE", "/api/zorple/saved"], ["PUT", "/api/zorple/prefs"], ["GET", "/api/zorple/weather?place=Elgin"], ["POST", "/api/zorple/summary"]]) assert.equal((await call(m, u)).status, 401, u);
     });
     await call("POST", "/api/register", { username: "zorp" + Date.now().toString(36), password: "zorple-password-123", age: 20 });
     const first = await find("chain");
@@ -36,6 +36,14 @@ const find = async q => (await call("GET", "/api/zorple/search?q=" + q)).data.id
       const lib = (await call("GET", "/api/zorple/library")).data; assert.equal(lib.saved[0].title, "Chain"); assert.equal(lib.links[0].title, "Sky");
       assert.equal((await call("GET", "/api/account/export")).data.zorple.saved.length, 1);
       assert.equal((await call("DELETE", "/api/zorple/saved", { url: "https://example.com/chain" })).data.saved.length, 0);
+    });
+    await t("a sum is answered without a web search, and settings are kept", async () => {
+      const sum = (await call("GET", "/api/zorple/search?q=6*7")).data; assert.equal(sum.instant.text, "6*7 = 42"); assert.equal(sum.id, null);
+      assert.ok((await call("GET", "/api/zorple/search?q=6*7&web=1")).data.id);
+      assert.equal((await call("PUT", "/api/zorple/prefs", { hidden: ["example.com"] })).status, 200);
+      assert.equal((await call("GET", "/api/zorple/search?q=hidden")).data.results.length, 0);
+      assert.equal((await call("PUT", "/api/zorple/prefs", { hidden: [] })).status, 200);
+      assert.equal((await call("POST", "/api/zorple/summary", { u: "https://example.com/x", k: "made-up" })).status, 403);
     });
     await t("asking again reuses the answer; new ones stop at the daily cap", async () => {
       assert.match((await call("POST", "/api/zorple/answer", { id: first })).text, /"done":true/);

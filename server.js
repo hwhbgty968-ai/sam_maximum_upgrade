@@ -55,6 +55,7 @@ const benchmark = require("./lib/benchmark");
 const searchHistory = require("./lib/search-history");
 const zorple = require("./lib/zorple");
 const zorpleLibrary = require("./lib/zorple-library");
+const zorpleTools = require("./lib/zorple-tools");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
 const customConnections = require("./lib/custom-connections");
@@ -2129,7 +2130,13 @@ const zorpleOpen = zorplePage.createPages();
 const zorplePageLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of pages. Wait a few minutes and try again." } });
 // Each link gets a signature, so /api/zorple/page only ever fetches pages Zorple itself listed.
 app.get("/api/zorple/search", requireAuth, zorpleLimiter, api(async (req, res) => {
-  const found = await zorpleEngine.search(req.query.q, req.query.type === "news" ? "news" : "web");
+  const kind = ["news", "images"].includes(req.query.type) ? req.query.type : "web";
+  // Sums and conversions are answered on the spot, without using a paid web search (unless the member asks for one).
+  if (kind === "web" && req.query.web !== "1") {
+    const instant = await zorpleTools.instant(req.query.q);
+    if (instant) return res.json({ query: zorple.cleanQuery(req.query.q), kind, source: "instant", notice: "", results: [], own: [], id: null, instant });
+  }
+  const found = await zorpleEngine.search(req.query.q, kind, (await zorpleLibrary.get(req.user.id)).prefs);
   for (const r of found.results) r.k = zorplePage.sign(r.link);
   res.json(found);
 }));
@@ -2145,6 +2152,10 @@ app.get("/api/zorple/library", requireAuth, api(async (req, res) => res.json(awa
 app.put("/api/zorple/links", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.setLinks(req.user.id, req.body?.links ?? null))));
 app.post("/api/zorple/saved", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.save(req.user.id, req.body))));
 app.delete("/api/zorple/saved", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.unsave(req.user.id, req.body?.url))));
+app.put("/api/zorple/prefs", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.setPrefs(req.user.id, req.body))));
+const zorpleWeather = zorpleTools.createWeather();
+const zorpleWeatherLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of weather checks. Wait a few minutes." } });
+app.get("/api/zorple/weather", requireAuth, zorpleWeatherLimiter, api(async (req, res) => res.json(await zorpleWeather(req.query.place))));
 app.get("/api/zorple/page", requireAuth, zorplePageLimiter, api(async (req, res) => res.json(await zorpleOpen(req.query.u, req.query.k))));
 // "Ezer answer": signed-in only, because it uses the same Sam Credits as a web answer in chat.
 // Free for members (no Sam Credits), capped per day, and written out as it arrives. Visitors without a login get 401.
@@ -2152,11 +2163,25 @@ app.post("/api/zorple/answer", requireAuth, zorpleAnswerLimiter, api(async (req,
   const found = zorpleEngine.recall(req.body?.id);
   if (!found) return res.status(410).json({ error: "Those results have expired. Search again." });
   // A follow-up asks more about the same results, so it costs no new web search. Each one counts as an answer.
-  const follow = zorple.cleanQuery(req.body?.follow), cached = follow ? "" : found.answer;
-  const messages = follow ? zorple.followMessages(found.q, found.results, req.body?.history, follow) : zorple.answerMessages(found.q, found.results);
+  const follow = zorple.cleanQuery(req.body?.follow);
+  await zorpleStream(req, res, {
+    cached: follow ? "" : found.answer, about: follow || found.q, route: "/api/zorple/answer",
+    messages: follow ? zorple.followMessages(found.q, found.results, req.body?.history, follow) : zorple.answerMessages(found.q, found.results),
+    keep: follow ? null : text => { found.answer = text; }
+  });
+}));
+// "Summarise this page": only pages Zorple can already open (signed links), read the same safe way as the reader view.
+app.post("/api/zorple/summary", requireAuth, zorpleAnswerLimiter, zorplePageLimiter, api(async (req, res) => {
+  const page = await zorpleOpen(req.body?.u, req.body?.k);
+  const text = zorpleTools.pageText(page);
+  if (text.length < 200) return res.status(422).json({ error: "Zorple can't read enough text on this page to summarise it." });
+  await zorpleStream(req, res, { cached: page.summary, about: page.title || "Summarise a page", route: "/api/zorple/summary", messages: zorpleTools.summaryMessages(page.title, text), keep: t => { page.summary = t; } });
+}));
+// Writes an answer out as it arrives. Free for members, counted against the daily Ezer answers.
+async function zorpleStream(req, res, { cached, about, messages, keep, route }) {
   let candidates = [];
   if (!cached) {
-    candidates = ai.routeCandidates({ speed: "fast", mode: "chat", message: follow || found.q });
+    candidates = ai.routeCandidates({ speed: "fast", mode: "chat", message: about });
     if (!candidates.length) return res.status(503).json({ error: "Ezer isn't connected to an AI provider yet." });
     const refused = await zorple.takeAnswer(db, req.user.id);
     if (refused) return res.status(429).json({ error: refused });
@@ -2171,14 +2196,14 @@ app.post("/api/zorple/answer", requireAuth, zorpleAnswerLimiter, api(async (req,
     if (!String(result.text || "").trim()) throw new Error("Empty answer.");
     recordAttempts(req.user.id, "web", result.attempts);
     record(req.user.id, "web", result);
-    if (!follow && !result.truncated) found.answer = result.text.trim();
+    if (keep && !result.truncated) keep(result.text.trim());
     send({ done: true }); res.end();
   } catch (e) {
     if (controller.signal.aborted) { if (!res.writableEnded) res.end(); return; }
-    logError({ requestId: req.id, userId: req.user.id, route: "/api/zorple/answer", error: e });
+    logError({ requestId: req.id, userId: req.user.id, route, error: e });
     send({ error: "Sam couldn't finish an answer just now. Try again in a moment." }); res.end();
   }
-}));
+}
 app.get(["/zorple", "/zorple.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "zorple.html"), { frameSites: true }));
 
 app.get("/api/search/history", requireAuth, api(async (req, res) => res.json({ searches: await searchHistory.list(req.user.id), saving: (await library.getSettings(req.user.id)).saveSearchHistory !== false })));
