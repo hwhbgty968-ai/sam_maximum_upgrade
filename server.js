@@ -54,6 +54,7 @@ const samStyle = require("./lib/sam-style");
 const benchmark = require("./lib/benchmark");
 const searchHistory = require("./lib/search-history");
 const zorple = require("./lib/zorple");
+const zorpleLibrary = require("./lib/zorple-library");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
 const customConnections = require("./lib/custom-connections");
@@ -2128,7 +2129,7 @@ const zorpleOpen = zorplePage.createPages();
 const zorplePageLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of pages. Wait a few minutes and try again." } });
 // Each link gets a signature, so /api/zorple/page only ever fetches pages Zorple itself listed.
 app.get("/api/zorple/search", requireAuth, zorpleLimiter, api(async (req, res) => {
-  const found = await zorpleEngine.search(req.query.q);
+  const found = await zorpleEngine.search(req.query.q, req.query.type === "news" ? "news" : "web");
   for (const r of found.results) r.k = zorplePage.sign(r.link);
   res.json(found);
 }));
@@ -2138,30 +2139,39 @@ app.get("/api/zorple/me", requireAuth, api(async (req, res) => {
   const stamp = (await friends.avatarStamps([who.username]))[who.username];
   res.json({ username: who.username, name: who.name || who.username, avatar: stamp ? "/api/avatars/" + encodeURIComponent(who.username) + "?v=" + encodeURIComponent(stamp) : "", look: { theme: s.theme, accent: s.accent, skin: s.skin || "midnight", colors: s.customColors || null } });
 }));
+// A member's own quick links and saved pages.
+const zorpleSaveLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of changes. Wait a few minutes and try again." } });
+app.get("/api/zorple/library", requireAuth, api(async (req, res) => res.json(await zorpleLibrary.get(req.user.id))));
+app.put("/api/zorple/links", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.setLinks(req.user.id, req.body?.links ?? null))));
+app.post("/api/zorple/saved", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.save(req.user.id, req.body))));
+app.delete("/api/zorple/saved", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.unsave(req.user.id, req.body?.url))));
 app.get("/api/zorple/page", requireAuth, zorplePageLimiter, api(async (req, res) => res.json(await zorpleOpen(req.query.u, req.query.k))));
 // "Ezer answer": signed-in only, because it uses the same Sam Credits as a web answer in chat.
 // Free for members (no Sam Credits), capped per day, and written out as it arrives. Visitors without a login get 401.
 app.post("/api/zorple/answer", requireAuth, zorpleAnswerLimiter, api(async (req, res) => {
   const found = zorpleEngine.recall(req.body?.id);
   if (!found) return res.status(410).json({ error: "Those results have expired. Search again." });
+  // A follow-up asks more about the same results, so it costs no new web search. Each one counts as an answer.
+  const follow = zorple.cleanQuery(req.body?.follow), cached = follow ? "" : found.answer;
+  const messages = follow ? zorple.followMessages(found.q, found.results, req.body?.history, follow) : zorple.answerMessages(found.q, found.results);
   let candidates = [];
-  if (!found.answer) {
-    candidates = ai.routeCandidates({ speed: "fast", mode: "chat", message: found.q });
+  if (!cached) {
+    candidates = ai.routeCandidates({ speed: "fast", mode: "chat", message: follow || found.q });
     if (!candidates.length) return res.status(503).json({ error: "Ezer isn't connected to an AI provider yet." });
     const refused = await zorple.takeAnswer(db, req.user.id);
     if (refused) return res.status(429).json({ error: refused });
   }
   res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" }); res.flushHeaders();
   const send = data => { if (!res.writableEnded) res.write("data: " + JSON.stringify(data) + "\n\n"); };
-  if (found.answer) { send({ delta: found.answer }); send({ done: true }); return res.end(); }
+  if (cached) { send({ delta: cached }); send({ done: true }); return res.end(); }
   const controller = new AbortController();
   res.on("close", () => { if (!res.writableEnded) controller.abort(); });
   try {
-    const result = await ai.stream({ candidates, signal: controller.signal, extra: { maxTokens: 900 }, messages: zorple.answerMessages(found.q, found.results), onDelta: d => send({ delta: d }) });
+    const result = await ai.stream({ candidates, signal: controller.signal, extra: { maxTokens: 900 }, messages, onDelta: d => send({ delta: d }) });
     if (!String(result.text || "").trim()) throw new Error("Empty answer.");
     recordAttempts(req.user.id, "web", result.attempts);
     record(req.user.id, "web", result);
-    if (!result.truncated) found.answer = result.text.trim();
+    if (!follow && !result.truncated) found.answer = result.text.trim();
     send({ done: true }); res.end();
   } catch (e) {
     if (controller.signal.aborted) { if (!res.writableEnded) res.end(); return; }
@@ -2305,6 +2315,7 @@ app.post("/api/reset-password", authLimiter, async (req, res, next) => {
 app.get("/api/account/export", requireAuth, wrap(async (req, res) => {
   const data = await accounts.exportUserData(req.user.id);
   data.searchHistory = await searchHistory.list(req.user.id);
+  data.zorple = await zorpleLibrary.get(req.user.id);
   res.set("Content-Disposition", `attachment; filename="sam-export-${req.user.username}.json"`);
   res.json(data);
 }));
