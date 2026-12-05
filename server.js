@@ -1535,6 +1535,66 @@ app.get("/api/limits", requireAuth, api(async (req, res) => {
   const cfg = await credits.config();
   res.json(await limits.summary(req.user.id, { cfg, plan: await credits.planOf(req.user.id, cfg) }));
 }));
+// Unified live usage snapshot for the composer "View Usage" panel (% left + exact reset countdowns).
+app.get("/api/usage/live", requireAuth, api(async (req, res) => {
+  const cfg = await credits.config();
+  const [cr, lim, fcCount, cvCount, pubAppsRow, asstRow] = await Promise.all([
+    credits.summary(req.user.id),
+    limits.summary(req.user.id, { cfg, plan: await credits.planOf(req.user.id, cfg) }),
+    flashcards.countDecks(req.user.id),
+    canvas.countDocs(req.user.id),
+    db.get("SELECT COUNT(*) AS c FROM workspace_apps WHERE user_id=? AND published=1", req.user.id),
+    db.get("SELECT COUNT(*) AS c FROM assistants WHERE user_id=?", req.user.id)
+  ]);
+  const plan = cr.plan;
+  const pctLeft = (used, limit) => limit == null ? 100 : limit === 0 ? 0 : Math.max(0, Math.min(100, Math.round(((limit - used) / limit) * 100)));
+  const monthly = Number(plan.monthlyCredits) || 0;
+  const creditsPct = plan.unlimited || plan.fullAccess ? 100 : (monthly ? Math.max(0, Math.min(100, Math.round((Math.max(0, Number(cr.balance) || 0) / monthly) * 100))) : 0);
+  const ezerTool = (lim.tools || []).find(t => t.id === "ezerv1") || { used: 0, limit: null, left: null };
+  const cfAllow = require("./lib/fable").allowance();
+  const daily = (lim.tools || []).filter(t => t.id !== "ezerv1").map(t => ({
+    id: t.id, label: t.label, icon: t.icon, used: t.used, limit: t.limit, left: t.left,
+    pctLeft: pctLeft(t.used, t.limit)
+  }));
+  const capRow = (id, label, used) => {
+    const limit = plans.tierLimit(plan, id);
+    return { id, label, used, limit, left: limit == null ? null : Math.max(0, limit - used), pctLeft: pctLeft(used, limit) };
+  };
+  const fair = cr.fairUse && cr.fairUse.limit ? {
+    used: cr.fairUse.used, limit: cr.fairUse.limit,
+    left: Math.max(0, cr.fairUse.limit - cr.fairUse.used),
+    pctLeft: pctLeft(cr.fairUse.used, cr.fairUse.limit),
+    resetsAt: lim.resetAt
+  } : null;
+  res.json({
+    plan: { id: plan.id, label: plan.label, unlimited: !!plan.unlimited, fullAccess: !!plan.fullAccess },
+    credits: {
+      name: cr.creditName || "Ezer Credits",
+      balance: cr.balance,
+      monthly: monthly || null,
+      pctLeft: creditsPct,
+      resetsAt: cr.resetsAt,
+      unlimited: !!(plan.unlimited || plan.fullAccess)
+    },
+    ezerV1: {
+      used: ezerTool.used,
+      limit: ezerTool.limit,
+      left: ezerTool.left,
+      pctLeft: pctLeft(ezerTool.used, ezerTool.limit),
+      resetsAt: lim.resetAt,
+      poolPctLeft: cfAllow.budget ? Math.max(0, 100 - cfAllow.pct) : 100
+    },
+    fairUse: fair,
+    daily,
+    caps: [
+      capRow("flashcard_decks", "Flashcard decks", fcCount),
+      capRow("canvas_docs", "Canvas documents", cvCount),
+      capRow("published_apps", "Published apps", Number(pubAppsRow?.c || 0)),
+      capRow("custom_assistants", "Custom assistants", Number(asstRow?.c || 0))
+    ],
+    dailyResetsAt: lim.resetAt
+  });
+}));
 // Plan first / Discuss: Sam talks about the app in the builder chat without writing code.
 app.post("/api/app-builder/talk", requireAuth, chatLimiter, api(async (req, res) => {
   const mode = req.body?.mode === "discuss" ? "discuss" : "plan", text = String(req.body?.prompt || "").trim().slice(0, 4000);
