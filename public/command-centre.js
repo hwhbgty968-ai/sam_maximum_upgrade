@@ -66,7 +66,7 @@
     if (q.unlimited) {
       el.textContent = `Active tasks: ${q.active} (Creator — unlimited)`;
     } else if (q.limit === 0) {
-      el.append(mk("span", null, "Free plan: scheduled tasks require Premium (up to 3) or Max (up to 20). "));
+      el.append(mk("span", null, "Scheduled tasks aren't included on your plan. Premium gets up to 5 and Max up to 20. "));
       const btn = mk("button", "link-btn", "See Premium & Max plans →");
       btn.type = "button";
       btn.addEventListener("click", () => { if (typeof window.showSection === "function") window.showSection("plans"); });
