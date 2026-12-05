@@ -668,11 +668,14 @@ window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFIT
     if(pet.__k!==pk){pet.__k=pk;pet.__3d=0;pet._cv=null;pet.textContent=PETS[pk]}if(!pet.__f){pet.style.left=x+'px';pet.style.bottom='12px'}pet.style.display=''}else if(pet)pet.style.display='none';
    if(em&&document.body){if(!emo){emo=document.createElement('button');emo.id='ezEmo';emo.type='button';emo.textContent='😀';emo.title='Emotes';pp=document.createElement('div');pp.id='ezEmoP';emo.onclick=function(e){e.stopPropagation();pp.style.display=pp.style.display==='flex'?'none':'flex'};document.body.appendChild(pp);document.body.appendChild(emo)}
     var oe=ownedEmotes(),sig=oe.join('');if(pp.__sig!==sig){pp.__sig=sig;pp.innerHTML='';oe.forEach(function(k,i){var b=document.createElement('button');b.type='button';b.innerHTML=EMO[k]+'<small style="font:700 10px system-ui;opacity:.6;margin-left:2px">'+(i+1)+'</small>';b.onclick=function(e){e.stopPropagation();pp.style.display='none';doEmote(k)};pp.appendChild(b)})}var px=x+(pk&&PETS[pk]?46:0);var co=window.matchMedia&&matchMedia('(pointer:coarse)').matches;emo.style.left=px+'px';emo.style.bottom=co?'12px':'16px';emo.style.display='';pp.style.left=px+'px';pp.style.bottom=co?'66px':'52px'}else if(emo){emo.style.display='none';pp.style.display='none'}}
-  var emoCnt=0,emoState=null,seenEm={},lastGame=0,liveLoaded=false;
+  var emoCnt=0,emoState=null,seenEm={},lastGame=0,liveLoaded=false,lastScore=null,partyUrl=/[?&]party=1/.test(location.search);
+  function bump(k){try{var K='arcade.dpc.v1',o=JSON.parse(localStorage.getItem(K))||{},d=new Date().toISOString().slice(0,10);if(o.d!==d)o={d:d};o[k]=(o[k]||0)+1;localStorage.setItem(K,JSON.stringify(o))}catch(e){}}
+  function petTrick(){try{var c=pet&&pet._cv;if(c&&c.animate)c.animate([{transform:'translateY(0) rotate(0deg)'},{transform:'translateY(-34px) rotate(180deg)',offset:.45},{transform:'translateY(0) rotate(360deg)'}],{duration:760,easing:'ease-out'})}catch(e){}}
+  addEventListener('ezer-win',function(){petTrick();setTimeout(petTrick,900)});
   function wantEm(){var E=window.EzerSettings;return !!(E&&E.get().emotes)}
-  function ensureLive(){if(window.EzerLive){var L=window.EzerLive;if(!L.__w){L.__w=1;var o=L.send;L.send=function(st){lastGame=performance.now();if(emoState&&performance.now()<emoState.until)st.extra=Object.assign({},st.extra,{em:emoState.em,en:emoState.en});return o.call(L,st)}}return L}
+  function ensureLive(){if(window.EzerLive){var L=window.EzerLive;if(!L.__w){L.__w=1;var o=L.send;L.send=function(st){lastGame=performance.now();if(emoState&&performance.now()<emoState.until)st.extra=Object.assign({},st.extra,{em:emoState.em,en:emoState.en});if(lastScore!=null&&!window.__ezLobby&&(!st.extra||Object.keys(st.extra).length<8))st.extra=Object.assign({},st.extra,{sc:lastScore});return o.call(L,st)}}return L}
    if(!liveLoaded&&location.protocol!=='file:'){liveLoaded=true;var sc=document.createElement('script');var cs=document.currentScript;sc.src='/games/live.js';document.head.appendChild(sc)}return null}
-  function doEmote(k){var i=EKEYS.indexOf(k);if(i<0)return;var r=(emo||pet||document.body).getBoundingClientRect?(emo||pet||document.body).getBoundingClientRect():{left:20,top:300};fly(EMO[k],r.left,r.top-30);window.__ezEmoteAt=performance.now();
+  function doEmote(k){var i=EKEYS.indexOf(k);if(i<0)return;petTrick();try{if(window.EzerLive&&EzerLive.active)bump('emotes')}catch(e){}var r=(emo||pet||document.body).getBoundingClientRect?(emo||pet||document.body).getBoundingClientRect():{left:20,top:300};fly(EMO[k],r.left,r.top-30);window.__ezEmoteAt=performance.now();
    try{window.dispatchEvent(new CustomEvent('ezer-emote',{detail:{key:k,emoji:EMO[k],idx:i+1,mine:true}}))}catch(e){}
    emoState={em:i+1,en:++emoCnt+Math.floor(Date.now()/1000)%1000*1000,until:performance.now()+3500};var L=ensureLive();if(L&&L.active&&L.send)L.send({mode:'emote',x:0,y:0,extra:{em:emoState.em,en:emoState.en}})}
   window.EzerEmote={send:doEmote,keys:function(){return ownedEmotes()},emoji:EMO,list:EKEYS};
@@ -683,6 +686,17 @@ window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFIT
    (L.peers||[]).forEach(function(p){var x=p.extra;if(!x||!x.en)return;if(seenEm[p.n]===undefined){seenEm[p.n]=x.en;if((p.age||0)>1500)return}else if(seenEm[p.n]===x.en)return;seenEm[p.n]=x.en;var k=EKEYS[x.em-1];if(!k)return;
     try{window.dispatchEvent(new CustomEvent('ezer-emote',{detail:{key:k,emoji:EMO[k],idx:x.em,mine:false,name:p.n}}))}catch(e){}
     if(!window.__ezLobby)shown(p.n,k)})},250);
+    // party scoreboard: in a party game everybody sees everybody's live score
+  (function(){var tries=0,t=setInterval(function(){tries++;if(typeof Kit!=='undefined'&&Kit.hud&&!Kit.hud.__pb){var o=Kit.hud;Kit.hud=function(s){try{var t=String(s).trim();if(/^[\d,.]+$/.test(t)){var n=parseFloat(t.replace(/,/g,''));if(isFinite(n))lastScore=Math.round(n)}}catch(e){}return o.apply(this,arguments)};Kit.hud.__pb=1;clearInterval(t)}else if(tries>60)clearInterval(t)},500)})();
+  var pbEl=null;
+  setInterval(function(){var L=window.EzerLive||(partyUrl?ensureLive():null);if(!L||!L.active||window.__ezLobby){if(pbEl)pbEl.style.display='none';return}
+   var now=performance.now(),st=typeof Kit!=='undefined'?Kit.state:0;
+   if(lastScore!=null&&st==='play'&&now-lastGame>1500&&L.send)L.send({mode:'score',x:0,y:0,extra:{sc:lastScore}});
+   var rows=[];if(lastScore!=null)rows.push({n:'You',s:lastScore,me:1});(L.peers||[]).forEach(function(p){if(p.extra&&p.extra.sc!=null)rows.push({n:'@'+p.n,s:p.extra.sc})});
+   if(rows.length<2){if(pbEl)pbEl.style.display='none';return}
+   rows.sort(function(a,b){return b.s-a.s});
+   if(!pbEl){pbEl=document.createElement('div');pbEl.style.cssText='position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 120px);z-index:9001;pointer-events:none;background:rgba(8,10,20,.72);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 9px;font:700 12px system-ui,sans-serif;color:#fff;min-width:110px;max-width:170px';document.body.appendChild(pbEl)}
+   pbEl.style.display='block';pbEl.innerHTML='<div style="opacity:.6;font-size:10px;letter-spacing:.06em;margin-bottom:2px">PARTY</div>'+rows.slice(0,6).map(function(r,i){return '<div style="display:flex;justify-content:space-between;gap:10px;'+(r.me?'color:#ffe27d':'')+'"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+['🥇','🥈','🥉'][i]+(['🥇','🥈','🥉'][i]?' ':(i+1)+'. ')+String(r.n).replace(/[&<>]/g,'')+'</span><span>'+r.s.toLocaleString('en-GB')+'</span></div>'}).join('')},1000);
   // E opens the emote picker, then press 1-9 (or E again to close)
   addEventListener('keydown',function(e){if(window.__ezLobby||!wantEm()||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;var t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT'||(e.target&&e.target.isContentEditable))return;
    if(e.code==='KeyE'){if(!pp)return;e.preventDefault();pp.style.display=pp.style.display==='flex'?'none':'flex';return}

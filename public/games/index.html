@@ -366,6 +366,12 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
    {const lr=el('div','row');lr.appendChild(btn('🏠 Go to the Lobby','go',async()=>{if(p.isLeader&&!(p.game&&p.game.id==='lobby'))await call('/game',{game:'lobby'});location.href='lobby.html?party=1'}));
     lr.appendChild(el('span','sm','Everyone in the party stands on their own board and can send emotes. Go in whenever you like.'));pg.appendChild(lr)}
    box.appendChild(pg);
+   {const DPC=[{id:'emotes',t:'Send 5 emotes to your party',g:5},{id:'duelWin',t:'Win a 1v1 Duel in Drop Zone 3D',g:1},{id:'brawl',t:'Play a Party Brawl in Drop Zone 3D',g:1},{id:'qd',t:'Win a Quick Draw round in the Lobby',g:1}];
+    const day=new Date().toISOString().slice(0,10),ch=DPC[Math.floor(Date.parse(day)/864e5)%DPC.length];let o={};try{o=JSON.parse(localStorage.getItem('arcade.dpc.v1'))||{}}catch(e){}if(o.d!==day)o={d:day};
+    const n=Math.min(ch.g,o[ch.id]||0),done=n>=ch.g,w=el('div','pgame'),top=el('div','row');top.appendChild(el('b','','🎯 Daily party challenge: '+ch.t+' ('+n+'/'+ch.g+')'));
+    if(o.claimed)top.appendChild(el('span','sm','Reward claimed, new challenge tomorrow'));
+    else if(done){const cb=btn('Claim 150 coins','go',()=>{try{const K='arcade.wallet.v1';let wl={};try{wl=JSON.parse(localStorage.getItem(K))||{}}catch(e){}wl.coins=(wl.coins||0)+150;localStorage.setItem(K,JSON.stringify(wl));o.claimed=1;localStorage.setItem('arcade.dpc.v1',JSON.stringify(o));cb.textContent='Claimed +150';cb.disabled=true}catch(e){}});top.appendChild(cb)}
+    w.appendChild(top);box.appendChild(w)}
    const r2=el('div','row');
    if(p.isLeader&&p.size<p.capacity){const inp=el('input');inp.placeholder='Invite by username';inp.maxLength=40;inp.setAttribute('aria-label','Username to invite');inp.autocomplete='off';
     inp.setAttribute('role','combobox');inp.setAttribute('aria-expanded','false');inp.setAttribute('aria-autocomplete','list');
