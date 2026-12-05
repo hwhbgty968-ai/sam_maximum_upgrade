@@ -36,7 +36,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#6fb4f
 <div id="ctl"><button id="bl" aria-label="Turn left">◀</button><button id="bj" aria-label="Jump">⤒</button><button id="br" aria-label="Turn right">▶</button></div>
 <div id="ep"></div>
 <button id="eb" aria-label="Emotes">😀<small>E</small></button>
-<div id="hint">E emotes · A / D turn · Space jump · drag to look around</div>
+<div id="hint">E emotes · Q quick draw · A / D turn · Space jump · drag to look around</div>
 <script src="/games/live.js"></script>
 <script src="/games/pets3d.js"></script>
 <script>
@@ -56,10 +56,12 @@ window.__ezLobby = 1;
   function myCfg() { var a = jget('arcade.avatar.v1', {}); if (!a || typeof a !== 'object') a = {}; return { type: a.type || 'human', skin: a.skin || 'light', outfit: a.outfit || 'blue', accessory: a.accessory || 'none' } }
   function myPet() { try { var v = localStorage.getItem('arcade.pet.v1'); return v && P.KINDS.indexOf(v) >= 0 ? v : '' } catch (e) { return '' } }
   function myName() { try { return (localStorage.getItem('arcade.name') || 'You').slice(0, 14) } catch (e) { return 'You' } }
+  var BSTY = [null, { top: '#18e0ff', rim: '#0a6a80', em: .35 }, { top: '#ffd23f', rim: '#a07a10', em: .15 }, { top: '#bfe8ff', rim: '#7fb4d6', em: .1 }, { top: '#ff5a2a', rim: '#7a1a0a', em: .3 }, { top: '#8a5aff', rim: '#3a1a8a', em: .25 }], BNAMES = ['default', 'neon', 'gold', 'ice', 'lava', 'galaxy'], DNAMES = ['wave', 'spin', 'bounce', 'float'];
+  function myLobby() { var l = jget('arcade.lobby.v1', {}), sh = (jget('arcade.shop.v1', {}) || {}).owned || {}, b = BNAMES.indexOf(l.board), d = DNAMES.indexOf(l.dance); if (b < 0 || (b > 0 && !sh['lboard_' + BNAMES[b]])) b = 0; if (d < 0 || (d > 0 && !sh['ldance_' + DNAMES[d]])) d = 0; return { board: b, dance: d } }
   function A() { return window.Avatar }
   function idx(list, v, d) { var i = list.indexOf(v); return i < 0 ? d : i }
-  function enc(c, pet) { var a = A(); if (!a) return {}; return { t: idx(a.TYPES, c.type, 0), s: idx(Object.keys(a.SKINS), c.skin, 0), o: idx(Object.keys(a.OUTFITS), c.outfit, 0), a: idx(a.ACCESSORIES, c.accessory, 0), p: pet ? P.KINDS.indexOf(pet) + 1 : 0 } }
-  function dec(x) { var a = A(); if (!a) return { cfg: { type: 'human' }, pet: '' }; var sk = Object.keys(a.SKINS), ou = Object.keys(a.OUTFITS); return { cfg: { type: a.TYPES[x.t | 0] || 'human', skin: sk[x.s | 0] || 'light', outfit: ou[x.o | 0] || 'blue', accessory: a.ACCESSORIES[x.a | 0] || 'none' }, pet: x.p ? P.KINDS[(x.p | 0) - 1] || '' : '' } }
+  function enc(c, pet, bd, dn) { var a = A(); if (!a) return {}; return { t: idx(a.TYPES, c.type, 0), s: idx(Object.keys(a.SKINS), c.skin, 0), o: idx(Object.keys(a.OUTFITS), c.outfit, 0), a: idx(a.ACCESSORIES, c.accessory, 0) + 32 * (bd | 0), p: (pet ? P.KINDS.indexOf(pet) + 1 : 0) + 32 * (dn | 0) } }
+  function dec(x) { var a = A(); if (!a) return { cfg: { type: 'human' }, pet: '' }; var sk = Object.keys(a.SKINS), ou = Object.keys(a.OUTFITS); return { cfg: { type: a.TYPES[x.t | 0] || 'human', skin: sk[x.s | 0] || 'light', outfit: ou[x.o | 0] || 'blue', accessory: a.ACCESSORIES[(x.a | 0) & 31] || 'none' }, pet: ((x.p | 0) & 31) ? P.KINDS[((x.p | 0) & 31) - 1] || '' : '', board: (x.a | 0) >> 5, dance: (x.p | 0) >> 5 } }
 
   // ---- meshes
   var MC = {}, pets = {};
@@ -75,9 +77,10 @@ window.__ezLobby = 1;
   function boxMesh(key, parts) { return BOXM[key] || (BOXM[key] = R.mesh(P.boxVerts(parts, 0))) }
   function hsl(h, s, l) { var a = s * Math.min(l, 1 - l), f = function (n) { var k = (n + h * 12) % 12, v = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255) }; return '#' + [f(0), f(8), f(4)].map(function (v) { return ('0' + v.toString(16)).slice(-2) }).join('') }
   function hueOf(n) { var h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 360; return h / 360 }
-  function boardMesh(name) {
+  function boardMesh(name, st) {
     var h = name === '' ? -1 : hueOf(name), top = h < 0 ? '#7d8fc0' : hsl(h, .7, .55), rim = h < 0 ? '#5c6c9c' : hsl(h, .6, .32);
-    return boxMesh('b' + name, [[0, .06, 0, 1.9, .12, 1.9, rim], [0, .15, 0, 1.7, .08, 1.7, top], [0, .11, .96, 1.2, .1, .04, '#ffffff'], [0, .2, 0, .5, .02, .5, rim]]);
+    if (st > 0 && BSTY[st]) { top = BSTY[st].top; rim = BSTY[st].rim }
+    return boxMesh('b' + name + '|' + (st | 0), [[0, .06, 0, 1.9, .12, 1.9, rim], [0, .15, 0, 1.7, .08, 1.7, top], [0, .11, .96, 1.2, .1, .04, '#ffffff'], [0, .2, 0, .5, .02, .5, rim]]);
   }
   var CONF = [];
   var CF = ['#ff5a5a', '#ffd23f', '#5affb0', '#5ab4ff', '#d65aff', '#ff9a3f'].map(function (c, i) { return boxMesh('cf' + i, [[0, 0, 0, .09, .05, .14, c]]) });
@@ -91,7 +94,7 @@ window.__ezLobby = 1;
     var ps = (L && L.active ? L.peers : []) || [], list = [me];
     ps.slice().sort(function (a, b) { return a.n < b.n ? -1 : 1 }).forEach(function (p) {
       var o = others[p.n] || (others[p.n] = { id: p.n, name: p.n, yaw: 0, jump: 0, jv: 0, em: 0, en: 0, emT: -99, seen: 0 });
-      var x = p.extra || {}, d = dec(x); o.cfg = d.cfg; o.pet = d.pet; o.yaw = (p.x || 0) / 100; o.jump = Math.max(0, (p.y || 0) / 100);
+      var x = p.extra || {}, d = dec(x); o.cfg = d.cfg; o.pet = d.pet; o.board = d.board; o.dance = d.dance; qdPeer(o, x.g | 0); o.yaw = (p.x || 0) / 100; o.jump = Math.max(0, (p.y || 0) / 100);
       if (x.en && o.seen !== x.en) { var first = o.seen === 0; o.seen = x.en; if (!first || (p.age || 0) < 1500) { o.em = x.em | 0; o.emT = now(); burst(o, x.em | 0) } }
       list.push(o);
     });
@@ -127,22 +130,55 @@ window.__ezLobby = 1;
     if (e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) toggleP(); return }
     if (epOpen() && /^Digit[1-9]$/.test(e.code)) { var k = owned()[+e.code.slice(5) - 1]; if (k) { e.preventDefault(); sendEmote(k) } return }
     if (e.code === 'Escape') { if (epOpen()) showP(false); else leave(); return }
-    if (e.code === 'Space') { e.preventDefault(); jumpMe() }
+    if (e.code === 'KeyQ') { e.preventDefault(); if (!e.repeat) qdBegin(); return }
+    if (e.code === 'Space') { e.preventDefault(); if (qd.phase === 'ready' || qd.phase === 'go') { qdPress(); return } jumpMe() }
     keys[e.code] = 1;
   });
   addEventListener('keyup', function (e) { keys[e.code] = 0 });
-  cv.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, cy: cam.yaw, cp: cam.pitch }; cv.setPointerCapture && cv.setPointerCapture(e.pointerId); showP(false) });
+  cv.addEventListener('pointerdown', function (e) { if (qd.phase === 'ready' || qd.phase === 'go') { qdPress(); return } drag = { x: e.clientX, y: e.clientY, cy: cam.yaw, cp: cam.pitch }; cv.setPointerCapture && cv.setPointerCapture(e.pointerId); showP(false) });
   cv.addEventListener('pointermove', function (e) { if (!drag) return; cam.yaw = Math.max(-1.1, Math.min(1.1, drag.cy - (e.clientX - drag.x) / 260)); cam.pitch = Math.max(.08, Math.min(.9, drag.cp + (e.clientY - drag.y) / 300)) });
   cv.addEventListener('pointerup', function () { drag = null }); cv.addEventListener('pointercancel', function () { drag = null });
   function hold(id, code) { var b = document.getElementById(id), on = function (e) { e.preventDefault(); keys[code] = 1 }, off = function () { keys[code] = 0 }; b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off) }
   hold('bl', 'ArrowLeft'); hold('br', 'ArrowRight');
-  document.getElementById('bj').addEventListener('pointerdown', function (e) { e.preventDefault(); jumpMe() });
+  document.getElementById('bj').addEventListener('pointerdown', function (e) { e.preventDefault(); if (qd.phase === 'ready' || qd.phase === 'go') { qdPress(); return } jumpMe() });
 
   var left = false;
   function leave() { left = true; location.href = 'index.html' }
   document.getElementById('lv').addEventListener('click', function () { left = true });
   addEventListener('pagehide', function () { left = true });
 
+  // ---- Quick Draw: anyone starts a round, boards flash after a short random wait, first to press wins. g = round * 10000 + reaction ms (9999 = too early).
+  var qd = { round: 0, phase: 'idle', g: 0, goAt: 0, ms: 0, res: {}, endAt: 0, last: 0 }, qdBox = null;
+  function qdStart(r) { qd.round = r; qd.phase = 'ready'; qd.ms = 0; qd.res = {}; qd.goAt = performance.now() + 1800 + ((r * 7919) % 2500); qd.endAt = 0; qd.g = r * 10000; qd.at = performance.now() }
+  function qdBegin() { if (qd.phase === 'ready' || qd.phase === 'go') return; qdStart(qd.last % 90 + 1); qd.last = qd.round }
+  function qdPress() {
+    var t = performance.now();
+    if (qd.phase === 'ready') { qd.ms = 9999; qd.phase = 'wait'; qd.endAt = qd.goAt + 3500; qd.g = qd.round * 10000 + 9999 }
+    else if (qd.phase === 'go') { qd.ms = Math.max(1, Math.min(9998, Math.round(t - qd.goAt))); qd.phase = 'wait'; qd.endAt = qd.goAt + 3500; qd.g = qd.round * 10000 + qd.ms }
+  }
+  function qdPeer(o, g) {
+    if (!g) return; var r = Math.floor(g / 10000), ms = g % 10000;
+    if (r > 0 && r !== qd.round && r !== qd.last && (qd.phase === 'idle' || qd.phase === 'result')) { qd.last = r; qdStart(r) }
+    else if (r === qd.round && ms > 0) qd.res[o.id] = ms;
+  }
+  function qdTick() {
+    var t = performance.now();
+    if (qd.phase === 'ready' && t >= qd.goAt) qd.phase = 'go';
+    if (qd.phase === 'go' && t > qd.goAt + 3000) { qd.ms = 0; qd.phase = 'wait'; qd.endAt = qd.goAt + 3500; qd.g = qd.round * 10000 + 9999 }
+    if (qd.phase === 'wait' && t >= qd.endAt) { qd.phase = 'result'; qd.resAt = t; var rows = [{ n: 'You', ms: qd.ms || 9999, me: 1 }]; PL.forEach(function (o) { if (!o.me && qd.res[o.id]) rows.push({ n: '@' + o.name, ms: qd.res[o.id], o: o }) });
+      rows.sort(function (a, b) { return a.ms - b.ms }); qd.rows = rows; var w = rows[0]; if (w && w.ms < 9999) { burst(w.me ? me : w.o, 1); if (w.me) { try { var K = 'arcade.dpc.v1', d = JSON.parse(localStorage.getItem(K)) || {}, day = new Date().toISOString().slice(0, 10); if (d.d !== day) d = { d: day }; d.qd = (d.qd || 0) + 1; localStorage.setItem(K, JSON.stringify(d)) } catch (e) {} } } }
+    if (qd.phase === 'result' && t > qd.resAt + 6000) qd.phase = 'idle';
+    if (!qdBox) { qdBox = document.createElement('div'); qdBox.style.cssText = 'position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;font:900 34px system-ui;text-shadow:0 2px 8px rgba(0,40,90,.7);color:#fff;white-space:nowrap'; document.body.appendChild(qdBox) }
+    var h = '';
+    if (qd.phase === 'ready') h = 'Get ready…<div style="font:700 15px system-ui">press Space or tap when the boards flash</div>';
+    else if (qd.phase === 'go') h = '<span style="color:#7dff9a;font-size:64px">GO!</span>';
+    else if (qd.phase === 'wait') h = qd.ms === 9999 ? '<span style="color:#ff8a8a">Too early!</span>' : qd.ms ? qd.ms + ' ms' : 'Too slow';
+    else if (qd.phase === 'result' && qd.rows) h = qd.rows.map(function (r, i) { return '<div style="font:800 ' + (i ? 18 : 26) + 'px system-ui;' + (r.me ? 'color:#ffe27d' : '') + '">' + (i === 0 && r.ms < 9999 ? '🏆 ' : (i + 1) + '. ') + esc(r.n) + ' ' + (r.ms >= 9999 ? 'too early' : r.ms + ' ms') + '</div>' }).join('');
+    if (qdBox.__h !== h) { qdBox.__h = h; qdBox.innerHTML = h }
+    qdBox.style.display = h ? 'block' : 'none';
+  }
+  setInterval(qdTick, 50);
+  var qb = document.createElement('button'); qb.id = 'qb'; qb.type = 'button'; qb.textContent = '⚡ Quick Draw'; qb.style.cssText = 'position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:12px 20px;border-radius:999px;border:2px solid rgba(255,255,255,.7);background:rgba(255,160,20,.95);color:#1b1033;font:900 16px system-ui;cursor:pointer;touch-action:manipulation;z-index:20'; qb.addEventListener('click', function (e) { e.stopPropagation(); qdBegin() }); document.body.appendChild(qb);
   // ---- emote picker
   var ep = document.getElementById('ep'), eb = document.getElementById('eb');
   function epOpen() { return ep.style.display === 'flex' }
@@ -161,7 +197,7 @@ window.__ezLobby = 1;
   // keep the emote shown for a few seconds in every message we send, so friends who are a moment late still catch it
   function push(force) {
     if (left || !L || !L.send) return; var t = performance.now(); if (!force && t - emSent < 100) return; emSent = t;
-    var x = enc(me.cfg, me.pet); if (t < emUntil) { x.em = me.em; x.en = me.en }
+    var x = enc(me.cfg, me.pet, me.board, me.dance); x.g = qd.g || 0; if (t < emUntil) { x.em = me.em; x.en = me.en }
     L.send({ x: Math.round(me.yaw * 100), y: Math.round(me.jump * 100), mode: 'lobby', extra: x });
   }
 
@@ -175,7 +211,7 @@ window.__ezLobby = 1;
     var dt = Math.min(.05, (tn - last) / 1000); last = tn; var tt = now();
     if (keys.ArrowLeft || keys.KeyA) me.yaw -= dt * 3; if (keys.ArrowRight || keys.KeyD) me.yaw += dt * 3;
     if (me.jv || me.jump > 0) { me.jv -= 9.8 * dt; me.jump += me.jv * dt; if (me.jump <= 0) { me.jump = 0; me.jv = 0 } }
-    me.cfg = me.cfg; if (((tn / 1000) | 0) % 4 === 0 && !me.__r) { me.__r = 1; me.cfg = myCfg(); me.pet = myPet(); me.name = myName() } else if (((tn / 1000) | 0) % 4 === 1) me.__r = 0;
+    me.cfg = me.cfg; if (((tn / 1000) | 0) % 4 === 0 && !me.__r) { me.__r = 1; me.cfg = myCfg(); me.pet = myPet(); me.name = myName(); var lb = myLobby(); me.board = lb.board; me.dance = lb.dance } else if (((tn / 1000) | 0) % 4 === 1) me.__r = 0;
     push(false);
     PL = members();
     var n = PL.length, rows = Math.ceil(Math.max(n, 4) / 5), wide = Math.min(Math.max(n, 4), 5);
@@ -193,16 +229,17 @@ window.__ezLobby = 1;
     petFr = ((tn / 90) | 0) % 8;
     var labels = [];
     PL.forEach(function (o, i) {
-      var s = slot(i), m = M.T(s.x, s.y, s.z), up = Math.max(o.jump, 0), cheer = tt - o.emT < 2.4, hopT = cheer ? Math.abs(Math.sin((tt - o.emT) * 7)) * .35 * Math.max(0, 1 - (tt - o.emT) / 2.4) : 0;
-      R.draw(boardMesh(o.me ? 'me' : o.name), m, o.me ? .08 : 0);
+      var s = slot(i), m = M.T(s.x, s.y, s.z), up = Math.max(o.jump, 0), cheer = tt - o.emT < 2.4, ct = tt - o.emT, dn = o.dance | 0, hopT = cheer ? Math.abs(Math.sin(ct * 7)) * .35 * Math.max(0, 1 - ct / 2.4) : 0, yawAdd = 0;
+      if (cheer) { if (dn === 1) yawAdd = ct * 10; else if (dn === 2) hopT = Math.abs(Math.sin(ct * 10)) * .75 * Math.max(0, 1 - ct / 2.4); else if (dn === 3) hopT = .55 * Math.sin(Math.min(1, ct / .5) * Math.PI / 2) * (1 - Math.max(0, ct - 1.8) / .6) }
+      R.draw(boardMesh(o.me ? 'me' : o.name, o.board | 0), m, ((BSTY[o.board | 0] || {}).em || 0) + (qd.phase === 'go' ? .6 : 0) + (o.me ? .08 : 0));
       var pose = up > .05 ? 'air' : (cheer ? 'hang' : 'idle'), am = avMesh(o.cfg, pose), bob = pose === 'idle' ? Math.sin(tt * 1.6 + i) * .015 : 0;
-      var yw = o.yaw;
+      var yw = o.yaw + yawAdd;
       if (am) R.draw(am, M.mul(M.T(s.x, s.y + .19 + up + hopT + bob, s.z), M.mul(M.RY(yw), M.S(1))), 0);
-      if (o.pet) { var pm = petMesh(o.pet, petFr, 0), pw = Math.sin(tt * 1.3 + i) * .25; R.draw(pm, M.mul(M.T(s.x + .62, s.y + .2, s.z + .55), M.mul(M.RY(-.6 + pw), M.S(.55))), 0) }
+      if (o.pet) { var pm = petMesh(o.pet, petFr, 0), pw = Math.sin(tt * 1.3 + i) * .25; R.draw(pm, M.mul(M.T(s.x + .62, s.y + .2 + (tt - o.emT < 1 ? Math.abs(Math.sin((tt - o.emT) * 9)) * .4 * (1 - (tt - o.emT)) : 0), s.z + .55), M.mul(M.RY(-.6 + pw), M.S(.55))), 0) }
       labels.push([o, s, up + hopT]);
     });
     // empty boards
-    for (var g = 0; g < ghosts; g++) { var s2 = slot(n + g); R.draw(boardMesh(''), M.T(s2.x, s2.y, s2.z), 0) }
+    for (var g = 0; g < ghosts; g++) { var s2 = slot(n + g); R.draw(boardMesh('', 0), M.T(s2.x, s2.y, s2.z), 0) }
     // confetti
     for (var q = parts.length - 1; q >= 0; q--) { var p = parts[q]; p.t += dt; if (p.t > p.life) { parts.splice(q, 1); continue } p.vy -= 7 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += dt * 9; R.draw(p.m, M.mul(M.T(p.x, Math.max(p.y, .05), p.z), M.mul(M.RY(p.r), M.RX(p.r * .7))), .1) }
     // overlays

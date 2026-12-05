@@ -634,6 +634,9 @@ const ACCS=[['none','None','—',0],['cap','Snapback','🧢',300],['glasses','Sp
 const COLORS=[['none','None',null,0],['cyan','Cyan','#2fe6c8',300],['pink','Pink','#ff5fa8',300],['gold','Gold','#ffd23f',600],['lime','Lime','#b6ff3c',400],['violet','Violet','#b26bff',400],['orange','Orange','#ff7a3c',300],['ice','Ice','#7fd8ff',500],['red','Red','#ff3b6b',300],['rainbow','Rainbow','rainbow',1500]];
 const BADGES=[['none','None','',0],['star','Star','⭐',200],['fire','Fire','🔥',300],['bolt','Bolt','⚡',300],['heart','Heart','❤️',200],['skull','Skull','💀',400],['diamond','Diamond','💎',800],['rocket','Rocket','🚀',500],['crown','Crown','👑',1000],['goat','GOAT','🐐',1200]];
 const THEMES=[['default','Classic','🎮',0],['neon','Neon','🟣',500],['midnight','Midnight','🌙',500],['sunset','Sunset','🌇',700],['matrix','Matrix','🟩',900]];
+const LBOARDS=[['default','Classic board','⬜',0],['neon','Neon board','🟦',300],['gold','Gold board','🟨',500],['ice','Ice board','🧊',350],['lava','Lava board','🟥',450],['galaxy','Galaxy board','🟪',600]];
+const LDANCES=[['wave','Cheer','🙌',0],['spin','Spin','🌀',250],['bounce','Bounce','⛹️',250],['float','Float','🎈',400]];
+function lobGet(){try{return Object.assign({board:'default',dance:'wave'},JSON.parse(localStorage.getItem('arcade.lobby.v1'))||{})}catch(e){return{board:'default',dance:'wave'}}}
 const PETS=[['none','No pet','—',0],['dog','Dog','🐶',200],['cat','Cat','🐱',200],['duck','Duck','🦆',250],['turtle','Turtle','🐢',300],['fox','Fox','🦊',400],['penguin','Penguin','🐧',400],['robot','Robot','🤖',600],['dragon','Dragon','🐉',1000],['frog','Frog','🐸',200],['rabbit','Rabbit','🐰',250],['monkey','Monkey','🐵',300],['owl','Owl','🦉',350],['octopus','Octopus','🐙',450],['panda','Panda','🐼',500],['dino','Dino','🦖',900],['unicorn','Unicorn','🦄',1200]];
 const EMOTES=[['clap','Clap','👏',0],['fire','Fire','🔥',100],['laugh','Laugh','😂',100],['cool','Cool','😎',150],['skull','Skull','💀',150],['party','Party','🎉',200],['heart','Love','❤️',100],['mind','Mind blown','🤯',200],['rocket','Rocket','🚀',300],['crown','Crown','👑',400],['ghost','Ghost','👻',250],['gg','GG','🤝',150]];
 function petGet(){try{return localStorage.getItem('arcade.pet.v1')||'none'}catch(e){return'none'}}
@@ -676,6 +679,7 @@ function renderSections(){
  const badgeTiles=BADGES.map(([id,nm,ic,price])=>tile({k:'badge_'+id,ic:ic||'—',name:nm,price:id==='none'?0:price,owned:id==='none'||owned('badge_'+id),selected:s.badge===id})).join('');
  const themeTiles=THEMES.map(([id,nm,ic,price])=>tile({k:'theme_'+id,ic,name:nm,price,owned:price===0||owned('theme_'+id),selected:s.theme===id})).join('');
  const petTiles=PETS.map(([id,nm,ic,price])=>tile({k:'pet_'+id,ic,name:nm,price,owned:price===0||owned('pet_'+id),selected:petGet()===id})).join('');
+ const lg=lobGet(),lbTiles=LBOARDS.map(([id,nm,ic,price])=>tile({k:'lboard_'+id,ic,name:nm,price,owned:price===0||owned('lboard_'+id),selected:lg.board===id})).join(''),ldTiles=LDANCES.map(([id,nm,ic,price])=>tile({k:'ldance_'+id,ic,name:nm,price,owned:price===0||owned('ldance_'+id),selected:lg.dance===id})).join('');
  const emoteTiles=EMOTES.map(([id,nm,ic,price])=>{const ow=price===0||owned('emote_'+id);return `<div class="tile" data-e="${id}" data-price="${price}"><div class="ic">${ic}</div><b>${esc(nm)}</b><button class="${ow?'owned':''}">${ow?'Owned':'Buy · '+price}</button></div>`}).join('');
  const boostTiles=BOOSTS.map(([id,nm,ic,price])=>{let lbl=price?('Buy · '+price):'Free',cls='';
    if(id==='x2_10'&&s.boost>0){lbl='Active ('+s.boost+')';cls='on'}
@@ -686,6 +690,8 @@ function renderSections(){
   <div><h2>Badge</h2><div class="hscroll" id="sBad">${badgeTiles}</div></div>
   <div><h2>Arcade themes</h2><div class="hscroll" id="sThm">${themeTiles}</div></div>
   <div><h2>Pets</h2><div class="hscroll" id="sPet">${petTiles}</div></div>
+  <div><h2>Lobby boards</h2><div class="hscroll" id="sLb">${lbTiles}</div></div>
+  <div><h2>Lobby dances</h2><div class="hscroll" id="sLd">${ldTiles}</div><p style="margin:6px 2px 0;color:#9aa6bd;font:600 13px system-ui">Your board and dance show in the Lobby: the dance plays when you send an emote.</p></div>
   <div><h2>Emotes</h2><div class="hscroll" id="sEmo">${emoteTiles}</div><p style="margin:6px 2px 0;color:#9aa6bd;font:600 13px system-ui">Buy emotes, then use them from the 😀 button in any game. Buying one turns the emote button on.</p></div>
   <div><h2>Boosts</h2><div class="hscroll" id="sBst">${boostTiles}</div></div>`;
  el.querySelectorAll('.tile[data-k]').forEach(t=>t.onclick=()=>pickItem(t.dataset.k));
@@ -700,11 +706,12 @@ let _pf=0;function petFrame(){const e=document.getElementById('pvpet'),im=e&&e.f
 setInterval(()=>{_pf++;if(document.hidden||_pf%2)return;petFrame()},120);
 function petArt(){if(!window.EzerPets)return;document.querySelectorAll('.tile[data-k^="pet_"]').forEach(t=>{const id=t.dataset.k.slice(4);if(id==='none')return;const c=EzerPets.sprite(id,{size:160,yaw:-.55});const ic=t.querySelector('.ic');if(c&&ic){ic.textContent='';const im=document.createElement('img');im.alt='';im.src=c.toDataURL();im.style.cssText='width:70px;height:70px;display:block;margin:-8px auto 2px';ic.appendChild(im)}})}
 async function pickItem(k){const s=shop();const cat=k.slice(0,k.indexOf('_')),id=k.slice(k.indexOf('_')+1);
- const price=({color:COLORS,badge:BADGES,theme:THEMES,pet:PETS})[cat].find(x=>x[0]===id)[3]||0;
+ const price=({color:COLORS,badge:BADGES,theme:THEMES,pet:PETS,lboard:LBOARDS,ldance:LDANCES})[cat].find(x=>x[0]===id)[3]||0;
  if(!buyOwn(cat+'_'+id,price))return;
  if(cat==='color'||cat==='badge'){s[cat]=id;setShop(s);
    if(myName){try{await fetch('/api/arcade/cosmetic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:myName,color:shop().color,badge:shop().badge})})}catch(e){}}else msg('Tip: post a score first so your name is set.')}
  else if(cat==='theme'){s.theme=id;setShop(s)}
+ else if(cat==='lboard'||cat==='ldance'){const l=lobGet();l[cat==='lboard'?'board':'dance']=id;try{localStorage.setItem('arcade.lobby.v1',JSON.stringify(l))}catch(e){}}
  else if(cat==='pet'){try{if(id==='none')localStorage.removeItem('arcade.pet.v1');else localStorage.setItem('arcade.pet.v1',id)}catch(e){}}
  renderSections();paintPurse();
 }
