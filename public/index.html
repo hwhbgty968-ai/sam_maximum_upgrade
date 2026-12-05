@@ -875,6 +875,20 @@ body.easy #easyColorBtn{padding:0;width:44px;justify-content:center}
 .pl-trial b{color:var(--accent2)}
 .pl-soon{margin-top:8px;text-align:center;font-size:12.5px;font-weight:600;color:var(--accent2)}
 @media (max-width:780px){#canvasGrid{grid-template-columns:1fr !important}}
+.vu-btn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--ink);font:inherit;font-size:13px;cursor:pointer;margin-top:6px}
+.vu-btn:hover{background:var(--surface2,rgba(128,128,128,.12))}
+.vu-panel{min-width:290px;max-width:340px;max-height:70vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.vu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.vu-sec{display:flex;flex-direction:column;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.vu-sec:last-of-type{border-bottom:none;padding-bottom:0}
+.vu-sec-t{font-size:12px;font-weight:700;letter-spacing:.03em;color:var(--ink)}
+.vu-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:13px}
+.vu-sub{font-size:11.5px;color:var(--muted)}
+.vu-pct{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vu-ok{color:#22c55e}.vu-warn{color:#f59e0b}.vu-bad{color:#ef4444}
+.vu-bar{height:4px;border-radius:999px;background:rgba(128,128,128,.2);overflow:hidden;margin-top:4px}
+.vu-bar>span{display:block;height:100%;border-radius:999px;background:#22c55e}
+.vu-bar>span.vu-warn{background:#f59e0b}.vu-bar>span.vu-bad{background:#ef4444}
 </style><style id="crown-look">
 /* Ezer crown logo and the matching default look. Skins, chosen accents, light mode and the Arcade entry keep their own colours. */
 .logo{background:url(/icons/logo-256.png) center/cover no-repeat;border-radius:23%;font-size:0!important;color:transparent;box-shadow:0 8px 28px #6a45d855}
@@ -1140,6 +1154,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <button class="nav-item nav-plan" data-tab="plans"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg><span id="navPlanLabel">Plans</span></button>
 <button class="nav-item" data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
 <button class="nav-item" id="helpNav" type="button"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg>Help and guide</button>
+<button class="nav-item hidden" id="installPwaBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Install Ezer app</button>
 </div>
 </nav>
 <section id="easyGauge" class="easy-gauge easy-only" aria-label="Usage this month"></section>
@@ -1234,10 +1249,21 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <button id="webToggle" class="cbtn" title="Search the web for this message"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Web</span></button>
 <div class="auto-wrap"><button id="autoBtn" class="cbtn boxed" title="Assistant and model"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span id="autoLabel">Auto</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <div id="autoMenu" class="auto-menu hidden">
+<div id="autoMainPane">
 <label for="assistantPick">ASSISTANT</label><select id="assistantPick" class="pick" title="Specialist assistant for this chat"><option value="sam">🤖 Sam</option></select>
 <label for="modelPick">AI MODEL</label><select id="modelPick" class="pick" data-no-tr title="Which AI model answers"><option value="auto">Auto (Sam picks)</option></select>
 <select id="speedPick" class="pick hidden" aria-hidden="true" tabindex="-1"><option value="auto">Auto</option><option value="fast">Low</option><option value="balanced">Medium</option><option value="deep">High</option><option value="best">High</option></select>
-<button id="autoDone" class="secondary" type="button">Done</button>
+<button id="openUsageView" class="vu-btn" type="button"><span>📊 View Usage</span><span>›</span></button>
+<button id="autoDone" class="secondary" type="button" style="margin-top:6px">Done</button>
+</div>
+<div id="usageViewPanel" class="vu-panel hidden">
+  <div class="vu-head">
+    <button id="usageViewBack" class="secondary" type="button" style="padding:4px 8px;font-size:12px">‹ Back</button>
+    <strong style="font-size:13.5px">Usage</strong>
+    <button id="usageViewRefresh" class="secondary" type="button" style="padding:4px 8px;font-size:12px" title="Refresh usage">↻</button>
+  </div>
+  <div id="usageViewBody" class="muted" style="font-size:13px">Loading usage…</div>
+</div>
 </div></div>
 <div class="auto-wrap effort-wrap"><button id="effortBtn" class="cbtn boxed" type="button" title="Effort: how hard Sam works, and what it costs" aria-haspopup="true" aria-expanded="false"><span id="effortLabel">Auto effort</span><small id="effortCost"></small><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <div id="effortMenu" class="auto-menu hidden" role="menu" aria-label="Effort"></div></div>
@@ -1656,7 +1682,9 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
     <button type="button" id="cvNewDoc" class="primary">+ New Doc</button>
     <button type="button" id="cvNewCode" class="secondary">+ New Code</button>
     <button type="button" id="cvSave" class="secondary">💾 Save</button>
+    <button type="button" id="cvPreviewBtn" class="secondary">👁 Preview</button>
     <button type="button" id="cvExport" class="secondary">⬇ Export</button>
+    <button type="button" id="cvPrintBtn" class="secondary">🖨️ PDF</button>
     <button type="button" id="cvVersionsBtn" class="secondary">🕘 History</button>
     <button type="button" id="cvDelete" class="secondary danger">Delete</button>
   </div>
@@ -1670,6 +1698,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
       <span id="cvStats" class="muted" style="font-size:12px">0 words · 0 lines</span>
     </div>
     <textarea id="cvEditor" class="field" style="min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px;line-height:1.55;resize:vertical" placeholder="Start writing or paste code/notes here…"></textarea>
+    <div id="cvPreviewPane" class="md hidden" style="min-height:420px;padding:14px;border:1px solid var(--border);border-radius:10px;overflow:auto"></div>
   </div>
   <div class="studio-card">
     <h3 style="margin-top:0">✨ Sam Co-Editor</h3>
@@ -6983,6 +7012,122 @@ if($('cvDelete'))$('cvDelete').addEventListener('click',async()=>{
   await api('/api/canvas/'+cvCur.id,{method:'DELETE'});cvCur=null;loadCanvas();
 });
 if($('cvRunAi'))$('cvRunAi').addEventListener('click',runCanvasAi);
+if($('cvPreviewBtn'))$('cvPreviewBtn').addEventListener('click',()=>{
+  const ed=$('cvEditor'),pv=$('cvPreviewPane'),btn=$('cvPreviewBtn');
+  const show=pv.classList.contains('hidden');
+  if(show){
+    if($('cvKind').value==='code'){const pre=document.createElement('pre');const code=document.createElement('code');code.textContent=ed.value||'';pre.append(code);pv.innerHTML='';pv.append(pre)}
+    else pv.innerHTML=renderMarkdown(ed.value||'*Nothing written yet.*');
+  }
+  pv.classList.toggle('hidden',!show);ed.classList.toggle('hidden',show);
+  btn.textContent=show?'✏️ Edit':'👁 Preview';
+});
+if($('cvPrintBtn'))$('cvPrintBtn').addEventListener('click',()=>{
+  const w=window.open('','_blank','noopener');if(!w)return;
+  const title=($('cvTitle').value||'Ezer Canvas').replace(/[<>&"]/g,'');
+  const body=$('cvKind').value==='code'?`<pre style="white-space:pre-wrap;font-family:monospace">${($('cvEditor').value||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>`:renderMarkdown($('cvEditor').value||'');
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:32px auto;padding:0 18px;line-height:1.6;color:#111}pre,code{background:#f4f4f5;padding:2px 6px;border-radius:6px}</style></head><body><h1>${title}</h1>${body}</body></html>`);
+  w.document.close();w.focus();setTimeout(()=>w.print(),200);
+});
+
+// ---------------- Live "View Usage" Panel inside AI Model Menu ----------------
+function fmtResetCountdown(iso){
+  if(!iso)return '';
+  const diff=Math.max(0,Date.parse(iso)-Date.now());
+  const mins=Math.floor(diff/60000);
+  const d=Math.floor(mins/1440),h=Math.floor((mins%1440)/60),m=mins%60;
+  if(d>0)return `Resets in ${d}d ${h}h`;
+  if(h>0)return `Resets in ${h}h ${m}m`;
+  return `Resets in ${Math.max(1,m)}m`;
+}
+function vuTone(pct){return pct<=15?'vu-bad':pct<=40?'vu-warn':'vu-ok'}
+function vuRow(title,sub,pct,unlimited=false){
+  const wrap=document.createElement('div');
+  const top=mk('div','vu-row');
+  const left=document.createElement('div');
+  left.append(mk('div',null,title));
+  if(sub)left.append(mk('div','vu-sub',sub));
+  const right=mk('span','vu-pct '+(unlimited?'vu-ok':vuTone(pct)),unlimited?'Unlimited':pct+'% left');
+  top.append(left,right);wrap.append(top);
+  if(!unlimited){
+    const bar=mk('div','vu-bar'),fill=document.createElement('span');
+    fill.className=vuTone(pct);fill.style.width=Math.max(0,Math.min(100,pct))+'%';
+    bar.append(fill);wrap.append(bar);
+  }
+  return wrap;
+}
+async function loadUsageView(){
+  const body=$('usageViewBody');if(!body)return;
+  if(guestMode){body.textContent='Sign in to view your plan usage and reset timers.';return}
+  body.textContent='Loading live usage…';
+  try{
+    const u=await api('/api/usage/live');
+    body.innerHTML='';
+    // 1. Credits & AI Models
+    const s1=mk('div','vu-sec');
+    s1.append(mk('div','vu-sec-t',`${u.plan.label} Plan · AI Models`));
+    if(u.credits.unlimited){
+      s1.append(vuRow(u.credits.name,u.plan.fullAccess?'Full access (Admin / Creator)':'No monthly cap',100,true));
+    }else{
+      s1.append(vuRow('Monthly '+u.credits.name,`${fmtN(u.credits.balance)} / ${fmtN(u.credits.monthly)} left · ${fmtResetCountdown(u.credits.resetsAt)}`,u.credits.pctLeft,false));
+    }
+    s1.append(vuRow('Ezer v1 (0 credits)',u.ezerV1.limit==null?`Used ${u.ezerV1.used} today · Unlimited`:`${u.ezerV1.left} / ${u.ezerV1.limit} left today · ${fmtResetCountdown(u.ezerV1.resetsAt)}`,u.ezerV1.pctLeft,u.ezerV1.limit==null));
+    if(u.fairUse){
+      s1.append(vuRow('Top-model Deep fair use',`${u.fairUse.left} / ${u.fairUse.limit} left · ${fmtResetCountdown(u.fairUse.resetsAt)}`,u.fairUse.pctLeft,false));
+    }
+    body.append(s1);
+
+    // 2. Daily AI Tools
+    const s2=mk('div','vu-sec');
+    s2.append(mk('div','vu-sec-t',`Daily Tools · ${fmtResetCountdown(u.dailyResetsAt)}`));
+    (u.daily||[]).forEach(t=>{
+      const sub=t.limit==null?'Unlimited':t.limit===0?'Upgrade to unlock':`${t.left} / ${t.limit} left today`;
+      s2.append(vuRow(`${t.icon||''} ${t.label}`.trim(),sub,t.pctLeft,t.limit==null));
+    });
+    body.append(s2);
+
+    // 3. Workspace Caps
+    const s3=mk('div','vu-sec');
+    s3.append(mk('div','vu-sec-t','Saved Workspace Limits'));
+    (u.caps||[]).forEach(c=>{
+      const sub=c.limit==null?`${c.used} saved · Unlimited`:`${c.used} / ${c.limit} used`;
+      s3.append(vuRow(c.label,sub,c.pctLeft,c.limit==null));
+    });
+    body.append(s3);
+
+    if(!u.plan.unlimited&&!u.plan.fullAccess){
+      const up=mk('button','primary','Upgrade for higher limits →');up.type='button';up.style.width='100%';
+      up.addEventListener('click',()=>{$('autoMenu').classList.add('hidden');showSection('plans')});
+      body.append(up);
+    }
+  }catch(e){body.textContent=e.message||'Could not load usage.'}
+}
+if($('openUsageView'))$('openUsageView').addEventListener('click',e=>{
+  e.stopPropagation();
+  $('autoMainPane').classList.add('hidden');
+  $('usageViewPanel').classList.remove('hidden');
+  loadUsageView();
+});
+if($('usageViewBack'))$('usageViewBack').addEventListener('click',e=>{
+  e.stopPropagation();
+  $('usageViewPanel').classList.add('hidden');
+  $('autoMainPane').classList.remove('hidden');
+});
+if($('usageViewRefresh'))$('usageViewRefresh').addEventListener('click',e=>{e.stopPropagation();loadUsageView()});
+if($('autoBtn'))$('autoBtn').addEventListener('click',()=>{$('usageViewPanel')?.classList.add('hidden');$('autoMainPane')?.classList.remove('hidden')});
+
+// ---------------- 1-Tap PWA Install Prompt ----------------
+let deferredPwaPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredPwaPrompt=e;
+  const b=$('installPwaBtn');if(b)b.classList.remove('hidden');
+});
+if($('installPwaBtn'))$('installPwaBtn').addEventListener('click',async()=>{
+  if(!deferredPwaPrompt)return;
+  deferredPwaPrompt.prompt();
+  try{await deferredPwaPrompt.userChoice}catch{}
+  deferredPwaPrompt=null;$('installPwaBtn').classList.add('hidden');
+});
 
 // ---------------- Public /explore 1-click Remix handoff ----------------
 (function handleExploreRemix(){
