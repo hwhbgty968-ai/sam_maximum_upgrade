@@ -4,7 +4,7 @@
   const D = window.ezerDesktop && window.ezerDesktop.overlay || null; // only the desktop app's overlay window has this
   const EMBED = /[?&]embed=1/.test(location.search);
   if (EMBED || !D) document.body.classList.add('embed');
-  let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '';
+  let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '', shot = null; // shot = { blob, url, name }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function md(src) { // small, safe markdown: code blocks, inline code, bold, links, bullets
     const blocks = []; let t = esc(src).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => { blocks.push('<pre><code>' + c.replace(/\n$/, '') + '</code></pre>'); return '\u0000' + (blocks.length - 1) + '\u0000'; });
@@ -16,8 +16,11 @@
   function add(cls, html) { const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = html; const log = $('log'); log.querySelector('.hint')?.remove(); log.append(d); log.scrollTop = log.scrollHeight; return d; }
   function setBusy(b) { busy = b; $('send').textContent = b ? 'Stop' : 'Send'; }
   async function ask(text) {
-    text = String(text || '').trim(); if (!text || busy) return;
-    lastQ = text; $('in').value = ''; grow(); add('u', esc(text)); hideClip();
+    text = String(text || '').trim(); if (!text && shot) text = 'What is on my screen? Explain it and point out anything important or wrong.';
+    if (!text || busy) return;
+    const pic = shot; shot = null; renderShot(); closePicker();
+    lastQ = text; $('in').value = ''; grow(); add('u', (pic ? '<img src="' + pic.url + '" alt="" style="max-width:100%;border-radius:8px;display:block;margin-bottom:6px">' : '') + esc(text)); hideClip();
+    if (pic) return askAboutImage(text, pic);
     const el = add('s typing', '…'); let answer = ''; setBusy(true); ctrl = new AbortController();
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, credentials: 'same-origin',
@@ -46,6 +49,53 @@
       else { el.className = 'm s err'; el.textContent = e.message || 'Something went wrong.'; }
     } finally { el.classList?.remove('typing'); setBusy(false); ctrl = null; $('in').focus(); }
   }
+
+  // ---- let Sam see a window or the whole screen
+  async function askAboutImage(text, pic) {
+    const el = add('s typing', 'Looking at ' + esc(pic.name || 'your screen') + '…'); setBusy(true); ctrl = new AbortController();
+    try {
+      const fd = new FormData(); fd.append('image', pic.blob, 'screen.jpg'); fd.append('message', text); fd.append('speed', $('speed').value); if (convId) fd.append('conversationId', convId);
+      const r = await fetch('/api/analyse-image', { method: 'POST', body: fd, signal: ctrl.signal, credentials: 'same-origin' });
+      if (r.status === 401) { el.className = 'm s err'; el.textContent = 'Sign in to Ezer first.'; return; }
+      const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Sam couldn\u2019t read that image.');
+      if (d.conversationId) convId = d.conversationId; el.classList.remove('typing'); el.innerHTML = md(d.answer || '');
+      const a = document.createElement('div'); a.className = 'acts'; const cp = document.createElement('button'); cp.textContent = 'Copy'; cp.onclick = () => navigator.clipboard.writeText(d.answer || '').catch(() => {}); a.append(cp); el.append(a);
+    } catch (e) { if (e.name === 'AbortError') el.remove(); else { el.className = 'm s err'; el.textContent = e.message || 'Something went wrong.'; } }
+    finally { el.classList?.remove('typing'); setBusy(false); ctrl = null; $('in').focus(); }
+  }
+  function renderShot() {
+    const b = $('shotbar'); b.innerHTML = ''; if (!shot) { b.classList.add('hidden'); return; }
+    const i = document.createElement('img'); i.src = shot.url; i.alt = ''; const t = document.createElement('span'); t.textContent = 'Sam will see: ' + (shot.name || 'your screen');
+    const x = document.createElement('button'); x.className = 'ib'; x.textContent = '✕'; x.title = 'Remove'; x.onclick = () => { shot = null; renderShot(); };
+    b.append(i, t, x); b.classList.remove('hidden');
+  }
+  function closePicker() { $('picker').classList.add('hidden'); $('picker').innerHTML = ''; }
+  function setShot(blob, name) { shot = { blob, url: URL.createObjectURL(blob), name }; renderShot(); closePicker(); $('in').focus(); }
+  const dataUrlToBlob = u => { const [h, b] = u.split(','), m = /:(.*?);/.exec(h)[1], bin = atob(b), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: m }); };
+  async function pickScreen() {
+    const pk = $('picker'); if (!pk.classList.contains('hidden')) { closePicker(); return; }
+    if (!D) { // in the browser: the normal "share a window or tab" chooser
+      try {
+        const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }), v = document.createElement('video'); v.srcObject = st; v.muted = true; await v.play();
+        await new Promise(r => setTimeout(r, 250)); const c = document.createElement('canvas'), sc = Math.min(1, 1600 / v.videoWidth); c.width = v.videoWidth * sc; c.height = v.videoHeight * sc;
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); st.getTracks().forEach(t => t.stop());
+        const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82)); setShot(blob, 'the shared window');
+      } catch (e) { if (e.name !== 'NotAllowedError') add('s err', esc(e.message || 'Couldn\u2019t share the screen.')); }
+      return;
+    }
+    pk.classList.remove('hidden'); pk.textContent = 'Finding windows…';
+    const r = await D.sources().catch(() => ({ sources: [] })); pk.innerHTML = '';
+    if (r.needsPermission) { const p = document.createElement('div'); p.className = 'perm'; p.innerHTML = 'Mac needs your OK first: turn on <b>Ezer</b> under Screen Recording, then reopen Ezer. '; const b = document.createElement('button'); b.textContent = 'Open settings'; b.onclick = () => D.screenSettings(); p.append(b); pk.append(p); }
+    if (!r.sources || !r.sources.length) { pk.append('Nothing to show.'); return; }
+    const mk = (title, list) => { if (!list.length) return; const h = document.createElement('h4'); h.textContent = title; const g = document.createElement('div'); g.className = 'grid';
+      list.forEach(s => { const b = document.createElement('button'); b.className = 'it'; b.type = 'button'; if (s.thumb) { const im = document.createElement('img'); im.src = s.thumb; im.alt = ''; b.append(im); } const sp = document.createElement('span'); sp.textContent = s.name; b.append(sp);
+        b.onclick = async () => { pk.textContent = 'Capturing…'; const c = await D.capture(s.id).catch(e => ({ error: e.message }));
+          if (c.needsPermission) { closePicker(); add('s err', 'Turn on Screen Recording for Ezer in System Settings, then reopen Ezer.'); return; }
+          if (c.error || !c.jpeg) { closePicker(); add('s err', esc(c.error || 'Couldn\u2019t capture that.')); return; }
+          setShot(dataUrlToBlob(c.jpeg), c.name || s.name); }; g.append(b); }); pk.append(h, g); };
+    mk('Whole screen', r.sources.filter(s => s.screen)); mk('Windows', r.sources.filter(s => !s.screen));
+  }
+  $('cam').onclick = pickScreen;
   // ---- clipboard shortcuts
   const ACTIONS = [['Explain', 'Explain this simply:'], ['Summarize', 'Summarize this in a few bullet points:'], ['Fix writing', 'Fix the spelling and grammar, keep my tone, and give only the corrected text:'], ['Translate', 'Translate this into English (or into Spanish if it is already English):'], ['Reply', 'Write a short, friendly reply to this message:']];
   function showClip(t) {
@@ -65,13 +115,14 @@
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask($('in').value); }
     else if (e.key === 'ArrowUp' && !$('in').value && lastQ) { e.preventDefault(); $('in').value = lastQ; grow(); }
   });
+  $('in').addEventListener('paste', e => { const f = [...(e.clipboardData && e.clipboardData.files || [])].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); setShot(f, 'the pasted image'); } });
   $('send').onclick = () => busy ? ctrl && ctrl.abort() : ask($('in').value);
   function reset() { if (ctrl) ctrl.abort(); convId = null; $('log').innerHTML = '<div class="hint">New chat. Ask Sam anything.</div>'; $('in').focus(); }
   $('newc').onclick = reset;
   $('close').onclick = () => D ? D.hide() : parent.postMessage({ ezerOverlay: 'close' }, '*');
   $('openmain').onclick = () => { if (D) { D.openMain(convId); } else parent.postMessage({ ezerOverlay: 'open', convId }, '*'); };
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { e.preventDefault(); $('close').click(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (!$('picker').classList.contains('hidden')) closePicker(); else $('close').click(); }
     else if ((e.metaKey || e.ctrlKey) && (e.key === 'n' || e.key === 'N') && !e.shiftKey) { e.preventDefault(); reset(); }
     else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); ask($('in').value); }
   });
