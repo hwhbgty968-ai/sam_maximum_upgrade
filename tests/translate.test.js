@@ -72,5 +72,12 @@ const T = require(repo + "/lib/translate.js");
     assert.match(o, /fetch\('\/api\/chat'/); assert.match(o, /message: text/); assert.doesNotMatch(o, /prompt: txt/);
     assert.match(idx, /overlay\.html\?embed=1/); assert.ok(require("fs").existsSync(require("path").join(__dirname, "..", "public", "overlay.html")));
   });
+  await t("Overlay can see a window/screen: capture runs in the main process, the page posts a JPEG to /api/analyse-image", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const m = rd("desktop/main.js"), o = rd("public/overlay.js"), pre = rd("desktop/preload.js");
+    assert.match(m, /desktopCapturer\.getSources/); assert.match(m, /ezer:ov-capture"[\s\S]*fromOverlay\(e\)/); assert.match(m, /Privacy_ScreenCapture/); assert.match(m, /overlay\.hide\(\); await new Promise/);
+    assert.match(pre, /capture: id => ipcRenderer\.invoke\("ezer:ov-capture"/);
+    assert.match(o, /fetch\('\/api\/analyse-image'/); assert.match(o, /fd\.append\('image'/); assert.match(o, /getDisplayMedia/);
+  });
   done("translate");
 })();

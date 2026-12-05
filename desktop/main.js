@@ -3,7 +3,7 @@
 // reaches the app straight away. The shell adds what a website can't: a Dock/taskbar icon with an
 // unread badge, native menus and shortcuts, a menu-bar icon, a "Quick ask" hotkey from anywhere,
 // a right-click menu with spelling fixes, remembered window size, and a friendly offline screen.
-const { app, BrowserWindow, Menu, Tray, shell, session, globalShortcut, ipcMain, nativeImage, dialog, net, clipboard, screen } = require("electron");
+const { app, BrowserWindow, Menu, Tray, shell, session, globalShortcut, ipcMain, nativeImage, dialog, net, clipboard, screen, desktopCapturer, systemPreferences } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -295,6 +295,33 @@ ipcMain.handle("ezer:capture-screen", async () => {
       if (win.webContents.isLoading()) win.webContents.once("did-finish-load", run); else run();
     }
   });
+  // Screen / window picker for the overlay ("Ask Sam about this"). Captures happen here; the page only gets a JPEG.
+  const screenOk = () => !IS_MAC || systemPreferences.getMediaAccessStatus("screen") === "granted";
+  ipcMain.handle("ezer:ov-sources", async e => {
+    if (!fromOverlay(e)) return { sources: [] };
+    try {
+      const list = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
+      const own = overlay ? overlay.getMediaSourceId() : "";
+      return { needsPermission: !screenOk(), sources: list.filter(x => x.id !== own && !(x.thumbnail.isEmpty() && x.id.startsWith("window:"))).slice(0, 30)
+        .map(x => ({ id: x.id, name: x.name || (x.id.startsWith("screen:") ? "Screen" : "Window"), screen: x.id.startsWith("screen:"), thumb: x.thumbnail.isEmpty() ? "" : x.thumbnail.toDataURL() })) };
+    } catch (err) { return { sources: [], error: String(err && err.message || err) }; }
+  });
+  ipcMain.handle("ezer:ov-capture", async (e, id) => {
+    if (!fromOverlay(e) || !/^(screen|window):[\w:.-]{1,80}$/.test(String(id))) return { error: "Bad source." };
+    if (!screenOk()) return { needsPermission: true };
+    const isScreen = id.startsWith("screen:"), wasVisible = overlay.isVisible();
+    try {
+      if (isScreen && wasVisible) { overlay.hide(); await new Promise(r => setTimeout(r, 300)); } // keep the overlay out of the screenshot
+      const d = screen.getPrimaryDisplay(), w = Math.min(1920, Math.round(d.size.width * d.scaleFactor));
+      const list = await desktopCapturer.getSources({ types: [isScreen ? "screen" : "window"], thumbnailSize: { width: w, height: Math.round(w * 0.75) }, fetchWindowIcons: false });
+      const src = list.find(x => x.id === id);
+      if (!src || src.thumbnail.isEmpty()) return { error: "Couldn't capture that. Try another window." };
+      const img = src.thumbnail; const sz = img.getSize();
+      return { name: src.name, width: sz.width, height: sz.height, jpeg: "data:image/jpeg;base64," + img.toJPEG(82).toString("base64") };
+    } catch (err) { return { error: String(err && err.message || err) }; }
+    finally { if (isScreen && wasVisible && overlay && !overlay.isDestroyed()) { overlay.show(); overlay.focus(); } }
+  });
+  ipcMain.on("ezer:ov-screen-settings", e => { if (fromOverlay(e) && IS_MAC) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"); });
   ipcMain.handle("ezer:ov-prefs-get", e => { if (!fromOverlay(e)) return {}; const p = loadPrefs(); return { overlayBlurHide: !!p.overlayBlurHide, overlayPinned: p.overlayPinned !== false, speed: ["fast", "balanced", "deep"].includes(p.speed) ? p.speed : "" }; });
   ipcMain.on("ezer:ov-prefs-set", (e, p) => {
     if (!fromOverlay(e) || !p || typeof p !== "object") return;
