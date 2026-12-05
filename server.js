@@ -44,6 +44,7 @@ const researchAgent = require("./lib/research-agent");
 const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
 const videoStudio = require("./lib/video-studio");
+const videoVeo = require("./lib/video-veo");
 const flashcards = require("./lib/flashcards");
 const canvas = require("./lib/canvas");
 const upgrades = require("./lib/self-upgrade");
@@ -1857,7 +1858,7 @@ app.get("/api/images/:id/content",requireAuth,wrap(async(req,res)=>{const a=awai
 app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageStudio.remove(req.user.id,idOf(req.params.id)))return res.status(404).json({error:"Image not found."});res.json({ok:true})}));
 
 // ---------------- Prompt-to-Video Studio ----------------
-app.get("/api/video/presets", requireAuth, (req, res) => res.json({ styles: videoStudio.STYLES, shapes: videoStudio.SHAPES, durations: videoStudio.DURATIONS, ideas: videoStudio.PROMPT_IDEAS, aiVisuals: imageStudio.configured() }));
+app.get("/api/video/presets", requireAuth, (req, res) => res.json({ styles: videoStudio.STYLES, shapes: videoStudio.SHAPES, durations: videoStudio.DURATIONS, ideas: videoStudio.PROMPT_IDEAS, aiVisuals: imageStudio.configured(), veoAvailable: videoVeo.available() }));
 app.post("/api/video/storyboard", requireAuth, chatLimiter, api(async (req, res) => {
   const b = req.body || {};
   const cfg = await credits.config();
@@ -1866,11 +1867,24 @@ app.post("/api/video/storyboard", requireAuth, chatLimiter, api(async (req, res)
   if (!lim.ok) return res.status(lim.status || 429).json({ error: lim.message, code: "DAILY_LIMIT", limit: lim });
   try {
     const sb = await videoStudio.generateStoryboard({ prompt: b.prompt, style: b.style, shape: b.shape, duration: b.duration, ai });
-    res.json({ storyboard: sb, aiVisuals: imageStudio.configured() });
+    res.json({ storyboard: sb, aiVisuals: imageStudio.configured(), veoAvailable: videoVeo.available() });
   } catch (e) {
     await lim.release().catch(() => {});
     throw e;
   }
+}));
+app.post("/api/video/veo/start", requireAuth, chatLimiter, api(async (req, res) => {
+  const prompt = String(req.body?.prompt || "").trim().slice(0, 800);
+  if (prompt.length < 3) return res.status(400).json({ error: "Describe the video first." });
+  res.json(await videoVeo.start({ prompt, shape: req.body?.shape || "16:9" }));
+}));
+app.get("/api/video/veo/status", requireAuth, chatLimiter, api(async (req, res) => {
+  res.json(await videoVeo.poll(req.query.op));
+}));
+app.get("/api/video/veo/download", requireAuth, chatLimiter, api(async (req, res) => {
+  const { buffer, mime } = await videoVeo.fetchVideoBytes(req.query.uri);
+  res.set({ "Content-Type": mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+  res.send(buffer);
 }));
 const VIDEO_ART_STYLE = { cinematic: "cinematic", neon: "3d", educational: "illustration", minimal: "minimal", warm: "photo" };
 app.post("/api/video/scene-art", requireAuth, chatLimiter, api(async (req, res) => {

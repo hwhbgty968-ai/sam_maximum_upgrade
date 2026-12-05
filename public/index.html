@@ -1473,16 +1473,16 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <div id="videoPane" class="hidden">
 <p class="muted">Create a kinetic motion video straight from a prompt with Sam, or edit your own video clips locally on your device.</p>
 <div class="studio-card" style="margin-bottom:14px">
-  <h3>✨ Generate a video from a prompt</h3>
+  <h3>✨ AI Video Studio v2 <span class="muted" style="font-size:12px;font-weight:500">· Native Veo + 6-Pose AI Action Film &amp; Soundtrack</span></h3>
   <div class="studio-form">
-    <textarea id="vpPrompt" class="field" maxlength="1000" placeholder="Describe the video you want Sam to create… (e.g. A cool monkey wearing sunglasses dancing under disco lights, or A downhill alpine ski run)"></textarea>
+    <textarea id="vpPrompt" class="field" maxlength="1000" placeholder="Describe the video you want Sam to create… (e.g. A cool monkey wearing sunglasses dancing under disco lights, or A banana breakdancing)"></textarea>
     <div id="vpIdeas" style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
-      <label>Visuals<select id="vpVisualMode" class="pick"><option value="ai" selected>🎬 AI Visual Video</option><option value="motion">⚡ Fast Motion Graphics</option></select></label>
+      <label>Visuals<select id="vpVisualMode" class="pick"><option value="ai" selected>🎬 AI Action Video (Best free)</option><option value="motion">⚡ Fast Motion Graphics</option></select></label>
       <label>Style<select id="vpStyle" class="pick"><option value="cinematic" selected>Cinematic</option><option value="neon">Neon Futuristic</option><option value="educational">Study Explainer</option><option value="minimal">Minimal Kinetic</option><option value="warm">Warm Sunset</option></select></label>
       <label>Shape<select id="vpShape" class="pick"><option value="16:9" selected>Wide 16:9</option><option value="9:16">Tall 9:16 (Shorts / Reels)</option><option value="1:1">Square 1:1</option></select></label>
       <label>Length<select id="vpDur" class="pick"><option value="6">6 seconds</option><option value="10" selected>10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option></select></label>
-      <label>Captions<select id="vpCaptions" class="pick"><option value="subtitles" selected>Clean subtitles</option><option value="none">No text (pure video)</option><option value="headlines">Bold headlines</option></select></label>
+      <label>Captions<select id="vpCaptions" class="pick"><option value="none" selected>No text (pure video)</option><option value="subtitles">Clean subtitles</option><option value="headlines">Bold headlines</option></select></label>
       <label>Music<select id="vpMusic" class="pick"><option value="auto" selected>🎵 Auto-match beat</option><option value="groove">🕺 Upbeat Groove</option><option value="cinematic">🎬 Cinematic Pad</option><option value="synth">⚡ Synthwave Beat</option><option value="none">🔇 Silent</option></select></label>
     </div>
     <div class="vs-actions">
@@ -6565,22 +6565,25 @@ function drawSceneVisual(ctx,w,h,sc,pal,t,p,idx,alpha){
   const img=sc._img;
   if(img&&img.naturalWidth){
     const cam=sc.camera||'zoom-in';
-    let scale=1.08,dx=0,dy=0,rot=0;
-    if(cam==='zoom-in'){scale=1.04+p*0.16}
-    else if(cam==='zoom-out'){scale=1.20-p*0.16}
-    else if(cam==='pan-left'){scale=1.16;dx=(0.5-p)*w*0.09}
-    else if(cam==='pan-right'){scale=1.16;dx=(p-0.5)*w*0.09}
+    let scaleX=1.08,scaleY=1.08,dx=0,dy=0,rot=0;
+    if(cam==='zoom-in'){scaleX=scaleY=1.04+p*0.18}
+    else if(cam==='zoom-out'){scaleX=scaleY=1.22-p*0.18}
+    else if(cam==='pan-left'){scaleX=scaleY=1.18;dx=(0.5-p)*w*0.1}
+    else if(cam==='pan-right'){scaleX=scaleY=1.18;dx=(p-0.5)*w*0.1}
     else if(cam==='bounce'){
       const beat=Math.abs(Math.sin(t*Math.PI*2));
-      scale=1.08+beat*0.075+p*0.04;
-      dx=Math.sin(t*Math.PI)*w*0.018;
-      dy=-beat*h*0.018;
-      rot=Math.sin(t*Math.PI)*0.022;
+      const squash=Math.sin(t*Math.PI*4)*0.035;
+      scaleX=1.10+beat*0.075-squash;
+      scaleY=1.10+beat*0.075+squash;
+      dx=Math.sin(t*Math.PI*2)*w*0.022;
+      dy=-beat*h*0.028;
+      rot=Math.sin(t*Math.PI*2)*0.032;
     }
-    const base=Math.max(w/img.naturalWidth,h/img.naturalHeight)*scale;
+    const base=Math.max(w/img.naturalWidth,h/img.naturalHeight);
     const dw=img.naturalWidth*base,dh=img.naturalHeight*base;
     ctx.translate(w/2+dx,h/2+dy);
     if(rot)ctx.rotate(rot);
+    ctx.scale(scaleX,scaleY);
     ctx.drawImage(img,-dw/2,-dh/2,dw,dh);
   }else{
     const ang=t*.35+idx*1.1;
@@ -6619,6 +6622,16 @@ function drawVfx(ctx,w,h,vfx,pal,t){
       ctx.globalAlpha=0.18+0.15*Math.abs(Math.sin(t*3+k));
       ctx.fillStyle=cols[k%cols.length];ctx.beginPath();ctx.arc(bx,by,6+(k%10),0,Math.PI*2);ctx.fill();
     }
+    // Floating musical notes pulsing on the beat
+    const notes=['♪','♫','✦','♪','♫'];
+    ctx.font=`700 ${Math.round(Math.min(w,h)*0.045)}px system-ui,sans-serif`;ctx.textAlign='center';
+    for(let k=0;k<7;k++){
+      const nx=((k*193+Math.sin(t*2+k)*32)%w+w)%w;
+      const ny=h-(((k*117+t*(64+(k%3)*22))%(h+80))-40);
+      ctx.globalAlpha=0.42+0.3*Math.abs(Math.sin(t*4+k));
+      ctx.fillStyle=cols[k%cols.length];
+      ctx.fillText(notes[k%notes.length],nx,ny);
+    }
   }else if(vfx==='confetti'){
     const cols=['#f43f5e','#38bdf8','#facc15','#34d399','#a855f7'];
     for(let k=0;k<36;k++){
@@ -6646,16 +6659,29 @@ function drawVfx(ctx,w,h,vfx,pal,t){
   }
   ctx.restore();
 }
-function drawStoryboardFrame(ctx,w,h,sb,t,total,captionMode='subtitles'){
+function drawStoryboardFrame(ctx,w,h,sb,t,total,captionMode='none'){
   const pal=sb.palette||{bg1:'#070b18',bg2:'#162447',accent:'#4cc3e6',text:'#ffffff'};
-  let acc=0,sc=sb.scenes[0],idx=0,localT=0;
-  for(let i=0;i<sb.scenes.length;i++){const d=Math.max(1,Number(sb.scenes[i].duration)||3);if(t<acc+d||i===sb.scenes.length-1){sc=sb.scenes[i];idx=i;localT=Math.max(0,t-acc);break}acc+=d}
-  const sd=Math.max(1,Number(sc.duration)||3),p=Math.min(1,localT/sd);
-  const xfade=0.45;
+  let sc=sb.scenes[0],prev=null,idx=0,localT=0,sd=3,xfade=0.42;
+  if(sb.actionLoop&&sb.scenes.length>=4){
+    // Beat-synced rapid action-pose cycling (every 0.85s) so characters actively dance/move instead of sitting on slow slides
+    const beatDur=0.85;
+    const step=Math.floor(t/beatDur);
+    idx=step%sb.scenes.length;
+    sc=sb.scenes[idx];
+    prev=step>0?sb.scenes[(step-1)%sb.scenes.length]:null;
+    localT=t-step*beatDur;
+    sd=beatDur;
+    xfade=0.2;
+  }else{
+    let acc=0;
+    for(let i=0;i<sb.scenes.length;i++){const d=Math.max(0.8,Number(sb.scenes[i].duration)||3);if(t<acc+d||i===sb.scenes.length-1){sc=sb.scenes[i];idx=i;localT=Math.max(0,t-acc);sd=d;break}acc+=d}
+    prev=idx>0?sb.scenes[idx-1]:null;
+  }
+  const p=Math.min(1,localT/Math.max(0.2,sd));
   ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
-  if(idx>0&&localT<xfade){
-    const prev=sb.scenes[idx-1],blend=Math.max(0,Math.min(1,localT/xfade));
-    drawSceneVisual(ctx,w,h,prev,pal,t,1,idx-1,1);
+  if(prev&&localT<xfade){
+    const blend=Math.max(0,Math.min(1,localT/xfade));
+    drawSceneVisual(ctx,w,h,prev,pal,t,1,Math.max(0,idx-1),1);
     drawSceneVisual(ctx,w,h,sc,pal,t,p,idx,blend);
   }else{
     drawSceneVisual(ctx,w,h,sc,pal,t,p,idx,1);
@@ -6713,9 +6739,41 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Could not generate storyboard.');
     if(run.cancelled)throw Error('Cancelled.');
     const sb=d.storyboard,dim=sb.dimensions||{w:1280,h:720},total=Number(sb.duration)||10;
+    // Tier 1: Try Google Veo native text-to-video automatically if enabled on the server's Gemini key
+    if(visualMode==='ai'&&d.veoAvailable){
+      try{
+        vpSay('🎬 Checking Google Veo native AI video…');
+        const vs=await fetch('/api/video/veo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,shape:shapeVal})});
+        const vd=await vs.json().catch(()=>({}));
+        if(vs.ok&&vd.available&&vd.operation){
+          vpSay('🎬 Generating native AI video with Google Veo… (this takes ~30–60s)');
+          for(let attempt=0;attempt<45;attempt++){
+            if(run.cancelled)throw Error('Cancelled.');
+            await new Promise(ok=>setTimeout(ok,3000));
+            $v('vpProgress').value=Math.min(92,12+attempt*2);
+            const pr=await fetch('/api/video/veo/status?op='+encodeURIComponent(vd.operation),{credentials:'same-origin'});
+            const pd=await pr.json().catch(()=>({}));
+            if(!pr.ok)break;
+            if(pd.done&&pd.uri){
+              const vr=await fetch('/api/video/veo/download?uri='+encodeURIComponent(pd.uri),{credentials:'same-origin'});
+              if(!vr.ok)break;
+              const blob=await vr.blob();
+              if(vpResultUrl)URL.revokeObjectURL(vpResultUrl);
+              vpResultUrl=URL.createObjectURL(blob);
+              const fname=(String(sb.title||'ezer-veo').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'ezer-veo')+'.mp4';
+              const dl=node('a',{className:'primary',href:vpResultUrl,download:fname,textContent:'⬇ Download video (MP4)'});
+              const vid=node('video',{controls:true,autoplay:true,loop:true,src:vpResultUrl});vid.style.cssText='width:100%;max-height:50vh;margin-top:6px;border-radius:10px';
+              $v('vpResult').replaceChildren(dl,vid);$v('vpProgress').value=100;
+              vpSay(`✅ Done! Generated native AI video "${sb.title}" with Google Veo.`);
+              return;
+            }
+          }
+        }
+      }catch(ve){if(ve.message==='Cancelled.')throw ve}
+    }
     let painted=0,artErr='';
     if(visualMode==='ai'&&d.aiVisuals){
-      vpSay(`🎨 Painting AI visual scenes (0 / ${sb.scenes.length})…`);
+      vpSay(`🎨 Painting ${sb.scenes.length} AI animation poses (0 / ${sb.scenes.length})…`);
       let doneArt=0;
       const paintOne=async(sc)=>{
         if(run.cancelled)return;
@@ -6727,12 +6785,12 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
         }catch(e){if(!artErr)artErr=e.message||'Scene art unavailable'}
         doneArt++;
         $v('vpProgress').value=10+Math.round(45*(doneArt/sb.scenes.length));
-        if(!run.cancelled)vpSay(`🎨 Painting AI visual scenes (${doneArt} / ${sb.scenes.length})…`);
+        if(!run.cancelled)vpSay(`🎨 Painting ${sb.scenes.length} AI animation poses (${doneArt} / ${sb.scenes.length})…`);
       };
-      // Paint 2 scenes at a time so it finishes ~2x faster without overloading the image API
-      for(let i=0;i<sb.scenes.length;i+=2){
+      // Paint 3 poses at a time so 6-pose action loops finish fast
+      for(let i=0;i<sb.scenes.length;i+=3){
         if(run.cancelled)break;
-        await Promise.all(sb.scenes.slice(i,i+2).map(paintOne));
+        await Promise.all(sb.scenes.slice(i,i+3).map(paintOne));
       }
       if(run.cancelled)throw Error('Cancelled.');
     }
