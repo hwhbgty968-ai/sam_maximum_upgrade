@@ -341,6 +341,13 @@ function table(id, headers, rows) {
 }
 const n = x => Number(x || 0).toLocaleString();
 const when = t => t ? new Date(t.replace(" ", "T") + (t.includes("Z") ? "" : "Z")).toLocaleString() : "—";
+// "Last active": when, and underneath where (Ezer, Zorple, Games). Some game records only keep the day.
+function active(u) {
+  const a = u.last_active;
+  if (!a) return "—";
+  const text = a.dayOnly ? new Date(a.at + "T12:00:00Z").toLocaleDateString() : when(a.at);
+  return el("span", {}, text, a.places.length ? el("div", { class: "muted" }, a.places.join(", ")) : null);
+}
 const bytes = b => b == null ? "—" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e3).toFixed(0) + " KB";
 const card = (k, v, s) => el("div", { class: "card" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v), s ? el("div", { class: "s" }, s) : null);
 
@@ -349,7 +356,7 @@ async function loadOverview() {
   const c = $("cards"); c.innerHTML = "";
   const provs = Object.values(o.providers);
   c.append(
-    card("Users", n(o.users), `${n(o.activeUsers7d)} logged in this week · ${n(o.disabledUsers)} disabled`),
+    card("Users", n(o.users), `${n(o.activeUsers7d)} active this week · ${n(o.disabledUsers)} disabled`),
     card("Chats", n(o.conversations), `${n(o.messages)} messages`),
     card("AI requests today", n(o.usageToday.requests), `${n(o.usageToday.input_tokens + o.usageToday.output_tokens)} tokens · ${n(o.usageToday.failures)} failed`),
     card("AI requests (30 days)", n(o.usage30d.requests), `${n(o.usage30d.input_tokens + o.usage30d.output_tokens)} tokens`),
@@ -372,9 +379,9 @@ async function loadUsers() {
   const locked = u => readOnly || (u.id !== me && (u.isOwner || (u.isAdmin && !iAmOwner)));
   const title = u => u.isOwner ? "Creator" : u.isAdmin ? "admin" : u.isInvestor ? "Investor" : null;
   const pill = u => title(u) ? el("span", { class: "pill", style: "margin-left:6px" }, title(u)) : null;
-  table("userTable", ["User", "Age", "Plan", "Credits used (month)", "Joined", "Last login", "Messages", "AI reqs (30d)", "Status", ""], d.users.map(u => locked(u) ? [
+  table("userTable", ["User", "Age", "Plan", "Credits used (month)", "Joined", "Last active", "Messages", "AI reqs (30d)", "Status", ""], d.users.map(u => locked(u) ? [
     el("span", {}, u.username, pill(u)), u.age ?? "—", el("span", { class: "muted" }, u.isInvestor ? "max (Investor)" : u.plan || "free"), n(u.credits_used),
-    when(u.created_at), when(u.last_login_at), n(u.messages), n(u.requests30d), u.disabled ? el("span", { class: "bad" }, "Disabled") : el("span", { class: "ok" }, "Active"),
+    when(u.created_at), active(u), n(u.messages), n(u.requests30d), u.disabled ? el("span", { class: "bad" }, "Disabled") : el("span", { class: "ok" }, "Active"),
     readOnly ? el("span", { class: "muted", title: VIEW_ONLY }, u.id === me ? "you" : "view only")
       : el("span", { class: "muted", title: u.isOwner ? "Nobody can change the Creator's account here." : "Only the Creator can change admins." }, "protected")
   ] : [
@@ -384,7 +391,7 @@ async function loadUsers() {
       : u.isInvestor ? el("span", {}, planSelect(u), " ", el("span", { class: "pill", title: "Investors get Max while they have the title. The plan in this box is kept and applies again if the title is taken away." }, "Max (Investor)"))
       : planSelect(u),
     el("span", {}, n(u.credits_used), " ", el("button", { class: "small", title: "Add or remove credits", onclick: () => adjustCredits(u) }, "±")),
-    when(u.created_at), when(u.last_login_at), n(u.messages), n(u.requests30d),
+    when(u.created_at), active(u), n(u.messages), n(u.requests30d),
     u.disabled ? el("span", { class: "bad" }, "Disabled") : el("span", { class: "ok" }, "Active"),
     el("span", {},
       u.id === me ? el("span", { class: "muted" }, "you") : u.isOwner ? el("span", { class: "muted" }, "protected") : [
@@ -457,8 +464,8 @@ async function loadInvestors() {
   const d = await api("/api/admin/investors");
   $("invCount").textContent = d.investors.length ? `(${d.investors.length})` : "";
   $("invMailNote").textContent = d.mailReady ? `They get a one-time link that works for ${d.inviteExpiryHours} hours.` : "Email sending isn't set up on Ezer yet, so use the username box for now.";
-  table("invTable", ["Investor", "Joined Ezer", "Last login", "Status", ""], d.investors.map(u => [
-    el("span", {}, u.username, el("span", { class: "pill", style: "margin-left:6px" }, "Investor")), when(u.created_at), when(u.last_login_at),
+  table("invTable", ["Investor", "Joined Ezer", "Last active", "Status", ""], d.investors.map(u => [
+    el("span", {}, u.username, el("span", { class: "pill", style: "margin-left:6px" }, "Investor")), when(u.created_at), active(u),
     Number(u.disabled) ? el("span", { class: "bad" }, "Disabled") : el("span", { class: "ok" }, "Active"),
     d.canManage ? el("button", { class: "danger", onclick: async () => {
       if (!confirm(`Take the Investor title away from ${u.username}? Their account stays, as an ordinary member.`)) return;

@@ -14,6 +14,7 @@ const files = [
   "search-limits",
   "zorple",
   "zorple-server",
+  "last-active",
   "ezer-research",
   "game-kit",
   "image-store",

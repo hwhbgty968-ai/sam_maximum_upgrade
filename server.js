@@ -58,6 +58,7 @@ const zorpleLibrary = require("./lib/zorple-library");
 const zorpleTools = require("./lib/zorple-tools");
 const zorpleConfig = require("./lib/zorple-config");
 const zorpleStats = require("./lib/zorple-stats");
+const lastActive = require("./lib/last-active");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
 const customConnections = require("./lib/custom-connections");
@@ -642,7 +643,7 @@ app.post("/api/creator/admins/:id/remove", requireAuth, requireOwner, api(async 
   res.json({ ok: true, changed: await roles.removeAdmin(req.user, id) });
 }));
 // ---------------- Investors (a view-only title below admins; admins and the Creator invite and remove them) ----------------
-app.get("/api/admin/investors", requireAuth, requireAdminView, wrap(async (req, res) => res.json(await roles.investorOverview(req.user))));
+app.get("/api/admin/investors", requireAuth, requireAdminView, wrap(async (req, res) => { const d = await roles.investorOverview(req.user); withoutPlaces(req, await lastActive.decorate(d.investors)); res.json(d); }));
 // { email } sends a one-time link to that address; { username } puts Accept / Decline in that member's notifications.
 app.post("/api/admin/investors/invite", requireAuth, requireAdmin, authLimiter, api(async (req, res) => {
   const email = String(req.body?.email || "").trim(), username = String(req.body?.username || "").trim();
@@ -2130,6 +2131,11 @@ const zorpleAnswerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, keyGener
 const zorplePage = require("./lib/zorple-page");
 const zorpleOpen = zorplePage.createPages();
 const zorplePageLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of pages. Wait a few minutes and try again." } });
+// Using Zorple counts towards "last active" on the admin dashboard.
+app.use("/api/zorple", (req, res, next) => {
+  res.on("finish", () => { if (res.statusCode < 400 && req.session?.userId) lastActive.touch(req.session.userId, "zorple").catch(() => {}); });
+  next();
+});
 // Each link gets a signature, so /api/zorple/page only ever fetches pages Zorple itself listed.
 app.get("/api/zorple/search", requireAuth, zorpleLimiter, api(async (req, res) => {
   const kind = ["news", "images"].includes(req.query.type) ? req.query.type : "web";
@@ -2476,7 +2482,9 @@ app.post("/api/admin/users/:id/credits", adminOnly, api(async (req, res) => {
   log("info", "credits adjusted", { by: req.user.username, userId: id, amount: req.body?.amount });
   res.json({ ok: true, balance });
 }));
-app.get("/api/admin/users", adminView, wrap(async (req, res) => res.json(await admin.listUsers(req.query))));
+// Where someone was last active can show that they played games: admins and the Creator see it, Investors only see when.
+const withoutPlaces = (req, rows) => { if (!admin.isAdmin(req.user) && !roles.isOwner(req.user)) for (const r of rows) if (r.last_active) r.last_active.places = []; return rows; };
+app.get("/api/admin/users", adminView, wrap(async (req, res) => { const d = await admin.listUsers(req.query); withoutPlaces(req, d.users); res.json(d); }));
 // { disabled: true|false } and/or { role: "admin"|"user" }
 app.patch("/api/admin/users/:id", adminOnly, api(async (req, res) => {
   if (!(await guardTarget(req, res, { allowSelf: true }))) return;
@@ -2559,7 +2567,10 @@ app.post("/api/admin/users/:id/reset-link", adminOnly, wrap(async (req, res) => 
 app.get("/api/admin/arcade-insights", adminOnly, wrap(async (req, res) => res.json(await admin.arcadeInsights())));
 app.get("/api/admin/insights", adminOnly, wrap(async (req, res) => res.json(await admin.insights())));
 app.get("/api/admin/economics", adminOnly, wrap(async (req, res) => res.json(await admin.unitEconomics())));
-app.post("/api/heartbeat", requireAuth, api(async (req, res) => res.json({ ok: await admin.heartbeat(req.user.id, req.body?.seconds) })));
+app.post("/api/heartbeat", requireAuth, api(async (req, res) => {
+  await lastActive.touch(req.user.id, "ezer").catch(() => {});
+  res.json({ ok: await admin.heartbeat(req.user.id, req.body?.seconds) });
+}));
 app.get("/api/admin/usage", adminView, wrap(async (req, res) => res.json(await admin.usageReport(req.query.days))));
 app.get("/api/admin/errors", adminView, wrap(async (req, res) => res.json({ errors: await admin.recentErrors(req.query.limit) })));
 app.post("/api/admin/providers/recheck", adminOnly, wrap(async (req, res) => {
