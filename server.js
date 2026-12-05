@@ -2122,30 +2122,38 @@ app.put("/api/settings", requireAuth, api(async (req, res) => res.json({ setting
 // ---------------- Zorple: the search page powered by Ezer ----------------
 const zorpleEngine = zorple.createZorple({ db, newsSearch: q => search.searchWith("news", q) });
 const zorpleLimiter = rateLimit({ windowMs: 24 * 60 * 60 * 1000, limit: Number(process.env.ZORPLE_SEARCHES_PER_DAY) || 20, standardHeaders: true, legacyHeaders: false, message: { error: "That's today's Zorple searches used up from this network. Try again tomorrow." } });
-const zorpleAnswerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 6, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Give Sam a few seconds, then try again." } });
+const zorpleAnswerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Give Sam a few seconds, then try again." } });
 const zorpleGames = require("./lib/zorple-games").createPopular({ db, ensure: arcadeAdmin._ensure });
 app.get("/api/zorple/games", api(async (req, res) => res.json(await zorpleGames())));
 app.get("/api/zorple/search", zorpleLimiter, api(async (req, res) => res.json(await zorpleEngine.search(req.query.q))));
 // "Ezer answer": signed-in only, because it uses the same Sam Credits as a web answer in chat.
+// Free for members (no Sam Credits), capped per day, and written out as it arrives. Visitors without a login get 401.
 app.post("/api/zorple/answer", requireAuth, zorpleAnswerLimiter, api(async (req, res) => {
   const found = zorpleEngine.recall(req.body?.id);
   if (!found) return res.status(410).json({ error: "Those results have expired. Search again." });
-  const cfg = await credits.config();
-  const candidates = ai.routeCandidates({ speed: "fast", mode: "chat", message: found.q });
-  if (!candidates.length) return res.status(503).json({ error: "Ezer isn't connected to an AI provider yet." });
-  const charge = await credits.begin(req.user.id, { feature: "web", quoteCredits: credits.quote(cfg, { feature: "web", candidates }), description: "Zorple answer" });
-  if (!charge.ok) return res.status(charge.status).json({ error: charge.message, code: charge.code });
+  let candidates = [];
+  if (!found.answer) {
+    candidates = ai.routeCandidates({ speed: "fast", mode: "chat", message: found.q });
+    if (!candidates.length) return res.status(503).json({ error: "Ezer isn't connected to an AI provider yet." });
+    const refused = await zorple.takeAnswer(db, req.user.id);
+    if (refused) return res.status(429).json({ error: refused });
+  }
+  res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" }); res.flushHeaders();
+  const send = data => { if (!res.writableEnded) res.write("data: " + JSON.stringify(data) + "\n\n"); };
+  if (found.answer) { send({ delta: found.answer }); send({ done: true }); return res.end(); }
+  const controller = new AbortController();
+  res.on("close", () => { if (!res.writableEnded) controller.abort(); });
   try {
-    const result = await ai.complete({ candidates, extra: { maxTokens: 500 }, messages: zorple.answerMessages(found.q, found.results) });
+    const result = await ai.stream({ candidates, signal: controller.signal, extra: { maxTokens: 900 }, messages: zorple.answerMessages(found.q, found.results), onDelta: d => send({ delta: d }) });
     if (!String(result.text || "").trim()) throw new Error("Empty answer.");
     recordAttempts(req.user.id, "web", result.attempts);
     record(req.user.id, "web", result);
-    await charge.finish({ charged: credits.actual(cfg, { feature: "web", result }), model: result.model });
-    res.json({ answer: result.text.trim() });
+    if (!result.truncated) found.answer = result.text.trim();
+    send({ done: true }); res.end();
   } catch (e) {
-    await charge.cancel();
+    if (controller.signal.aborted) { if (!res.writableEnded) res.end(); return; }
     logError({ requestId: req.id, userId: req.user.id, route: "/api/zorple/answer", error: e });
-    res.status(502).json({ error: "Sam couldn't write an answer just now. No credits were used." });
+    send({ error: "Sam couldn't finish an answer just now. Try again in a moment." }); res.end();
   }
 }));
 app.get(["/zorple", "/zorple.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "zorple.html")));

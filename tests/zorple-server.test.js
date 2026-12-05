@@ -1,0 +1,34 @@
+// Zorple's Ezer answer on the real server with a fake AI and a fake Brave: members only, free, streamed and capped.
+const assert = require("node:assert/strict");
+const { spawn } = require("child_process"), path = require("path");
+const repo = process.argv[2] || path.join(__dirname, "..");
+const { t, done, dir } = require("./_env")("zorple-server");
+const PORT = 4600 + Math.floor(Math.random() * 300), B = `http://127.0.0.1:${PORT}`;
+const env = { ...process.env, PORT: String(PORT), DATA_DIR: dir, PROVIDER_STARTUP_TEST: "0", PLUGIN_STARTUP_TEST: "0", NODE_ENV: "test", GEMINI_API_KEY: "test-key-not-real-0000", BRAVE_SEARCH_API_KEY: "test-key-not-real", ZORPLE_ANSWERS_PER_DAY: "2" };
+for (const k of ["SESSION_SECRET", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "XAI_API_KEY", "MISTRAL_API_KEY", "CREATOR_GEMINI_API_KEY", "SMTP_USER", "SMTP_PASS"]) delete env[k];
+const srv = spawn(process.execPath, ["-r", path.join(__dirname, "_fake-openai-preload.js"), "-r", path.join(__dirname, "_fake-brave-preload.js"), "server.js"], { cwd: repo, env });
+let log = ""; srv.stdout.on("data", d => log += d); srv.stderr.on("data", d => log += d);
+let cookie = "";
+const call = async (m, u, b) => { const r = await fetch(B + u, { method: m, headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) }, body: b ? JSON.stringify(b) : undefined }); const set = r.headers.get("set-cookie"); if (set) cookie = set.split(";")[0]; const text = await r.text(); let data = null; try { data = JSON.parse(text); } catch {} return { status: r.status, text, data }; };
+const find = async q => (await call("GET", "/api/zorple/search?q=" + q)).data.id;
+(async () => {
+  try {
+    for (let i = 0; i < 300 && !/Sam is ready/.test(log); i++) await new Promise(r => setTimeout(r, 100));
+    const first = await find("chain");
+    await t("visitors without a login get no answer", async () => assert.equal((await call("POST", "/api/zorple/answer", { id: first })).status, 401));
+    await call("POST", "/api/register", { username: "zorp" + Date.now().toString(36), password: "zorple-password-123", age: 20 });
+    await t("a member gets a streamed answer without spending credits", async () => {
+      const before = (await call("GET", "/api/credits")).data.balance;
+      const r = await call("POST", "/api/zorple/answer", { id: first }); assert.equal(r.status, 200, r.text + log.slice(-600));
+      assert.match(r.text, /"delta":"ok from /); assert.match(r.text, /"done":true/);
+      assert.equal((await call("GET", "/api/credits")).data.balance, before);
+    });
+    await t("asking again reuses the answer; new ones stop at the daily cap", async () => {
+      assert.match((await call("POST", "/api/zorple/answer", { id: first })).text, /"done":true/);
+      assert.equal((await call("POST", "/api/zorple/answer", { id: await find("two") })).status, 200);
+      const r = await call("POST", "/api/zorple/answer", { id: await find("three") }); assert.equal(r.status, 429); assert.match(r.data.error, /tomorrow/);
+    });
+  } finally { srv.kill(); }
+  done("zorple-server");
+  process.exit(process.exitCode || 0);
+})();

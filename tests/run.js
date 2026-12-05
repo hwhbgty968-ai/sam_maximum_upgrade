@@ -13,6 +13,7 @@ const files = [
   "show-picture",
   "search-limits",
   "zorple",
+  "zorple-server",
   "ezer-research",
   "game-kit",
   "image-store",
@@ -100,7 +101,7 @@ const files = [
 const engines = ["sqlite", ...(process.env.TEST_PG_URL ? ["postgres"] : [])];
 let failed = 0;
 for (const engine of engines) for (const f of files) {
-  if ((f === "ai" || f === "import" || f === "stocks") && engine !== "sqlite") continue; // no database involved
+  if ((f === "ai" || f === "import" || f === "stocks" || f === "zorple-server") && engine !== "sqlite") continue; // no database involved, or runs its own server
   try { process.stdout.write(execFileSync(process.execPath, [path.join(__dirname, f + ".test.js"), repo, engine], { stdio: ["ignore", "pipe", "inherit"] })); }
   catch (e) { failed++; process.stdout.write(e.stdout || ""); }
 }
