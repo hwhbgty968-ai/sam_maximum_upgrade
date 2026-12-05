@@ -17,6 +17,16 @@ body[data-skin=neon]{--bg:#07060d;--side:#0a0912;--panel:#100e1b;--panel2:#16132
 body{--badge-glow:0 0 10px color-mix(in srgb,var(--accent) 50%,transparent)}
 body[data-skin=neon]{--badge-glow:0 0 12px #f0abfc88}body[data-skin=ocean]{--badge-glow:0 0 12px #22d3ee88}body[data-skin=sunset]{--badge-glow:0 0 12px #fb923c88}body[data-skin=forest]{--badge-glow:0 0 12px #4ade8088}body[data-skin=rose]{--badge-glow:0 0 12px #f472b688}body[data-skin=galaxy]{--badge-glow:0 0 12px #c084fc88}
 body[data-skin=paper]{--bg:#f7f3ea;--side:#fbf8f2;--panel:#fffdf8;--panel2:#f3eee3;--line:#e6dfd0;--line2:#d8cfbd;--text:#1f2937;--muted:#6b6458;--dim:#9a9184;--accent:#b45309;--accent-ink:#fff7ed;--grad:linear-gradient(135deg,#b45309,#1f2937)}
+body[data-skin=slate]{--bg:#111418;--side:#14181d;--panel:#191e24;--panel2:#1f252c;--line:#2a313a;--line2:#39424d;--text:#eef1f4;--muted:#a4adb8;--accent:#8fb4d9;--accent-ink:#0d1a27;--grad:linear-gradient(135deg,#8fb4d9,#7a93ad)}
+.wt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:6px 0 18px}
+.wt-card{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 14px;color:var(--text);cursor:pointer;font:inherit}
+.wt-card:hover,.wt-card:focus-visible{border-color:var(--accent)}.wt-card span{display:block;color:var(--muted);font-size:12.5px;margin-top:4px}
+.wt-panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:14px;max-width:720px}.wt-panel.hidden{display:none}
+.wt-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.wt-head h3{margin:0;flex:1;text-align:left}
+.wt-note{font-size:12.5px;border-left:3px solid var(--accent);padding-left:10px;color:var(--muted)}
+.wt-form{display:grid;gap:10px;justify-items:start}.wt-field{display:grid;gap:4px;width:100%;font-size:13px}.wt-field .field{width:100%;box-sizing:border-box;margin:0}
+.wt-job{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0;flex-wrap:wrap}.wt-job>div{flex:1;min-width:160px}.wt-job select{width:auto;margin:0}
+.wt-look{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 body.light{--bg:#f4f6fb;--side:#ffffff;--panel:#ffffff;--panel2:#f2f4f9;--line:#e3e7ef;--line2:#d3d9e4;--text:#121722;--muted:#5b6578;--dim:#8a93a4;--green:#13a56b}
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -910,6 +920,7 @@ body.guest .run-code{display:none}
 body{--fill:#6b4be6}
 body:not(.light) .main{background:radial-gradient(900px 560px at 0% -10%,color-mix(in srgb,#4a90f0 26%,transparent),transparent 62%),radial-gradient(900px 620px at 104% 108%,color-mix(in srgb,#9a5cff 28%,transparent),transparent 62%),var(--bg)}
 body:not(.light):not([data-accent]) :is(.primary,.new-chat,.send),body[data-accent=cyan]:not(.light) :is(.primary,.new-chat,.send){background:linear-gradient(135deg,#3568d4,#7c4dff);color:#fff}
+body[data-skin=slate][data-skin]:not(.light) :is(.primary,.new-chat,.send){background:var(--accent);color:var(--accent-ink);box-shadow:none}
 .auth-hero::before{content:"";display:block;width:112px;height:112px;margin-bottom:22px;border-radius:23%;background:url(/icons/logo-256.png) center/cover;box-shadow:0 18px 50px #6a45d866}
 /* The logo follows the account's colours (ezLogo); a Sam look from the shop keeps showing on the home screen */
 .logo{background-image:var(--logo-img,url(/icons/logo-256.png));box-shadow:0 8px 28px color-mix(in srgb,var(--fill) 33%,transparent)}
@@ -1155,6 +1166,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <button class="nav-item hidden" id="appbuilderNav" data-tab="appbuilder"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg>App Builder</button>
 <button class="nav-item" data-tab="productivity"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg>Design Studio</button>
 <button class="nav-item" data-tab="code"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg>Coding</button>
+<button class="nav-item" data-tab="work"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg>Work tools</button>
 </div>
 <div class="nav-group"><button type="button" class="nav-title" aria-expanded="true"><svg class="ic lead" aria-hidden="true"><use href="#i-users"/></svg><span>Community</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button class="nav-item" data-tab="messages"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Messages<span id="dmBadge" class="dm-badge hidden"></span></button>
@@ -1225,7 +1237,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 </div>
 <div class="cards">
 <button class="task" data-task="explain"><span class="tic"><svg class="ic" aria-hidden="true"><use href="#i-school"/></svg></span><span><b>Explain a topic</b><span>Get a clear walkthrough with examples</span></span></button>
-<button class="task" data-task="research"><span class="tic"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg></span><span><b>Research an assignment</b><span>Gather sources and build research notes</span></span></button>
+<button class="task" data-task="research"><span class="tic"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg></span><span><b>Research a topic</b><span>Gather sources and build research notes</span></span></button>
 <button class="task" data-task="code"><span class="tic"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><span><b>Fix some code</b><span>Debug an error or understand a snippet</span></span></button>
 <button class="task" data-task="plan"><span class="tic"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span><span><b>Plan my week</b><span>Turn deadlines into a realistic schedule</span></span></button>
 </div>
@@ -1236,6 +1248,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <button class="home-act alt hidden" id="homeApp" data-tab="appbuilder"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg><span class="ha-tag">Beta</span><b>Build an app</b><span>Ezer 44</span></button>
 <button class="home-act alt" data-tab="lessons"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><b>Start studying</b><span>Lessons, flashcards, quizzes</span></button>
 <a class="home-act arcade" href="/games/"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg><b>Open Arcade</b><span>Games and leaderboards</span></a>
+<button class="home-act alt" data-tab="work"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><b>Work tools</b><span>Letters, CVs, quotes, meetings</span></button>
 </div>
 <div class="home-cols">
 <section class="home-recent"><div class="recent-head"><span class="t">PICK UP WHERE YOU LEFT OFF</span><span class="links"><button class="link-btn" data-tab="mylib">My Library →</button><button class="link-btn" data-tab="history">All chats →</button></span></div>
@@ -1248,7 +1261,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 </div>
 <div class="composer-wrap">
 <div class="easy-follow easy-only"><button type="button" data-eq="Explain that in more detail, step by step.">Explain more</button><button type="button" data-eq="Quiz me on this. Ask me three questions, one at a time, and tell me if I'm right.">Quiz me on this</button></div>
-<div class="quick"><button data-q="Analyse this assignment brief and tell me exactly what I need to do: ">Analyse assignment brief</button><button data-q="Make me a 5-question quiz on [topic]. Ask one question at a time and mark my answers.">Generate quiz on topic</button><button data-q="Explain this diagram step by step (attach it with the button): ">Explain this diagram</button><button data-q="Debug this code snippet and explain the fix:
+<div class="quick"><button data-q="Analyse this brief and tell me exactly what I need to do: ">Analyse a brief</button><button data-q="Make me a 5-question quiz on [topic]. Ask one question at a time and mark my answers.">Generate quiz on topic</button><button data-q="Explain this diagram step by step (attach it with the button): ">Explain this diagram</button><button data-q="Debug this code snippet and explain the fix:
 
 ">Debug code snippet</button></div>
 <div id="councilPick" class="council-pick hidden"></div>
@@ -1258,7 +1271,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <input type="file" id="imageUpload" accept="image/*,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv" hidden>
 <div id="docChip" class="doc-chip" hidden><span id="docName"></span><button type="button" id="removeDoc" title="Remove file" aria-label="Remove file">×</button></div>
 <div id="imagePreview" class="image-preview" hidden><img id="imagePreviewThumb" alt="Selected image"><button type="button" id="removeImage" title="Remove image">×</button></div>
-<textarea id="prompt" rows="1" placeholder="Ask Sam anything — studying, research, code, planning…" autocomplete="off"></textarea>
+<textarea id="prompt" rows="1" placeholder="Ask Sam anything — work, research, code, planning…" autocomplete="off"></textarea>
 <div class="composer-bar">
 <button id="attachImage" class="cbtn" title="Attach a picture or worksheet" aria-label="Attach a picture or worksheet"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg></button>
 <button id="webToggle" class="cbtn" title="Search the web for this message"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Web</span></button>
@@ -1386,6 +1399,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <div id="trList" class="tr-list"></div>
 <p class="muted" style="font-size:12.5px;margin-top:14px">Recordings are only used to translate and are never stored. Translations aren't saved either: copy anything you want to keep.</p>
 </section>
+<section id="workSection" class="section page"></section>
 <section id="lessonsSection" class="section page">
 <h2>Lessons <span class="muted" style="font-size:15px;font-weight:500">Record a lesson, get the notes</span></h2>
 <div id="lsOff" class="warn hidden" style="margin-bottom:12px"></div>
@@ -1401,7 +1415,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
     <div id="lsEmpty" class="ls-empty"><h3 style="margin:6px 0">Press record at the start of a lesson</h3>
       <p class="muted" style="max-width:520px;margin:0 auto">Ezer writes down what's said while you listen, then Sam turns it into revision notes: summary, key points, key words, homework, practice questions and flashcards.</p>
       <div class="ls-how"><div><b>1. Record</b>Put your phone or laptop near the speaker. Works with the screen locked on most phones if you keep Ezer open.</div><div><b>2. Live transcript</b>Every 45 seconds the words appear. Quiet parts are skipped.</div><div><b>3. Notes + flashcards</b>Press Stop and Sam writes your notes. Practise the flashcards or get quizzed.</div></div>
-      <p class="muted" style="font-size:13px">Ezer never keeps the audio: each piece is turned into text and thrown away. Ask your teacher before recording: some schools don't allow it.</p></div>
+      <p class="muted" style="font-size:13px">Ezer never keeps the audio: each piece is turned into text and thrown away. Ask your teacher before recording: some schools don't allow it. For meetings, tell everyone first and get their agreement, then press Make meeting minutes.</p></div>
     <div id="lsView" class="hidden">
       <div class="ls-head"><input id="lsTitle" class="field" maxlength="120" aria-label="Lesson title"><input id="lsSubject" class="field" maxlength="60" placeholder="Subject (e.g. Biology)" aria-label="Subject"></div>
       <div id="lsRec" class="ls-rec hidden"><span class="ls-dot"></span><b id="lsTime">00:00</b><canvas id="lsMeter" width="150" height="26"></canvas><span id="lsState" class="muted" style="font-size:13px"></span><span class="grow" style="flex:1"></span><button id="lsPause" class="secondary">⏸ Pause</button><button id="lsStop" class="primary">⏹ Stop &amp; make notes</button></div>
@@ -1409,7 +1423,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
       <div class="ls-tabs"><button data-lt="notes" class="on">Notes</button><button data-lt="transcript">Transcript</button></div>
       <div id="lsNotes" class="ls-pane md"></div>
       <div id="lsTranscript" class="ls-pane hidden"></div>
-      <div class="ls-actions"><button id="lsMakeNotes" class="primary">Make notes</button><button id="lsCards" class="secondary">Practise flashcards</button><button id="lsQuiz" class="secondary">Quiz me</button><button id="lsAsk" class="secondary">Ask Sam about it</button><button id="lsCopy" class="secondary">Copy</button><button id="lsDownload" class="secondary">⬇ Download</button><button id="lsDelete" class="secondary danger">Delete</button></div>
+      <div class="ls-actions"><button id="lsMakeNotes" class="primary">Make notes</button><button id="lsMinutes" class="secondary" title="Minutes, decisions and action items">Make meeting minutes</button><button id="lsCards" class="secondary">Practise flashcards</button><button id="lsQuiz" class="secondary">Quiz me</button><button id="lsAsk" class="secondary">Ask Sam about it</button><button id="lsCopy" class="secondary">Copy</button><button id="lsDownload" class="secondary">⬇ Download</button><button id="lsDelete" class="secondary danger">Delete</button></div>
     </div>
   </div>
 </div>
@@ -4536,14 +4550,14 @@ async function loadEmail(){try{const d=await api('/api/account/email');const es=
 $('emailSave').onclick=async()=>{$('emailMsg').textContent='';$('emailSave').disabled=true;try{const d=await api('/api/account/email',{method:'POST',body:JSON.stringify({email:$('emailInput').value})});await loadEmail();$('emailMsg').textContent=`We sent a 6-digit code to ${d.email} (valid 15 minutes).`;openCodeModal(d.email)}catch(e){$('emailMsg').textContent=e.message}finally{$('emailSave').disabled=false}};
 $('emailRemove').onclick=async()=>{if(!confirm('Remove your email? You won\'t be able to reset your password by email.'))return;try{await api('/api/account/email',{method:'DELETE'});loadEmail()}catch(e){$('emailMsg').textContent=e.message}};
 // ---- v3.4 redesign: sections, welcome, composer toggles, drawer ----
-const SECTIONS=['plans','mylib','translate','lessons','stocks','docs','canvas','flashcards','messages','chat','history','memory','pinned','library','models','command','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
+const SECTIONS=['work','plans','mylib','translate','lessons','stocks','docs','canvas','flashcards','messages','chat','history','memory','pinned','library','models','command','settings','creator','market','upgrades','images','productivity','appbuilder','quiz','code'];
 let webOn=false,councilToggleOn=false,lastConvs=[],ownerModeOn=false;
 function showSection(name){
   if(!SECTIONS.includes(name))name='chat';
   document.querySelectorAll('.nav-item[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
   SECTIONS.forEach(n=>$(n+'Section').classList.toggle('active',n===name));
   $('homeNav').classList.toggle('active',name==='chat');if(name==='plans')renderPlans();if(name==='mylib')renderMyLib(true);
-  if(name==='flashcards')loadFlashcards();if(name==='canvas')loadCanvas();
+  if(name==='work')window.workTools?.open();if(name==='flashcards')loadFlashcards();if(name==='canvas')loadCanvas();
   $('profileMenu').classList.add('hidden');closeDrawer();
   if(name==='messages')dmOpenSection();else dmLeave();
   if(name==='command')window.commandCentre?.open();else window.commandCentre?.close();
@@ -4676,7 +4690,7 @@ function fillPrompt(text){$('prompt').value=text;growPrompt();$('prompt').focus(
 document.querySelectorAll('[data-task]').forEach(b=>b.onclick=async()=>{
   try{const t=b.dataset.task;
     if(t==='explain'){await createConversation('chat','tutor');fillPrompt('Explain [topic] to me step by step, with a simple example.')}
-    if(t==='research'){await createConversation('research');fillPrompt('Research this assignment and build me notes with sources: ')}
+    if(t==='research'){await createConversation('research');fillPrompt('Research this topic and build me notes with sources: ')}
     if(t==='code'){await createConversation('coding');fillPrompt('Here is my code and the error. Find the bug and explain the fix:\n\n')}
     if(t==='plan'){fillPrompt('Help me plan my week. My deadlines and commitments are: ')}
   }catch(e){addMsg(e.message,'sam')}});
@@ -4905,8 +4919,8 @@ const WL={step:0,ans:{uses:[],name:'',device:'',level:'',personality:'',response
 function wlDevice(){const u=navigator.userAgent;if(/CrOS/.test(u))return'chromebook';if(/iPad|Tablet/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))return'tablet';if(/Mobi|Android|iPhone/.test(u))return'phone';return'laptop'}
 const WL_STEPS=[
   {t:'Welcome to Ezer!',x:'A few quick questions so Sam can help you better. Skip any of them.',f:b=>{const i=document.createElement('input');i.className='field';i.maxLength=40;i.placeholder='What should Sam call you?';i.value=WL.ans.name||myUsername;i.oninput=()=>WL.ans.name=i.value;WL.ans.name=i.value;b.append(i);setTimeout(()=>i.focus(),50)}},
-  {t:'What will you use Ezer for?',x:'Pick as many as you like.',multi:'uses',o:[['school','Schoolwork','homework, revision'],['research','Research','projects, essays'],['coding','Coding','apps, websites, games'],['creative','Creative','stories, posters, music'],['work','💼 Work','emails, plans'],['games','🕹️ Games','Arcade, App Builder'],['chatting','💬 Just chatting','ideas, questions']]},
-  {t:'Where are you at?',x:'So explanations fit your level.',one:'level',o:[['primary','Primary school',''],['secondary','Secondary school',''],['college','College / sixth form',''],['university','University',''],['adult','Not studying','']]},
+  {t:'What will you use Ezer for?',x:'Pick as many as you like.',multi:'uses',o:[['work','Work','emails, reports, meetings'],['business','Running a business','quotes, customers, posts'],['jobs','Job hunting','CV, applications, interviews'],['home','Home and admin','letters, forms, planning'],['research','Research','reports, projects'],['coding','Coding','apps, websites'],['creative','Creative','writing, design, music'],['school','Study','courses, revision'],['games','Games','Arcade, App Builder'],['chatting','Just chatting','ideas, questions']]},
+  {t:'Where are you at?',x:'So explanations fit your level.',one:'level',o:[['adult','Working, or not studying',''],['university','University',''],['college','College / sixth form',''],['secondary','Secondary school',''],['primary','Primary school','']]},
   {t:'What are you using right now?',x:'Sam fits shortcuts and step-by-step help to your device.',one:'device',o:[['laptop','Laptop',''],['desktop','Desktop PC',''],['chromebook','Chromebook',''],['phone','Phone',''],['tablet','Tablet','']]},
   {t:'How should Sam talk to you?',x:'You can change this any time in Settings.',one:'personality',src:'personalities'},
   {t:'How long should answers be?',x:'',one:'responseStyle',src:'styles'},
@@ -5472,7 +5486,7 @@ async function lsOpen(id){try{LS.cur=await api('/api/lessons/'+id);lsShow()}catc
 function lsShow(){const l=LS.cur;$('lsEmpty').classList.toggle('hidden',!!l);$('lsView').classList.toggle('hidden',!l);if(!l)return;
   $('lsTitle').value=l.title;$('lsSubject').value=l.subject||'';lsRenderNotes();lsRenderTranscript();lsRenderList();
   const live=LS.rec&&LS.rec.lesson===l.id;$('lsRec').classList.toggle('hidden',!live);
-  $('lsMakeNotes').textContent=l.notes?'Remake notes':'Make notes';$('lsMakeNotes').disabled=live;
+  $('lsMakeNotes').textContent=l.notes?'Remake notes':'Make notes';$('lsMakeNotes').disabled=$('lsMinutes').disabled=live;
   ['lsCards','lsQuiz','lsAsk','lsCopy','lsDownload'].forEach(i=>$(i).disabled=!l.notes);lsTab(l.notes?'notes':'transcript')}
 function lsTab(t){document.querySelectorAll('[data-lt]').forEach(b=>b.classList.toggle('on',b.dataset.lt===t));$('lsNotes').classList.toggle('hidden',t!=='notes');$('lsTranscript').classList.toggle('hidden',t!=='transcript')}
 document.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>lsTab(b.dataset.lt));
@@ -5519,10 +5533,10 @@ async function lsStop(){const r=LS.rec;if(!r)return;LS.rec=null;clearInterval(r.
   try{LS.cur=await api('/api/lessons/'+r.lesson,{method:'PATCH',body:JSON.stringify({status:'done',title:$('lsTitle').value,subject:$('lsSubject').value})})}catch{}
   lsShow();if((LS.cur?.transcript||'').replace(/\[unclear\]/g,'').trim().length>=40)lsMakeNotes();else $('lsMsg').textContent='Not much speech was picked up, so there\'s nothing to make notes from. Next time put the device nearer the speaker.'}
 $('lsStop').onclick=lsStop;$('lsNew').onclick=lsStart;$('lsPill').onclick=()=>showSection('lessons');
-async function lsMakeNotes(){const l=LS.cur;if(!l)return;$('lsMakeNotes').disabled=true;$('lsMsg').innerHTML='<span class="dots">Sam is writing your notes</span>';lsTab('notes');
-  try{LS.cur=await api(`/api/lessons/${l.id}/notes`,{method:'POST'});$('lsMsg').textContent='';const i=LS.list.findIndex(x=>x.id===l.id);if(i>=0)LS.list[i]={...LS.list[i],hasNotes:true,title:LS.cur.title};lsShow()}
-  catch(e){$('lsMsg').textContent='⚠️ '+e.message}finally{$('lsMakeNotes').disabled=false}}
-$('lsMakeNotes').onclick=lsMakeNotes;
+async function lsMakeNotes(style){const l=LS.cur;if(!l)return;$('lsMakeNotes').disabled=$('lsMinutes').disabled=true;$('lsMsg').innerHTML='<span class="dots">Sam is writing your notes</span>';lsTab('notes');
+  try{LS.cur=await api(`/api/lessons/${l.id}/notes`,{method:'POST',body:JSON.stringify({style:style==='meeting'?'meeting':'lesson'})});$('lsMsg').textContent='';const i=LS.list.findIndex(x=>x.id===l.id);if(i>=0)LS.list[i]={...LS.list[i],hasNotes:true,title:LS.cur.title};lsShow()}
+  catch(e){$('lsMsg').textContent='⚠️ '+e.message}finally{$('lsMakeNotes').disabled=$('lsMinutes').disabled=false}}
+$('lsMakeNotes').onclick=()=>lsMakeNotes();$('lsMinutes').onclick=()=>lsMakeNotes('meeting');
 const lsSave=async()=>{const l=LS.cur;if(!l)return;try{const d=await api('/api/lessons/'+l.id,{method:'PATCH',body:JSON.stringify({title:$('lsTitle').value,subject:$('lsSubject').value})});l.title=d.title;l.subject=d.subject;const i=LS.list.findIndex(x=>x.id===l.id);if(i>=0)LS.list[i]={...LS.list[i],title:d.title,subject:d.subject};lsRenderList()}catch{}};
 $('lsTitle').addEventListener('change',lsSave);$('lsSubject').addEventListener('change',lsSave);
 $('lsDelete').onclick=async()=>{const l=LS.cur;if(!l||!confirm(`Delete "${l.title}" and its notes? This can't be undone.`))return;if(LS.rec?.lesson===l.id)await lsStop();await api('/api/lessons/'+l.id,{method:'DELETE'});LS.cur=null;LS.list=LS.list.filter(x=>x.id!==l.id);lsShow();lsRenderList()};
@@ -7818,4 +7832,5 @@ if($('installPwaBtn'))$('installPwaBtn').addEventListener('click',async()=>{
 <script src="/command-centre.js" defer></script>
 <script src="/shortcuts.js" defer></script>
 <script src="/voice-text.js" defer></script>
+<script src="/work-tools.js" defer></script>
 </body></html>

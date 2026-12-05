@@ -55,6 +55,7 @@ const benchmark = require("./lib/benchmark");
 const searchHistory = require("./lib/search-history");
 const zorple = require("./lib/zorple");
 const zorpleLibrary = require("./lib/zorple-library");
+const jobTracker = require("./lib/job-tracker");
 const zorpleTools = require("./lib/zorple-tools");
 const zorpleConfig = require("./lib/zorple-config");
 const zorpleStats = require("./lib/zorple-stats");
@@ -1496,7 +1497,7 @@ app.post("/api/lessons/:id/notes", requireAuth, chatLimiter, api(async (req, res
   const route = await planRoute(req.user.id, { feature: "chat", candidates });
   if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
   let result;
-  try { result = await ai.complete({ candidates: route.candidates, extra: { maxTokens: 6000 }, messages: lessons.notesMessages(lesson, lesson.transcript, { level: settings.profile?.level }) }); }
+  try { result = await ai.complete({ candidates: route.candidates, extra: { maxTokens: 6000 }, messages: lessons.notesMessages(lesson, lesson.transcript, { level: settings.profile?.level, style: req.body?.style }) }); }
   catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
   record(req.user.id, "lesson-notes", result);
   let saved;
@@ -1504,8 +1505,8 @@ app.post("/api/lessons/:id/notes", requireAuth, chatLimiter, api(async (req, res
   catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
   const bill = await settle(route.charge, route, { feature: "chat", result, req });
   res.json({ ...saved, model: result.model, credits: bill });
-  push.toUser(req.user.id, "sam", { title: "Your lesson notes are ready", body: saved.title, url: "/?tab=lessons&lesson=" + saved.id, tag: "lesson-" + saved.id }).catch(() => {});
-  notifications.send(req.user.id, { kind: "sam", title: "Your lesson notes are ready", body: saved.title, data: { url: "/?tab=lessons&lesson=" + saved.id }, push: false }).catch(() => {});
+  push.toUser(req.user.id, "sam", { title: req.body?.style === "meeting" ? "Your meeting minutes are ready" : "Your lesson notes are ready", body: saved.title, url: "/?tab=lessons&lesson=" + saved.id, tag: "lesson-" + saved.id }).catch(() => {});
+  notifications.send(req.user.id, { kind: "sam", title: req.body?.style === "meeting" ? "Your meeting minutes are ready" : "Your lesson notes are ready", body: saved.title, data: { url: "/?tab=lessons&lesson=" + saved.id }, push: false }).catch(() => {});
 }));
 // ---------------- Live translation: speak or type in any language → another, read out loud ----------------
 app.get("/api/translate/languages", (req, res) => res.json({ languages: translate.LANGS, speech: audioModels().length > 0 }));
@@ -2350,6 +2351,7 @@ app.get("/api/account/export", requireAuth, wrap(async (req, res) => {
   const data = await accounts.exportUserData(req.user.id);
   data.searchHistory = await searchHistory.list(req.user.id);
   data.zorple = await zorpleLibrary.get(req.user.id);
+  data.jobApplications = await jobTracker.list(req.user.id);
   res.set("Content-Disposition", `attachment; filename="sam-export-${req.user.username}.json"`);
   res.json(data);
 }));
@@ -3222,6 +3224,13 @@ async function executeScheduledTask({ user, task }) {
     throw e;
   }
 }
+
+// Job application tracker (Work tools): each member's own list.
+const jobLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, keyGenerator: req => "jobs:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of changes. Wait a few minutes and try again." } });
+app.get("/api/jobs", requireAuth, api(async (req, res) => res.json({ jobs: await jobTracker.list(req.user.id) })));
+app.post("/api/jobs", requireAuth, jobLimiter, api(async (req, res) => res.json({ jobs: await jobTracker.add(req.user.id, req.body || {}) })));
+app.patch("/api/jobs/:id", requireAuth, jobLimiter, api(async (req, res) => res.json({ jobs: await jobTracker.update(req.user.id, req.params.id, req.body || {}) })));
+app.delete("/api/jobs/:id", requireAuth, jobLimiter, api(async (req, res) => res.json({ jobs: await jobTracker.remove(req.user.id, req.params.id) })));
 
 app.get("/api/schedules", requireAuth, api(async (req, res) => {
   const [tasks, quota] = await Promise.all([schedules.list(req.user.id), schedules.quota(req.user)]);
