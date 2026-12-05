@@ -15,18 +15,19 @@
   }
   function add(cls, html) { const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = html; const log = $('log'); log.querySelector('.hint')?.remove(); log.append(d); log.scrollTop = log.scrollHeight; return d; }
   function setBusy(b) { busy = b; $('send').textContent = b ? 'Stop' : 'Send'; }
-  async function ask(text) {
+  async function ask(text, opts) {
+    opts = opts || {};
     text = String(text || '').trim(); if (!text && shot) text = 'What is on my screen? Explain it and point out anything important or wrong.';
     if (!text || busy) return;
     if (!shot && !live && NEEDS_SCREEN.test(text)) { const c = await askShare(text); if (c === 'cancel') return; }
     let pic = shot; shot = null; renderShot(); closePicker();
     if (!pic && live) pic = await liveFrame(true);
-    lastQ = text; $('in').value = ''; grow(); add('u', (pic ? '<img src="' + pic.url + '" alt="" style="max-width:100%;border-radius:8px;display:block;margin-bottom:6px">' : '') + esc(text)); hideClip();
+    lastQ = text; $('in').value = ''; grow(); if (!opts.reuse) add('u', (pic ? '<img src="' + pic.url + '" alt="" style="max-width:100%;border-radius:8px;display:block;margin-bottom:6px">' : '') + esc(text)); hideClip();
     if (pic) return askAboutImage(text, pic);
-    const el = add('s typing', '…'); let answer = ''; setBusy(true); ctrl = new AbortController();
+    const el = add('s typing', '…'); let answer = '', needScreen = false; setBusy(true); ctrl = new AbortController();
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, credentials: 'same-origin',
-        body: JSON.stringify({ message: text, conversationId: convId || undefined, speed: $('speed').value, mode: 'chat' }) });
+        body: JSON.stringify({ message: text, conversationId: convId || undefined, speed: $('speed').value, mode: 'chat', screenAware: !opts.noScreenAI }) });
       if (r.status === 401) { el.className = 'm s err'; el.innerHTML = 'You need to sign in to Ezer first. <button id="signin" class="ib">Open Ezer</button>'; $('signin').onclick = () => D ? D.openMain() : window.open('/', '_blank'); return; }
       if (!r.ok || !r.body) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'Sam couldn’t answer just now.'); }
       const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
@@ -37,9 +38,15 @@
           if (!ev.startsWith('data: ')) continue; let d; try { d = JSON.parse(ev.slice(6)); } catch { continue; }
           if (d.error) throw new Error(d.error);
           if (d.conversationId) convId = d.conversationId;
-          if (d.final != null) { answer = d.final; el.innerHTML = md(answer); }
-          if (d.delta) { answer += d.delta; el.innerHTML = md(answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/, '')); $('log').scrollTop = $('log').scrollHeight; }
+          if (d.needScreen) needScreen = true;
+          if (d.final != null) { answer = d.final; if (!/^\s*\[\[/.test(answer)) el.innerHTML = md(answer); }
+          if (d.delta) { answer += d.delta; if (!/^\s*\[\[/.test(answer)) el.innerHTML = md(answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/, '')); $('log').scrollTop = $('log').scrollHeight; }
         }
+      }
+      if (needScreen || /\[\[NEED_SCREEN\]\]/.test(answer)) { // Sam decided it needs to see the screen: ask permission, then answer with it
+        el.remove(); setBusy(false); ctrl = null; const c = await askShare(text); if (c === 'cancel') return;
+        if (live) { const f = await liveFrame(true); if (f) return askAboutImage(text, f); }
+        return ask(text, { reuse: true, noScreenAI: true });
       }
       el.classList.remove('typing');
       const a = document.createElement('div'); a.className = 'acts';
