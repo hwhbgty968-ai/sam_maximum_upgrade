@@ -120,15 +120,15 @@ function toggleOverlay() {
 function showOverlay() {
   if (!overlay || overlay.isDestroyed()) {
     const p = loadPrefs(), pin = p.overlayPinned !== false;
-    overlay = new BrowserWindow({ width: p.ovW || 520, height: p.ovH || 620, minWidth: 360, minHeight: 320, frame: false, show: false, alwaysOnTop: pin, skipTaskbar: true,
-      minimizable: false, fullscreenable: false, backgroundColor: "#0a0e16", title: "Ezer overlay", webPreferences, roundedCorners: true });
+    overlay = new BrowserWindow({ width: p.ovW || 700, height: 230, minWidth: 460, minHeight: 150, frame: false, transparent: true, hasShadow: false, show: false, alwaysOnTop: pin, skipTaskbar: true,
+      minimizable: false, fullscreenable: false, backgroundColor: "#00000000", title: "Ezer overlay", webPreferences, roundedCorners: true });
     wire(overlay);
     try { overlay.setContentProtection(true); } catch {} // the overlay is left out of screen captures and screen shares
     if (IS_MAC) { try { overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {} }
     if (pin) { try { overlay.setAlwaysOnTop(true, "floating"); } catch {} }
     overlay.loadURL(START + "/overlay.html");
     overlay.on("blur", () => { if (loadPrefs().overlayBlurHide && overlay && !overlay.isDestroyed() && !overlay.webContents.isDevToolsFocused()) overlay.hide(); });
-    const keep = () => { if (!overlay || overlay.isDestroyed()) return; const b = overlay.getBounds(); savePrefs({ ovW: b.width, ovH: b.height, ovX: b.x, ovY: b.y }); };
+    const keep = () => { if (!overlay || overlay.isDestroyed()) return; const b = overlay.getBounds(); savePrefs({ ovW: b.width, ovX: b.x, ovY: b.y }); };
     overlay.on("resized", keep); overlay.on("moved", keep);
     overlay.on("closed", () => { overlay = null; setSharing(false); });
     placeOverlay(true);
@@ -332,6 +332,19 @@ ipcMain.handle("ezer:capture-screen", async () => {
       return { name: src.name, width: sz.width, height: sz.height, jpeg: "data:image/jpeg;base64," + img.toJPEG(live && want < 700 ? 60 : 82).toString("base64") };
     } catch (err) { return { error: String(err && err.message || err) }; }
     finally { if (isScreen && wasVisible && !live && overlay && !overlay.isDestroyed()) { overlay.show(); overlay.focus(); } }
+  });
+  ipcMain.handle("ezer:ov-screen-status", e => ({ granted: fromOverlay(e) ? screenOk() : false }));
+  ipcMain.handle("ezer:ov-screen-request", async e => { // the Mac shows its own "Allow screen recording" prompt; if it was already refused, open the right settings page
+    if (!fromOverlay(e)) return { granted: false };
+    if (screenOk()) return { granted: true };
+    try { await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1, height: 1 } }); } catch {}
+    if (!screenOk() && IS_MAC) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+    return { granted: screenOk() };
+  });
+  ipcMain.on("ezer:ov-resize", (e, h) => { // grow/shrink the card to fit what's in it, keeping its top edge where it is
+    if (!fromOverlay(e) || !(h > 0)) return; const wa = screen.getDisplayMatching(overlay.getBounds()).workArea, b = overlay.getBounds();
+    const nh = Math.max(150, Math.min(Math.round(h), wa.height - 40)); if (Math.abs(nh - b.height) < 3) return;
+    overlay.setBounds({ x: b.x, y: Math.min(b.y, wa.y + wa.height - nh - 10), width: b.width, height: nh });
   });
   ipcMain.on("ezer:ov-screen-settings", e => { if (fromOverlay(e) && IS_MAC) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"); });
   ipcMain.handle("ezer:ov-prefs-get", e => { if (!fromOverlay(e)) return {}; const p = loadPrefs(); return { overlayBlurHide: !!p.overlayBlurHide, overlayPinned: p.overlayPinned !== false, speed: ["fast", "balanced", "deep"].includes(p.speed) ? p.speed : "" }; });

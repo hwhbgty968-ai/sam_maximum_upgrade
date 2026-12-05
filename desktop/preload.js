@@ -14,6 +14,9 @@ contextBridge.exposeInMainWorld("ezerDesktop", {
     sources: () => ipcRenderer.invoke("ezer:ov-sources"),
     capture: (id, opts) => ipcRenderer.invoke("ezer:ov-capture", String(id || ""), opts || {}),
     screenSettings: () => ipcRenderer.send("ezer:ov-screen-settings"),
+    screenStatus: () => ipcRenderer.invoke("ezer:ov-screen-status"),
+    requestScreen: () => ipcRenderer.invoke("ezer:ov-screen-request"),
+    resize: h => ipcRenderer.send("ezer:ov-resize", Number(h) || 0),
     sharing: on => ipcRenderer.send("ezer:ov-sharing", !!on),
     onStopShare: cb => ipcRenderer.on("ezer:ov-stop-share", () => cb()),
     onShown: cb => ipcRenderer.on("ezer:ov-shown", () => cb())

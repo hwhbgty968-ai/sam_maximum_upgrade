@@ -108,5 +108,12 @@ const T = require(repo + "/lib/translate.js");
     assert.match(sv, /req\.body\.screenAware \? /); assert.match(sv, /\[\[NEED_SCREEN\]\]/); assert.match(sv, /send\(\{ needScreen: true \}\)/); assert.match(sv, /voicePrompt \+ screenPrompt/);
     assert.match(o, /screenAware: !opts\.noScreenAI/); assert.match(o, /d\.needScreen/); assert.match(o, /askShare\(text\)/);
   });
+  await t("Overlay quick bar: light rounded card, big input + New, 'Quickly share content with Ezer' row (screenshots, files), grows to fit", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const h = rd("public/overlay.html"), o = rd("public/overlay.js"), m = rd("desktop/main.js"), c = rd("public/overlay.css");
+    assert.match(h, /What can I help you with today\?/); assert.match(h, /Quickly share content with Ezer/); assert.match(h, /Turn on screenshots/); assert.match(h, /Turn on file sharing/); assert.match(h, /id="newc"[^>]*>New</);
+    assert.match(c, /prefers-color-scheme:dark/); assert.match(o, /\/api\/documents\/text/); assert.match(o, /D\.requestScreen\(\)/); assert.match(o, /new ResizeObserver/);
+    assert.match(m, /transparent: true/); assert.match(m, /"ezer:ov-resize"/); assert.match(m, /"ezer:ov-screen-request"/);
+  });
   done("translate");
 })();
