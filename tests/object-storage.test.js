@@ -49,6 +49,10 @@ const offsite = require(repo + "/lib/offsite-backup.js");
     assert.match(src, /config\(\)\.enabled \? require\("\.\/lib\/offsite-backup"\)\.run\(\) : admin\.runBackup\(\)/);
     assert.match(src, /app\.get\("\/api\/admin\/offsite-backups", adminOnly/); assert.match(src, /app\.post\("\/api\/admin\/offsite-backups", adminOnly/);
   });
+  await t("admin page has the off-site backup button and list", () => {
+    const h = require("fs").readFileSync(repo + "/public/admin.html", "utf8");
+    assert.match(h, /id="offsiteNow"/); assert.match(h, /api\("\/api\/admin\/offsite-backups", \{ method: "POST" \}\)/);
+  });
   done("object-storage");
   process.exit(process.exitCode || 0);
 })();
