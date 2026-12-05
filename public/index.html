@@ -875,16 +875,18 @@ body.easy #easyColorBtn{padding:0;width:44px;justify-content:center}
 .pl-trial b{color:var(--accent2)}
 .pl-soon{margin-top:8px;text-align:center;font-size:12.5px;font-weight:600;color:var(--accent2)}
 @media (max-width:780px){#canvasGrid{grid-template-columns:1fr !important}}
+.auto-menu.vu-wide{width:min(350px,92vw)}
 .vu-btn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--ink);font:inherit;font-size:13px;cursor:pointer;margin-top:6px}
 .vu-btn:hover{background:var(--surface2,rgba(128,128,128,.12))}
-.vu-panel{min-width:290px;max-width:340px;max-height:70vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.vu-panel{width:100%;min-width:0;max-height:62vh;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
 .vu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
-.vu-sec{display:flex;flex-direction:column;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.vu-sec{display:flex;flex-direction:column;gap:7px;padding-bottom:8px;border-bottom:1px solid var(--border)}
 .vu-sec:last-of-type{border-bottom:none;padding-bottom:0}
-.vu-sec-t{font-size:12px;font-weight:700;letter-spacing:.03em;color:var(--ink)}
-.vu-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:13px}
-.vu-sub{font-size:11.5px;color:var(--muted)}
-.vu-pct{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vu-sec-t{font-size:11.5px;font-weight:700;letter-spacing:.03em;color:var(--ink)}
+.vu-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:12.5px;min-width:0}
+.vu-row>div{min-width:0;flex:1;overflow-wrap:anywhere}
+.vu-sub{font-size:11px;color:var(--muted)}
+.vu-pct{font-size:12px;font-weight:700;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
 .vu-ok{color:#22c55e}.vu-warn{color:#f59e0b}.vu-bad{color:#ef4444}
 .vu-bar{height:4px;border-radius:999px;background:rgba(128,128,128,.2);overflow:hidden;margin-top:4px}
 .vu-bar>span{display:block;height:100%;border-radius:999px;background:#22c55e}
@@ -7162,17 +7164,19 @@ async function loadUsageView(){
 }
 if($('openUsageView'))$('openUsageView').addEventListener('click',e=>{
   e.stopPropagation();
+  $('autoMenu').classList.add('vu-wide');
   $('autoMainPane').classList.add('hidden');
   $('usageViewPanel').classList.remove('hidden');
   loadUsageView();
 });
 if($('usageViewBack'))$('usageViewBack').addEventListener('click',e=>{
   e.stopPropagation();
+  $('autoMenu').classList.remove('vu-wide');
   $('usageViewPanel').classList.add('hidden');
   $('autoMainPane').classList.remove('hidden');
 });
 if($('usageViewRefresh'))$('usageViewRefresh').addEventListener('click',e=>{e.stopPropagation();loadUsageView()});
-if($('autoBtn'))$('autoBtn').addEventListener('click',()=>{$('usageViewPanel')?.classList.add('hidden');$('autoMainPane')?.classList.remove('hidden')});
+if($('autoBtn'))$('autoBtn').addEventListener('click',()=>{$('autoMenu')?.classList.remove('vu-wide');$('usageViewPanel')?.classList.add('hidden');$('autoMainPane')?.classList.remove('hidden')});
 
 // ---------------- 1-Tap PWA Install Prompt ----------------
 let deferredPwaPrompt=null;
