@@ -66,6 +66,7 @@ const shares = require("./lib/shares");
 const aiImport = require("./lib/ai-import");
 const emailAccounts = require("./lib/email-accounts");
 const notifications = require("./lib/notifications");
+const connectNotice = require("./lib/connect-notice");
 const community = require("./lib/community");
 const funnel = require("./lib/funnel");
 const referrals = require("./lib/referrals");
@@ -765,7 +766,7 @@ app.get("/oauth/:p/callback", async (req, res) => {
   if (!req.user) return oauthDone(req, res, false, "Please log in to Ezer first, then press Connect again.");
   const cap = await checkConnectedAccountCap(req.user, req.params.p);
   if (!cap.ok) return oauthDone(req, res, false, cap.message);
-  try { const r = await connected.finishLogin(req.user, req.session, req.params.p, req.query, inviteBase(req)); oauthDone(req, res, true, connected.PROVIDERS[r.provider].name + " connected as " + r.label); }
+  try { const r = await connected.finishLogin(req.user, req.session, req.params.p, req.query, inviteBase(req)); connectNotice.account(req.user.id, { event: "connected", name: connected.PROVIDERS[r.provider].name, label: r.label, base: inviteBase(req) }); oauthDone(req, res, true, connected.PROVIDERS[r.provider].name + " connected as " + r.label); }
   catch (e) { if (!e.status) logError({ requestId: req.id, userId: req.user.id, route: "oauth callback " + req.params.p, error: e }); oauthDone(req, res, false, e.message); }
 });
 app.get("/api/accounts/custom", requireAuth, wrap(async (req, res) => res.json({ connections: await customConnections.list(req.user.id), presets: customConnections.PRESETS })));
@@ -773,19 +774,37 @@ app.post("/api/accounts/custom", requireAuth, authLimiter, api(async (req, res) 
   const cur = await customConnections.list(req.user.id);
   const cap = await plans.checkCap(req.user, "custom_connections", cur.length);
   if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
-  res.json(await customConnections.create(req.user.id, req.body || {}));
+  const made = await customConnections.create(req.user.id, req.body || {});
+  connectNotice.account(req.user.id, { event: "connected", name: String(req.body?.name || "A custom app"), base: inviteBase(req) });
+  res.json(made);
 }));
 app.post("/api/accounts/custom/:id/test", requireAuth, chatLimiter, api(async (req, res) => res.json(await customConnections.test(req.user.id, req.params.id))));
 app.post("/api/accounts/custom/:id/act", requireAuth, chatLimiter, api(async (req, res) => res.json(await customConnections.act(req.user.id, req.params.id, req.body || {}))));
-app.delete("/api/accounts/custom/:id", requireAuth, api(async (req, res) => res.json(await customConnections.remove(req.user.id, req.params.id))));
+app.delete("/api/accounts/custom/:id", requireAuth, api(async (req, res) => {
+  const had = (await customConnections.list(req.user.id)).find(c => String(c.id) === String(req.params.id));
+  const r = await customConnections.remove(req.user.id, req.params.id);
+  if (had) connectNotice.account(req.user.id, { event: "disconnected", name: had.name, base: inviteBase(req) });
+  res.json(r);
+}));
 app.post("/api/accounts/:p/key", requireAuth, authLimiter, api(async (req, res) => {
   const cap = await checkConnectedAccountCap(req.user, req.params.p);
   if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
-  res.json(await connected.saveApiKey(req.user, req.params.p, req.body?.key));
+  const r = await connected.saveApiKey(req.user, req.params.p, req.body?.key);
+  connectNotice.account(req.user.id, { event: "connected", name: connected.PROVIDERS[r.provider].name, label: r.label, base: inviteBase(req) });
+  res.json(r);
 }));
-app.delete("/api/accounts/:p", requireAuth, wrap(async (req, res) => res.json(await connected.disconnect(req.user, req.params.p))));
+app.delete("/api/accounts/:p", requireAuth, wrap(async (req, res) => {
+  const had = await db.get("SELECT label FROM connected_accounts WHERE user_id=? AND provider=?", req.user.id, req.params.p);
+  const r = await connected.disconnect(req.user, req.params.p);
+  if (had) connectNotice.account(req.user.id, { event: "disconnected", name: connected.PROVIDERS[req.params.p]?.name || req.params.p, base: inviteBase(req) });
+  res.json(r);
+}));
 // Doing something in a connected account: only from a button the person pressed (and confirmed) on one of Sam's cards.
-app.post("/api/accounts/act", requireAuth, chatLimiter, api(async (req, res) => res.json(await connected.act(req.user, req.body || {}))));
+app.post("/api/accounts/act", requireAuth, chatLimiter, api(async (req, res) => {
+  const r = await connected.act(req.user, req.body || {});
+  if (r?.done) notifications.send(req.user.id, { kind: "sam", title: "Done in your connected account", body: String(r.done), data: r.url ? { url: r.url } : null, push: false }).catch(() => {});
+  res.json(r);
+}));
 // For the Creator / admins: what to register with each company, the exact redirect URL, and optional encrypted in-app OAuth setup.
 app.get("/api/admin/accounts-setup", requireAuth, requireAdminView, wrap(async (req, res) => res.json({ providers: connected.setupList(inviteBase(req)) })));
 app.post("/api/admin/accounts-setup/:p", requireAuth, requireAdmin, api(async (req, res) => {
