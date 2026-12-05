@@ -1647,7 +1647,7 @@ function drawNode(n){if(!n.vis||!n.mesh)return;const m=n.mesh,A=CUR.a,U=CUR.u;
 function drawTree(n,alpha){if(n.vis===false)return;if(!!n.alpha===alpha)drawNode(n);for(const k of n.kids)drawTree(k,alpha)}
 function resize(){const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(innerWidth*dpr)),h=Math.max(1,Math.round(innerHeight*dpr));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);if(window.__cpFx!=null)FX.lvl=window.__cpFx;fxSize(w,h)}
 // ================= graphics upgrade: sun shadows, bloom, edge smoothing, filmic grade
-const FX={lvl:2,w:0,h:0,exp:1,ok:false,smS:(window.matchMedia&&matchMedia('(pointer:coarse)').matches)?1024:2048,ema:16,bad:0,last:0,LP:new Float32Array(16),big:{}};
+const FX={lvl:2,w:0,h:0,exp:1,ok:false,coarse:!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches),smS:(window.matchMedia&&matchMedia('(pointer:coarse)').matches)?1024:4096,ss:1,ema:16,bad:0,last:0,LP:new Float32Array(16),big:{}};
 try{const g=localStorage.getItem('arcade.gfx');if(g==='low')FX.lvl=0;else if(g==='med')FX.lvl=1}catch(e){}
 const QV=`attribute vec2 aQ;varying vec2 vU;void main(){vU=aQ*.5+.5;gl_Position=vec4(aQ,0.,1.);}`;
 let SHP=null,BRP=null,BLP=null,COP=null;
@@ -1662,7 +1662,7 @@ try{
  BRP=prog(QV,HP+`varying vec2 vU;uniform sampler2D uT;void main(){vec3 c=texture2D(uT,vU).rgb*2.;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.96,1.5,m),1.);}`);
  BLP=prog(QV,HP+`varying vec2 vU;uniform sampler2D uT;uniform vec2 uD;void main(){vec3 s=texture2D(uT,vU).rgb*.2270;
   s+=(texture2D(uT,vU+uD*1.3846).rgb+texture2D(uT,vU-uD*1.3846).rgb)*.3162;s+=(texture2D(uT,vU+uD*3.2308).rgb+texture2D(uT,vU-uD*3.2308).rgb)*.0703;gl_FragColor=vec4(s,1.);}`);
- COP=prog(QV,HP+`varying vec2 vU;uniform sampler2D uT,uB;uniform vec2 uPx;uniform float uTime,uBl,uVg;
+ COP=prog(QV,HP+`varying vec2 vU;uniform sampler2D uT,uB;uniform vec2 uPx,uCp;uniform float uTime,uBl,uVg,uSh;
  vec3 tm(vec3 c){vec3 o=max(c-.85,0.);return min(c,vec3(.85))+.15*(1.-exp(-o*6.667));}
  vec3 sc(vec2 u){return tm(texture2D(uT,u).rgb*2.);}
  float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
@@ -1670,6 +1670,8 @@ try{
   float lM=lu(m),lNW=lu(nw),lNE=lu(ne),lSW=lu(sw),lSE=lu(se),lmn=min(lM,min(min(lNW,lNE),min(lSW,lSE))),lmx=max(lM,max(max(lNW,lNE),max(lSW,lSE)));
   vec2 dir=vec2(-((lNW+lNE)-(lSW+lSE)),((lNW+lSW)-(lNE+lSE)));float dr=max((lNW+lNE+lSW+lSE)*.03125,.0078125),rc=1./(min(abs(dir.x),abs(dir.y))+dr);dir=clamp(dir*rc,-8.,8.)*uPx;
   vec3 a=.5*(sc(u+dir*(1./3.-.5))+sc(u+dir*(2./3.-.5)));vec3 b=a*.5+.25*(sc(u+dir*-.5)+sc(u+dir*.5));float lb=lu(b);vec3 c=(lb<lmn||lb>lmx)?a:b;
+  {vec3 av=(texture2D(uT,u+vec2(uCp.x,0.)).rgb+texture2D(uT,u-vec2(uCp.x,0.)).rgb+texture2D(uT,u+vec2(0.,uCp.y)).rgb+texture2D(uT,u-vec2(0.,uCp.y)).rgb)*.5;vec3 df=c-tm(av);c+=clamp(df,-.12,.12)*uSh;}
+  vec2 ca=(u-.5)*.0009;c.r=mix(c.r,sc(u+ca).r,.6);c.b=mix(c.b,sc(u-ca).b,.6);
   c+=texture2D(uB,u).rgb*uBl;
   float l=lu(c);c=mix(vec3(l),c,1.2);c=(c-.5)*1.1+.5;c+=vec3(-.012,-.002,.02)*(1.-smoothstep(.1,.7,l));c+=vec3(.014,.008,-.006)*smoothstep(.65,1.,l);
   vec2 q=u-.5;c*=1.-dot(q,q)*uVg;
@@ -1677,14 +1679,15 @@ try{
   gl_FragColor=vec4(clamp(c,0.,1.),1.);}`);
  FX.ok=true;
 }catch(e){FX.ok=false;FX.lvl=0;try{console.warn('fx off',e)}catch(_){}}
-function fxSize(w,h){if(!FX.ok||FX.lvl<1)return;if(FX.w===w&&FX.h===h&&FX.sc)return;
- killFB(FX.sc);killFB(FX.b1);killFB(FX.b2);FX.w=w;FX.h=h;const bw=Math.max(2,w>>2),bh=Math.max(2,h>>2);
+function fxSize(cw,ch){if(!FX.ok||FX.lvl<1)return;if(FX.ss0==null)FX.ss0=FX.ss=(FX.coarse||Math.max(cw,ch)>2600)?1:(window.devicePixelRatio>=1.75?1.25:1.5);
+ const w=Math.round(cw*FX.ss),h=Math.round(ch*FX.ss);if(FX.w===w&&FX.h===h&&FX.sc)return;
+ killFB(FX.sc);killFB(FX.b1);killFB(FX.b2);FX.w=w;FX.h=h;const bw=Math.max(2,cw>>2),bh=Math.max(2,ch>>2);
  FX.sc=mkFB(w,h,true,true);FX.b1=mkFB(bw,bh,true,false);FX.b2=mkFB(bw,bh,true,false);
  if(!FX.sc.ok||!FX.b1.ok||!FX.b2.ok){FX.lvl=0}
  if(FX.lvl>=2&&!FX.sm){FX.sm=mkFB(FX.smS,FX.smS,false,true);if(!FX.sm.ok){FX.sm=null;FX.lvl=1}}}
 const ortho=(o,h,n,f)=>{o.fill(0);o[0]=1/h;o[5]=1/h;o[10]=-2/(f-n);o[14]=-(f+n)/(f-n);o[15]=1;return o};
 const LPV=new Float32Array(16),LPP=new Float32Array(16);
-function shadowPass(){const c=[P.x,P.y,-P.d],L=SUNL,up=Math.abs(L[0]*UPL[0]+L[1]*UPL[1]+L[2]*UPL[2])>.95?[1,0,0]:UPL,E=46,tx=2*E/FX.smS;
+function shadowPass(){const c=[P.x,P.y,-P.d],L=SUNL,up=Math.abs(L[0]*UPL[0]+L[1]*UPL[1]+L[2]*UPL[2])>.95?[1,0,0]:UPL,E=FX.coarse?46:40,tx=2*E/FX.smS;
  // snap the box to whole shadow texels so the shadows do not crawl as you move
  let ex=c[0]+L[0]*140,ey=c[1]+L[1]*140,ez=c[2]+L[2]*140;M.look(LPV,[ex,ey,ez],c,up);
  const sx=Math.round(LPV[12]/tx)*tx-LPV[12],sy=Math.round(LPV[13]/tx)*tx-LPV[13];LPV[12]+=sx;LPV[13]+=sy;
@@ -1696,7 +1699,7 @@ function shadowPass(){const c=[P.x,P.y,-P.d],L=SUNL,up=Math.abs(L[0]*UPL[0]+L[1]
  if(cat.on)drawTree(cat.root,false);if(Y.on&&(state==='play'||state==='pause'))drawTree(YETI.root,false);
  drawTree(SK.root,false);
  CUR=MAIN;lastB=null;gl.clearColor(.86,.93,1,1)}
-function postPass(){const w=FX.w,h=FX.h;gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);lastB=null;
+function postPass(){const w=cv.width,h=cv.height;gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);lastB=null;
  gl.bindBuffer(gl.ARRAY_BUFFER,quad);
  const tri=(P_)=>{use(P_);gl.vertexAttribPointer(P_.a.aQ,2,gl.FLOAT,false,0,0)};
  gl.activeTexture(gl.TEXTURE0);
@@ -1707,10 +1710,10 @@ function postPass(){const w=FX.w,h=FX.h;gl.disable(gl.DEPTH_TEST);gl.disable(gl.
   gl.bindFramebuffer(gl.FRAMEBUFFER,FX.b1.fb);tri(BLP);gl.bindTexture(gl.TEXTURE_2D,FX.b2.tex);gl.uniform1i(BLP.u.uT,0);gl.uniform2f(BLP.u.uD,0,(1.4+i)/FX.b1.h);gl.drawArrays(gl.TRIANGLES,0,3)}
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);tri(COP);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,FX.b1.tex);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,FX.sc.tex);
- gl.uniform1i(COP.u.uT,0);gl.uniform1i(COP.u.uB,1);gl.uniform2f(COP.u.uPx,1/w,1/h);gl.uniform1f(COP.u.uTime,(performance.now()%1000)/1000*7.);gl.uniform1f(COP.u.uBl,save.tod==='night'?.7:.38);gl.uniform1f(COP.u.uVg,.7);
+ gl.uniform1i(COP.u.uT,0);gl.uniform1i(COP.u.uB,1);gl.uniform2f(COP.u.uPx,1/FX.w,1/FX.h);gl.uniform2f(COP.u.uCp,1/w,1/h);gl.uniform1f(COP.u.uSh,FX.ss>1?.55:.8);gl.uniform1f(COP.u.uTime,(performance.now()%1000)/1000*7.);gl.uniform1f(COP.u.uBl,save.tod==='night'?.7:.38);gl.uniform1f(COP.u.uVg,.7);
  gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST)}
 function fxAdapt(){const n=performance.now();if(FX.last){const d=n-FX.last;if(d<250){FX.ema+=(d-FX.ema)*.05;
-  if(window.__cpFx==null&&state==='play'){if(FX.ema>30&&FX.lvl>0){if(++FX.bad>120){FX.lvl=FX.lvl>=2?1:0;FX.bad=0;FX.ema=16}}else FX.bad=Math.max(0,FX.bad-2)}}}FX.last=n}
+  if(window.__cpFx==null&&state==='play'){if(FX.ema>30&&FX.lvl>0){if(++FX.bad>120){if(FX.ss>1)FX.ss=1;else FX.lvl=FX.lvl>=2?1:0;FX.bad=0;FX.ema=16}}else FX.bad=Math.max(0,FX.bad-2)}}}FX.last=n}
 function render(){resize();
  M.persp(PROJ,cam.fov*Math.PI/180,cv.width/cv.height,.3,4000);M.look(VIEW,cam.p,cam.t,UPL);M.mul(VP,PROJ,VIEW);M.inv(INV,VP);
  fxAdapt();if(window.__cpFx!=null)FX.lvl=window.__cpFx;const post=FX.ok&&FX.lvl>=1&&FX.sc&&FX.sc.ok,shad=post&&FX.lvl>=2&&FX.sm;FX.exp=post?.5:1;
@@ -1749,7 +1752,7 @@ function render(){resize();
  for(let i=0;i<Math.min(flakes.length,WX_.flakes);i++){const f=flakes[i];put(cam.p[0]+f[0],cam.p[1]-14+f[1],cam.p[2]+f[2],[1,1,1,.8],WX_.size)}
  use(PTS);gl.uniform1f(PTS.u.uExp,FX.exp);gl.bindBuffer(gl.ARRAY_BUFFER,pgl);gl.bufferData(gl.ARRAY_BUFFER,pbuf.subarray(0,n*8),gl.DYNAMIC_DRAW);
  gl.vertexAttribPointer(PTS.a.aP,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(PTS.a.aC,4,gl.FLOAT,false,32,12);gl.vertexAttribPointer(PTS.a.aS,1,gl.FLOAT,false,32,28);
- gl.uniformMatrix4fv(PTS.u.uVP,false,VP);gl.uniform1f(PTS.u.uH,cv.height/(2*Math.tan(cam.fov*Math.PI/360)));gl.drawArrays(gl.POINTS,0,n);
+ gl.uniformMatrix4fv(PTS.u.uVP,false,VP);gl.uniform1f(PTS.u.uH,(post?FX.h:cv.height)/(2*Math.tan(cam.fov*Math.PI/360)));gl.drawArrays(gl.POINTS,0,n);
  gl.depthMask(true);gl.disable(gl.BLEND);
  if(post)postPass()}
 
