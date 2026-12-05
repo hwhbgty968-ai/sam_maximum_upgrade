@@ -204,7 +204,7 @@ window.__ezLobby = 1;
     for (var f = floats.length - 1; f >= 0; f--) { var fl = floats[f]; fl.t += dt; if (fl.t > 2.4) { floats.splice(f, 1); continue } var pp = proj(fl.x, fl.y + fl.t * 1.1, fl.z); if (!pp) continue; var sz = Math.max(26, Math.min(110, 36 * 9 * pp.s * .5)), op = fl.t > 1.8 ? (2.4 - fl.t) / .6 : 1; html += '<div class="em" style="left:' + pp.x.toFixed(0) + 'px;top:' + pp.y.toFixed(0) + 'px;font-size:' + sz.toFixed(0) + 'px;opacity:' + op.toFixed(2) + '">' + fl.e + '</div>' }
     if (ghosts > 0) for (var h2 = 0; h2 < Math.min(ghosts, 4); h2++) { var s3 = slot(n + h2), pg = proj(s3.x, s3.y + .6, s3.z); if (pg) html += '<div class="tag" style="left:' + pg.x.toFixed(0) + 'px;top:' + pg.y.toFixed(0) + 'px;color:#fff;text-shadow:0 1px 4px rgba(20,40,90,.8);font-size:11px;opacity:.85">Free spot</div>' }
     tags.innerHTML = html;
-    var st = document.getElementById('st'); st.textContent = L && L.active ? (n > 1 ? 'LIVE · ' + n + ' in the lobby' : 'Party lobby · waiting for friends') : 'Solo · start a party to bring friends';
+    var st = document.getElementById('st'); st.textContent = L && L.active ? (n > 1 ? 'LIVE · ' + n + ' in the lobby' : 'Party lobby · waiting for friends') : (L && L.names && L.names.length > 1 ? 'In a party · waiting for your leader to open the Lobby too' : 'Solo · start a party to bring friends');
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] }) }
   requestAnimationFrame(frame);
