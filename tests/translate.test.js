@@ -21,5 +21,13 @@ const T = require(repo + "/lib/translate.js");
     assert.ok(T.LANGS.length >= 40); assert.equal(new Set(T.LANGS.map(x => x[0])).size, T.LANGS.length);
     for (const c of ["cy", "yue", "so", "ur", "pl", "ja", "ko", "hi", "ar", "ru", "de", "fr", "es", "pt", "it", "tr", "nl", "sv"]) assert.ok(T.NAME[c], c);
   });
+  await t("live translate: repeated typed text is answered from memory (no AI call, no charge); audio is never cached", () => {
+    const src = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
+    const route = src.slice(src.indexOf('app.post("/api/translate"'), src.indexOf("// ---------------- 🎨 Shop"));
+    assert.match(route, /const trKey = speech \? null :/);
+    assert.ok(route.indexOf("trCache.has(trKey)") < route.indexOf("planRoute("), "the cache is checked before any charge or AI call");
+    assert.match(route, /if \(trKey && out\.translation\) \{ trCache\.set/);
+    assert.match(route, /trCache\.size > 300/);
+  });
   done("translate");
 })();

@@ -2406,7 +2406,7 @@ async function trFetch(){
   if(!trAskVis.size)return;
   trBusy=true;trAbort=new AbortController();
   const batch=[];let size=0;
-  for(const k of trAskVis){if(batch.length>=80||size+k.length>14000)break;batch.push(k);size+=k.length}
+  for(const k of trAskVis){if(batch.length>=120||size+k.length>20000)break;batch.push(k);size+=k.length}
   trSetStatus(langFlag(lang)+' '+nice+'…',false,false);
   try{
     const r=await fetch('/api/ui/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lang,strings:batch}),signal:trAbort.signal});
