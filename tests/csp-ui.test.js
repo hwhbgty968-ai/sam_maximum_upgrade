@@ -12,7 +12,7 @@ const path = require("path");
 const cheerio = require("cheerio");
 
 const repo = path.join(__dirname, "..");
-const PORT = 4010 + Math.floor(Math.random() * 40);
+const PORT = 4046 + Math.floor(Math.random() * 40); // not 4045: fetch refuses that port
 const BASE = `http://127.0.0.1:${PORT}`;
 
 const MAIN_PAGES = [
