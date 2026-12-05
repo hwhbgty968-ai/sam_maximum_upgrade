@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-05 · Ryder's Claude** · SHOP: STICKY PREVIEW, MORE ANIMALS, EMOTES (Ryder). shop.html: .preview is position:sticky inside .top, #sections moved into the right column (.rcol) so the preview stays while scrolling; #pvpet shows the equipped pet; PETS now 16 animals; EMOTES list (emote_<id> owned keys, 12 emotes, clap free) in a new Emotes section; buying one sets the emotes setting on. avatar-hud.js: PETS map extended, emote popup built from owned emotes (ownedEmotes()). index.html Settings pet picker knows the new animals. Next: nothing pending.
+
 **2026-12-05 · Ryder's Claude** · PETS IN THE ITEM SHOP (Ryder). shop.html: PETS list + a Pets section in renderSections (pet_<id> owned keys in arcade.shop.v1, equipped = localStorage arcade.pet.v1, prices 200-1000). index.html Settings Pet picker now lists only owned pets (anyone who already picked a pet keeps it). Next: nothing pending.
 
 **2026-12-05 · Ryder's Claude** · PETS, EMOTES, TRAILS, XMAS OUTFITS, ENDLESS MIX (Ryder: make the rest). avatar-hud.js: #ezPet (arcade.pet.v1: dog/cat/dragon/robot/duck/fox/penguin/turtle), #ezEmo + #ezEmoP (settings flag emotes, added to settings.js DEF), #ezTrail pointer-trail canvas (arcade.trail.v1: sparkles/fire/rainbow/snow/hearts; it follows the pointer, NOT the player), Endless Mix bar #ezMix driven by sessionStorage arcade.mix {n,total,secs,end}; index.html: Settings pickers + a 🔀 Endless Mix chip (5 games, 120s each, non-premium only); OUTFITS santa/elf/frost/berry in avatar-hud, index, shop (+ shop picker). English-only strings (no i18n rows). NOT built (need server or huge work): friends list, co-op, weekly tournament prizes, Boss Rush. Next: nothing pending.
