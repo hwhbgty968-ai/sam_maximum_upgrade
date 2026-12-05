@@ -123,6 +123,7 @@ function showOverlay() {
     overlay = new BrowserWindow({ width: p.ovW || 520, height: p.ovH || 620, minWidth: 360, minHeight: 320, frame: false, show: false, alwaysOnTop: pin, skipTaskbar: true,
       minimizable: false, fullscreenable: false, backgroundColor: "#0a0e16", title: "Ezer overlay", webPreferences, roundedCorners: true });
     wire(overlay);
+    try { overlay.setContentProtection(true); } catch {} // the overlay is left out of screen captures and screen shares
     if (IS_MAC) { try { overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {} }
     if (pin) { try { overlay.setAlwaysOnTop(true, "floating"); } catch {} }
     overlay.loadURL(START + "/overlay.html");
@@ -306,20 +307,20 @@ ipcMain.handle("ezer:capture-screen", async () => {
         .map(x => ({ id: x.id, name: x.name || (x.id.startsWith("screen:") ? "Screen" : "Window"), screen: x.id.startsWith("screen:"), thumb: x.thumbnail.isEmpty() ? "" : x.thumbnail.toDataURL() })) };
     } catch (err) { return { sources: [], error: String(err && err.message || err) }; }
   });
-  ipcMain.handle("ezer:ov-capture", async (e, id) => {
+  ipcMain.handle("ezer:ov-capture", async (e, id, opts) => {
     if (!fromOverlay(e) || !/^(screen|window):[\w:.-]{1,80}$/.test(String(id))) return { error: "Bad source." };
     if (!screenOk()) return { needsPermission: true };
-    const isScreen = id.startsWith("screen:"), wasVisible = overlay.isVisible();
+    const isScreen = id.startsWith("screen:"), live = !!(opts && opts.live), wasVisible = overlay.isVisible(), want = Math.max(160, Math.min(1920, Number(opts && opts.width) || 1920));
     try {
-      if (isScreen && wasVisible) { overlay.hide(); await new Promise(r => setTimeout(r, 300)); } // keep the overlay out of the screenshot
-      const d = screen.getPrimaryDisplay(), w = Math.min(1920, Math.round(d.size.width * d.scaleFactor));
+      if (isScreen && wasVisible && !live) { overlay.hide(); await new Promise(r => setTimeout(r, 300)); } // keep the overlay out of the screenshot
+      const d = screen.getPrimaryDisplay(), w = Math.min(want, Math.round(d.size.width * d.scaleFactor));
       const list = await desktopCapturer.getSources({ types: [isScreen ? "screen" : "window"], thumbnailSize: { width: w, height: Math.round(w * 0.75) }, fetchWindowIcons: false });
       const src = list.find(x => x.id === id);
       if (!src || src.thumbnail.isEmpty()) return { error: "Couldn't capture that. Try another window." };
       const img = src.thumbnail; const sz = img.getSize();
-      return { name: src.name, width: sz.width, height: sz.height, jpeg: "data:image/jpeg;base64," + img.toJPEG(82).toString("base64") };
+      return { name: src.name, width: sz.width, height: sz.height, jpeg: "data:image/jpeg;base64," + img.toJPEG(live && want < 700 ? 60 : 82).toString("base64") };
     } catch (err) { return { error: String(err && err.message || err) }; }
-    finally { if (isScreen && wasVisible && overlay && !overlay.isDestroyed()) { overlay.show(); overlay.focus(); } }
+    finally { if (isScreen && wasVisible && !live && overlay && !overlay.isDestroyed()) { overlay.show(); overlay.focus(); } }
   });
   ipcMain.on("ezer:ov-screen-settings", e => { if (fromOverlay(e) && IS_MAC) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"); });
   ipcMain.handle("ezer:ov-prefs-get", e => { if (!fromOverlay(e)) return {}; const p = loadPrefs(); return { overlayBlurHide: !!p.overlayBlurHide, overlayPinned: p.overlayPinned !== false, speed: ["fast", "balanced", "deep"].includes(p.speed) ? p.speed : "" }; });

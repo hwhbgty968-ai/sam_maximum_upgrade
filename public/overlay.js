@@ -4,7 +4,7 @@
   const D = window.ezerDesktop && window.ezerDesktop.overlay || null; // only the desktop app's overlay window has this
   const EMBED = /[?&]embed=1/.test(location.search);
   if (EMBED || !D) document.body.classList.add('embed');
-  let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '', shot = null; // shot = { blob, url, name }
+  let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '', shot = null, live = null; // live = { id?, name, stream? } // shot = { blob, url, name }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function md(src) { // small, safe markdown: code blocks, inline code, bold, links, bullets
     const blocks = []; let t = esc(src).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => { blocks.push('<pre><code>' + c.replace(/\n$/, '') + '</code></pre>'); return '\u0000' + (blocks.length - 1) + '\u0000'; });
@@ -18,7 +18,8 @@
   async function ask(text) {
     text = String(text || '').trim(); if (!text && shot) text = 'What is on my screen? Explain it and point out anything important or wrong.';
     if (!text || busy) return;
-    const pic = shot; shot = null; renderShot(); closePicker();
+    let pic = shot; shot = null; renderShot(); closePicker();
+    if (!pic && live) pic = await liveFrame(true);
     lastQ = text; $('in').value = ''; grow(); add('u', (pic ? '<img src="' + pic.url + '" alt="" style="max-width:100%;border-radius:8px;display:block;margin-bottom:6px">' : '') + esc(text)); hideClip();
     if (pic) return askAboutImage(text, pic);
     const el = add('s typing', '…'); let answer = ''; setBusy(true); ctrl = new AbortController();
@@ -69,14 +70,42 @@
     const x = document.createElement('button'); x.className = 'ib'; x.textContent = '✕'; x.title = 'Remove'; x.onclick = () => { shot = null; renderShot(); };
     b.append(i, t, x); b.classList.remove('hidden');
   }
+
+  // ---- live watching: pick a window/screen once; Sam sees a fresh view every time you ask (the preview updates every few seconds)
+  let liveTimer = null;
+  async function liveFrame(full) {
+    if (!live) return null;
+    try {
+      if (live.stream) { const v = live.video, c = document.createElement('canvas'), sc = Math.min(1, (full ? 1600 : 320) / (v.videoWidth || 1)); c.width = Math.max(1, v.videoWidth * sc); c.height = Math.max(1, v.videoHeight * sc);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', full ? 0.82 : 0.6)); return { blob, url: URL.createObjectURL(blob), name: live.name }; }
+      const c = await D.capture(live.id, { live: true, width: full ? 1600 : 320 });
+      if (c.needsPermission) { stopLive(); add('s err', 'Turn on Screen Recording for Ezer in System Settings, then reopen Ezer.'); return null; }
+      if (c.error || !c.jpeg) { if (full) add('s err', esc(c.error || 'Couldn\u2019t see that window any more. Pick it again.')); return null; }
+      return { blob: dataUrlToBlob(c.jpeg), url: c.jpeg, name: live.name };
+    } catch { return null; }
+  }
+  function renderLive(thumb) {
+    const b = $('livebar'); if (!live) { b.classList.add('hidden'); b.innerHTML = ''; return; }
+    if (!b.firstChild) {
+      const d = document.createElement('span'); d.className = 'dot'; const i = document.createElement('img'); i.id = 'liveimg'; i.alt = ''; const t = document.createElement('span'); t.textContent = 'Sam is watching: ' + live.name;
+      const x = document.createElement('button'); x.className = 'ib'; x.textContent = '✕'; x.title = 'Stop watching'; x.onclick = stopLive; b.append(d, i, t, x); b.classList.remove('hidden');
+    }
+    if (thumb) $('liveimg').src = thumb;
+  }
+  async function tickLive() { if (!live || document.hidden || busy) return; const f = await liveFrame(false); if (f && live) renderLive(f.url); }
+  function startLive(src) { stopLive(); live = src; renderLive(); tickLive(); liveTimer = setInterval(tickLive, 2500); }
+  function stopLive() { if (liveTimer) clearInterval(liveTimer); liveTimer = null; if (live && live.stream) live.stream.getTracks().forEach(t => t.stop()); live = null; renderLive(); }
   function closePicker() { $('picker').classList.add('hidden'); $('picker').innerHTML = ''; }
   function setShot(blob, name) { shot = { blob, url: URL.createObjectURL(blob), name }; renderShot(); closePicker(); $('in').focus(); }
   const dataUrlToBlob = u => { const [h, b] = u.split(','), m = /:(.*?);/.exec(h)[1], bin = atob(b), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: m }); };
+  const confirmLiveWeb = () => window.confirm('Keep watching it live?\n\nOK = Sam sees a fresh view every time you ask.\nCancel = just one screenshot.');
   async function pickScreen() {
     const pk = $('picker'); if (!pk.classList.contains('hidden')) { closePicker(); return; }
-    if (!D) { // in the browser: the normal "share a window or tab" chooser
+    const wantLive = () => !!(pk.querySelector('#liveopt') && pk.querySelector('#liveopt').checked);
+    if (!D) { // in the browser: the normal "share a window or tab" chooser; the stream stays open so Sam can watch it live
       try {
         const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }), v = document.createElement('video'); v.srcObject = st; v.muted = true; await v.play();
+        if (confirmLiveWeb()) { st.getVideoTracks()[0].onended = stopLive; startLive({ stream: st, video: v, name: 'the shared window' }); return; }
         await new Promise(r => setTimeout(r, 250)); const c = document.createElement('canvas'), sc = Math.min(1, 1600 / v.videoWidth); c.width = v.videoWidth * sc; c.height = v.videoHeight * sc;
         c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); st.getTracks().forEach(t => t.stop());
         const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82)); setShot(blob, 'the shared window');
@@ -87,9 +116,10 @@
     const r = await D.sources().catch(() => ({ sources: [] })); pk.innerHTML = '';
     if (r.needsPermission) { const p = document.createElement('div'); p.className = 'perm'; p.innerHTML = 'Mac needs your OK first: turn on <b>Ezer</b> under Screen Recording, then reopen Ezer. '; const b = document.createElement('button'); b.textContent = 'Open settings'; b.onclick = () => D.screenSettings(); p.append(b); pk.append(p); }
     if (!r.sources || !r.sources.length) { pk.append('Nothing to show.'); return; }
+    { const lo = document.createElement('label'); lo.className = 'live-opt'; lo.innerHTML = '<input type="checkbox" id="liveopt" checked> Watch it live (Sam sees a fresh view each time you ask)'; pk.append(lo); }
     const mk = (title, list) => { if (!list.length) return; const h = document.createElement('h4'); h.textContent = title; const g = document.createElement('div'); g.className = 'grid';
       list.forEach(s => { const b = document.createElement('button'); b.className = 'it'; b.type = 'button'; if (s.thumb) { const im = document.createElement('img'); im.src = s.thumb; im.alt = ''; b.append(im); } const sp = document.createElement('span'); sp.textContent = s.name; b.append(sp);
-        b.onclick = async () => { pk.textContent = 'Capturing…'; const c = await D.capture(s.id).catch(e => ({ error: e.message }));
+        b.onclick = async () => { const lv = wantLive(); if (lv) { closePicker(); startLive({ id: s.id, name: s.name }); $('in').focus(); return; } pk.textContent = 'Capturing…'; const c = await D.capture(s.id).catch(e => ({ error: e.message }));
           if (c.needsPermission) { closePicker(); add('s err', 'Turn on Screen Recording for Ezer in System Settings, then reopen Ezer.'); return; }
           if (c.error || !c.jpeg) { closePicker(); add('s err', esc(c.error || 'Couldn\u2019t capture that.')); return; }
           setShot(dataUrlToBlob(c.jpeg), c.name || s.name); }; g.append(b); }); pk.append(h, g); };

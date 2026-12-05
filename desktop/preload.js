@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld("ezerDesktop", {
     getPrefs: () => ipcRenderer.invoke("ezer:ov-prefs-get"),
     setPrefs: p => ipcRenderer.send("ezer:ov-prefs-set", p || {}),
     sources: () => ipcRenderer.invoke("ezer:ov-sources"),
-    capture: id => ipcRenderer.invoke("ezer:ov-capture", String(id || "")),
+    capture: (id, opts) => ipcRenderer.invoke("ezer:ov-capture", String(id || ""), opts || {}),
     screenSettings: () => ipcRenderer.send("ezer:ov-screen-settings"),
     onShown: cb => ipcRenderer.on("ezer:ov-shown", () => cb())
   }
