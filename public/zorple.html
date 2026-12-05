@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Zorple · Powered by Ezer</title>
 <meta name="description" content="Zorple is a web search page powered by Ezer.">
-<link rel="icon" type="image/svg+xml" href="/icons/zorple.svg">
+<link rel="icon" type="image/svg+xml" href="/icons/zorple-mark.svg">
 <style>
   @font-face{font-family:"Space Grotesk";src:url(/fonts/space-grotesk.woff2) format("woff2");font-weight:300 700;font-display:swap}
   /* Ezer style: navy panels, blue to violet gradient, sidebar, tabs on top and the search box at the bottom. */
@@ -249,12 +249,12 @@
 </head>
 <body class="locked">
 <div id="gate" hidden>
-  <img src="/icons/zorple.svg" alt=""><h1>Zorple</h1><p>Zorple is for Ezer members. Log in to search.</p>
+  <img src="/icons/zorple-mark.svg" alt=""><h1>Zorple</h1><p>Zorple is for Ezer members. Log in to search.</p>
   <a id="login" href="/" data-out>Log in</a><small>Powered by Ezer</small>
 </div>
 <div class="app">
 <aside class="side" id="side">
-  <a class="mark" href="/zorple"><img src="/icons/zorple.svg" alt=""><span><b>ZORPLE</b><small>Powered by Ezer</small></span></a>
+  <a class="mark" href="/zorple"><img src="/icons/zorple-mark.svg" alt=""><span><b>ZORPLE</b><small>Powered by Ezer</small></span></a>
   <button id="new" type="button">+&#160; New search</button>
   <nav aria-label="Zorple">
     <a class="home" href="/zorple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
@@ -675,8 +675,8 @@
   // The logos take on the chosen colour, as Ezer's does. The default colours keep the original artwork.
   var logoColour=null,ezerArt=null;
   function zorpleArt(c){
-    var mark=ink(c);
-    return'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+mix(c,'#ffffff',.22)+'"/><stop offset=".55" stop-color="'+c+'"/><stop offset="1" stop-color="'+mix(c,'#000000',.22)+'"/></linearGradient></defs><rect width="64" height="64" rx="17" fill="url(#b)"/><g fill="none" stroke="'+mark+'" stroke-linecap="round" stroke-linejoin="round"><circle cx="28" cy="28" r="18" stroke-width="5"/><path d="M41.5 41.5 52 52" stroke-width="8"/><path d="M21.5 21h13l-13 14h13" stroke-width="5.5"/></g><path d="M52 7c.9 4.2 2 5.3 6.2 6.2-4.2.9-5.3 2-6.2 6.2-.9-4.2-2-5.3-6.2-6.2 4.2-.9 5.3-2 6.2-6.2z" fill="'+mark+'"/></svg>');
+    var tile=mix(c,'#080b1c',.82),line=c;for(var i=0;i<14&&contrast(line,tile)<4.5;i++)line=mix(line,'#ffffff',.15);
+    return'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="14" y1="14" x2="52" y2="52"><stop offset="0" stop-color="'+mix(line,'#ffffff',.35)+'"/><stop offset="1" stop-color="'+line+'"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="'+tile+'"/><rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1.5"/><g fill="none" stroke="url(#g)" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17h30L17 47h14" stroke-width="7"/><circle cx="44" cy="43.5" r="7" stroke-width="5.5"/></g></svg>');
   }
   function paintEzer(){
     var tile=document.querySelector('.tile img');if(!tile)return;
@@ -689,7 +689,7 @@
     x.putImageData(img,0,0);tile.src=cv.toDataURL('image/png');
   }
   function paintLogo(c){
-    logoColour=c;var url=c?zorpleArt(c):'/icons/zorple.svg';
+    logoColour=c;var url=c?zorpleArt(c):'/icons/zorple-mark.svg';
     document.querySelectorAll('.mark img,#gate img,link[rel=icon]').forEach(function(n){var k=n.tagName==='LINK'?'href':'src';if(n.getAttribute(k)!==url)n.setAttribute(k,url)});
     paintEzer();
   }
