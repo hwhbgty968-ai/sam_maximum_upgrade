@@ -101,15 +101,18 @@
   .opt .drop{padding:6px 12px;color:var(--dim);font-size:18px;line-height:1}
   #tabs{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;position:relative;margin:0 6px;padding:3px;border:1px solid var(--line);border-radius:13px;background:var(--track)}
   #tabs::-webkit-scrollbar{display:none}
-  .tab{position:relative;display:flex;align-items:center;flex:1 0 0;min-width:130px;max-width:280px;height:30px;padding:0 4px;border-radius:9px;color:var(--muted);transition:background .2s,color .2s}
+  .tab{position:relative;display:flex;align-items:center;flex:1 1 0;min-width:90px;height:30px;padding:0 4px;border-radius:9px;color:var(--muted);transition:background .2s,color .2s}
   .tab:hover{background:var(--card)}
   .tab.on{background:var(--soft);color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
   #tabs button{background:none;border:0;color:inherit;border-radius:6px}
-  #tabs .open{flex:1;min-width:0;height:100%;padding:0 6px 0 8px;text-align:left;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tabs .open{flex:1;min-width:0;height:100%;padding:0 4px 0 28px;text-align:center;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tab .open{order:1}.tab .x{order:2}
   #tabs .x{flex:none;width:22px;height:22px;padding:0;font-size:16px;line-height:1;opacity:0}
   #tabs .tab:hover .x,#tabs .tab.on .x,#tabs .x:focus-visible{opacity:1}
   #tabs .add{display:none}
+  /* Narrow tabs give the room to the name: only the open tab keeps its close button. */
+  .tab{container-type:inline-size}
+  @container (max-width:140px){#tabs .tab .open{padding:0 3px 0 7px}#tabs .tab:not(.on) .x{display:none}}
   #tabs .x:hover{background:#9d7cff40}
   #tabs :focus-visible{outline-offset:-2px}
   @media(hover:none){#tabs .x{opacity:1}}
@@ -219,10 +222,16 @@
     body.menu .side{transform:none;visibility:visible;box-shadow:20px 0 60px #000a}
     #shade{display:block;position:fixed;inset:0;z-index:9;border:0;background:#030514a6;opacity:0;visibility:hidden;transition:opacity .28s,visibility .28s}
     body.menu #shade{opacity:1;visibility:visible}
-    .toolbar{gap:2px;padding:8px}
+    /* On a phone the tabs get a row of their own, the full width of the screen. */
+    .toolbar{flex-wrap:wrap;gap:2px;padding:8px}
+    #tabs{order:1;flex:1 0 100%}
+    #plus{margin-left:auto}
     #prev,#next{width:32px}
-    #tabs{margin:0 3px}
-    .tab{min-width:112px}
+    #tabs{margin:4px 0 0}
+    .tab{min-width:78px}
+    .tab.on{min-width:108px}
+    #tabs .open{padding:0 2px 0 8px}
+    #tabs .tab:only-of-type .open{padding-left:28px}
     main{padding:24px 16px 12px}
     .hello{margin:0 0 26px}
     .dock{padding:10px 10px 8px}
