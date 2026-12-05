@@ -130,7 +130,7 @@ function showOverlay() {
     overlay.on("blur", () => { if (loadPrefs().overlayBlurHide && overlay && !overlay.isDestroyed() && !overlay.webContents.isDevToolsFocused()) overlay.hide(); });
     const keep = () => { if (!overlay || overlay.isDestroyed()) return; const b = overlay.getBounds(); savePrefs({ ovW: b.width, ovH: b.height, ovX: b.x, ovY: b.y }); };
     overlay.on("resized", keep); overlay.on("moved", keep);
-    overlay.on("closed", () => { overlay = null; });
+    overlay.on("closed", () => { overlay = null; setSharing(false); });
     placeOverlay(true);
     overlay.webContents.once("did-finish-load", () => { overlay.show(); overlay.focus(); overlay.webContents.send("ezer:ov-shown"); });
     return;
@@ -149,6 +149,16 @@ function placeOverlay(first) {
   }
   overlay.setPosition(x, y);
 }
+// While Sam has access to your screen, Esc works from ANY app to cut that access off. The key is only grabbed while sharing is on
+// and handed back the moment you press it (or stop sharing), so Esc behaves normally the rest of the time.
+let sharing = false;
+function setSharing(on) {
+  on = !!on; if (on === sharing) return; sharing = on;
+  if (on) { try { globalShortcut.register("Escape", stopSharing); } catch {} } else { try { globalShortcut.unregister("Escape"); } catch {} }
+  try { if (tray && IS_MAC) tray.setTitle(on ? " ● Ezer sees your screen · Esc stops" : ""); if (tray) tray.setToolTip(on ? "Ezer can see your screen. Press Esc to stop." : "Ezer"); } catch {}
+}
+function stopSharing() { setSharing(false); try { if (overlay && !overlay.isDestroyed()) overlay.webContents.send("ezer:ov-stop-share"); } catch {} }
+
 const fromOverlay = e => overlay && !overlay.isDestroyed() && e.sender === overlay.webContents;
 function registerOverlayKey() {
   for (const k of OVERLAY_KEYS) {
@@ -288,6 +298,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
 });
   ipcMain.on("ezer:system-overlay-toggle", () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.send("ezer:toggle-overlay"); } });
   ipcMain.handle("ezer:ov-clipboard", e => fromOverlay(e) ? String(clipboard.readText() || "").slice(0, 20000) : "");
+  ipcMain.on("ezer:ov-sharing", (e, on) => { if (fromOverlay(e)) setSharing(on); });
   ipcMain.on("ezer:ov-hide", e => { if (fromOverlay(e)) overlay.hide(); });
   ipcMain.on("ezer:ov-open-main", (e, convId) => {
     if (!fromOverlay(e)) return; overlay.hide(); showMain();
