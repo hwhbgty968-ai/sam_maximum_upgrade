@@ -6,39 +6,63 @@
 <title>Zorple · Powered by Ezer</title>
 <meta name="description" content="Zorple is a web search page powered by Ezer.">
 <style>
-  :root{--bg:#fff;--fg:#17181c;--muted:#5f6368;--line:#dfe1e5;--card:#f6f7f9;--accent:#4f46e5;--link:#1a0dab}
-  @media (prefers-color-scheme:dark){:root{--bg:#121317;--fg:#e9eaee;--muted:#a2a6b0;--line:#33363f;--card:#1c1e24;--accent:#8b85ff;--link:#9db4ff}}
+  :root{--bg:#111428;--bar:#17192b;--fg:#f4f5fb;--muted:#b9bdd0;--line:#343852;--card:#1a1e38;--purple:#8b5cf6;--blue:#55bdf7;color-scheme:dark}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
-  main{max-width:680px;margin:0 auto;padding:18vh 18px 60px}
-  body.searched main{padding-top:24px}
-  h1{margin:0;text-align:center;font-size:56px;letter-spacing:-2px;color:var(--accent)}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+  a{color:var(--blue)}
+  header{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--bar);border-bottom:1px solid var(--line)}
+  .mark{font-weight:900;font-style:italic;letter-spacing:1px;color:var(--purple);text-decoration:none;font-size:22px}
+  nav{display:flex;flex-wrap:wrap;gap:16px;font-size:14px}
+  nav a{color:var(--muted);text-decoration:none}
+  nav a:hover,nav a:focus{color:var(--fg)}
+  main{max-width:760px;margin:0 auto;padding:0 18px 50px}
+  .hero{text-align:center;padding:64px 0 26px}
+  h1{margin:0;font-size:clamp(44px,11vw,76px);letter-spacing:2px;line-height:1.1}
   h1 a{color:inherit;text-decoration:none}
-  body.searched h1{text-align:left;font-size:30px}
-  .by{text-align:center;color:var(--muted);margin:0 0 22px;font-size:14px}
-  body.searched .by{text-align:left;margin-bottom:14px}
+  .tag{margin:8px 0 0;font-weight:800;font-size:clamp(18px,4.5vw,28px);color:var(--blue)}
+  .by{margin:6px 0 0;color:var(--muted);font-size:14px}
+  body.searched main{max-width:700px}
+  body.searched .hero{text-align:left;padding:22px 0 14px}
+  body.searched h1{font-size:30px}
+  body.searched .tag,body.searched #home{display:none}
   form{display:flex;gap:8px}
-  input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:12px 18px}
-  button,.btn{font:inherit;border:0;border-radius:999px;padding:11px 20px;background:var(--accent);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+  input{flex:1;min-width:0;font:inherit;color:var(--fg);background:var(--card);border:2px solid var(--line);border-radius:999px;padding:13px 20px}
+  input:focus{outline:0;border-color:var(--purple)}
+  button,.btn{font:inherit;font-weight:600;border:0;border-radius:999px;padding:11px 22px;background:var(--purple);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
   button:disabled{opacity:.6;cursor:default}
   #notice{color:var(--muted);font-size:14px;margin:18px 0 0}
   #tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
   .plain{background:var(--card);color:var(--fg)}
-  #answer{background:var(--card);border-radius:14px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+  #answer{background:var(--card);border-left:4px solid var(--purple);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere}
   .r{margin-top:24px;overflow-wrap:anywhere}
   .r .u{color:var(--muted);font-size:13px}
-  .r a{color:var(--link);font-size:19px;text-decoration:none}
+  .r a{font-size:19px;text-decoration:none}
   .r a:hover{text-decoration:underline}
   .r p{margin:2px 0 0;color:var(--muted)}
-  footer{margin-top:40px;color:var(--muted);font-size:13px;text-align:center}
+  h2{text-align:center;margin:52px 0 18px;font-size:24px;color:var(--purple);text-transform:uppercase}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .two{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .card{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;color:var(--fg);text-decoration:none}
+  a.card:hover,a.card:focus{border-color:var(--purple)}
+  .card b{display:block;color:var(--blue);margin-bottom:4px}
+  .card span{color:var(--muted);font-size:14px}
+  .motto{text-align:center;margin:50px 0 0;font-weight:800;font-size:20px;color:var(--blue)}
+  footer{border-top:1px solid var(--line);padding:22px 18px 34px;color:var(--muted);font-size:13px;text-align:center}
   footer a{color:inherit}
   [hidden]{display:none!important}
 </style>
 </head>
 <body>
+<header>
+  <a class="mark" href="/zorple">ZORPLE</a>
+  <nav aria-label="Zorple"><a href="https://sites.google.com/view/zorple-hub/community-creations" rel="noopener">Community Creations</a><a href="https://sites.google.com/view/zorple-hub/submit-your-creation" rel="noopener">Submit Your Creation</a><a href="https://sites.google.com/view/zorple-hub/updates" rel="noopener">Updates</a><a href="https://sites.google.com/view/zorple-hub/about-us" rel="noopener">About Us</a></nav>
+</header>
 <main>
-  <h1><a href="/zorple">Zorple</a></h1>
-  <p class="by">Powered by Ezer</p>
+  <div class="hero">
+    <h1><a href="/zorple">ZORPLE</a></h1>
+    <p class="tag">SEARCH. CREATE. DISCOVER.</p>
+    <p class="by">Powered by Ezer</p>
+  </div>
   <form id="f" action="/zorple" role="search">
     <input id="q" name="q" type="search" maxlength="200" placeholder="Search the web" aria-label="Search the web" autocomplete="off" required>
     <button type="submit">Search</button>
@@ -50,8 +74,24 @@
   </div>
   <div id="answer" aria-live="polite" hidden></div>
   <div id="results"></div>
-  <footer><span id="credit">Safe search is on for web results.</span> · <a href="/">Open Ezer</a> · <a href="/privacy">Privacy</a></footer>
+  <div id="home">
+    <h2>Explore Zorple</h2>
+    <div class="grid two">
+      <a class="card" href="/" rel="noopener"><b>Ezer AI</b><span>Ask Sam anything</span></a>
+      <a class="card" href="/games/" rel="noopener"><b>Arcade</b><span>Play games on Ezer</span></a>
+      <a class="card" href="https://sites.google.com/view/zorple-hub/community-creations" rel="noopener"><b>Community Creations</b><span>See what people have made</span></a>
+      <a class="card" href="https://sites.google.com/view/zorple-hub/submit-your-creation" rel="noopener"><b>Submit Yours</b><span>Show off your own project</span></a>
+    </div>
+    <h2>Featured projects</h2>
+    <div class="grid">
+      <a class="card" href="https://littlealchemy2.com" rel="noopener"><b>Little Alchemy 2</b><span>Puzzle and creativity</span></a>
+      <a class="card" href="https://poki.com/en/g/subway-surfers" rel="noopener"><b>Subway Surfers</b><span>Endless runner</span></a>
+      <a class="card" href="https://poki.com/en/g/drive-mad" rel="noopener"><b>Drive Mad</b><span>Racing and driving</span></a>
+    </div>
+    <p class="motto">Your ideas. Your world.</p>
+  </div>
 </main>
+  <footer><span id="credit">Safe search is on for web results.</span> · <a href="/">Open Ezer</a> · <a href="/privacy">Privacy</a> · <a href="https://www.tiktok.com/@ezer.ai007" rel="noopener">TikTok</a></footer>
 <script>
 (function(){
   var $=function(id){return document.getElementById(id)}, current=null;
