@@ -86,13 +86,14 @@ async function mkUser(username, { plan = "free", role = "user" } = {}) {
     assert.equal((await plans.checkCap(uPrem, "published_apps", 5)).ok, false);
     assert.equal((await plans.checkCap(uMax, "published_apps", 100)).ok, true);
 
-    // Connected external accounts: Free=0, Premium=3, Max/Investor/Owner=unlimited
-    const freeConn = await plans.checkCap(uFree, "connected_accounts", 0);
+    // Connected external accounts: Free=1, Premium=5, Max/Investor/Owner=unlimited
+    assert.equal((await plans.checkCap(uFree, "connected_accounts", 0)).ok, true);
+    const freeConn = await plans.checkCap(uFree, "connected_accounts", 1);
     assert.equal(freeConn.ok, false);
     assert.equal(freeConn.code, "PLAN_REQUIRED");
     assert.equal(freeConn.requiredPlan, "premium");
-    assert.equal((await plans.checkCap(uPrem, "connected_accounts", 2)).ok, true);
-    const premConn = await plans.checkCap(uPrem, "connected_accounts", 3);
+    assert.equal((await plans.checkCap(uPrem, "connected_accounts", 4)).ok, true);
+    const premConn = await plans.checkCap(uPrem, "connected_accounts", 5);
     assert.equal(premConn.ok, false);
     assert.equal(premConn.requiredPlan, "max");
     assert.equal((await plans.checkCap(uMax, "connected_accounts", 20)).ok, true);

@@ -33,7 +33,7 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   r = await a("GET", "/api/usage/live"); check("live usage returns credits, ezerV1, daily tools, and workspace caps", r.status === 200 && r.data?.credits && r.data?.ezerV1 && Array.isArray(r.data?.daily) && Array.isArray(r.data?.caps), JSON.stringify(r.data).slice(0, 140));
   r = await a("GET", "/api/plans/catalog"); check("plans catalog exposes categorized features", r.status === 200 && Array.isArray(r.data?.categories) && r.data.categories.length >= 5, JSON.stringify(r.data).slice(0, 140));
   r = await a("GET", "/api/agents/research"); check("Free plan research agent capped at 3 steps", r.status === 200 && r.data?.caps?.maxSteps === 3, JSON.stringify(r.data));
-  r = await a("POST", "/api/accounts/render/key", { key: "rnd_fake_1234567890" }); check("Free plan cannot connect external accounts (PLAN_REQUIRED)", r.status === 403 && r.data?.code === "PLAN_REQUIRED", r.status + " " + JSON.stringify(r.data));
+  r = await a("POST", "/api/accounts/render/key", { key: "rnd_fake_1234567890" }); check("Free plan may try its one connected app (the fake key is refused, not the plan)", r.status === 400 && r.data?.code !== "PLAN_REQUIRED", r.status + " " + JSON.stringify(r.data));
   r = await a("POST", "/api/accounts/custom", { name: "Test Hook", url: "https://hooks.zapier.com/hooks/catch/1/x" }); check("Free plan cannot create custom connections (PLAN_REQUIRED)", r.status === 403 && r.data?.code === "PLAN_REQUIRED", r.status + " " + JSON.stringify(r.data));
   await a("POST", "/api/assistants", { name: "Helper 1", instructions: "Help with maths." });
   await a("POST", "/api/assistants", { name: "Helper 2", instructions: "Help with English." });
@@ -42,7 +42,8 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   r = await a("GET", "/api/video/presets"); check("GET /api/video/presets", r.status === 200 && Array.isArray(r.data?.ideas), r.status);
   r = await a("POST", "/api/video/storyboard", { prompt: "Launch trailer for Ezer", style: "cinematic", shape: "16:9", duration: 10 }); check("POST /api/video/storyboard returns storyboard", r.status === 200 && Array.isArray(r.data?.storyboard?.scenes), r.status + " " + JSON.stringify(r.data));
   r = await a("POST", "/api/app-builder/enhance", { prompt: "study timer", theme: "dark_saas" }); check("POST /api/app-builder/enhance expands prompt", r.status === 200 && typeof r.data?.enhanced === "string" && r.data.enhanced.length > 30, r.status + " " + JSON.stringify(r.data));
-  r = await a("POST", "/api/schedules", { phrase: "every weekday at 8am, summarise the BBC tech news", timezone: "Europe/London" }); check("Free plan cannot create scheduled tasks", r.status === 403, r.status + " " + JSON.stringify(r.data));
+  r = await a("POST", "/api/schedules", { phrase: "every weekday at 8am, summarise the BBC tech news", timezone: "Europe/London" }); check("Free plan gets one scheduled task", r.status === 201, r.status + " " + JSON.stringify(r.data));
+  r = await a("POST", "/api/schedules", { phrase: "every day at 9am, weather", timezone: "Europe/London" }); check("Free plan cannot create a second scheduled task", r.status === 403, r.status + " " + JSON.stringify(r.data));
   r = await a("DELETE", `/api/conversations/${id}`); check("delete chat", r.status === 200, JSON.stringify(r.data));
   const m1 = (await a("POST", "/api/conversations", { mode: "chat" })).data.id;
   const m2 = (await a("POST", "/api/conversations", { mode: "chat" })).data.id;
