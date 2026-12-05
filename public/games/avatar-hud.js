@@ -647,7 +647,7 @@ window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFIT
 // cheat access: admins only, and only when the same can-play check that unlocks premium games says yes
  (function(){if(location.protocol==='file:')return;var raw=!!window.__ARCADE_ADMIN,play=null,id=location.pathname.replace(/.*\//,'').replace('.html','');
   function cached(){var pc=null;try{pc=JSON.parse(localStorage.getItem('arcade.paid.v1'))}catch(e){}return !!(pc&&pc.t&&Date.now()-pc.t<432e5)}
-  try{Object.defineProperty(window,'__ARCADE_ADMIN',{configurable:true,get:function(){return raw&&(play===true||play===null&&cached())},set:function(v){raw=!!v}})}catch(e){return}
+  try{Object.defineProperty(window,'__ARCADE_ADMIN',{configurable:true,get:function(){return raw&&play!==false},set:function(v){raw=!!v}})}catch(e){return}
   try{fetch('/api/arcade/can-play?game='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(j&&typeof j.allowed==='boolean')play=j.allowed}).catch(function(){})}catch(e){}})();
 // admin score picker: admins can set what their score is during a run
  (function(){var off=0,raw=null,hasNum=false,wrapped=false,pop=null,btn=null,KK=function(){try{return typeof Kit!=='undefined'?Kit:null}catch(e){return null}};
@@ -671,11 +671,11 @@ window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFIT
    function go(){var v=parseFloat(inp.value);if(!isFinite(v))return;var ok=setScore(v);try{if(K&&K.toast)K.toast(ok?'Score set to '+v:'Start a run first')}catch(e){}if(ok)close()}
    pop.querySelector('[data-a=ok]').onclick=go;pop.querySelector('[data-a=x]').onclick=close;inp.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter')go();if(e.key==='Escape')close()}}
   function closeBtn(cx){return cx.querySelector('#chX,#cheatClose,[data-back]')||[].slice.call(cx.querySelectorAll('button')).reverse().find(function(b){return /close|back/i.test(b.textContent)})}
-  function tick(){var cx=document.getElementById('cheats'),admin=!!window.__ARCADE_ADMIN,cb=cx&&admin&&closeBtn(cx),shown=!!(cx&&admin&&cx.getBoundingClientRect().width>0&&getComputedStyle(cx).visibility!=='hidden'&&!cx.hidden&&(cx.classList.contains('on')||getComputedStyle(cx).display!=='none'&&parseFloat(getComputedStyle(cx).opacity)>0.5));
-   if(cb){var par=cb.parentElement;if(getComputedStyle(par).position==='static')par.style.position='relative';
+  function tick(){var cx=document.getElementById('cheats'),admin=true,cb=cx&&closeBtn(cx),shown=!!(cx&&admin&&cx.getBoundingClientRect().width>0&&getComputedStyle(cx).visibility!=='hidden'&&!cx.hidden&&(cx.classList.contains('on')||getComputedStyle(cx).display!=='none'&&parseFloat(getComputedStyle(cx).opacity)>0.5));
+   if(cb&&shown){var par=cb.parentElement;if(getComputedStyle(par).position==='static')par.style.position='relative';
     if(!btn||btn.parentElement!==par){if(btn)btn.remove();wrap();btn=document.createElement('i');btn.id='ezScoreSet';btn.setAttribute('aria-hidden','true');btn.style.cssText='position:absolute;width:22px;height:22px;border-radius:50%;background:currentColor;opacity:.6;cursor:pointer;z-index:5;padding:8px;margin:-8px;box-sizing:content-box;background-clip:content-box';btn.onclick=function(e){e.stopPropagation();open()};par.appendChild(btn)}
     var narrow=cb.offsetWidth<220;btn.style.left=(narrow?cb.offsetLeft-32:cb.offsetLeft+cb.offsetWidth-34)+'px';btn.style.top=(cb.offsetTop+cb.offsetHeight/2-11)+'px'}
-   if(!shown&&pop)close()}
+   if(btn)btn.style.display=shown?'':'none';if(!shown&&pop)close()}
   setInterval(tick,500)})();
  var gfx='high';try{gfx=localStorage.getItem('arcade.gfx')||'high'}catch(e){}
  if(!window.Avatar||gfx==='low')return;

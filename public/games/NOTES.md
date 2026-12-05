@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-05 · Ryder's Claude** · SCORE DOT NOT SHOWING FIX (Ryder). The #ezScoreSet dot is now created whenever the cheat console is visible (the menu opening already proves admin) instead of re-reading the gate; the can-play gate now only blocks on an explicit allowed:false (errors/404 no longer block). avatar-hud.js only. Next: nothing pending.
+
 **2026-12-05 · Ryder's Claude** · SCORE PICKER BIGGER AGAIN (Ryder). #ezScoreSet dot now 22px at ~60% opacity; popup much larger (wide, big number box, big Set/Close). avatar-hud.js only. Next: nothing pending.
 
 **2026-12-05 · Ryder's Claude** · COCK PEAK CHEAT MENU NOW MATCHES THE OTHERS (Ryder). #cheats restyled as the CHEAT//CONSOLE (dark green card, cx-tog toggle grid, ECONOMY buttons, footer with [ close ] #chX data-back), renderCheats builds buttons, Esc closes. Set-score dot sits beside [ close ]. Next: nothing pending.
