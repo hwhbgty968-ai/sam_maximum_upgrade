@@ -557,15 +557,19 @@ gl_FragColor=vec4(mix(lit,g,isb),1.);}`));
 }
 
 // ---- the spinning turntable (blue platform) ----
+function platKey(){try{return localStorage.getItem('arcade.platform.v1')||''}catch(e){return''}}
+function platCols(hex){var m=/^#([0-9a-f]{6})$/i.exec(hex||'');if(!m)return[[.15,.45,.95],[.3,.65,1],[.5,.8,1]];var n=parseInt(m[1],16),c=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255],mx=function(k){return c.map(function(v){return v+(1-v)*k})};return[c,mx(.28),mx(.55)]}
 function Turntable(canvas,cfg){
  const R=glInit(canvas);if(!R)return{set(){},stop(){}};
  let avatarMesh=null,plat=null,cur=JSON.stringify(cfg||{}),spin=0,raf=0,cfgNow=cfg||{type:'human',outfit:'blue',skin:'light',accessory:'none'};
+ let platCur=platKey();
+ function buildPlat(){const C=platCols(platCur),pg=new GB();pg.cyl([0,-.08,0],'y',1.05,.16,C[0]);pg.cyl([0,-.02,0],'y',1.12,.06,C[1]);
+   for(let i=0;i<16;i++){const a=i/16*TAU;pg.box(Math.cos(a)*1.05,0,Math.sin(a)*1.05,.08,.1,.08,C[2]);}plat=R.mesh(pg.f32())}
  function rebuild(){if(avatarMesh)R.free&&R.free(avatarMesh);avatarMesh=R.mesh(buildAvatar(cfgNow).f32());
-  if(!plat){const pg=new GB();pg.cyl([0,-.08,0],'y',1.05,.16,[.15,.45,.95]);pg.cyl([0,-.02,0],'y',1.12,.06,[.3,.65,1]);
-   for(let i=0;i<16;i++){const a=i/16*TAU;pg.box(Math.cos(a)*1.05,0,Math.sin(a)*1.05,.08,.1,.08,[.5,.8,1]);}plat=R.mesh(pg.f32());}}
+  if(!plat)buildPlat();}
  rebuild();
  let tAnim=0,lastWave=0,GP=null; // GP: the galaxy painter, made the first time the Galaxy character is shown
-  function frame(){spin+=.009;tAnim+=1/60;const W=canvas.width,H=canvas.height;
+  function frame(){spin+=.009;if(platKey()!==platCur){platCur=platKey();if(plat&&R.free)R.free(plat);plat=null;buildPlat()}tAnim+=1/60;const W=canvas.width,H=canvas.height;
   const V=M4.mul(M4.persp(.8,W/H,.1,50),M4.look([0,1.4,4.4],[0,1.0,0]));
   R.frame({w:W,h:H,V,eye:[0,1.4,4.4],sun:[.4,.9,.5],fog:[.04,.04,.09],fogr:[20,60],amb:.62,lc:[1,.98,.95],sky:{top:[.08,.09,.18],bot:[.16,.1,.26],sunc:[.4,.6,1],sunp:[9,9]}});
   // living idle: breathing bob, gentle sway, and every few seconds a little hop+lean (a Fortnite-ish emote beat)
@@ -623,6 +627,8 @@ function startPreview(){let gl=false;try{gl=!!document.createElement('canvas').g
 const TYPES=[['human','Newcomer','🧑',0],['robot','Clank','🤖',800],['alien','Visitor','👽',1000],['skeleton','Bones','💀',1200],['ninja','Shadow Step','🥷',1500],['astronaut','Moonwalker','🧑‍🚀',2000],['zombie','Shambler','🧟',1200],['knight','Ironclad','🛡️',1800],['wizard','Spellweaver','🧙',2200],['pirate','Saltbeard','🏴‍☠️',2000],['mummy','Wraps','🧻',1600],['devil','Imp','😈',2500],['cyborg','Circuit','🦾',2800],['ghost','Wisp','👻',1400],['cat','Whiskers','🐱',1500],['clown','Giggles','🤡',1800],['king','Sovereign','👑',3000],['diver','Deep End','🤿',1700],['galaxy','Galaxy','🌌',0,'admin'],['viking','Raider','🪓',1800],['samurai','Ronin','🗡️',2200],['cowboy','Drifter','🤠',1600],['superhero','Skyline','🦸',2600],['vampire','Nightshade','🧛',2000],['panda','Bamboo','🐼',1500],['frog','Lily Pad','🐸',1200],['dinosaur','Chomp','🦖',2400],['penguin','Waddles','🐧',1400],['chef','Sous Chef','👨‍🍳',1300],['gx20','GX20','🏆',0,'code'],['jetblack','????','⬛',0,'code']];
 const SKINS=[['light','Light','#f2c79e'],['tan','Tan','#d19e75'],['brown','Brown','#8c6242'],['dark','Dark','#5c3e2e'],['pale','Pale','#fae1cc'],['white','Pure white','#ffffff'],['whiteface','White, black eyes and lips','#ffffff']];
 const OUTFITS=[['blue','Blue','#3372e6'],['red','Red','#d93340'],['green','Green','#33b366'],['purple','Purple','#9a4dd9'],['black','Black','#1f2029'],['white','White','#eaeeff'],['cyan','Cyan','#2ed9cc'],['orange','Orange','#f28026'],['pink','Pink','#ff66b3'],['gold','Gold','#f2c740']];
+function platGet(){try{return localStorage.getItem('arcade.platform.v1')||''}catch(e){return''}}
+const PLATS=[['blue','Blue','#2673f2'],['red','Red','#e5484d'],['green','Green','#2fbf71'],['purple','Purple','#8b5cf6'],['gold','Gold','#f5c542'],['pink','Pink','#ff66b3'],['orange','Orange','#f28026'],['cyan','Cyan','#25d0e5'],['black','Black','#22252e'],['white','White','#f4f6fb']];
 const ACCS=[['none','None','—',0],['cap','Snapback','🧢',300],['glasses','Specs','🕶️',300],['headphones','Cans','🎧',500],['crown','Regalia','👑',1000],['tophat','Gent\'s Topper','🎩',700],['partyhat','Confetti Cone','🥳',400],['bowtie','Dapper Tie','🎀',300],['scarf','Winter Wrap','🧣',400],['backpack','Trail Pack','🎒',500],['jetpack','Rocket Rig','🚀',1500],['antlers','Stag Crown','🦌',800],['flower','Bloom','🌸',300],['bandana','Outlaw Rag','🟥',350],['shades','Cool Cats','😎',600],['gx20','GX20 (glow)','✨',0,'code'],['halo','Aura','😇',0,'admin'],['glowcrown','Neon Regalia','👑',0,'admin'],['wings','Featherfall','🪽',0,'admin'],['cape','Hero Drape','🦸',0,'admin']];
 const COLORS=[['none','None',null,0],['cyan','Cyan','#2fe6c8',300],['pink','Pink','#ff5fa8',300],['gold','Gold','#ffd23f',600],['lime','Lime','#b6ff3c',400],['violet','Violet','#b26bff',400],['orange','Orange','#ff7a3c',300],['ice','Ice','#7fd8ff',500],['red','Red','#ff3b6b',300],['rainbow','Rainbow','rainbow',1500]];
 const BADGES=[['none','None','',0],['star','Star','⭐',200],['fire','Fire','🔥',300],['bolt','Bolt','⚡',300],['heart','Heart','❤️',200],['skull','Skull','💀',400],['diamond','Diamond','💎',800],['rocket','Rocket','🚀',500],['crown','Crown','👑',1000],['goat','GOAT','🐐',1200]];
@@ -645,14 +651,17 @@ function renderCustom(){
  <div class="row"><h3>Character</h3><div class="hscroll" id="rType">${TYPES.filter(([id,nm,ic,price,tag])=>tag!=='admin'||IS_ADMIN).map(([id,nm,ic,price])=>tile({k:'type_'+id,ic,name:nm,price,owned:price===0||owned('type_'+id),selected:a.type===id})).join('')}</div></div>
  <div class="row"><h3>Skin tone</h3><div class="hscroll" id="rSkin">${SKINS.map(([id,nm,sw])=>tile({k:'skin_'+id,swatch:sw,name:nm,price:0,owned:true,selected:a.skin===id})).join('')}</div></div>
  <div class="row"><h3>Outfit colour</h3><div class="hscroll" id="rOut">${OUTFITS.map(([id,nm,sw])=>tile({k:'outfit_'+id,swatch:sw,name:nm,price:0,owned:true,selected:a.outfit===id})).join('')}</div></div>
+ <div class="row"><h3>Platform colour</h3><div class="hscroll" id="rPlat">${PLATS.map(([id,nm,sw])=>tile({k:'plat_'+id,swatch:sw,name:nm,price:0,owned:true,selected:platGet()===(id==='blue'?'':sw)})).join('')}<div class="tile"><span class="sw" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"></span><b>Custom</b><label style="display:block;margin-top:6px"><input type="color" id="platCus" value="${platGet()||'#2673f2'}" aria-label="Pick any platform colour" style="width:60px;height:30px;border:0;padding:0;background:none;cursor:pointer"></label></div></div></div>
  <div class="row"><h3>Accessory</h3><div class="hscroll" id="rAcc">${ACCS.filter(([id,nm,ic,price,tag])=>(tag!=='admin'&&tag!=='admincode')||IS_ADMIN).map(([id,nm,ic,price,tag])=>{const isOwned=price===0&&tag!=='code'&&tag!=='admincode'?true:((tag==='code'||tag==='admincode')?owned('acc_'+id):(price===0||owned('acc_'+id)));const locked=(tag==='code'||tag==='admincode')&&!owned('acc_'+id);return `<div class="tile ${a.accessory===id?'sel':''}" data-k="acc_${id}">${ic?`<div class="ic">${ic}</div>`:''}<b>${esc(nm)}</b>${a.accessory===id?'<button class="on">Equipped</button>':locked?'<button class="owned">🔒 Code</button>':'<button>Equip</button>'}${tag==='admin'?'<div class="own">admin</div>':''}</div>`}).join('')}</div></div><div class="row"><h3>Redeem a code</h3><div style="display:flex;gap:8px"><input id="codeIn" placeholder="enter a code" autocomplete="off" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0e1524;color:var(--ink);font:600 14px var(--body)"><button class="equipbtn" id="codeBtn" style="width:auto;padding:10px 16px">Redeem</button></div></div>`;
- el.querySelectorAll('.tile').forEach(t=>t.onclick=()=>pickAvatar(t.dataset.k));
+ el.querySelectorAll('.tile[data-k]').forEach(t=>t.onclick=()=>pickAvatar(t.dataset.k));
+ const pc=document.getElementById('platCus');if(pc)pc.oninput=()=>{try{localStorage.setItem('arcade.platform.v1',pc.value)}catch(e){}el.querySelectorAll('#rPlat .tile.sel').forEach(t=>t.classList.remove('sel'))};
  const cb=document.getElementById('codeBtn');if(cb)cb.onclick=()=>redeem();const ci=document.getElementById('codeIn');if(ci)ci.addEventListener('keydown',e=>{if(e.key==='Enter')redeem()});
 }
 function pickAvatar(k){const a=avatar();const [cat,id]=[k.slice(0,k.indexOf('_')),k.slice(k.indexOf('_')+1)];
  if(cat==='type'){const row=TYPES.find(t=>t[0]===id)||[],tag=row[4];if((id==='galaxy'||tag==='code')&&!owned('type_'+id)){msg('Redeem the code to unlock this character.');return}const price=row[3]||0;if(!buyOwn('type_'+id,price))return;a.type=id}
  else if(cat==='skin')a.skin=id;
  else if(cat==='outfit')a.outfit=id;
+ else if(cat==='plat'){const p=PLATS.find(x=>x[0]===id);try{if(id==='blue')localStorage.removeItem('arcade.platform.v1');else if(p)localStorage.setItem('arcade.platform.v1',p[2])}catch(e){}}
  else if(cat==='acc'){const row=ACCS.find(t=>t[0]===id)||[],price=row[3]||0,tag=row[4];if((tag==='code'||tag==='admincode')&&!owned('acc_'+id)){msg('Redeem the code to unlock this.');return}if(tag==='admin'){if(!IS_ADMIN){msg('Admins only.');return}shop().owned['acc_'+id]=1;const sh=shop();sh.owned['acc_'+id]=1;setShop(sh)}else if(!buyOwn('acc_'+id,price))return;a.accessory=id}
  setAvatar(a);if(TT)TT.set(a);galaxyPane(a.type==='galaxy');renderCustom();paintPurse();
 }

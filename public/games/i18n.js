@@ -538,7 +538,15 @@ Reset	Restablecer	Réinitialiser	Zurücksetzen	Redefinir	リセット
 Reset these settings	Restablecer estos ajustes	Réinitialiser ces réglages	Diese Einstellungen zurücksetzen	Redefinir estas configurações	この設定をリセット
 Erase this game's save	Borrar el guardado de este juego	Effacer la sauvegarde de ce jeu	Spielstand dieses Spiels löschen	Apagar o save deste jogo	このゲームのセーブを消去
 Erase ALL game progress	Borrar TODO el progreso	Effacer TOUTE la progression	GESAMTEN Fortschritt löschen	Apagar TODO o progresso	すべての進行状況を消去
-no game saves yet	aún no hay guardados	aucune sauvegarde pour l'instant	noch keine Spielstände	ainda não há saves	セーブはまだありません`;
+no game saves yet	aún no hay guardados	aucune sauvegarde pour l'instant	noch keine Spielstände	ainda não há saves	セーブはまだありません
+Platform colour	Color de la plataforma	Couleur de la plateforme	Plattformfarbe	Cor da plataforma	台座の色
+Expert	Experto	Expert	Experte	Especialista	エキスパート
+Marathon	Maratón	Marathon	Marathon	Maratona	マラソン
+160 BPM, 28 bars, tight gaps	160 BPM, 28 compases, huecos justos	160 BPM, 28 mesures, écarts serrés	160 BPM, 28 Takte, enge Abstände	160 BPM, 28 compassos, intervalos curtos	160 BPM、28小節、狭い間隔
+132 BPM, 48 bars, a long haul	132 BPM, 48 compases, un largo recorrido	132 BPM, 48 mesures, un long parcours	132 BPM, 48 Takte, eine lange Strecke	132 BPM, 48 compassos, um longo percurso	132 BPM、48小節、長丁場
+Pure white	Blanco puro	Blanc pur	Reinweiß	Branco puro	純白
+White, black eyes and lips	Blanco, ojos y labios negros	Blanc, yeux et lèvres noirs	Weiß, schwarze Augen und Lippen	Branco, olhos e lábios pretos	白、黒い目と唇
+Coins from nuking	Monedas por bombardear	Pièces gagnées en bombardant	Münzen fürs Atomschlagen	Moedas por bombardear	核攻撃で得たコイン`;
 var IDX={es:1,fr:2,de:3,pt:4,ja:5},D={};
 var NUM=/\d+(?:[.,]\d+)*/g;
 function nk(s){var nums=[];var k=s.replace(/\s+/g,' ').trim().replace(NUM,function(m){nums.push(m);return '#'});return{k:k,n:nums}}

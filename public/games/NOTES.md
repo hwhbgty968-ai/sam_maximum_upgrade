@@ -5,7 +5,7 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
-**2026-12-05 · Ryder's Claude** · red-button: coins grow with nuking (Ryder). destroy() pays min(25,1+k/2) plus min(60,floor(run.hit/3)) coins per country; earn() = run.coins + score/500 is shown live in the HUD coin slot and used for the game over payout; results list 'Coins from nuking'.
+**2026-12-05 · Ryder's Claude** · BEAT DASH UPGRADE + PLATFORM COLOUR (Ryder). beat-dash: MODES expert (160 BPM) and marathon (48 bars), trail behind the cube (run.trail), progress %. Platform colour: localStorage arcade.platform.v1 (hex, empty = blue). Turntable (avatar-hud.js, shop.html, index.html each have a copy) builds the disc with platCols(platKey()) and rebuilds when the key changes. shop.html has a Platform colour row (PLATS presets + custom colour input, UI helper platGet()). New translation rows in i18n.js.\n\n**2026-12-05 · Ryder's Claude** · red-button: coins grow with nuking (Ryder). destroy() pays min(25,1+k/2) plus min(60,floor(run.hit/3)) coins per country; earn() = run.coins + score/500 is shown live in the HUD coin slot and used for the game over payout; results list 'Coins from nuking'.
 
 **2026-12-05 · Ryder's Claude** · red-button: coins per destroyed country = min(25, 1+floor(chainSize/2)) (was 1); +100 coins for total annihilation. Ryder asked 'make money from the more you nuke'; I read it as payout growing with chain size.
 
