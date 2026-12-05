@@ -69,7 +69,7 @@ const T = require(repo + "/lib/translate.js");
     assert.match(m, /OVERLAY_KEYS = \["CommandOrControl\+Shift\+J"/); assert.match(m, /globalShortcut\.register\(k, toggleOverlay\)/); assert.match(m, /loadURL\(START \+ "\/overlay\.html"\)/);
     assert.match(m, /fromOverlay\(e\)/); assert.doesNotMatch(m, /sysKey/);
     assert.match(pre, /overlay: \{[\s\S]*clipboard:[\s\S]*openMain:/);
-    assert.match(o, /fetch\('\/api\/chat'/); assert.match(o, /message: text/); assert.doesNotMatch(o, /prompt: txt/);
+    assert.match(o, /fetch\('\/api\/chat'/); assert.match(o, /message: sendText/); assert.doesNotMatch(o, /prompt: txt/);
     assert.match(idx, /overlay\.html\?embed=1/); assert.ok(require("fs").existsSync(require("path").join(__dirname, "..", "public", "overlay.html")));
   });
   await t("Overlay can see a window/screen: capture runs in the main process, the page posts a JPEG to /api/analyse-image", () => {
