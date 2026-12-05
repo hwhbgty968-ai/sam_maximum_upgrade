@@ -35,16 +35,7 @@ const Z = require(repo + "/lib/zorple.js");
     const out = F.filterResults([r("https://a.com/1"), r("https://www.a.com/1/?utm_source=x"), r("https://a.com/2"), r("https://a.com/3"), r("https://a.com/4"), r("https://bad.com/x"), r("https://sub.bad.com/y"), r("https://notbad.com/z"), r("https://en.wikipedia.org/wiki/B")], { env: { ZORPLE_BLOCK_SITES: "bad.com" } });
     assert.deepEqual(out.map(x => x.link).sort(), ["https://a.com/1", "https://a.com/2", "https://a.com/3", "https://en.wikipedia.org/wiki/B", "https://notbad.com/z"]);
     assert.equal(out.length, 5); assert.ok(out.findIndex(x => /wikipedia/.test(x.link)) < 4); assert.ok(out.find(x => /wikipedia/.test(x.link)).trusted);
-    assert.equal(F.ownMatches("free arcade games")[0].link, "/games/"); assert.deepEqual(F.ownMatches("bike chain"), []);
-  });
-  await t("popular games: free ones only, most played first, no counts given away", async () => {
-    const G = require(repo + "/lib/zorple-games.js"), A = require(repo + "/lib/arcade-admin.js"), { FREE, PREMIUM } = require(repo + "/lib/arcade-access.js");
-    for (const g of [FREE[3], FREE[3], FREE[5], PREMIUM[0], PREMIUM[0], PREMIUM[0]]) await A.played(null, g);
-    const out = await G.createPopular({ db, ensure: A._ensure })();
-    assert.equal(out.ranked, true); assert.equal(out.games.length, G.SHOWN);
-    assert.deepEqual(out.games.slice(0, 2).map(x => x.link), ["/games/" + FREE[3] + ".html", "/games/" + FREE[5] + ".html"]);
-    assert.ok(!out.games.some(x => x.link === "/games/" + PREMIUM[0] + ".html"));
-    assert.deepEqual(Object.keys(out.games[0]).sort(), ["link", "tagline", "title"]);
+    assert.equal(F.ownMatches("ask sam")[0].link, "/"); assert.deepEqual(F.ownMatches("free arcade games"), []); assert.deepEqual(F.ownMatches("bike chain"), []);
   });
   await t("free answers are capped per member and across the site", async () => {
     process.env.ZORPLE_ANSWERS_PER_DAY = "1"; process.env.ZORPLE_ANSWERS_PER_DAY_TOTAL = "2";

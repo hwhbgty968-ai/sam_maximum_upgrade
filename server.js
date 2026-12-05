@@ -2123,8 +2123,6 @@ app.put("/api/settings", requireAuth, api(async (req, res) => res.json({ setting
 const zorpleEngine = zorple.createZorple({ db, newsSearch: q => search.searchWith("news", q) });
 const zorpleLimiter = rateLimit({ windowMs: 24 * 60 * 60 * 1000, limit: Number(process.env.ZORPLE_SEARCHES_PER_DAY) || 20, standardHeaders: true, legacyHeaders: false, message: { error: "That's today's Zorple searches used up from this network. Try again tomorrow." } });
 const zorpleAnswerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Give Sam a few seconds, then try again." } });
-const zorpleGames = require("./lib/zorple-games").createPopular({ db, ensure: arcadeAdmin._ensure });
-app.get("/api/zorple/games", api(async (req, res) => res.json(await zorpleGames())));
 const zorplePage = require("./lib/zorple-page");
 const zorpleOpen = zorplePage.createPages();
 const zorplePageLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of pages. Wait a few minutes and try again." } });

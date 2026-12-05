@@ -20,7 +20,6 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
     r = await a("GET", p); check(`logged-out ${p} loads with SEO title`, r.status === 200 && re.test(String(r.data)), r.status);
   }
   r = await a("GET", "/zorple"); check("Zorple search page loads", r.status === 200 && /Powered by Ezer/.test(String(r.data)), r.status);
-  r = await a("GET", "/api/zorple/games"); check("Zorple lists free Arcade games", r.status === 200 && r.data.games?.length === 3, r.status + " " + JSON.stringify(r.data));
   r = await a("GET", "/api/zorple/search?q="); check("Zorple refuses an empty search", r.status === 400, r.status + " " + JSON.stringify(r.data));
   r = await a("GET", "/api/zorple/page?u=https://example.com/&k=nope"); check("Zorple tabs only open links Zorple listed", r.status === 403, r.status);
   r = await a("POST", "/api/zorple/answer", { id: "x" }); check("Zorple answers need a login", r.status === 401, r.status);
