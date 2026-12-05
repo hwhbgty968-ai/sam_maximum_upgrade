@@ -91,5 +91,10 @@ const T = require(repo + "/lib/translate.js");
     assert.match(m, /setContentProtection\(true\)/); assert.match(m, /live = !!\(opts && opts\.live\)/); assert.match(m, /isScreen && wasVisible && !live/);
     assert.match(o, /function startLive/); assert.match(o, /liveFrame\(true\)/); assert.match(o, /setInterval\(tickLive/); assert.match(o, /document\.hidden/);
   });
+  await t("Overlay asks before looking at the screen when a question needs it, and Esc stops sharing first", () => {
+    const o = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "overlay.js"), "utf8");
+    assert.match(o, /NEEDS_SCREEN\.test\(text\)/); assert.match(o, /function askShare/); assert.match(o, /Share my screen/); assert.match(o, /Answer without it/);
+    assert.match(o, /e\.key === 'Escape'[^\n]*if \(live \|\| shot\) \{ stopLive\(\)/);
+  });
   done("translate");
 })();
