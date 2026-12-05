@@ -1,4 +1,4 @@
-// Zorple's Ezer answer on the real server with a fake AI and a fake Brave: members only, free, streamed and capped.
+// Zorple's Ezer answer on the real server with a fake AI and a fake Brave: members only, free, streamed and capped, with the member's look.
 const assert = require("node:assert/strict");
 const { spawn } = require("child_process"), path = require("path");
 const repo = process.argv[2] || path.join(__dirname, "..");
@@ -14,9 +14,16 @@ const find = async q => (await call("GET", "/api/zorple/search?q=" + q)).data.id
 (async () => {
   try {
     for (let i = 0; i < 300 && !/Sam is ready/.test(log); i++) await new Promise(r => setTimeout(r, 100));
-    const first = await find("chain");
-    await t("visitors without a login get no answer", async () => assert.equal((await call("POST", "/api/zorple/answer", { id: first })).status, 401));
+    await t("visitors without a login can't use Zorple", async () => {
+      for (const [m, u] of [["GET", "/api/zorple/search?q=chain"], ["GET", "/api/zorple/me"], ["GET", "/api/zorple/page?u=https://example.com/&k=x"], ["POST", "/api/zorple/answer"]]) assert.equal((await call(m, u)).status, 401, u);
+    });
     await call("POST", "/api/register", { username: "zorp" + Date.now().toString(36), password: "zorple-password-123", age: 20 });
+    const first = await find("chain");
+    await t("a member's name and Ezer look come through", async () => {
+      assert.equal((await call("PUT", "/api/settings", { theme: "light", customColors: { accent: "#ff8800" } })).status, 200);
+      const me = (await call("GET", "/api/zorple/me")).data; assert.ok(me.name); assert.equal(me.avatar, "");
+      assert.equal(me.look.theme, "light"); assert.equal(me.look.colors.accent, "#ff8800"); assert.equal(me.look.skin, "midnight");
+    });
     await t("a member gets a streamed answer without spending credits", async () => {
       const before = (await call("GET", "/api/credits")).data.balance;
       const r = await call("POST", "/api/zorple/answer", { id: first }); assert.equal(r.status, 200, r.text + log.slice(-600));

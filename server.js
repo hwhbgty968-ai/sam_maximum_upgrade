@@ -2127,12 +2127,18 @@ const zorplePage = require("./lib/zorple-page");
 const zorpleOpen = zorplePage.createPages();
 const zorplePageLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of pages. Wait a few minutes and try again." } });
 // Each link gets a signature, so /api/zorple/page only ever fetches pages Zorple itself listed.
-app.get("/api/zorple/search", zorpleLimiter, api(async (req, res) => {
+app.get("/api/zorple/search", requireAuth, zorpleLimiter, api(async (req, res) => {
   const found = await zorpleEngine.search(req.query.q);
   for (const r of found.results) r.k = zorplePage.sign(r.link);
   res.json(found);
 }));
-app.get("/api/zorple/page", zorplePageLimiter, api(async (req, res) => res.json(await zorpleOpen(req.query.u, req.query.k))));
+// Zorple is for members. It shows their picture and follows the look they chose on Ezer.
+app.get("/api/zorple/me", requireAuth, api(async (req, res) => {
+  const [who, s] = await Promise.all([profile.get(req.user.id), library.getSettings(req.user.id)]);
+  const stamp = (await friends.avatarStamps([who.username]))[who.username];
+  res.json({ username: who.username, name: who.name || who.username, avatar: stamp ? "/api/avatars/" + encodeURIComponent(who.username) + "?v=" + encodeURIComponent(stamp) : "", look: { theme: s.theme, accent: s.accent, skin: s.skin || "midnight", colors: s.customColors || null } });
+}));
+app.get("/api/zorple/page", requireAuth, zorplePageLimiter, api(async (req, res) => res.json(await zorpleOpen(req.query.u, req.query.k))));
 // "Ezer answer": signed-in only, because it uses the same Sam Credits as a web answer in chat.
 // Free for members (no Sam Credits), capped per day, and written out as it arrives. Visitors without a login get 401.
 app.post("/api/zorple/answer", requireAuth, zorpleAnswerLimiter, api(async (req, res) => {
