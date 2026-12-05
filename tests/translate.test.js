@@ -44,5 +44,9 @@ const T = require(repo + "/lib/translate.js");
     assert.match(html, /item\('Report','flag'[^\n]*'danger'\)/); assert.match(html, /item\('Delete','trash'/);
     assert.doesNotMatch(html, /add\('Report','Report this message'/, "old flat bar is gone");
   });
+  await t("Messages: DM Translate opens the language pop-down and translates into the chosen language", () => {
+    const html = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "index.html"), "utf8");
+    assert.match(html, /item\('Translate','translate',ev=>\{[^\n]*trPickLang\(anchor,async c=>\{[^\n]*trText\(m\.text,c\)/);
+  });
   done("translate");
 })();
