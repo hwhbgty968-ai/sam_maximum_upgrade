@@ -68,18 +68,23 @@
   footer a{color:inherit}
   @media(max-width:520px){nav{gap:0;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none;font-size:12px}nav a{white-space:nowrap}nav a{padding:4px 8px}.hero{padding-top:38px}form>svg{display:none}input{padding-left:14px}button{padding:11px 18px}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-  header{padding-bottom:0}
-  #tabs{display:flex;gap:4px;align-items:flex-end;flex-basis:100%;min-width:0;overflow-x:auto;scrollbar-width:none;position:relative}
+  header{padding-bottom:10px}
+  /* Safari-style tab bar: one rounded track, equal-width tabs, close button on the left. */
+  #tabs{display:flex;align-items:center;flex-basis:100%;min-width:0;overflow-x:auto;scrollbar-width:none;position:relative;padding:3px;background:#070a17cc;border:1px solid var(--line);border-radius:12px}
   #tabs::-webkit-scrollbar{display:none}
-  .tab{display:flex;align-items:center;flex:0 1 200px;min-width:112px;border:1px solid transparent;border-bottom:0;border-radius:12px 12px 0 0;color:var(--muted)}
-  .tab:hover{background:#12183399}
-  .tab.on{background:var(--panel2);border-color:var(--line2);color:var(--text);box-shadow:inset 0 2px 0 var(--accent)}
-  #tabs button{background:none;border:0;box-shadow:none;color:inherit;border-radius:8px;transform:none;cursor:pointer}
-  #tabs .open{flex:1;min-width:0;text-align:left;padding:8px 4px 8px 12px;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #tabs .x{flex:none;width:28px;height:28px;margin-right:4px;padding:0;font-size:17px;line-height:1}
-  #tabs .add{flex:none;width:34px;height:34px;margin-bottom:2px;padding:0;font-size:20px;line-height:1;color:var(--muted)}
-  #tabs .x:hover,#tabs .add:hover{background:#9d7cff33;color:var(--text)}
+  .tab{position:relative;display:flex;align-items:center;flex:1 0 0;min-width:130px;height:30px;padding:0 4px;border-radius:9px;color:var(--muted);transition:background .15s}
+  .tab+.tab::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:1px;background:var(--line2)}
+  .tab:hover{background:#1a214780}
+  .tab.on{background:linear-gradient(180deg,#2a336b,#212959);color:var(--text);box-shadow:0 1px 5px #0009,inset 0 1px 0 #ffffff1a}
+  .tab.on::before,.tab.on+.tab::before,.tab:hover::before,.tab:hover+.tab::before{display:none}
+  #tabs button{background:none;border:0;box-shadow:none;color:inherit;border-radius:6px;transform:none;cursor:pointer}
+  #tabs .open{flex:1;min-width:0;height:100%;padding:0 26px 0 4px;text-align:center;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tabs .x{flex:none;width:22px;height:22px;padding:0;font-size:16px;line-height:1;opacity:0}
+  #tabs .tab:hover .x,#tabs .tab.on .x,#tabs .x:focus-visible{opacity:1}
+  #tabs .add{position:sticky;right:0;flex:none;width:34px;height:30px;margin-left:3px;padding:0;font-size:20px;font-weight:400;line-height:1;color:var(--muted);background:#0d1226}
+  #tabs .x:hover,#tabs .add:hover{background:#9d7cff40;color:var(--text)}
   #tabs :focus-visible{outline-offset:-2px}
+  @media(hover:none){#tabs .x{opacity:1}}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -159,7 +164,7 @@
       x.setAttribute('aria-label','Close tab: '+(t.q||'New tab'));
       open.onclick=function(){if(tab()===t)return;state.active=t.n;address(t);render()};
       x.onclick=function(){close(t)};
-      box.append(open,x);bar.append(box);
+      box.append(x,open);bar.append(box);
     });
     var add=el('button','add','+');add.type='button';add.setAttribute('aria-label','New tab');
     add.disabled=state.tabs.length>=MAX;add.title=add.disabled?'Close a tab to open another':'New tab';
