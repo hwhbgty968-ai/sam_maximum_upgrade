@@ -7,8 +7,8 @@
   var CFG_KEY = "ezer.ollama.v1";
   var CHAT_KEY = "ezer.offlineChat.v1";
   var DEFAULT_URL = "http://localhost:11434";
-  var WORKER_URL = "/offline-worker.js?v=15";
-  var OFFLINE_VERSION = 15;
+  var WORKER_URL = "/offline-worker.js?v=16";
+  var OFFLINE_VERSION = 16;
   var SYSTEM_PROMPT = [
     "You are Sam, Ezer's helpful AI assistant running offline on Ezer v1.",
     "Answer exactly the question the user just asked, using the same names, dates and numbers they used. Do not answer a different question.",
@@ -410,7 +410,9 @@
 
     if (q.length > 160) return null;
 
-    var fact = factLookup(q) || (typeof window !== "undefined" && window.EzerFacts ? window.EzerFacts.lookup(q) : null);
+    var EF = typeof window !== "undefined" ? window.EzerFacts : null;
+    var fixedQ = EF && EF.fix ? EF.fix(q) : q;
+    var fact = factLookup(q) || (fixedQ !== q ? factLookup(fixedQ) : null) || (EF ? EF.lookup(q) : null);
     if (fact) return fact;
 
     // Date & time
