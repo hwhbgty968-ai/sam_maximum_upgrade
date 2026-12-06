@@ -200,13 +200,23 @@
     return null;
   }
 
+  // Extra data modules (offline-facts-*.js) register lookup functions: fn(q, low, plain) -> {text, model} | null
+  var extras = [];
+  // plain(): lower-case, strip filler like "what is the", "tell me", punctuation, so "What's the capital of France??" == "capital of france".
+  function plain(q) {
+    return String(q || "").toLowerCase().replace(/[\u2018\u2019`]/g, "'").replace(/[?!.,;:"]/g, " ")
+      .replace(/^(?:hey |hi |please |ok |so )+/, "").replace(/^(?:can|could) you (?:please )?(?:tell|show) me /, "").replace(/^(?:tell me|do you know|i want to know|i need to know|quick question)[, ]+/, "")
+      .replace(/^(?:what|which|who)(?:'s|s| is| are| was| were)\s+/, function (m) { return /^(?:what|which|who)(?:'s|s| is| are)/.test(m) ? "" : m; })
+      .replace(/\s+/g, " ").trim();
+  }
   function lookup(raw) {
     var q = norm(raw); if (!q || q.length > 140) return null;
     var r = elements(q) || leaders(q) || events(q) || roman(q);
     if (r) return r;
-    var low = q.toLowerCase();
+    var low = q.toLowerCase(), pl = plain(q);
+    for (var j = 0; j < extras.length; j++) { try { r = extras[j](q, low, pl); } catch (e) { r = null; } if (r) return r; }
     for (var i = 0; i < QA.length; i++) if (QA[i][0].test(low)) return ans(QA[i][1]);
     return null;
   }
-  G.EzerFacts = { lookup: lookup, _count: function () { return QA.length + EL.length + US.length + UK.length + Object.keys(OLYMPICS).length + Object.keys(EUROS).length; } };
+  G.EzerFacts = { lookup: lookup, extend: function (fn) { extras.push(fn); }, ans: ans, plain: plain, cap: cap, _count: function () { return QA.length + EL.length + US.length + UK.length + Object.keys(OLYMPICS).length + Object.keys(EUROS).length; } };
 })(typeof window !== "undefined" ? window : globalThis);
