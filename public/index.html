@@ -8118,7 +8118,11 @@ async function tryLocalOllamaChat(sendText,forceOffline){
   }catch(e){
     el.remove();
     if(e&&e.name==='AbortError')return {streamed:true,el:addMsg('Stopped.','sam'),answer:'Stopped.'};
-    if(!online)throw new Error((e&&e.message?e.message:'Offline and no local AI model is ready.')+' Download Built-in Ezer v1 in Settings (once while online) or start Ollama.');
+    if(!online){
+      const rawMsg=String((e&&e.message)||'').trim();
+      const clean=(!rawMsg||/^\d{6,12}$/.test(rawMsg)||/WASM_OOM|Aborted\(/i.test(rawMsg))?'Offline AI ran out of browser memory on this device.':rawMsg;
+      throw new Error(clean+' Turn on "Allow Offline Ezer on this device" in Settings while online, or switch to Ezer v1 Nano (135M) under Advanced.');
+    }
     return null;
   }finally{
     if(typeof streamAbort!=='undefined'&&streamAbort===ac)streamAbort=prevAbort;
@@ -8236,7 +8240,7 @@ window.addEventListener('keydown',e=>{
   }
 },true);
 </script>
-<script src="/ollama-local.js?v=8" defer></script>
+<script src="/ollama-local.js?v=9" defer></script>
 <script src="/command-centre.js" defer></script>
 <script src="/shortcuts.js" defer></script>
 <script src="/voice-text.js" defer></script>
