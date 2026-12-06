@@ -291,6 +291,79 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => OK.has(perm) && (!origin || origin === ORIGIN));
   ipcMain.on("ezer:badge", (e, n) => { const v = Math.max(0, Math.min(999, Number(n) | 0)); app.setBadgeCount(v); tray?.setToolTip(v ? `Ezer: ${v} unread` : "Ezer"); });
   ipcMain.on("ezer:focus", () => showMain());
+  // Local Ollama bridge for Offline Ezer v1 (strictly loopback localhost / 127.0.0.1 / [::1] only).
+  const safeOllamaBase = raw => {
+    try {
+      const u = new URL(String(raw || "http://127.0.0.1:11434").trim());
+      if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+      if (!["127.0.0.1", "localhost", "::1", "[::1]"].includes(u.hostname.toLowerCase())) return null;
+      return `${u.protocol}//${u.host}`;
+    } catch { return null; }
+  };
+  const ollamaAborts = new Map();
+  ipcMain.handle("ezer:ollama-tags", async (_, rawUrl) => {
+    const base = safeOllamaBase(rawUrl);
+    if (!base) return { ok: false, error: "Only local Ollama URLs (localhost / 127.0.0.1) are allowed." };
+    try {
+      const r = await fetch(`${base}/api/tags`, { signal: AbortSignal.timeout(4000) });
+      if (!r.ok) return { ok: false, error: `Ollama returned HTTP ${r.status}` };
+      const d = await r.json().catch(() => ({}));
+      const models = (d.models || []).map(m => ({ name: String(m.name || m.model || ""), size: Number(m.size || 0) })).filter(m => m.name);
+      return { ok: true, base, models };
+    } catch (err) {
+      return { ok: false, error: "Ollama isn't running on this device yet." };
+    }
+  });
+  ipcMain.on("ezer:ollama-abort", (_, id) => {
+    const ac = ollamaAborts.get(String(id || ""));
+    if (ac) { try { ac.abort(); } catch {} ollamaAborts.delete(String(id || "")); }
+  });
+  ipcMain.handle("ezer:ollama-chat", async (e, req) => {
+    const base = safeOllamaBase(req?.url);
+    const id = String(req?.id || Date.now());
+    if (!base) return { ok: false, error: "Only local Ollama URLs (localhost / 127.0.0.1) are allowed." };
+    const model = String(req?.model || "").trim();
+    if (!model) return { ok: false, error: "Choose an Ollama model first." };
+    const messages = Array.isArray(req?.messages) ? req.messages.slice(-24).map(m => ({ role: m.role === "assistant" || m.role === "system" ? m.role : "user", content: String(m.content || "").slice(0, 16000) })) : [];
+    const ac = new AbortController();
+    ollamaAborts.set(id, ac);
+    try {
+      const r = await fetch(`${base}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model, messages, stream: true }),
+        signal: ac.signal
+      });
+      if (!r.ok || !r.body) {
+        const txt = await r.text().catch(() => "");
+        return { ok: false, error: txt.slice(0, 200) || `Ollama returned HTTP ${r.status}` };
+      }
+      const dec = new TextDecoder();
+      let buf = "";
+      for await (const chunk of r.body) {
+        buf += dec.decode(chunk, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line) continue;
+          try {
+            const j = JSON.parse(line);
+            const delta = j?.message?.content || "";
+            if (delta && !e.sender.isDestroyed()) e.sender.send("ezer:ollama-chunk", { id, delta, done: false });
+            if (j?.done && !e.sender.isDestroyed()) e.sender.send("ezer:ollama-chunk", { id, delta: "", done: true });
+          } catch {}
+        }
+      }
+      if (!e.sender.isDestroyed()) e.sender.send("ezer:ollama-chunk", { id, delta: "", done: true });
+      return { ok: true };
+    } catch (err) {
+      if (ac.signal.aborted) return { ok: false, aborted: true };
+      return { ok: false, error: err?.message || "Couldn't reach local Ollama." };
+    } finally {
+      ollamaAborts.delete(id);
+    }
+  });
 ipcMain.handle("ezer:capture-screen", async () => {
   if (!win) return null;
   const img = await win.webContents.capturePage();

@@ -4,6 +4,17 @@ contextBridge.exposeInMainWorld("ezerDesktop", {
   platform: process.platform,
   setBadge: n => ipcRenderer.send("ezer:badge", Number(n) || 0),
   focus: () => ipcRenderer.send("ezer:focus"),
+  // Local Ollama bridge (strictly localhost/127.0.0.1 only in main.js) for offline Ezer v1 without CORS setup.
+  ollama: {
+    tags: url => ipcRenderer.invoke("ezer:ollama-tags", String(url || "")),
+    chat: req => ipcRenderer.invoke("ezer:ollama-chat", req || {}),
+    abort: id => ipcRenderer.send("ezer:ollama-abort", String(id || "")),
+    onChunk: cb => {
+      const fn = (_, data) => cb(data);
+      ipcRenderer.on("ezer:ollama-chunk", fn);
+      return () => ipcRenderer.removeListener("ezer:ollama-chunk", fn);
+    }
+  },
   // Only the overlay window's own page can use these (the main process checks who is asking).
   overlay: {
     clipboard: () => ipcRenderer.invoke("ezer:ov-clipboard"),
