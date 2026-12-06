@@ -23,6 +23,15 @@ select{max-width:220px}
 .tabs button.on{background:linear-gradient(135deg,#38bdf8,#818cf8);border-color:transparent;color:#091124}
 .pane{flex:1;min-height:0;display:flex;flex-direction:column}
 .pane.hidden{display:none!important}
+.sub{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.sub button{padding:6px 12px;border-radius:999px;border:1px solid #2f3a70;background:#0d132b;color:#cbd5e1;font-size:13px;cursor:pointer}.sub button.on{background:#172046;border-color:#38bdf8;color:#fff;font-weight:600}
+.code-ed{width:100%;min-height:200px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#070b1d;color:#e2e8f0;border:1px solid #2f3a70;border-radius:10px;padding:10px;resize:vertical;box-sizing:border-box;tab-size:2}
+.code-out{background:#050816;border:1px solid #1e2a55;border-radius:10px;padding:10px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;min-height:60px;max-height:260px;overflow:auto;margin-top:10px}
+.cd-dim{color:#64748b}.cd-err{color:#fca5a5}.cd-warn{color:#fcd34d}
+.sn-card{border:1px solid #1e2a55;border-radius:10px;padding:10px;margin-bottom:8px;background:#0b1125}.sn-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}.sn-code{margin:0 0 8px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;color:#cbd5e1;max-height:120px;overflow:hidden}
+.ch-line{padding:5px 8px;border-bottom:1px solid #141c3d;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#dbe4f5}
+.tool-box{display:flex;flex-direction:column;gap:8px}.tool-box textarea{min-height:90px}
+.msg pre{position:relative}.msg pre .cbar{display:flex;gap:6px;position:absolute;top:6px;right:6px}.msg pre .cbar button{font-size:11px;padding:2px 8px;border-radius:6px;border:1px solid #2f3a70;background:#0d132b;color:#cbd5e1;cursor:pointer}
+.qrow{display:flex;gap:6px;flex-wrap:wrap;padding:6px 12px 0}.qrow button{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid #2f3a70;background:#0d132b;color:#cbd5e1;cursor:pointer}.qrow button:hover{border-color:#5ad1ee;color:#fff}
 .chat-wrap{flex:1;min-height:0;display:flex}
 .threads{width:220px;border-right:1px solid #1a2147;background:#0b1024;padding:10px;display:flex;flex-direction:column;gap:6px;overflow-y:auto}
 .threads button.th{text-align:left;padding:8px 10px;border-radius:9px;border:1px solid transparent;background:transparent;color:#cbd5e1;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -92,6 +101,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
   <button type="button" class="on" data-pane="chatPane">Offline AI Chat</button>
   <button type="button" data-pane="notesPane">Offline Notes</button>
   <button type="button" data-pane="cardsPane">Offline Flashcards</button>
+  <button type="button" data-pane="codePane">Code</button>
   <button type="button" data-pane="photoPane">Photos</button>
   <button type="button" data-pane="toolsPane">Calculator &amp; Timer</button>
 </nav>
@@ -118,6 +128,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
     </main>
   </div>
   <footer>
+    <div class="qrow" id="codeQuick"><button type="button" data-q="Explain this code step by step:">Explain code</button><button type="button" data-q="Find the bug in this code and show the fix:">Find the bug</button><button type="button" data-q="Add short helpful comments to this code:">Add comments</button><button type="button" data-q="Write simple tests for this code:">Write tests</button></div>
     <div class="compose">
       <textarea id="prompt" rows="1" placeholder="Ask Sam…"></textarea>
       <button type="button" class="btn" id="micBtn" title="Voice input">Mic</button>
@@ -178,6 +189,50 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
         <input id="fcBack" type="text" placeholder="Answer / Back" style="flex:1;min-width:180px">
         <button type="button" class="btn primary" id="fcAdd">Add</button>
       </div>
+    </div>
+  </main>
+</section>
+
+<section id="codePane" class="pane hidden">
+  <main>
+    <div class="sub">
+      <button type="button" class="on" data-sub="cdRunPane">Run code</button>
+      <button type="button" data-sub="tbPane">Toolbox</button>
+      <button type="button" data-sub="snPane">Snippets</button>
+      <button type="button" data-sub="chPane">Cheat sheets</button>
+    </div>
+    <div id="cdRunPane" class="sp card">
+      <div class="row" style="margin-bottom:8px">
+        <select id="cdLang" aria-label="Language"><option value="js">JavaScript</option><option value="py">Python (experimental)</option></select>
+        <button type="button" class="btn primary" id="cdRun">Run</button>
+        <button type="button" class="btn hidden" id="cdStop">Stop</button>
+        <button type="button" class="btn" id="cdSave">Save snippet</button>
+      </div>
+      <textarea id="cdSrc" class="code-ed" spellcheck="false" aria-label="Code"></textarea>
+      <div id="cdOut" class="code-out" aria-live="polite"></div>
+    </div>
+    <div id="tbPane" class="sp card hidden">
+      <div class="tool-box">
+        <div class="row"><select id="tbTool" aria-label="Tool"></select><button type="button" class="btn primary" id="tbGo">Run</button><button type="button" class="btn" id="tbCopy">Copy result</button></div>
+        <textarea id="tbIn" class="code-ed" style="min-height:90px" spellcheck="false" placeholder="Input"></textarea>
+        <div id="tbOut" class="code-out"></div>
+      </div>
+      <h2 style="margin:16px 0 8px">Regex tester</h2>
+      <div class="row"><input id="rePat" type="text" placeholder="Pattern, e.g. (\\d+)-(\\d+)" style="flex:1;min-width:160px"><input id="reFlags" type="text" value="g" style="width:60px" aria-label="Flags"></div>
+      <textarea id="reText" class="code-ed" style="min-height:70px;margin-top:8px" spellcheck="false" placeholder="Text to test"></textarea>
+      <div id="reOut" class="code-out" style="min-height:40px"></div>
+      <h2 style="margin:16px 0 8px">Compare text</h2>
+      <div class="row" style="align-items:stretch"><textarea id="dfA" class="code-ed" style="min-height:90px;flex:1" spellcheck="false" placeholder="Before"></textarea><textarea id="dfB" class="code-ed" style="min-height:90px;flex:1" spellcheck="false" placeholder="After"></textarea></div>
+      <div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="dfGo">Compare</button></div>
+      <div id="dfOut" class="code-out" style="min-height:40px"></div>
+    </div>
+    <div id="snPane" class="sp card hidden">
+      <div class="row" style="margin-bottom:10px"><input id="snQ" type="text" placeholder="Search snippets" style="flex:1;min-width:160px"><span id="snCount" class="pill">0 saved</span><button type="button" class="btn" id="snExport">Export</button><button type="button" class="btn" id="snImport">Import</button><input type="file" id="snFile" accept="application/json,.json" class="hidden"></div>
+      <div id="snList"></div>
+    </div>
+    <div id="chPane" class="sp card hidden">
+      <div class="row" style="margin-bottom:10px"><select id="chSheet" aria-label="Sheet"></select><input id="chQ" type="text" placeholder="Search" style="flex:1;min-width:140px"></div>
+      <div id="chList"></div>
     </div>
   </main>
 </section>
@@ -299,7 +354,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
   function mdHtml(src){
     var parts=String(src||"").split(/```/),out="";
     parts.forEach(function(p,i){
-      if(i%2===1){var nl=p.indexOf("\n"),code=(nl>-1?p.slice(nl+1):p).replace(/\n$/,"");out+="<pre><code>"+esc(code)+"</code></pre>";return}
+      if(i%2===1){var nl=p.indexOf("\n"),code=(nl>-1?p.slice(nl+1):p).replace(/\n$/,"");var lang=(nl>-1?p.slice(0,nl):"").trim().toLowerCase().replace(/[^a-z0-9+#]/g,"").slice(0,12);out+="<pre data-lang=\""+lang+"\"><code>"+esc(code)+"</code></pre>";return}
       var lines=esc(p).split("\n"),list=null;
       var close=function(){if(list){out+="</"+list+">";list=null}};
       var inl=function(x){return x.replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g,"$1<em>$2</em>")};
@@ -315,10 +370,22 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
     return out||"<p></p>";
   }
 
+  function decorateCode(root){
+    root.querySelectorAll("pre").forEach(function(pre){
+      if(pre.querySelector(".cbar"))return;
+      var code=pre.textContent,lang=pre.dataset.lang||"",bar=document.createElement("div");bar.className="cbar";
+      function add(label,fn){var b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",function(){fn(b)});bar.appendChild(b)}
+      add("Copy",function(b){navigator.clipboard&&navigator.clipboard.writeText(code).then(function(){b.textContent="Copied!";setTimeout(function(){b.textContent="Copy"},1100)})});
+      if(/^(js|javascript|node|ts|typescript|jsx)$/.test(lang)||lang==="")add("Run",function(){if(window.EzerOfflineCode)window.EzerOfflineCode.run("js",code)});
+      if(/^(py|python)$/.test(lang))add("Run",function(){if(window.EzerOfflineCode)window.EzerOfflineCode.run("py",code)});
+      add("Save",function(b){if(window.EzerOfflineCode&&window.EzerOfflineCode.save(lang||"js",code)){b.textContent="Saved ✓";setTimeout(function(){b.textContent="Save"},1200)}});
+      pre.appendChild(bar);
+    });
+  }
   function renderMsg(role,text,meta){
     var el=document.createElement("div");el.className="msg "+role;
     var body=document.createElement("div");body.className="body";
-    if(role==="sam")body.innerHTML=mdHtml(text||"");else body.textContent=text||"";
+    if(role==="sam"){body.innerHTML=mdHtml(text||"");decorateCode(body)}else body.textContent=text||"";
     el.appendChild(body);
     if(role==="sam"&&text){
       var acts=document.createElement("div");acts.className="acts";
@@ -658,6 +725,10 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
   // already downloaded on this device: reconnect quietly (models are cached by the browser, so this is fast and works offline)
   try{if(localStorage.getItem(PH_KEY)==="1"&&navigator.gpu){phSay("Starting…","warn");phGet().then(function(c){return c.load("sd-turbo",{backendPreference:["webgpu"]})}).then(function(){phSay("Ready offline","ok");phEnable(true);$("phLoad").classList.add("hidden")}).catch(function(){phSay("Not downloaded","warn")})}}catch{}
 
+  document.querySelectorAll("#codeQuick [data-q]").forEach(function(b){
+    b.addEventListener("click",function(){promptEl.value=b.dataset.q+"\n\n```\n\n```";promptEl.focus();var i=promptEl.value.length-4;promptEl.setSelectionRange(i,i)});
+  });
+
   // ---- Wiring ----
   enginePick.addEventListener("change",function(){if(window.EzerOllama)window.EzerOllama.saveConfig({engine:enginePick.value});detect()});
   wgModelPick.addEventListener("change",function(){if(window.EzerOllama)window.EzerOllama.saveConfig({webgpuModel:wgModelPick.value})});
@@ -679,4 +750,5 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
 
   loadThreads();renderThreads();renderHistory();detect();
 })();
-</script></body></html>
+</script>
+<script src="/offline-code.js?v=1"></script></body></html>

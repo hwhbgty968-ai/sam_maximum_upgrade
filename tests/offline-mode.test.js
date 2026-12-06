@@ -24,5 +24,24 @@ const { t, done } = require("./_env")("offline-mode");
     assert.match(fs.readFileSync(path.join(repo, "lib", "csp.js"), "utf8"), /script-src[^;]*https:\/\/esm\.sh/);
     assert.match(sw, /"esm\.sh"/); assert.match(sw, /web-txt2img/);
   });
+  await t("Code tab: runner, toolbox, snippets, cheat sheets are wired; code runs in a worker; service worker serves the script offline", () => {
+    const c = fs.readFileSync(path.join(repo, "public", "offline-code.js"), "utf8");
+    new Function(c);
+    for (const id of ["cdRun", "cdSrc", "tbTool", "rePat", "dfGo", "snList", "chSheet"]) assert.match(h, new RegExp('id="' + id + '"'), id);
+    assert.match(c, /new Worker\(/); assert.doesNotMatch(c, /\beval\(|new Function\(|allow-same-origin/);
+    assert.match(h, /offline-code\.js/); assert.match(sw, /APP_SHELL = \[[^\]]*"\/offline-code\.js"/); assert.match(sw, /ASSETS = \[[^\]]*"\/offline-code\.js"/);
+    assert.match(h, /decorateCode/); assert.match(h, /EzerOfflineCode\.run/);
+  });
+  await t("toolbox maths: hashes, base64 (UTF-8), case converters, line diff", async () => {
+    const c = fs.readFileSync(path.join(repo, "public", "offline-code.js"), "utf8"), els = new Proxy({}, { get: () => new Proxy(function () {}, { get: () => () => {}, apply: () => {} }) });
+    const doc = { getElementById: () => ({ addEventListener() {}, appendChild() {}, classList: { add() {}, remove() {}, toggle() {} }, value: "Git", textContent: "", click() {} }), querySelectorAll: () => [], createElement: () => ({ appendChild() {}, classList: { add() {}, remove() {} }, addEventListener() {} }), querySelector: () => null };
+    const win = {}; new Function("window", "document", "localStorage", "navigator", "crypto", "Worker", "URL", "Blob", "setTimeout", "TextEncoder", "TextDecoder", "btoa", "atob", c)(win, doc, { getItem: () => null, setItem() {} }, {}, require("crypto").webcrypto, function () {}, URL, Blob, setTimeout, TextEncoder, TextDecoder, btoa, atob);
+    const T = win.EzerOfflineCode._tools;
+    assert.equal(T["Base64 decode"](T["Base64 encode"]("héllo ✓")), "héllo ✓");
+    assert.equal(await T["SHA-256"]("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    assert.equal(T["snake_case"]("helloWorld fooBar"), "hello_world_foo_bar"); assert.equal(T["camelCase"]("hello big_world"), "helloBigWorld");
+    assert.equal(win.EzerOfflineCode._lineDiff("a\nb\nc", "a\nx\nc"), "  a\n- b\n+ x\n  c");
+    assert.throws(() => T["JSON format"]("{oops"));
+  });
   done("offline-mode");
 })();
