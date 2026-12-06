@@ -136,9 +136,9 @@
   body:not(.searched):not(.paged) .dock{order:-1;position: static;padding-top:22px;background:none}
   body:not(.searched):not(.paged) .dock footer{display:none}
   /* Home is just the search box and quick links. Everything else opens from the sidebar, one at a time. */
-  body:not([data-pane]) #submit,body:not([data-pane]) #about,body:not([data-pane]) #account,body:not([data-pane]) #weather,body:not([data-pane]) #saved,body:not([data-pane]) #privacy,body:not([data-pane]) #recent,body:not([data-pane]) #updates{display:none}
+  body:not([data-pane]) #community,body:not([data-pane]) #submit,body:not([data-pane]) #about,body:not([data-pane]) #account,body:not([data-pane]) #weather,body:not([data-pane]) #saved,body:not([data-pane]) #privacy,body:not([data-pane]) #recent,body:not([data-pane]) #updates{display:none}
   body[data-pane] #home>section,body[data-pane] .homefoot,body[data-pane] .hello,body[data-pane] .dock{display:none}
-  body[data-pane=submit] #home>section#submit,body[data-pane=about] #home>section#about,body[data-pane=account] #home>section#account,body[data-pane=weather] #home>section#weather,body[data-pane=saved] #home>section#saved,body[data-pane=privacy] #home>section#privacy,body[data-pane=recent] #home>section#recent,body[data-pane=updates] #home>section#updates{display:block}
+  body[data-pane=community] #home>section#community,body[data-pane=submit] #home>section#submit,body[data-pane=about] #home>section#about,body[data-pane=account] #home>section#account,body[data-pane=weather] #home>section#weather,body[data-pane=saved] #home>section#saved,body[data-pane=privacy] #home>section#privacy,body[data-pane=recent] #home>section#recent,body[data-pane=updates] #home>section#updates{display:block}
   #paneBack{margin:0 0 18px}
   .setgrid{display:grid;gap:14px}
   .card{padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--strip)}
@@ -183,6 +183,12 @@
   .tile{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;border:1px solid var(--line2);background:var(--soft);font:700 16px var(--display);color:var(--accent)}
   .tile img{width:26px;height:26px;border-radius:7px}
   .tile.c2,.tile.c5{color:var(--cyan)}
+  .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:14px 0}
+  .ccard{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--strip)}
+  .ccard .ctop{display:flex;flex-direction:column}.ccard b{font-size:15px;overflow-wrap:anywhere}.ccard small{color:var(--dim)}
+  .ccard p{margin:0;color:var(--muted);font-size:13.5px;flex:1;overflow-wrap:anywhere}
+  .ccard .acts{display:flex;gap:8px}.ccard .acts a{text-decoration:none;color:var(--text);padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px}
+  #community .line-form{margin-top:4px}#community .links{margin-top:6px}
   .crow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.cname{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.cname b{font-weight:600;overflow-wrap:anywhere}.cname a{color:var(--muted);font-size:13px}
   #submit .links{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}#submit .links a{padding:8px 14px;border:1px solid var(--line);border-radius:10px;color:var(--text);text-decoration:none;font-size:14px}
   .panel.news,#submit .panel,#about .panel{display:block}.news div+div{margin-top:14px}.news b{display:block;margin-bottom:5px;color:var(--text)}.news ul{margin:0;padding-left:18px;color:var(--muted);line-height:1.55}.news strong{color:var(--text);font-weight:600;margin-right:4px}
@@ -441,7 +447,7 @@
   <nav aria-label="Zorple">
     <a class="home" href="/zorple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
     <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>Ezer AI</a>
-    <a href="/explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3.5 3.5 0 0 1 0 6.5M17.5 14.5c2.1.7 3.5 2.8 3.5 5.5"/></svg>Community Creations</a>
+    <a id="communityLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3.5 3.5 0 0 1 0 6.5M17.5 14.5c2.1.7 3.5 2.8 3.5 5.5"/></svg>Community Creations</a>
     <a id="submitLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Submit Your Creation</a>
     <a id="savedNav" href="#saved" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>Saved pages</a>
     <hr>
@@ -483,10 +489,15 @@
         <div><b>Earlier</b><ul><li><strong>Voice search</strong> Tap the mic and say what you want.</li><li><strong>Images tab</strong> Picture results with strict safe search.</li><li><strong>Instant answers</strong> Sums, unit and currency conversions at the top of results.</li><li><strong>Weather</strong> Set your town on the home page.</li><li><strong>Page summaries</strong> Summarise any page you open.</li><li><strong>Tabs</strong> Pin, move and private tabs.</li><li><strong>Search settings</strong> UK results first and hidden sites.</li></ul></div>
       </div>
     </section>
+    <section id="community"><div class="head"><h2>Community Creations</h2></div>
+      <form id="cForm" class="line-form"><input id="cSearch" type="search" maxlength="120" placeholder="Search apps and games" aria-label="Search community creations" autocomplete="off"><button type="submit">Search</button></form>
+      <div id="cGrid" class="cgrid"></div><p class="hint" id="cNote" role="status"></p>
+      <div class="links"><button class="small" id="cSubmit" type="button">Submit your creation</button></div>
+    </section>
     <section id="submit"><div class="head"><h2>Submit your creation</h2></div>
       <div class="panel set"><p>Post an app or game you made in Ezer to Community Creations. Anyone can open it and remix their own copy. You can take it down whenever you like.</p>
         <div id="creations"></div><p class="hint" id="creationsNote" role="status"></p>
-        <div class="links"><a href="/" data-out>Make something in Ezer</a><a href="/explore" data-out>Open Community Creations</a></div></div>
+        <div class="links"><a href="/" data-out>Make something in Ezer</a><button class="small" id="seeCommunity" type="button">See Community Creations</button></div></div>
     </section>
     <section id="about"><div class="head"><h2>About Zorple</h2></div>
       <div class="panel set"><p>Zorple is the search engine inside Ezer. It runs on your Ezer account, so your look, your saved pages and your settings are the same here as in Ezer.</p>
@@ -1196,7 +1207,7 @@
     menu(false);closePane();var t=tab();
     if(t.q||t.page){if(state.tabs.length<MAX){state.active=newTab().n}else setQuery(t,'');address(tab(),true);render()}
   }
-  function openPane(name){goHome();document.body.dataset.pane=name;$('paneBack').hidden=false;if(name==='updates')$(name).hidden=false;if(name==='recent')drawRecent();if(name==='submit')loadCreations();scrollTo(0,0);var m=document.querySelector('main');if(m)m.scrollTop=0}
+  function openPane(name){goHome();document.body.dataset.pane=name;$('paneBack').hidden=false;if(name==='updates')$(name).hidden=false;if(name==='recent')drawRecent();if(name==='submit')loadCreations();if(name==='community')loadCommunity('');scrollTo(0,0);var m=document.querySelector('main');if(m)m.scrollTop=0}
   function loadCreations(){
     var box=$('creations'),note=$('creationsNote');note.textContent='';box.textContent='Loading…';
     json('/api/zorple/creations').then(function(d){
@@ -1216,8 +1227,30 @@
       });
     }).catch(function(e){box.textContent='';if(e.status===401)lock();note.textContent=e.message});
   }
+  function loadCommunity(q){
+    var grid=$('cGrid'),note=$('cNote');note.textContent='';grid.textContent='Loading…';$('cSearch').value=q||'';
+    json('/api/explore?q='+encodeURIComponent(q||'')).then(function(d){
+      grid.textContent='';
+      if(!d.apps.length){grid.append(el('p','empty',q?'Nothing matches that yet.':'Nothing has been posted yet. Be the first.'));return}
+      d.apps.forEach(function(a){
+        var card=el('div','ccard'),top=el('div','ctop'),what=/^Remixed from/i.test(a.prompt||'')?'A remix':String(a.prompt||'').slice(0,140);
+        var open=el('a','small','Open');open.href='/a/'+encodeURIComponent(a.slug);open.rel='noopener';
+        var mix=el('button','small','Remix');mix.type='button';
+        mix.onclick=function(){mix.disabled=true;note.textContent='';
+          json('/api/explore/'+encodeURIComponent(a.slug)+'/remix',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+            .then(function(){mix.textContent='Remixed';note.textContent='Saved a copy to your apps in Ezer.'})
+            .catch(function(e){mix.disabled=false;if(e.status===401)lock();note.textContent=e.message})};
+        top.append(el('b',null,a.title),el('small',null,a.username?'by @'+a.username:''));
+        var r=el('div','acts');r.append(open,mix);card.append(top,el('p',null,what),r);
+        grid.append(card);
+      });
+    }).catch(function(e){grid.textContent='';note.textContent=e.message||'Couldn\u2019t load Community Creations.'});
+  }
+  $('cForm').onsubmit=function(e){e.preventDefault();loadCommunity($('cSearch').value.trim())};
+  $('cSubmit').onclick=function(){openPane('submit')};
+  $('seeCommunity').onclick=function(){openPane('community')};
   function closePane(){delete document.body.dataset.pane;$('paneBack').hidden=true;$('updates').hidden=true}
-  [['submitLink','submit'],['aboutLink','about'],['aboutTile','about'],['meSide','account'],['meTop','account'],['openSettings','account'],['openWeather','weather'],['openRecent','recent'],['openPrivacy','privacy'],['savedNav','saved'],['updatesLink','updates']].forEach(function(p){$(p[0]).onclick=function(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openPane(p[1])}});
+  [['communityLink','community'],['submitLink','submit'],['aboutLink','about'],['aboutTile','about'],['meSide','account'],['meTop','account'],['openSettings','account'],['openWeather','weather'],['openRecent','recent'],['openPrivacy','privacy'],['savedNav','saved'],['updatesLink','updates']].forEach(function(p){$(p[0]).onclick=function(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openPane(p[1])}});
   $('paneBack').onclick=closePane;$('doneUpdates').onclick=closePane;
   $('ukFirst').onchange=function(){putPrefs({uk:this.checked})};
   $('hideForm').onsubmit=function(e){e.preventDefault();var v=$('hideSite').value.trim();if(v)putPrefs({hidden:library.prefs.hidden.concat([v])}).then(function(ok){if(ok)$('hideForm').reset()})};
