@@ -128,6 +128,9 @@ self.addEventListener("message", async e => {
       await runChat(d.id, d.model, d.messages || []);
     }
   } catch (err) {
-    self.postMessage({ type: "error", id: d.id, error: (err && err.message) ? err.message : String(err || "Offline AI error") });
+    const raw = (typeof err === "number" || /^\s*\d{6,12}\s*$/.test(String(err || "")))
+      ? "WASM_OOM"
+      : ((err && err.message) ? err.message : String(err || "Offline AI error"));
+    self.postMessage({ type: "error", id: d.id, error: raw });
   }
 });

@@ -7,8 +7,8 @@
   var CFG_KEY = "ezer.ollama.v1";
   var CHAT_KEY = "ezer.offlineChat.v1";
   var DEFAULT_URL = "http://localhost:11434";
-  var WORKER_URL = "/offline-worker.js?v=8";
-  var OFFLINE_VERSION = 8;
+  var WORKER_URL = "/offline-worker.js?v=9";
+  var OFFLINE_VERSION = 9;
   var SYSTEM_PROMPT = [
     "You are Sam, Ezer's helpful AI assistant running offline on Ezer v1.",
     "Give clear, accurate, direct answers with no filler or made-up facts.",
@@ -378,7 +378,8 @@
   }
 
   function isWasmMemoryErr(err) {
-    return /Aborted\(|Out of memory|OOM|WebAssembly\.Memory|allocation failed|sASSERTIONS/i.test(String((err && err.message) || err || ""));
+    var msg = String((err && err.message) || err || "").trim();
+    return /^\d{6,12}$/.test(msg) || /WASM_OOM|Aborted\(|Out of memory|OOM|WebAssembly\.Memory|allocation failed|sASSERTIONS|bad_alloc/i.test(msg);
   }
 
   async function initWebGPU(modelId, onProgress) {

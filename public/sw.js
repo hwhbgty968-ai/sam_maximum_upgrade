@@ -3,7 +3,7 @@
 // - When a user explicitly clicks "Allow Offline Mode" in Ezer, caches the full Ezer web app shell (/) in
 //   ezer-webapp-v1 so opening ezer.uk with zero Wi-Fi launches the full Ezer web app in Offline Mode.
 // - Pages always come fresh from the network when online (and silently refresh the offline shell if allowed).
-const CACHE = "ezer-shell-v8", APP_CACHE = "ezer-webapp-v4", OFFLINE = "/offline.html";
+const CACHE = "ezer-shell-v9", APP_CACHE = "ezer-webapp-v5", OFFLINE = "/offline.html";
 const ASSETS = [OFFLINE, "/ollama-local.js", "/offline-worker.js", "/icons/icon-192.png", "/icons/icon-512.png"];
 const APP_SHELL = ["/", "/ollama-local.js", "/offline-worker.js", "/command-centre.js", "/shortcuts.js", "/voice-text.js", "/work-tools.js", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 const RUNTIME_HOSTS = new Set(["esm.run", "cdn.jsdelivr.net"]);
