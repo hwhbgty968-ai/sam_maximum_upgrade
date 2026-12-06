@@ -40,7 +40,7 @@ main{flex:1;max-width:860px;width:100%;margin:0 auto;padding:16px;display:flex;f
 .msg .body pre code{border:0;background:none;padding:0}
 .msg .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .msg .acts button{font-size:11.5px;padding:3px 8px;border-radius:6px;border:1px solid #2f3a70;background:#0d132b;color:#cbd5e1;cursor:pointer}
-.msg .acts button:hover{border-color:#5ad1ee;color:#fff}
+.th-row{display:flex;gap:4px;align-items:stretch}.th-row .th{flex:1;min-width:0}.th-x{width:28px;border-radius:8px;border:1px solid transparent;background:transparent;color:#64748b;cursor:pointer}.th-x:hover{color:#f87171;border-color:#3a2030}.fc-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}.calc-h{font-size:12.5px;color:#94a3b8;margin-top:8px;display:flex;flex-direction:column;gap:3px}.msg .acts button:hover{border-color:#5ad1ee;color:#fff}
 .msg .meta{font-size:11.5px;color:#94a3b8;margin-top:6px}
 .setup,.card{background:#121833;border:1px solid #232d5b;border-radius:14px;padding:15px 17px;font-size:13.5px;color:#cbd5e1}
 .setup h2,.card h2{margin:0 0 6px;font-size:16px;color:#f2f4ff}
@@ -139,6 +139,8 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
         <h2 style="margin:0">Offline Scratchpad &amp; Study Notes</h2>
         <div class="row">
           <span id="notesStats" class="pill">0 words</span>
+          <button type="button" class="btn" id="notesSumBtn">Summarize with Sam</button>
+          <button type="button" class="btn" id="notesCardsBtn">Quiz me on this</button>
           <button type="button" class="btn" id="notesCopyBtn">Copy</button>
           <button type="button" class="btn primary" id="notesDlBtn">Download .md</button>
         </div>
@@ -162,6 +164,15 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
         <button type="button" class="btn" id="fcNext">Next →</button>
         <button type="button" class="btn" id="fcDel">Delete card</button>
       </div>
+      <div class="fc-row">
+        <button type="button" class="btn" id="fcAgain">✗ Again</button>
+        <button type="button" class="btn primary" id="fcKnow">✓ Know it</button>
+        <button type="button" class="btn" id="fcShuffle">Shuffle</button>
+        <button type="button" class="btn" id="fcExport">Export</button>
+        <button type="button" class="btn" id="fcImport">Import</button>
+        <input type="file" id="fcImportFile" accept="application/json,.json" class="hidden">
+      </div>
+      <p id="fcStats" style="text-align:center;margin:8px 0 0;font-size:12.5px;color:#94a3b8"></p>
     </div>
     <div class="card">
       <h2>Add a flashcard</h2>
@@ -179,12 +190,13 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
     <div class="tool-grid">
       <div class="card">
         <h2>Instant Offline Calculator &amp; Units</h2>
-        <p style="margin:0 0 10px">Type sums (<code>(12 + 8) * 3.5</code>, <code>sqrt(144)</code>) or unit conversions (<code>10 km to mi</code>, <code>70 kg to lb</code>, <code>22 c to f</code>).</p>
+        <p style="margin:0 0 10px">Type sums (<code>(12 + 8) * 3.5</code>, <code>sqrt(144)</code>, <code>ln(e^2)</code>) or conversions (<code>10 km to mi</code>, <code>70 kg to lb</code>, <code>22 c to f</code>, <code>60 mph to kmh</code>, <code>2 l to pt</code>, <code>5 gb to mb</code>).</p>
         <div class="row">
           <input id="calcIn" type="text" placeholder="e.g. 15% of 240 or 10 km to mi" style="flex:1">
           <button type="button" class="btn primary" id="calcGo">=</button>
         </div>
         <div id="calcOut" class="big-num" style="font-size:24px;min-height:36px"></div>
+        <div id="calcHist" class="calc-h" aria-label="Recent results"></div>
       </div>
       <div class="card">
         <h2>Offline Study Timer (Pomodoro)</h2>
@@ -241,10 +253,19 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
   function renderThreads(){
     var list=$("threadList");list.textContent="";
     threads.forEach(function(t){
+      var row=document.createElement("div");row.className="th-row";
       var b=document.createElement("button");b.type="button";b.className="th"+(t.id===activeTid?" on":"");
       b.textContent=t.title||"Offline chat";
       b.addEventListener("click",function(){activeTid=t.id;renderThreads();renderHistory()});
-      list.appendChild(b);
+      var x=document.createElement("button");x.type="button";x.className="th-x";x.textContent="✕";x.title="Delete this chat";x.setAttribute("aria-label","Delete chat "+(t.title||""));
+      x.addEventListener("click",function(){
+        if(t.messages&&t.messages.length&&!confirm("Delete this offline chat?"))return;
+        threads=threads.filter(function(y){return y.id!==t.id});
+        if(!threads.length)threads=[{id:"t"+Date.now(),title:"Offline chat",messages:[]}];
+        if(activeTid===t.id)activeTid=threads[0].id;
+        saveThreads();renderHistory();
+      });
+      row.appendChild(b);row.appendChild(x);list.appendChild(row);
     });
   }
   $("newThreadBtn").addEventListener("click",function(){
@@ -283,6 +304,15 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
       var cp=document.createElement("button");cp.type="button";cp.textContent="Copy";
       cp.addEventListener("click",function(){navigator.clipboard&&navigator.clipboard.writeText(text).then(function(){cp.textContent="Copied!";setTimeout(function(){cp.textContent="Copy"},1200)})});
       acts.appendChild(cp);
+      var fcb=document.createElement("button");fcb.type="button";fcb.textContent="Save as flashcard";
+      fcb.addEventListener("click",function(){
+        var msgs=curThread().messages||[],q="";
+        for(var i=msgs.length-1;i>=0;i--){if(msgs[i].role==="assistant"&&msgs[i].content===text){for(var j=i-1;j>=0;j--){if(msgs[j].role==="user"){q=msgs[j].content;break}}break}}
+        if(!q){fcb.textContent="Nothing to save";return}
+        cards.push({front:q.slice(0,300),back:String(text).slice(0,600),box:1});saveCards();drawCard();
+        fcb.textContent="Saved ✓";setTimeout(function(){fcb.textContent="Save as flashcard"},1400);
+      });
+      acts.appendChild(fcb);
       if("speechSynthesis"in window){
         var sp=document.createElement("button");sp.type="button";sp.textContent="Listen";
         var speaking=false;
@@ -401,7 +431,8 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
     sendBtn.disabled=true;stopBtn.classList.remove("hidden");
     try{
       var sys=PERSONAS[personaPick.value]||"";
-      var msgs=(sys?[{role:"system",content:sys}]:[]).concat(th.messages.map(function(m){return{role:m.role,content:m.content}}));
+      var recent=th.messages.slice(-8).map(function(m){return{role:m.role,content:String(m.content).slice(0,2000)}}); // small offline models lose the plot with long chats
+      var msgs=(sys?[{role:"system",content:sys}]:[]).concat(recent);
       var res=await window.EzerOllama.streamBest({
         engine:useEng,model:model,messages:msgs,signal:abortCtrl.signal,
         onProgress:function(p){var pct=Math.round((Number(p.progress)||0)*100);bodyEl.textContent=(p.text||"Loading built-in offline AI…")+(pct?" ("+pct+"%)":"")},
@@ -449,10 +480,26 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
   $("notesCopyBtn").addEventListener("click",function(){navigator.clipboard&&navigator.clipboard.writeText(notesEd.value).then(function(){$("notesCopyBtn").textContent="Copied!";setTimeout(function(){$("notesCopyBtn").textContent="Copy"},1200)})});
   $("notesDlBtn").addEventListener("click",function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([notesEd.value],{type:"text/markdown"}));a.download="ezer-offline-notes.md";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1500)});
 
+  function askSamAbout(prefix){
+    var t=(notesEd.value||"").trim();
+    if(!t){notesEd.focus();return}
+    document.querySelector('.tabs button[data-pane="chatPane"]')&&document.querySelector('.tabs button[data-pane="chatPane"]').click();
+    promptEl.value=prefix+"\n\n"+t.slice(0,3500);send();
+  }
+  $("notesSumBtn").addEventListener("click",function(){askSamAbout("Summarize these notes in a few short bullet points:")});
+  $("notesCardsBtn").addEventListener("click",function(){askSamAbout("Write 5 short quiz questions, each followed by its answer, based on these notes:")});
+
   // ---- Offline Flashcards ----
   var FC_KEY="ezer_offline_cards_v1",cards=[],fcIdx=0,fcFlipped=false;
   try{var savedCards=JSON.parse(localStorage.getItem(FC_KEY)||"[]");if(Array.isArray(savedCards))cards=savedCards}catch{}
-  function saveCards(){try{localStorage.setItem(FC_KEY,JSON.stringify(cards.slice(0,200)))}catch{}}
+  function saveCards(){try{localStorage.setItem(FC_KEY,JSON.stringify(cards.slice(0,300)))}catch{}}
+  function fcStats(){var k=cards.filter(function(c){return(c.box||1)>=4}).length;$("fcStats").textContent=cards.length?(k+" of "+cards.length+" learned · box "+((cards[fcIdx]&&cards[fcIdx].box)||1)+" of 5"):""}
+  function fcScore(know){
+    if(!cards.length)return;var c=cards[fcIdx];c.box=know?Math.min(5,(c.box||1)+1):1;saveCards();
+    // next card: prefer the lowest box so weak cards come round more often
+    var best=-1,bv=99;for(var n=1;n<=cards.length;n++){var i=(fcIdx+n)%cards.length;var b=cards[i].box||1;if(cards.length>1&&i===fcIdx)continue;if(b<bv){bv=b;best=i}}
+    fcIdx=best<0?fcIdx:best;fcFlipped=false;drawCard();
+  }
   function drawCard(){
     $("fcCount").textContent=cards.length+" card"+(cards.length===1?"":"s");
     var st=$("fcStage");
@@ -461,7 +508,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
     var c=cards[fcIdx];
     st.textContent=fcFlipped?c.back:c.front;
     var sm=document.createElement("small");sm.textContent=(fcFlipped?"Answer":"Question")+" · Card "+(fcIdx+1)+" of "+cards.length+" (tap to flip)";
-    st.appendChild(sm);
+    st.appendChild(sm);fcStats();
   }
   function flipCard(){if(!cards.length)return;fcFlipped=!fcFlipped;drawCard()}
   $("fcStage").addEventListener("click",flipCard);
@@ -473,11 +520,22 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
     var f=$("fcFront").value.trim(),b=$("fcBack").value.trim();if(!f||!b)return;
     cards.push({front:f,back:b});$("fcFront").value="";$("fcBack").value="";fcIdx=cards.length-1;fcFlipped=false;saveCards();drawCard();
   });
+  $("fcKnow").addEventListener("click",function(){fcScore(true)});
+  $("fcAgain").addEventListener("click",function(){fcScore(false)});
+  $("fcShuffle").addEventListener("click",function(){for(var i=cards.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=cards[i];cards[i]=cards[j];cards[j]=t}fcIdx=0;fcFlipped=false;saveCards();drawCard()});
+  $("fcExport").addEventListener("click",function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(cards,null,1)],{type:"application/json"}));a.download="ezer-flashcards.json";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1500)});
+  $("fcImport").addEventListener("click",function(){$("fcImportFile").click()});
+  $("fcImportFile").addEventListener("change",function(){
+    var f=this.files&&this.files[0];this.value="";if(!f||f.size>2e6)return;
+    f.text().then(function(t){var a=JSON.parse(t);if(!Array.isArray(a))return;
+      a.forEach(function(c){if(c&&typeof c.front==="string"&&typeof c.back==="string")cards.push({front:c.front.slice(0,300),back:c.back.slice(0,600),box:Math.min(5,Math.max(1,Number(c.box)||1))})});
+      saveCards();drawCard()}).catch(function(){});
+  });
   drawCard();
 
   // ---- Offline Calculator & Unit Converter (safe recursive-descent parser, zero eval!) ----
   function evalMath(expr){
-    var s=String(expr||"").replace(/,/g,"").replace(/×/g,"*").replace(/÷/g,"/").replace(/\bpi\b/gi,String(Math.PI));
+    var s=String(expr||"").replace(/,/g,"").replace(/×/g,"*").replace(/÷/g,"/").replace(/\bpi\b/gi,String(Math.PI)).replace(/\be\b/g,String(Math.E));
     var i=0;
     function skip(){while(i<s.length&&/\s/.test(s[i]))i++}
     function parseExpr(){var v=parseTerm();for(;;){skip();if(s[i]==="+"){i++;v+=parseTerm()}else if(s[i]==="-"){i++;v-=parseTerm()}else break}return v}
@@ -487,52 +545,58 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
     function parsePrimary(){
       skip();
       if(s[i]==="("){i++;var v=parseExpr();skip();if(s[i]===")")i++;return v}
-      var fn=s.slice(i).match(/^(sqrt|sin|cos|tan|abs|log)\s*\(/i);
-      if(fn){i+=fn[0].length;var a=parseExpr();skip();if(s[i]===")")i++;var f=fn[1].toLowerCase();return f==="sqrt"?Math.sqrt(a):f==="sin"?Math.sin(a):f==="cos"?Math.cos(a):f==="tan"?Math.tan(a):f==="abs"?Math.abs(a):Math.log10(a)}
+      var fn=s.slice(i).match(/^(sqrt|sin|cos|tan|abs|log|ln|exp|round|floor|ceil)\s*\(/i);
+      if(fn){i+=fn[0].length;var a=parseExpr();skip();if(s[i]===")")i++;var f=fn[1].toLowerCase();return f==="sqrt"?Math.sqrt(a):f==="sin"?Math.sin(a):f==="cos"?Math.cos(a):f==="tan"?Math.tan(a):f==="abs"?Math.abs(a):f==="ln"?Math.log(a):f==="exp"?Math.exp(a):f==="round"?Math.round(a):f==="floor"?Math.floor(a):f==="ceil"?Math.ceil(a):Math.log10(a)}
       var num=s.slice(i).match(/^\d+(?:\.\d+)?/);
       if(!num)throw new Error("Invalid expression");
       i+=num[0].length;return Number(num[0]);
     }
     var out=parseExpr();skip();if(i<s.length||!Number.isFinite(out))throw new Error("Invalid expression");return out;
   }
+  var calcHist=[];
+  function calcLog(q,r){calcHist.unshift(q+" = "+r);calcHist=calcHist.slice(0,5);var h=$("calcHist");if(!h)return;h.textContent="";calcHist.forEach(function(x){var d=document.createElement("div");d.textContent=x;h.appendChild(d)})}
   function runCalc(){
     var q=$("calcIn").value.trim(),out=$("calcOut");if(!q){out.textContent="";return}
     var pct=q.match(/^(-?\d+(?:\.\d+)?)\s*%\s*of\s*(-?\d+(?:\.\d+)?)$/i);
     if(pct){out.textContent=((Number(pct[1])/100)*Number(pct[2])).toLocaleString("en-GB",{maximumFractionDigits:6});return}
-    var um=q.match(/^(-?\d+(?:\.\d+)?)\s*(km|mi|miles|m|ft|cm|in|kg|lb|lbs|c|f)\s*(?:to|in)\s*(km|mi|miles|m|ft|cm|in|kg|lb|lbs|c|f)$/i);
+    var um=q.match(/^(-?\d+(?:\.\d+)?)\s*([a-z]+)\s*(?:to|in)\s*([a-z]+)$/i);
     if(um){
       var v=Number(um[1]),a=um[2].toLowerCase(),b=um[3].toLowerCase(),r=null;
-      if(a==="c"&&b==="f")r=v*9/5+32;else if(a==="f"&&b==="c")r=(v-32)*5/9;
-      else if(a==="km"&&(b==="mi"||b==="miles"))r=v*0.621371;else if((a==="mi"||a==="miles")&&b==="km")r=v*1.60934;
-      else if(a==="kg"&&(b==="lb"||b==="lbs"))r=v*2.20462;else if((a==="lb"||a==="lbs")&&b==="kg")r=v*0.453592;
-      else if(a==="m"&&b==="ft")r=v*3.28084;else if(a==="ft"&&b==="m")r=v*0.3048;
-      else if(a==="cm"&&b==="in")r=v*0.393701;else if(a==="in"&&b==="cm")r=v*2.54;
-      if(r!==null){out.textContent=r.toLocaleString("en-GB",{maximumFractionDigits:4})+" "+b;return}
+      // each family converts through a base unit (length: m, mass: g, volume: l, speed: m/s, data: byte)
+      var FAM=[{m:1,km:1000,cm:.01,mm:.001,mi:1609.344,miles:1609.344,ft:.3048,in:.0254,yd:.9144},{g:1,kg:1000,mg:.001,lb:453.59237,lbs:453.59237,oz:28.349523,st:6350.2932},{l:1,ml:.001,gal:3.785412,pt:.568261,floz:.0295735,cup:.2365882},{ms:1,mph:.44704,kmh:.277778,kph:.277778,kn:.514444,knots:.514444},{b:1,kb:1e3,mb:1e6,gb:1e9,tb:1e12}];
+      if(a==="c"&&b==="f")r=v*9/5+32;else if(a==="f"&&b==="c")r=(v-32)*5/9;else if(a==="c"&&b==="k")r=v+273.15;else if(a==="k"&&b==="c")r=v-273.15;else if(a==="f"&&b==="k")r=(v-32)*5/9+273.15;else if(a==="k"&&b==="f")r=(v-273.15)*9/5+32;
+      else{for(var fi=0;fi<FAM.length;fi++){var fm=FAM[fi];if(fm[a]&&fm[b]){r=v*fm[a]/fm[b];break}}}
+      if(r!==null){var txt=r.toLocaleString("en-GB",{maximumFractionDigits:4})+" "+b;out.textContent=txt;calcLog(q,txt);return}
     }
-    try{out.textContent=evalMath(q).toLocaleString("en-GB",{maximumFractionDigits:8})}
+    try{var res=evalMath(q).toLocaleString("en-GB",{maximumFractionDigits:8});out.textContent=res;calcLog(q,res)}
     catch{out.textContent="Try a sum or unit conversion"}
   }
   $("calcGo").addEventListener("click",runCalc);
   $("calcIn").addEventListener("keydown",function(e){if(e.key==="Enter")runCalc()});
 
-  // ---- Offline Study Timer ----
-  var tmTotal=25*60,tmRem=25*60,tmIv=null;
+  // ---- Offline Study Timer (uses an end time, so it stays accurate in background tabs and survives reloads) ----
+  var TM_KEY="ezer_offline_timer_v1",tmTotal=25*60,tmRem=25*60,tmIv=null,tmEnd=0;
   function fmtTm(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
-  function stopTm(){if(tmIv){clearInterval(tmIv);tmIv=null}$("tmStart").textContent=tmRem?"Start":"Done"}
-  function chime(){try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;var ac=new AC(),o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(0.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.7);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+0.75);setTimeout(function(){try{ac.close()}catch{}},900)}catch{}}
+  function tmSave(){try{if(tmEnd)localStorage.setItem(TM_KEY,JSON.stringify({end:tmEnd,total:tmTotal}));else localStorage.removeItem(TM_KEY)}catch{}}
+  function tmDraw(){$("tmRead").textContent=fmtTm(tmRem);document.title=tmIv?(fmtTm(tmRem)+" · Ezer Offline"):"Ezer · Offline Mode"}
+  function stopTm(keepEnd){if(tmIv){clearInterval(tmIv);tmIv=null}if(!keepEnd){tmEnd=0;tmSave()}$("tmStart").textContent=tmRem?"Start":"Done";tmDraw()}
+  function chime(){try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;var ac=new AC(),o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(0.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.7);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+0.75);setTimeout(function(){try{ac.close()}catch{}},900)}catch{}
+    try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch{}}
+  function tmTick(){tmRem=Math.max(0,Math.round((tmEnd-Date.now())/1000));tmDraw();if(!tmRem){stopTm();chime()}}
+  function tmRun(){tmEnd=tmEnd||Date.now()+tmRem*1000;tmSave();$("tmStart").textContent="Pause";if(tmIv)clearInterval(tmIv);tmIv=setInterval(tmTick,500);tmTick()}
   document.querySelectorAll("[data-mins]").forEach(function(b){
     b.addEventListener("click",function(){
-      stopTm();tmTotal=Number(b.dataset.mins)*60;tmRem=tmTotal;$("tmRead").textContent=fmtTm(tmRem);
+      stopTm();tmTotal=Number(b.dataset.mins)*60;tmRem=tmTotal;tmDraw();
       document.querySelectorAll("[data-mins]").forEach(function(x){x.classList.toggle("on",x===b)});
     });
   });
   $("tmStart").addEventListener("click",function(){
-    if(tmIv){stopTm();return}
+    if(tmIv){tmRem=Math.max(0,Math.round((tmEnd-Date.now())/1000));stopTm();$("tmStart").textContent="Resume";return}
     if(!tmRem)tmRem=tmTotal;
-    $("tmStart").textContent="Pause";
-    tmIv=setInterval(function(){tmRem=Math.max(0,tmRem-1);$("tmRead").textContent=fmtTm(tmRem);if(!tmRem){stopTm();chime()}},1000);
+    tmEnd=0;tmRun();
   });
-  $("tmReset").addEventListener("click",function(){stopTm();tmRem=tmTotal;$("tmRead").textContent=fmtTm(tmRem)});
+  try{var sv=JSON.parse(localStorage.getItem(TM_KEY)||"null");if(sv&&sv.end>Date.now()){tmTotal=sv.total||tmTotal;tmEnd=sv.end;tmRem=Math.round((tmEnd-Date.now())/1000);tmRun()}else if(sv)localStorage.removeItem(TM_KEY)}catch{}
+  $("tmReset").addEventListener("click",function(){stopTm();tmRem=tmTotal;tmDraw()});
 
   // ---- Wiring ----
   enginePick.addEventListener("change",function(){if(window.EzerOllama)window.EzerOllama.saveConfig({engine:enginePick.value});detect()});
