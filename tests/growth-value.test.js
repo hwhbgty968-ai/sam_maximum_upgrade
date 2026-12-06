@@ -93,10 +93,10 @@ function assertCleanSeoHtml(html, label) {
     assert.equal(econ.plans.trialingStripeTotal, 1);
     assert.equal(econ.plans.counts.investor, 1);
     assert.equal(econ.plans.counts.staff, 1);
-    assert.equal(econ.revenue.activeMrrGbp, 5.99);
-    assert.equal(econ.revenue.activeArrGbp, +(5.99 * 12).toFixed(2));
-    assert.equal(econ.revenue.trialingMrrGbp, 11.99);
-    assert.equal(econ.revenue.totalPlanMrrGbp, +(5.99 + 11.99 * 2).toFixed(2));
+    assert.equal(econ.revenue.activeMrrGbp, 4.99);
+    assert.equal(econ.revenue.activeArrGbp, +(4.99 * 12).toFixed(2));
+    assert.equal(econ.revenue.trialingMrrGbp, 9.99);
+    assert.equal(econ.revenue.totalPlanMrrGbp, +(4.99 + 9.99 * 2).toFixed(2));
     assert.equal(econ.costs30d.totalCostUsd, 1);
     assert.equal(econ.costs30d.unpricedRequests, 0);
     assert.ok(econ.costs30d.grossMarginPct > 80 && econ.costs30d.grossMarginPct < 90);
