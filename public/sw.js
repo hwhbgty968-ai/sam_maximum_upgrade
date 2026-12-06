@@ -1,11 +1,47 @@
-// Ezer's service worker: makes ezer.uk installable and provides an offline-ready Ezer v1 chat page
-// powered by Built-in Browser AI (Transformers.js WASM — works in Safari, Chrome, Firefox, phones) or local Ollama.
-// Pages always come fresh from the network when online; icons, the offline page, the local AI helper,
-// and the Transformers.js / ONNX WASM runtime are cached so offline chat works with zero Wi-Fi.
-const CACHE = "ezer-shell-v4", OFFLINE = "/offline.html", ASSETS = [OFFLINE, "/ollama-local.js", "/icons/icon-192.png", "/icons/icon-512.png"];
+// Ezer's service worker: makes ezer.uk installable and provides offline Ezer v1 support.
+// - By default, caches /offline.html, /ollama-local.js, and icons so offline users still get Offline Ezer v1.
+// - When a user explicitly clicks "Allow Offline Mode" in Ezer, caches the full Ezer web app shell (/) in
+//   ezer-webapp-v1 so opening ezer.uk with zero Wi-Fi launches the full Ezer web app in Offline Mode.
+// - Pages always come fresh from the network when online (and silently refresh the offline shell if allowed).
+const CACHE = "ezer-shell-v5", APP_CACHE = "ezer-webapp-v1", OFFLINE = "/offline.html";
+const ASSETS = [OFFLINE, "/ollama-local.js", "/icons/icon-192.png", "/icons/icon-512.png"];
+const APP_SHELL = ["/", "/ollama-local.js", "/command-centre.js", "/shortcuts.js", "/voice-text.js", "/work-tools.js", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 const RUNTIME_HOSTS = new Set(["esm.run", "cdn.jsdelivr.net"]);
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+
+self.addEventListener("install", e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(
+    ks.filter(k => k !== CACHE && k !== APP_CACHE).map(k => caches.delete(k))
+  )).then(() => self.clients.claim()));
+});
+
+self.addEventListener("message", e => {
+  const d = e.data || {};
+  if (d.type === "ezer-offline-allow") {
+    e.waitUntil((async () => {
+      try {
+        const c = await caches.open(APP_CACHE);
+        for (const u of APP_SHELL) {
+          try {
+            const res = await fetch(u, { credentials: "same-origin", cache: "no-cache" });
+            if (res && res.ok) await c.put(u, res.clone());
+          } catch {}
+        }
+        if (e.ports && e.ports[0]) e.ports[0].postMessage({ ok: true });
+      } catch (err) {
+        if (e.ports && e.ports[0]) e.ports[0].postMessage({ ok: false, error: String(err && err.message || err) });
+      }
+    })());
+  } else if (d.type === "ezer-offline-revoke") {
+    e.waitUntil(caches.delete(APP_CACHE).then(() => {
+      if (e.ports && e.ports[0]) e.ports[0].postMessage({ ok: true });
+    }));
+  }
+});
+
 self.addEventListener("fetch", e => {
   const r = e.request; if (r.method !== "GET") return;
   const u = new URL(r.url);
@@ -21,8 +57,31 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (u.origin !== location.origin || u.pathname.startsWith("/api/")) return;
-  if (r.mode === "navigate") { e.respondWith(fetch(r).catch(() => caches.match(OFFLINE))); return; }
-  if (u.pathname === "/ollama-local.js") { e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)).catch(() => {}); } return res; }).catch(() => caches.match(r))); return; }
+  if (r.mode === "navigate") {
+    e.respondWith(fetch(r).then(res => {
+      // Keep the opted-in offline web app shell fresh whenever online.
+      if (res && res.ok && (u.pathname === "/" || u.pathname === "/index.html")) {
+        const cp = res.clone();
+        caches.has(APP_CACHE).then(has => { if (has) caches.open(APP_CACHE).then(c => c.put("/", cp)).catch(() => {}); }).catch(() => {});
+      }
+      return res;
+    }).catch(async () => {
+      const appHit = await caches.open(APP_CACHE).then(c => c.match("/")).catch(() => null);
+      if (appHit) return appHit;
+      return caches.match(OFFLINE);
+    }));
+    return;
+  }
+  if (APP_SHELL.includes(u.pathname)) {
+    e.respondWith(fetch(r).then(res => {
+      if (res && res.ok) {
+        const cp = res.clone();
+        caches.open(u.pathname === "/ollama-local.js" ? CACHE : APP_CACHE).then(c => c.put(u.pathname, cp)).catch(() => {});
+      }
+      return res;
+    }).catch(() => caches.match(u.pathname).then(m => m || caches.match(r))));
+    return;
+  }
   if (u.pathname.startsWith("/icons/")) e.respondWith(caches.match(r).then(m => m || fetch(r)));
 });
 // Push notifications (Settings → Notifications on this device). Open Ezer pages are told too (they refresh unread counts).

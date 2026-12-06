@@ -50,7 +50,8 @@
       url: DEFAULT_URL,
       model: "",
       webgpuModel: WEBGPU_MODELS[1].id,
-      webgpuReady: false
+      webgpuReady: false,
+      webappOfflineAllowed: false
     };
     try {
       var raw = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
@@ -64,6 +65,7 @@
         base.webgpuModel = validBuiltinId(prevId);
         // If migrating from an old MLC WebGPU ID, require fresh download of the universal WASM model.
         base.webgpuReady = !!raw.webgpuReady && prevId === base.webgpuModel;
+        base.webappOfflineAllowed = !!raw.webappOfflineAllowed;
       }
     } catch (e) {}
     return base;
@@ -422,6 +424,34 @@
     try { localStorage.removeItem(CHAT_KEY); } catch (e) {}
   }
 
+  async function allowWebAppOffline(enable) {
+    var on = !!enable;
+    saveConfig({ webappOfflineAllowed: on });
+    var persisted = false;
+    if (on && navigator.storage && typeof navigator.storage.persist === "function") {
+      try { persisted = !!(await navigator.storage.persist()); } catch (e) {}
+    }
+    var swCached = false;
+    if (navigator.serviceWorker) {
+      try {
+        var reg = await navigator.serviceWorker.ready;
+        var target = navigator.serviceWorker.controller || (reg && (reg.active || reg.waiting || reg.installing));
+        if (target) {
+          swCached = await new Promise(function (resolve) {
+            var ch = new MessageChannel();
+            var done = false;
+            var timer = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 6000);
+            ch.port1.onmessage = function (ev) {
+              if (!done) { done = true; clearTimeout(timer); resolve(!!(ev.data && ev.data.ok)); }
+            };
+            target.postMessage({ type: on ? "ezer-offline-allow" : "ezer-offline-revoke" }, [ch.port2]);
+          });
+        }
+      } catch (e) {}
+    }
+    return { ok: true, allowed: on, persisted: persisted, swCached: swCached };
+  }
+
   window.EzerOllama = {
     DEFAULT_URL: DEFAULT_URL,
     WEBGPU_MODELS: WEBGPU_MODELS,
@@ -438,6 +468,7 @@
     streamChat: streamChat,
     streamBest: streamBest,
     shouldUse: shouldUse,
+    allowWebAppOffline: allowWebAppOffline,
     loadOfflineThread: loadOfflineThread,
     saveOfflineThread: saveOfflineThread,
     clearOfflineThread: clearOfflineThread
