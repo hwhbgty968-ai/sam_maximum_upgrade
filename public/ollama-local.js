@@ -7,7 +7,8 @@
   var CFG_KEY = "ezer.ollama.v1";
   var CHAT_KEY = "ezer.offlineChat.v1";
   var DEFAULT_URL = "http://localhost:11434";
-  var WORKER_URL = "/offline-worker.js?v=6";
+  var WORKER_URL = "/offline-worker.js?v=7";
+  var OFFLINE_VERSION = 7;
   var SYSTEM_PROMPT = [
     "You are Sam, Ezer's helpful AI assistant running offline on Ezer v1.",
     "Give clear, accurate, direct answers with no filler or made-up facts.",
@@ -54,7 +55,9 @@
       model: "",
       webgpuModel: DEFAULT_MODEL_ID,
       webgpuReady: false,
-      webappOfflineAllowed: false
+      webappOfflineAllowed: false,
+      autoRedownload: true,
+      bundleVersion: 0
     };
     try {
       var raw = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
@@ -68,6 +71,8 @@
         base.webgpuModel = validBuiltinId(prevId);
         base.webgpuReady = !!raw.webgpuReady && prevId === base.webgpuModel;
         base.webappOfflineAllowed = !!raw.webappOfflineAllowed;
+        base.autoRedownload = raw.autoRedownload !== false;
+        base.bundleVersion = Number(raw.bundleVersion || 0);
       }
     } catch (e) {}
     return base;
@@ -371,7 +376,7 @@
         workerPending.set(id, { mode: "load", onProgress: onProgress, resolve: resolve, reject: reject });
         w.postMessage({ type: "load", id: id, model: target });
       });
-      saveConfig({ webgpuModel: target, webgpuReady: true });
+      saveConfig({ webgpuModel: target, webgpuReady: true, bundleVersion: OFFLINE_VERSION });
       return res;
     } catch (e) {
       if (navigator.onLine === false) {
@@ -386,6 +391,31 @@
     var cfg = loadConfig();
     if (cfg.webgpuReady && hasBuiltinAI()) {
       initWebGPU(cfg.webgpuModel).catch(function () {});
+    }
+  }
+
+  // Auto-redownload / auto-update offline app shell + AI model in the background when Ezer ships an upgrade.
+  async function checkAutoRedownload(onStatus) {
+    var cfg = loadConfig();
+    if (!cfg.webappOfflineAllowed || !cfg.autoRedownload || navigator.onLine === false) return { updated: false };
+    var needsUpdate = Number(cfg.bundleVersion || 0) < OFFLINE_VERSION || !cfg.webgpuReady;
+    if (!needsUpdate) return { updated: false };
+    try {
+      if (onStatus) onStatus("Auto-updating Offline Ezer in the background…");
+      await allowWebAppOffline(true);
+      if (hasBuiltinAI()) {
+        await initWebGPU(cfg.webgpuModel, function (p) {
+          if (onStatus) {
+            var pct = Math.max(1, Math.min(100, Math.round((Number(p.progress) || 0) * 100)));
+            onStatus("Auto-updating Offline Ezer (" + pct + "%)…");
+          }
+        });
+      }
+      saveConfig({ bundleVersion: OFFLINE_VERSION });
+      if (onStatus) onStatus("✓ Offline Ezer auto-updated and ready offline.");
+      return { updated: true, version: OFFLINE_VERSION };
+    } catch (e) {
+      return { updated: false, error: (e && e.message) || "Auto-update skipped." };
     }
   }
 
@@ -629,6 +659,7 @@
 
   window.EzerOllama = {
     DEFAULT_URL: DEFAULT_URL,
+    OFFLINE_VERSION: OFFLINE_VERSION,
     WEBGPU_MODELS: WEBGPU_MODELS,
     safeUrl: safeUrl,
     loadConfig: loadConfig,
@@ -639,6 +670,7 @@
     pickBestModel: pickBestModel,
     tryInstantOfflineTool: tryInstantOfflineTool,
     prewarm: prewarm,
+    checkAutoRedownload: checkAutoRedownload,
     initWebGPU: initWebGPU,
     streamWebGPU: streamWebGPU,
     listModels: listModels,
