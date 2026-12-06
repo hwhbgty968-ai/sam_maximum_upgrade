@@ -3588,7 +3588,7 @@ app.post("/api/canvas/:id/ai-edit", requireAuth, chatLimiter, api(async (req, re
 async function listPublicExploreApps(query = "", limit = 48) {
   const q = String(query || "").trim().toLowerCase();
   const rows = await db.all(
-    "SELECT a.id, a.user_id, a.title, a.slug, a.prompt, a.updated_at, u.username FROM workspace_apps a LEFT JOIN users u ON u.id=a.user_id WHERE a.published=1 AND COALESCE(u.disabled,0)=0 ORDER BY a.updated_at DESC, a.id DESC LIMIT ?",
+    "SELECT a.id, a.user_id, a.title, a.slug, a.description AS prompt, a.updated_at, u.username FROM workspace_apps a LEFT JOIN users u ON u.id=a.user_id WHERE a.published=1 AND COALESCE(u.disabled,0)=0 ORDER BY a.updated_at DESC, a.id DESC LIMIT ?",
     Math.min(100, Math.max(1, Number(limit) || 48))
   );
   const filtered = q ? rows.filter(r => String(r.title || "").toLowerCase().includes(q) || String(r.prompt || "").toLowerCase().includes(q) || String(r.username || "").toLowerCase().includes(q)) : rows;
