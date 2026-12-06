@@ -502,7 +502,7 @@
           <p class="hint" id="acctNote" role="status">Your name and picture come from your Ezer account.</p>
           <div class="links"><a href="/" data-out>Change picture in Ezer</a></div></div>
         <div class="card"><h3>Appearance</h3><div class="row"><div><b>Theme</b><small>Shared with Ezer</small></div><div class="seg" id="themeSeg" role="group" aria-label="Theme"><button type="button" data-theme="dark">Dark</button><button type="button" data-theme="light">Light</button></div></div><div class="row"><div><b>Accent colour</b><small>Shared with Ezer</small></div><div class="swatches" id="accentSeg" role="group" aria-label="Accent colour"></div></div><div class="row"><div><b>Text size</b><small>Just for results on this device</small></div><div class="seg" id="sizeSeg" role="group" aria-label="Text size"><button type="button" data-size="1">Normal</button><button type="button" data-size="1.12">Large</button><button type="button" data-size="1.25">Larger</button></div></div><p class="hint">Themes you buy in the Ezer shop replace these.</p></div>
-        <div class="card"><h3>Search</h3><div class="row"><div><b>Ezer answers</b><small>Write a short answer above web results</small></div><label class="switch"><input id="answersDefault" type="checkbox"><span></span></label></div><div class="row"><div><b>UK results first</b><small>Put UK sites at the top</small></div><label class="switch"><input id="ukFirst" type="checkbox"><span></span></label></div><div class="row"><div><b>Open searches on</b><small>The tab a new search starts on</small></div><select id="kindSel" aria-label="Open searches on"><option value="web">Web</option><option value="news">News</option><option value="images">Images</option><option value="videos">Videos</option><option value="shopping">Shopping</option></select></div><div class="row"><div><b>Safe search</b><small>Always strict, so it can’t be turned off</small></div><span class="pill">On</span></div><h4>Hidden sites</h4><div id="hiddenList"></div><form id="hideForm" class="line-form"><input id="hideSite" maxlength="200" placeholder="Site to hide, e.g. example.com" aria-label="Site to hide" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="submit">Hide</button></form><p class="hint" id="settingsNote" role="status">Hidden sites are left out of web, news, picture, video and shopping results.</p></div>
+        <div class="card"><h3>Search</h3><div class="row"><div><b>Ezer answers</b><small>Write a short answer above web results</small></div><label class="switch"><input id="answersDefault" type="checkbox"><span></span></label></div><div class="row"><div><b>UK results first</b><small>Put UK sites at the top</small></div><label class="switch"><input id="ukFirst" type="checkbox"><span></span></label></div><div class="row"><div><b>Open results in a new tab</b><small>Off: a result opens in the tab you’re in, and Back returns to the results. Ctrl or Cmd-click always opens a new tab.</small></div><label class="switch"><input id="newTabs" type="checkbox"><span></span></label></div><div class="row"><div><b>Open searches on</b><small>The tab a new search starts on</small></div><select id="kindSel" aria-label="Open searches on"><option value="web">Web</option><option value="news">News</option><option value="images">Images</option><option value="videos">Videos</option><option value="shopping">Shopping</option></select></div><div class="row"><div><b>Safe search</b><small>Always strict, so it can’t be turned off</small></div><span class="pill">On</span></div><h4>Hidden sites</h4><div id="hiddenList"></div><form id="hideForm" class="line-form"><input id="hideSite" maxlength="200" placeholder="Site to hide, e.g. example.com" aria-label="Site to hide" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="submit">Hide</button></form><p class="hint" id="settingsNote" role="status">Hidden sites are left out of web, news, picture, video and shopping results.</p></div>
         <div class="card"><h3>Privacy</h3><div class="row"><div><b>Recent searches</b><small>Kept in this browser only, never in your account</small></div><button class="small" id="clearRecent" type="button">Clear</button></div><div class="row"><div><b>Weather town</b><small>Used for the weather panel</small></div><button class="small" id="townLink" type="button">Change</button></div></div>
         <div class="card"><h3>Connected to Ezer</h3><p class="hint">Zorple is part of your Ezer account, so your profile, look and these settings follow you across both.</p><div class="links"><a href="/" data-out>Open Ezer</a><a href="/" data-out>Ezer settings</a></div></div>
       </div>
@@ -1015,9 +1015,9 @@
 
   // Links open in a new Zorple tab instead of leaving. Each tab keeps its page while you look at others.
   var views={};
-  function openPage(url,title,k){
+  function openPage(url,title,k,forceNew){
     var from=tab(),t;
-    if(state.tabs.length<MAX){t=newTab();t.private=from.private;t.page={url:url,title:title,k:k,from:from.n};state.active=t.n}
+    if((forceNew||library.prefs.newTabs)&&state.tabs.length<MAX){t=newTab();t.private=from.private;t.page={url:url,title:title,k:k,from:from.n};state.active=t.n}
     else{t=from;t.page={url:url,title:title,k:k,was:from.page?from.page.was:from.q};t.q=''}
     address(t,true);render();
   }
@@ -1107,12 +1107,12 @@
   }
   document.addEventListener('click',function(e){
     var a=e.target.closest&&e.target.closest('a[href]');
-    if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.hasAttribute('data-out'))return;
+    if(!a||e.defaultPrevented||e.button||e.shiftKey||e.altKey||a.hasAttribute('data-out'))return;
     var u=new URL(a.href,location.href);
     if(!/^https?:$/.test(u.protocol)||(u.origin===location.origin&&u.pathname==='/zorple'))return;
     e.preventDefault();menu(false);
     var name=a.querySelector('b');
-    openPage(u.href,((name&&name.textContent)||a.title||a.textContent||u.hostname).trim().slice(0,80),a.dataset.k||'');
+    openPage(u.href,((name&&name.textContent)||a.title||a.textContent||u.hostname).trim().slice(0,80),a.dataset.k||'',e.metaKey||e.ctrlKey);
   });
 
   function fromAddress(){return(new URLSearchParams(location.search).get('q')||'').trim().slice(0,200)}
@@ -1174,7 +1174,7 @@
     b.onclick=function(){if(isSaved(url))change('DELETE','/api/zorple/saved',{url:kept(url)});else change('POST','/api/zorple/saved',{url:url,title:title,k:k||''})};
     return b;
   }
-  function show(d){var p=d.prefs||{};var first=!library.loaded;library={loaded:true,links:d.links||null,saved:d.saved||[],prefs:{uk:!!p.uk,hidden:p.hidden||[],town:p.town||'',answers:p.answers!==false,kind:p.kind||'web'}};if(first){state.auto=library.prefs.answers;drawAuto()}drawAccount();drawLinks();drawSaved();drawSettings();drawWeather()}
+  function show(d){var p=d.prefs||{};var first=!library.loaded;library={loaded:true,links:d.links||null,saved:d.saved||[],prefs:{uk:!!p.uk,hidden:p.hidden||[],town:p.town||'',answers:p.answers!==false,newTabs:p.newTabs===true,kind:p.kind||'web'}};if(first){state.auto=library.prefs.answers;drawAuto()}drawAccount();drawLinks();drawSaved();drawSettings();drawWeather()}
   function loadLibrary(){if(editing)return;json('/api/zorple/library').then(show,function(){})}
   function change(method,url,body){
     return json(url,{method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(d){show(d);return true},function(e){if(e.status===401)lock();else{$('linkNote').textContent=e.message;alertLine(e.message)}return false});
@@ -1330,7 +1330,7 @@
     $('themeSeg').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.theme===(curLook.theme==='light'?'light':'dark')))});
     var box=$('accentSeg');if(!box.children.length)Object.keys(COLS).forEach(function(k){var b=el('button');b.type='button';b.dataset.accent=k;b.title=k;b.setAttribute('aria-label',k+' accent');b.style.background=COLS[k];b.onclick=function(){saveLook({accent:k})};box.append(b)});
     box.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.accent===(curLook.accent||'cyan')))});
-    $('answersDefault').checked=library.prefs.answers!==false;$('kindSel').value=library.prefs.kind||'web';
+    $('answersDefault').checked=library.prefs.answers!==false;$('kindSel').value=library.prefs.kind||'web';$('newTabs').checked=!!library.prefs.newTabs;
     var z=zoomNow();$('sizeSeg').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.size===z))});
   }
   function saveLook(patch){
@@ -1342,6 +1342,7 @@
   function zoomNow(){var v=+stored('zorple-size');return v===1.12||v===1.25?v:1}
   function applyZoom(){var m=document.querySelector('main');if(m)m.style.zoom=zoomNow()===1?'':String(zoomNow())}
   $('sizeSeg').onclick=function(e){var b=e.target.closest('button');if(!b)return;try{localStorage.setItem('zorple-size',b.dataset.size)}catch(x){}applyZoom();drawAccount()};
+  $('newTabs').onchange=function(){putPrefs({newTabs:this.checked})};
   $('kindSel').onchange=function(){putPrefs({kind:this.value})};
   $('clearRecent').onclick=function(){try{localStorage.removeItem(HIST)}catch(e){}drawRecent();this.textContent='Cleared'};
   $('townLink').onclick=function(){openPane('weather')};
