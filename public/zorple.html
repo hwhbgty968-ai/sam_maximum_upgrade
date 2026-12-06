@@ -298,6 +298,13 @@
   .grid a{display:flex;flex-direction:column;gap:5px;min-width:0;color:var(--text);text-decoration:none;font-size:12.5px}
   .grid img{width:100%;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
   .grid span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .grid.vids{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  .grid.vids .thumb{position:relative}
+  .grid.vids img{aspect-ratio:16/9}
+  .grid.vids .thumb b{position:absolute;right:6px;bottom:6px;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.78);color:#fff;font:600 11.5px var(--font,inherit)}
+  .grid.vids span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .shopline{display:flex;align-items:center;gap:8px;margin:2px 0 4px}
+  .shopline strong{font-size:17px;color:var(--text)}
   .grid small{color:var(--muted);font-size:11.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .r .acts{display:flex;gap:7px;margin-top:9px}
   .r .acts .save{margin:0}
@@ -425,7 +432,7 @@
     <section id="saved"><div class="head"><h2>Saved pages</h2></div><p class="empty">Nothing saved yet. Tap Save on a search result or an open page.</p><ul></ul></section>
     <section id="recent" hidden><div class="head"><h2>Recent searches</h2><button class="more" id="forget" type="button">Clear</button></div><div class="chips"></div></section>
   </div>
-  <div id="kinds" role="group" aria-label="Type of results" hidden><button type="button" data-kind="web">Web</button><button type="button" data-kind="news">News</button><button type="button" data-kind="images">Images</button></div>
+  <div id="kinds" role="group" aria-label="Type of results" hidden><button type="button" data-kind="web">Web</button><button type="button" data-kind="news">News</button><button type="button" data-kind="images">Images</button><button type="button" data-kind="videos">Videos</button><button type="button" data-kind="shopping">Shopping</button></div>
   <p id="privacyNote" hidden><b>Private tab.</b> Searches here aren’t kept on this device. Brave, Ezer’s servers, your network and websites you open can still see what you do.</p>
   <p id="notice" role="status" hidden></p>
   <div id="instant" class="card" aria-live="polite" hidden></div>
@@ -560,7 +567,7 @@
     document.body.classList.toggle('searched',!!t.q);$('q').value=t.q;drawClear();hideSuggest();drawRecent();document.title=(t.private?'Private tab':t.q||'Search')+' · Zorple';
     $('privacyNote').hidden=!t.private;$('instant').hidden=true;$('instant').textContent='';
     say('');$('results').textContent='';$('credit').textContent=CREDIT;
-    $('kinds').hidden=!t.q;$('modeName').textContent=news?'News':t.kind==='images'?'Images':'Web';
+    $('kinds').hidden=!t.q;$('modeName').textContent=news?'News':({images:'Images',videos:'Videos',shopping:'Shopping'})[t.kind]||'Web';
     $('kinds').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.kind===(t.kind||'web')))});
     $('tools').hidden=true;$('answer').hidden=true;
     if(d&&d.id&&!t.kind){if(state.auto&&!t.answer)askFor(t);else drawAnswer(t)}
@@ -585,6 +592,16 @@
       });
       $('results').append(grid);return;
     }
+    if(t.kind==='videos'){
+      var vids=el('div','grid vids');
+      d.results.filter(notHidden).forEach(function(x){
+        var a=el('a'),box=el('div','thumb'),img=el('img');a.href=x.link;a.rel='noopener noreferrer';a.title=x.title;
+        img.src=x.thumb;img.alt=x.title;img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=function(){a.remove()};
+        box.append(img);if(x.duration)box.append(el('b',null,x.duration));
+        a.append(box,el('span',null,x.title),el('small',null,[x.by||x.site,x.age].filter(Boolean).join(' \u00b7 ')));vids.append(a);
+      });
+      $('results').append(vids);return;
+    }
     own.concat(d.results.filter(notHidden)).forEach(function(x){
       var box=el('div',x.label?'r own':'r'),a=el('a',null,x.title),host='',path='';if(x.k)a.dataset.k=x.k;
       var u=null;try{u=new URL(x.link,location.origin);host=u.hostname.replace(/^www\./,'');path=u.pathname.split('/').filter(Boolean).slice(0,3).join(' \u203a ')}catch(e){}
@@ -597,7 +614,8 @@
       a.href=x.link;a.rel='noopener noreferrer';
       var acts=el('div','acts');acts.append(saver(x.link,x.title,x.k));
       if(!x.label&&/^https?:/i.test(x.link)&&host){var hide=el('button','save','Hide site');hide.type='button';hide.title='Leave '+host+' out of your results';hide.onclick=function(){putPrefs({hidden:library.prefs.hidden.concat([host])})};acts.append(hide)}
-      box.append(site,a,marked(el('p'),x.snippet,t.q),acts);$('results').append(box);
+      if(t.kind==='shopping'&&(x.price||x.shop)){var tag=el('div','shopline');if(x.price)tag.append(el('strong',null,x.price));if(x.shop)tag.append(el('span','chip','Shop'));box.append(site,a,tag,marked(el('p'),x.snippet,t.q),acts)}
+      else box.append(site,a,marked(el('p'),x.snippet,t.q),acts);$('results').append(box);
     });
   }
 
@@ -904,7 +922,7 @@
   });
 
   function fromAddress(){return(new URLSearchParams(location.search).get('q')||'').trim().slice(0,200)}
-  function kindFromAddress(){var k=new URLSearchParams(location.search).get('t');return k==='news'||k==='images'?k:undefined}
+  function kindFromAddress(){var k=new URLSearchParams(location.search).get('t');return k==='news'||k==='images'||k==='videos'||k==='shopping'?k:undefined}
   window.onpopstate=function(e){
     var n=e.state&&e.state.tab;if(state.tabs.some(function(t){return t.n===n}))state.active=n;
     var want=fromAddress(),now=tab();if(!now.private&&(!now.page||want)){if(want&&now.kind!==kindFromAddress()){now.kind=kindFromAddress();now.answer=null;now.loading=false}setQuery(now,want)}render();

@@ -99,6 +99,20 @@ const Z = require(repo + "/lib/zorple.js");
     assert.equal(await T.instant("£50 to euros", { currency: async () => { throw new Error("down"); } }), null);
     for (const q of ["chain repair", "formula 1 2025", "1999", "2026-12-05", "05/12/2026", "iphone 15 to 16", "trains from 5 to 6 in london", "covid-19", "9/11", "24/7", "2-1"]) assert.equal(await T.instant(q), null, q);
   });
+  await t("videos and shopping come from Brave, shops first, prices only when stated", async () => {
+    process.env.BRAVE_SEARCH_API_KEY = "test"; delete process.env.ZORPLE_MONTHLY_SEARCHES;
+    let asked = [];
+    const videosReply = { results: [{ title: "Fix a chain", url: "https://www.youtube.com/watch?v=1", description: "How to", age: "2 years ago", thumbnail: { src: "https://t.example/a.jpg" }, video: { duration: "05:12", creator: "Bike Shop" } }, { title: "No picture", url: "https://v.example/x" }] };
+    const webReply = { web: { results: [{ title: "Blog about bikes", url: "https://blog.example.com/bikes", description: "Great bikes" }, { title: "Mountain bike", url: "https://www.argos.co.uk/bike", description: "Now only £249.99 delivered" }, { title: "Cheap bike", url: "https://random.example/b", description: "From £89 today" }] } };
+    const brave = async url => { asked.push(url); return { ok: true, json: async () => (/videos/.test(url) ? videosReply : webReply) }; };
+    const Zp = Z.createZorple({ db, newsSearch: news, fetchImpl: brave });
+    const v = await Zp.search("bike chain", "videos");
+    assert.match(asked[0], /\/videos\/search\?.*safesearch=strict/); assert.equal(v.kind, "videos"); assert.equal(v.results.length, 1);
+    assert.deepEqual([v.results[0].duration, v.results[0].by, v.results[0].site], ["05:12", "Bike Shop", "youtube.com"]);
+    const s = await Zp.search("mountain bike", "shopping");
+    assert.match(asked[1], /web\/search\?.*country=GB.*buy%20price/); assert.deepEqual(s.results.map(r => r.title), ["Mountain bike", "Cheap bike"]);
+    assert.deepEqual([s.results[0].price, s.results[0].shop, s.results[1].shop], ["£249.99", true, false]);
+  });
   await t("pictures, UK first, hidden sites, settings and the weather", async () => {
     process.env.BRAVE_SEARCH_API_KEY = "test"; delete process.env.ZORPLE_MONTHLY_SEARCHES;
     let asked = "";

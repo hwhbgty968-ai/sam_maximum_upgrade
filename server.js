@@ -2142,7 +2142,7 @@ app.use("/api/zorple", (req, res, next) => {
 });
 // Each link gets a signature, so /api/zorple/page only ever fetches pages Zorple itself listed.
 app.get("/api/zorple/search", requireAuth, zorpleLimiter, api(async (req, res) => {
-  const kind = ["news", "images"].includes(req.query.type) ? req.query.type : "web";
+  const kind = ["news", "images", "videos", "shopping"].includes(req.query.type) ? req.query.type : "web";
   // Sums and conversions are answered on the spot, without using a paid web search (unless the member asks for one).
   if (kind === "web" && req.query.web !== "1") {
     const instant = await zorpleTools.instant(req.query.q);
