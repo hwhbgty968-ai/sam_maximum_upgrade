@@ -2129,7 +2129,17 @@ app.get("/api/usage", requireAuth, wrap(async (req, res) => {
 app.get("/api/settings", requireAuth, api(async (req, res) => res.json({ settings: await library.getSettings(req.user.id), options: library.options() })));
 app.put("/api/settings", requireAuth, api(async (req, res) => res.json({ settings: await library.saveSettings(req.user.id, req.body || {}) })));
 // ---------------- Zorple: the search page powered by Ezer ----------------
-const zorpleEngine = zorple.createZorple({ db, newsSearch: q => search.searchWith("news", q) });
+// Research mode: a short AI call splits the question into up to two extra searches (a missing or failing AI just means one search).
+async function zorplePlan(q) {
+  const candidates = ai.routeCandidates({ speed: "fast", mode: "chat", message: q });
+  if (!candidates.length) return [];
+  const r = await ai.complete({ candidates, extra: { maxTokens: 120 }, messages: [
+    { role: "system", content: "Split the research question into at most 2 extra web searches that would cover other angles (a second viewpoint, recent developments, or key facts). Reply with only a JSON array of short search queries, for example [\"query one\",\"query two\"]. No other text." },
+    { role: "user", content: String(q).slice(0, 200) }] });
+  const list = JSON.parse((String(r.text).match(/\[[\s\S]*\]/) || ["[]"])[0]);
+  return Array.isArray(list) ? list.filter(x => typeof x === "string").slice(0, 2) : [];
+}
+const zorpleEngine = zorple.createZorple({ db, newsSearch: q => search.searchWith("news", q), planQueries: zorplePlan });
 const zorpleLimiter = rateLimit({ windowMs: 24 * 60 * 60 * 1000, limit: () => zorpleConfig.limit("searchesPerDay"), standardHeaders: true, legacyHeaders: false, message: { error: "That's today's Zorple searches used up from this network. Try again tomorrow." } });
 const zorpleAnswerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Give Sam a few seconds, then try again." } });
 const zorplePage = require("./lib/zorple-page");
@@ -2141,14 +2151,14 @@ app.use("/api/zorple", (req, res, next) => {
   next();
 });
 // Each link gets a signature, so /api/zorple/page only ever fetches pages Zorple itself listed.
-app.get("/api/zorple/search", requireAuth, zorpleLimiter, api(async (req, res) => {
-  const kind = ["news", "images", "videos", "shopping"].includes(req.query.type) ? req.query.type : "web";
+app.get("/api/zorple/search", requireAuth, zorpleLimiter, (req, res, next) => req.query.type === "research" ? zorpleAnswerLimiter(req, res, next) : next(), api(async (req, res) => {
+  const kind = ["news", "images", "videos", "shopping", "research"].includes(req.query.type) ? req.query.type : "web";
   // Sums and conversions are answered on the spot, without using a paid web search (unless the member asks for one).
   if (kind === "web" && req.query.web !== "1") {
     const instant = await zorpleTools.instant(req.query.q);
     if (instant) return res.json({ query: zorple.cleanQuery(req.query.q), kind, source: "instant", notice: "", results: [], own: [], id: null, instant });
   }
-  const found = await zorpleEngine.search(req.query.q, kind, (await zorpleLibrary.get(req.user.id)).prefs);
+  const found = await zorpleEngine.search(req.query.q, kind, { ...(await zorpleLibrary.get(req.user.id)).prefs, filters: { fresh: req.query.fresh, region: req.query.region, lang: req.query.lang } });
   for (const r of found.results) r.k = zorplePage.sign(r.link);
   await zorpleStats.countSearch(db, found).catch(e => console.warn("[zorple] count failed:", e.message)); // totals only
   res.json(found);
@@ -2179,7 +2189,7 @@ app.post("/api/zorple/answer", requireAuth, zorpleAnswerLimiter, api(async (req,
   const follow = zorple.cleanQuery(req.body?.follow);
   await zorpleStream(req, res, {
     cached: follow ? "" : found.answer, about: follow || found.q, route: "/api/zorple/answer",
-    messages: follow ? zorple.followMessages(found.q, found.results, req.body?.history, follow) : zorple.answerMessages(found.q, found.results),
+    messages: follow ? zorple.followMessages(found.q, found.results, req.body?.history, follow) : found.kind === "research" ? zorple.researchMessages(found.q, found.results, found.steps) : zorple.answerMessages(found.q, found.results),
     keep: follow ? null : text => { found.answer = text; }
   });
 }));

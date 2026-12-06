@@ -113,6 +113,29 @@ const Z = require(repo + "/lib/zorple.js");
     assert.match(asked[1], /web\/search\?.*country=GB.*buy%20price/); assert.deepEqual(s.results.map(r => r.title), ["Mountain bike", "Cheap bike"]);
     assert.deepEqual([s.results[0].price, s.results[0].shop, s.results[1].shop], ["£249.99", true, false]);
   });
+  await t("filters, caching, duplicates, picture sizes and research", async () => {
+    process.env.BRAVE_SEARCH_API_KEY = "test"; delete process.env.ZORPLE_MONTHLY_SEARCHES;
+    const asked = [];
+    const page = (u, t, d) => ({ title: t, url: u, description: d || "text" });
+    const brave = async url => { asked.push(url); return { ok: true, json: async () => /images\//.test(url)
+      ? { results: [{ title: "Bike", url: "https://a.example/b", thumbnail: { src: "https://t.example/1.jpg" }, properties: { width: 1920, height: 1080 } }] }
+      : { web: { results: [page("https://www.a.example/x/", "Alpha story headline here"), page("https://a.example/x", "Alpha again"), page("https://b.example/y", "Beta"), page("https://c.example/z?utm=1", "Gamma")] } } }; };
+    const Zp = Z.createZorple({ db, newsSearch: news, fetchImpl: brave, planQueries: async () => ["second angle", "third angle", "fourth"] });
+    const f = await Zp.search("tides", "web", { uk: true, filters: { fresh: "week", region: "us", lang: "fr", junk: 1 } });
+    assert.match(asked[0], /country=US/); assert.match(asked[0], /search_lang=fr/); assert.match(asked[0], /freshness=pw/);
+    assert.deepEqual(f.results.map(r => r.title), ["Alpha story headline here", "Beta", "Gamma"], "www and trailing slash duplicates are dropped");
+    const again = await Zp.search("Tides", "web", { uk: true, filters: { fresh: "week", region: "us", lang: "fr" } });
+    assert.equal(asked.length, 1, "the same search is answered from memory"); assert.equal(again.results.length, 3);
+    await Zp.search("tides", "web", { uk: true, filters: { fresh: "bogus", region: "mars" } });
+    assert.ok(!/freshness|country=US|country=MARS/.test(asked[1]) && /country=GB/.test(asked[1]), "unknown filter values are ignored");
+    const im = await Zp.search("bike", "images"); assert.equal(im.results[0].size, "1920×1080");
+    const r = await Zp.search("is tea healthy", "research", { uk: true });
+    assert.equal(r.kind, "research"); assert.deepEqual(r.steps, ["is tea healthy", "second angle", "third angle"]); assert.ok(r.id && Zp.recall(r.id).kind === "research");
+    assert.equal(r.results[0].seen, 3, "a page found by every search ranks first");
+    const msgs = Z.researchMessages(r.query, r.results, r.steps); assert.match(msgs[0].content, /never cite a number that isn't in the list/); assert.match(msgs[1].content, /\[1\] /);
+    const none = await Z.createZorple({ db, newsSearch: news, fetchImpl: async () => ({ ok: false, status: 500 }) }).search("zzz qq", "research");
+    assert.equal(none.id, null);
+  });
   await t("pictures, UK first, hidden sites, settings and the weather", async () => {
     process.env.BRAVE_SEARCH_API_KEY = "test"; delete process.env.ZORPLE_MONTHLY_SEARCHES;
     let asked = "";

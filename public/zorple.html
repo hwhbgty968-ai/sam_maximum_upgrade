@@ -294,7 +294,7 @@
   }
   @media(max-height:520px){.dock{position:static}}
   /* Web and News, saved pages, your quick links, follow-ups and the home-screen app. */
-  #kinds{display:inline-flex;gap:3px;margin:0 0 16px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--side)}
+  #kinds{display:inline-flex;flex-wrap:wrap;max-width:100%;gap:3px;margin:0 0 16px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--side)}
   #kinds[hidden]{display:none}
   #kinds button{min-width:76px;padding:7px 14px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
   #kinds button[aria-pressed=true]{background:var(--soft);color:var(--text)}
@@ -344,6 +344,8 @@
   .grid img{width:100%;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
   .grid span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .grid.vids{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  #filters{display:flex;flex-wrap:wrap;gap:10px;margin:-4px 0 16px}#filters label{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12.5px}#filters select{padding:5px 8px;border:1px solid var(--line);border-radius:9px;background:var(--box);color:var(--text);font:inherit;font-size:13px}
+  .steps{margin:0 0 12px;color:var(--dim);font-size:13px}.steps b{color:var(--muted)}
   .grid.vids .thumb{position:relative}
   .grid.vids img{aspect-ratio:16/9}
   .grid.vids .thumb b{position:absolute;right:6px;bottom:6px;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.78);color:#fff;font:600 11.5px var(--font,inherit)}
@@ -458,7 +460,7 @@
 
     <section id="updates" hidden><div class="head"><h2>Updates</h2><button class="more" id="doneUpdates" type="button">Done</button></div>
       <div class="panel news">
-        <div><b>Today</b><ul><li><strong>Videos tab</strong> Thumbnails with length and channel. Each opens on the site that hosts it.</li><li><strong>Shopping tab</strong> UK shops first, with a price when the result states one.</li><li><strong>Address bar</strong> Shows where you are. Type a search into it and press Enter.</li></ul></div>
+        <div><b>Today</b><ul><li><strong>Research tab</strong> Sam runs up to three searches, then writes a cited summary of what sources agree on, where they differ and what’s missing.</li><li><strong>Filters</strong> Date, region and language on every results page.</li><li><strong>Faster, cheaper repeats</strong> The same search within ten minutes costs no extra search.</li><li><strong>Cleaner results</strong> Duplicate pages and stories are shown once, and pictures show their size.</li><li><strong>Videos tab</strong> Thumbnails with length and channel. Each opens on the site that hosts it.</li><li><strong>Shopping tab</strong> UK shops first, with a price when the result states one.</li><li><strong>Address bar</strong> Shows where you are. Type a search into it and press Enter.</li></ul></div>
         <div><b>Earlier</b><ul><li><strong>Voice search</strong> Tap the mic and say what you want.</li><li><strong>Images tab</strong> Picture results with strict safe search.</li><li><strong>Instant answers</strong> Sums, unit and currency conversions at the top of results.</li><li><strong>Weather</strong> Set your town on the home page.</li><li><strong>Page summaries</strong> Summarise any page you open.</li><li><strong>Tabs</strong> Pin, move and private tabs.</li><li><strong>Search settings</strong> UK results first and hidden sites.</li></ul></div>
       </div>
     </section>
@@ -501,7 +503,8 @@
     <section id="recent"><div class="head"><h2>Recent searches</h2><button class="more" id="forget" type="button">Clear</button></div><div class="chips"></div><p class="empty" id="recentEmpty">No recent searches yet.</p></section>
     <footer class="homefoot"><span>Zorple · Powered by Ezer</span><a href="/">Open Ezer</a><a href="/privacy">Privacy</a><a href="https://www.tiktok.com/@ezer.ai007" rel="noopener">TikTok</a></footer>
   </div>
-  <div id="kinds" role="group" aria-label="Type of results" hidden><button type="button" data-kind="web">Web</button><button type="button" data-kind="news">News</button><button type="button" data-kind="images">Images</button><button type="button" data-kind="videos">Videos</button><button type="button" data-kind="shopping">Shopping</button></div>
+  <div id="kinds" role="group" aria-label="Type of results" hidden><button type="button" data-kind="web">Web</button><button type="button" data-kind="news">News</button><button type="button" data-kind="images">Images</button><button type="button" data-kind="videos">Videos</button><button type="button" data-kind="shopping">Shopping</button><button type="button" data-kind="research">Research</button></div>
+  <div id="filters" hidden><label>Date<select id="fFresh"><option value="">Any time</option><option value="day">Past day</option><option value="week">Past week</option><option value="month">Past month</option><option value="year">Past year</option></select></label><label>Region<select id="fRegion"><option value="">Default</option><option value="uk">United Kingdom</option><option value="us">United States</option><option value="world">Anywhere</option></select></label><label>Language<select id="fLang"><option value="">Any</option><option value="en">English</option><option value="fr">French</option><option value="de">German</option><option value="es">Spanish</option></select></label></div>
   <p id="privacyNote" hidden><b>Private tab.</b> Searches here aren’t kept on this device. Brave, Ezer’s servers, your network and websites you open can still see what you do.</p>
   <p id="notice" role="status" hidden></p>
   <div id="instant" class="card" aria-live="polite" hidden></div>
@@ -555,15 +558,15 @@
   function newTab(q){var t={n:state.next++,q:q||''};state.tabs.push(t);return t}
   function tab(){return state.tabs.find(function(t){return t.n===state.active})||state.tabs[0]}
   function cached(q){var c=state.cache.find(function(x){return x.q===q});return c&&c.d}
-  function ck(t,q){return(t.private?'\u0001'+t.n+'\n':'')+(t.kind?t.kind+'\n':'')+(t.web?'web\n':'')+(q===undefined?t.q:q)}
-  function searchUrl(q,kind,web){return'/api/zorple/search?q='+encodeURIComponent(q)+(kind?'&type='+kind:'')+(web?'&web=1':'')}
+  function ck(t,q){return(t.private?'\u0001'+t.n+'\n':'')+(t.kind?t.kind+'\n':'')+(t.fresh||t.region||t.lang?'f:'+[t.fresh,t.region,t.lang].join(',')+'\n':'')+(t.web?'web\n':'')+(q===undefined?t.q:q)}
+  function searchUrl(q,kind,web,t){return'/api/zorple/search?q='+encodeURIComponent(q)+(kind?'&type='+kind:'')+(web?'&web=1':'')+(t&&t.fresh?'&fresh='+t.fresh:'')+(t&&t.region?'&region='+t.region:'')+(t&&t.lang?'&lang='+t.lang:'')}
   function remember(q,d){state.cache=state.cache.filter(function(x){return x.q!==q});state.cache.push({q:q,d:d});state.cache=state.cache.slice(-KEEP)}
   function address(t,push){history[push?'pushState':'replaceState']({tab:t.n},'',t.q&&!t.private?'/zorple?q='+encodeURIComponent(t.q)+(t.kind?'&t='+t.kind:''):'/zorple')}
   function setQuery(t,q){if(t.page){t.page=null;t.q=null}if(t.q!==q){t.q=q;t.web=false;t.answer=null;t.error='';t.loading=false}}
 
   function load(t){
     var q=t.q,kind=t.kind,key=ck(t);t.loading=true;t.error='';
-    return json(searchUrl(q,kind,t.web)).then(function(d){
+    return json(searchUrl(q,kind,t.web,t)).then(function(d){
       remember(key,d);if(ck(t)!==key)return;t.loading=false;
     },function(e){if(ck(t)!==key)return;t.loading=false;t.error=e.message;if(e.status===401)lock()}).then(function(){save();if(tab()===t)render()});
   }
@@ -640,10 +643,11 @@
     if(t.q||t.page)closePane();document.body.classList.toggle('searched',!!t.q);$('q').value=t.q;drawClear();hideSuggest();drawRecent();document.title=(t.private?'Private tab':t.q||'Search')+' · Zorple';
     $('privacyNote').hidden=!t.private;$('instant').hidden=true;$('instant').textContent='';
     say('');$('results').textContent='';$('credit').textContent=CREDIT;
-    $('kinds').hidden=!t.q;$('modeName').textContent=news?'News':({images:'Images',videos:'Videos',shopping:'Shopping'})[t.kind]||'Web';
+    $('kinds').hidden=!t.q;$('modeName').textContent=news?'News':({images:'Images',videos:'Videos',shopping:'Shopping',research:'Research'})[t.kind]||'Web';
+    var fb=$('filters');fb.hidden=!t.q;$('fFresh').value=t.fresh||'';$('fRegion').value=t.region||'';$('fLang').value=t.lang||'';$('fFresh').disabled=t.kind==='images';
     $('kinds').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.kind===(t.kind||'web')))});
     $('tools').hidden=true;$('answer').hidden=true;
-    if(d&&d.id&&!t.kind){if(state.auto&&!t.answer)askFor(t);else drawAnswer(t)}
+    if(d&&d.id&&(!t.kind||t.kind==='research')){if((state.auto||t.kind==='research')&&!t.answer)askFor(t);else drawAnswer(t)}
     if(!t.q)return;
     if(t.loading){say('Searching…');for(var i=0;i<4;i++)$('results').append(el('div','skel'));return}
     if(!d){say(t.error);return}
@@ -655,13 +659,14 @@
     }
     say(d.results.length?d.notice:'No results found.');
     $('credit').textContent=d.source==='brave'?(news?'News':'Results')+' from Brave Search, filtered by Ezer, safe search on':'News headlines from Google News';
+    if(t.kind==='research'&&d.steps&&d.steps.length){var st=el('p','steps');st.append(el('b',null,'Searched: '),document.createTextNode(d.steps.join('  \u00b7  ')));$('results').append(st)}
     var own=(d.own||[]).map(function(x){return Object.assign({label:'From Zorple and Ezer'},x)});
     if(t.kind==='images'){
       var grid=el('div','grid');
       d.results.filter(notHidden).forEach(function(x){
         var a=el('a'),img=el('img');a.href=x.link;a.rel='noopener noreferrer';a.title=x.title;if(x.k)a.dataset.k=x.k;
         img.src=x.thumb;img.alt=x.title;img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=function(){a.remove()};
-        a.append(img,el('span',null,x.title),el('small',null,x.site));grid.append(a);
+        a.append(img,el('span',null,x.title),el('small',null,x.size?x.site+' \u00b7 '+x.size:x.site));grid.append(a);
       });
       $('results').append(grid);return;
     }
@@ -683,6 +688,7 @@
       var site=el('div','site'),where=el('div','where'),name=el('div','u',host),fav=el('div','fav',x.label?'Z':host.charAt(0));
       if(x.trusted)name.append(el('span','chip','Trusted site'));
       if(x.age)name.append(el('span','chip',x.age));
+      if(x.seen>1)name.append(el('span','chip',x.seen+' searches found this'));
       fav.setAttribute('aria-hidden','true');where.append(name);if(path)where.append(el('div','path',path));site.append(fav,where);
       a.href=x.link;a.rel='noopener noreferrer';
       var acts=el('div','acts');acts.append(saver(x.link,x.title,x.k));
@@ -749,6 +755,9 @@
     hideSuggest();if(!t.private)keep([q].concat(without(q)));setQuery(t,q);t.answer=null;t.loading=false;t.error='';address(t,!same);$('q').blur();render();window.scrollTo(0,0);
   };
 
+  ['fFresh','fRegion','fLang'].forEach(function(id){$(id).onchange=function(){
+    var t=tab();if(!t.q)return;t.fresh=$('fFresh').value||undefined;t.region=$('fRegion').value||undefined;t.lang=$('fLang').value||undefined;t.answer=null;t.loading=false;t.error='';render();
+  }});
   $('ask').onclick=function(){loggedOut=false;var t=tab();t.answer=null;askFor(t)};
   $('kinds').querySelectorAll('button').forEach(function(b){b.onclick=function(){
     var t=tab(),kind=b.dataset.kind==='web'?undefined:b.dataset.kind;if(!t.q||t.kind===kind)return;
@@ -825,7 +834,7 @@
       var extra={follow:question,history:history};
       try{await stream(d.id,add,extra)}catch(e){
         if(e.status!==410)throw e;
-        d=await json(searchUrl(q,undefined,t.web));remember(key,d);turn.a='';await stream(d.id,add,extra);
+        d=await json(searchUrl(q,t.kind,t.web,t));remember(key,d);turn.a='';await stream(d.id,add,extra);
       }
     }catch(e){if(e.status===401){lock();turn.failed='Log in to Ezer to ask more.'}else turn.failed=e.message;turn.a=''}
     turn.asking=false;
@@ -856,7 +865,7 @@
   }
 
   async function askFor(t){
-    var q=t.q,key=ck(t),d=cached(key);if(t.kind||!d||!d.id)return;
+    var q=t.q,key=ck(t),d=cached(key);if((t.kind&&t.kind!=='research')||!d||!d.id)return;
     if(t.answer&&(t.answer.asking||t.answer.done))return;
     if(d.answerText){t.answer={text:d.answerText,done:true,turns:(d.turns||[]).slice()};drawAnswer(t);return}
     if(loggedOut){t.answer={login:true};drawAnswer(t);return}
@@ -866,7 +875,7 @@
       try{await stream(d.id,add)}catch(e){
         if(e.status!==410)throw e;
         // The server only holds results for a few minutes: search again, then ask once more.
-        d=await json(searchUrl(q,undefined,t.web));remember(key,d);a.text='';await stream(d.id,add);
+        d=await json(searchUrl(q,t.kind,t.web,t));remember(key,d);a.text='';await stream(d.id,add);
       }
       a.done=true;d.answerText=a.text;
     }catch(e){
@@ -998,7 +1007,7 @@
   });
 
   function fromAddress(){return(new URLSearchParams(location.search).get('q')||'').trim().slice(0,200)}
-  function kindFromAddress(){var k=new URLSearchParams(location.search).get('t');return k==='news'||k==='images'||k==='videos'||k==='shopping'?k:undefined}
+  function kindFromAddress(){var k=new URLSearchParams(location.search).get('t');return k==='news'||k==='images'||k==='videos'||k==='shopping'||k==='research'?k:undefined}
   window.onpopstate=function(e){
     var n=e.state&&e.state.tab;if(state.tabs.some(function(t){return t.n===n}))state.active=n;
     var want=fromAddress(),now=tab();if(!now.private&&(!now.page||want)){if(want&&now.kind!==kindFromAddress()){now.kind=kindFromAddress();now.answer=null;now.loading=false}setQuery(now,want)}render();
