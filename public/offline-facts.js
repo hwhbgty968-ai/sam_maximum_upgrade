@@ -71,6 +71,10 @@
     [/photosynthesis (?:equation|formula)|equation (?:for|of) photosynthesis/, "6CO₂ + 6H₂O + light energy → C₆H₁₂O₆ + 6O₂."],
     [/how many (?:planets|planets are there)/, "There are **8 planets**: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune."],
     [/(?:order|list) of (?:the )?planets|planets in (?:order|the solar system)/, "In order from the Sun: **Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune**."],
+    [/^(?:which|what) planet is (?:the )?(?:largest|biggest)(?: in the solar system)?$/, "**Jupiter** is the largest planet in the Solar System."],
+    [/^(?:which|what) planet is (?:the )?smallest(?: in the solar system)?$/, "**Mercury** is the smallest planet in the Solar System."],
+    [/^(?:which|what) planet is (?:the )?hottest(?: in the solar system)?$/, "**Venus** is the hottest planet (about 465 °C) thanks to its thick CO₂ atmosphere."],
+    [/^(?:which|what) planet is (?:the )?(?:closest|nearest) to the sun$/, "**Mercury** is the closest planet to the Sun."],
     [/^(?:what is |which is )?(?:the )?(?:largest|biggest) planet(?: in the solar system)?$/, "**Jupiter** is the largest planet in the Solar System."],
     [/^(?:what is |which is )?(?:the )?smallest planet(?: in the solar system)?$/, "**Mercury** is the smallest planet in the Solar System."],
     [/closest planet to the sun|nearest planet to the sun/, "**Mercury** is the closest planet to the Sun."],
@@ -209,7 +213,15 @@
       .replace(/^(?:what|which|who)(?:'s|s| is| are| was| were)\s+/, function (m) { return /^(?:what|which|who)(?:'s|s| is| are)/.test(m) ? "" : m; })
       .replace(/\s+/g, " ").trim();
   }
+  // Common typos / chat spellings, so "wat is the capitol of frnace" still hits an exact answer.
+  var TYPOS = { capitol: "capital", capitals: "capital", wat: "what", wut: "what", wot: "what", whats: "what's", wich: "which", whch: "which", wen: "when", wher: "where", wheres: "where's", whos: "who's", wo: "who", hw: "how", hou: "how", mny: "many", managment: "management", teh: "the", thw: "the", abaut: "about", wich: "which", winer: "winner", wone: "won", wom: "won", wno: "who", wasnt: "wasn't", ww2: "world war 2", ww1: "world war 1", uk: "uk", sqaure: "square", squre: "square", sqrt: "square root", presidnet: "president", presidant: "president", minster: "minister", frnace: "france", frence: "france", germnay: "germany", itlay: "italy", spian: "spain", amercia: "america", austrailia: "australia", austraila: "australia", japn: "japan", chian: "china", brazl: "brazil", canda: "canada", egpyt: "egypt", rusia: "russia", rusian: "russian", newtons: "newton's", einstien: "einstein", shakespear: "shakespeare", shakespere: "shakespeare", churchil: "churchill", napolean: "napoleon", worldcup: "world cup", olympcs: "olympics", premeir: "premier", premier_league: "premier league" };
+  function fixTypos(q) { return q.replace(/[A-Za-z_']+/g, function (w) { var k = w.toLowerCase(); return Object.prototype.hasOwnProperty.call(TYPOS, k) && TYPOS[k] !== k ? TYPOS[k] : w; }); }
   function lookup(raw) {
+    var r0 = lookup1(raw); if (r0) return r0;
+    var fixed = fixTypos(String(raw || "")); if (fixed !== String(raw || "")) return lookup1(fixed);
+    return null;
+  }
+  function lookup1(raw) {
     var q = norm(raw); if (!q || q.length > 140) return null;
     var r = elements(q) || leaders(q) || events(q) || roman(q);
     if (r) return r;
@@ -218,5 +230,5 @@
     for (var i = 0; i < QA.length; i++) if (QA[i][0].test(low)) return ans(QA[i][1]);
     return null;
   }
-  G.EzerFacts = { lookup: lookup, extend: function (fn) { extras.push(fn); }, ans: ans, plain: plain, cap: cap, _count: function () { return QA.length + EL.length + US.length + UK.length + Object.keys(OLYMPICS).length + Object.keys(EUROS).length; } };
+  G.EzerFacts = { lookup: lookup, fix: fixTypos, extend: function (fn) { extras.push(fn); }, ans: ans, plain: plain, cap: cap, _count: function () { return QA.length + EL.length + US.length + UK.length + Object.keys(OLYMPICS).length + Object.keys(EUROS).length; } };
 })(typeof window !== "undefined" ? window : globalThis);
