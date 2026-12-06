@@ -45,6 +45,7 @@ const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
 const videoStudio = require("./lib/video-studio");
 const videoVeo = require("./lib/video-veo");
+const voiceTts = require("./lib/voice-tts");
 const flashcards = require("./lib/flashcards");
 const canvas = require("./lib/canvas");
 const upgrades = require("./lib/self-upgrade");
@@ -1961,6 +1962,14 @@ app.post("/api/chat/image-edit",requireAuth,imageLimiter,(req,res,next)=>upload.
 }));
 app.get("/api/images/:id/content",requireAuth,wrap(async(req,res)=>{const a=await imageStudio.get(req.user.id,idOf(req.params.id));if(!a)return res.status(404).json({error:"Image not found."});try{const data=await imageStudio.read(a);const ext=a.mime_type==="image/jpeg"||a.mime_type==="image/jpg"?".jpg":a.mime_type==="image/webp"?".webp":".png";const headers={"Content-Type":a.mime_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};if(req.query.download==="1"||req.query.download==="true")headers["Content-Disposition"]=`attachment; filename="ezer-photo-${a.id}${ext}"`;res.set(headers);res.send(data)}catch(e){res.status(410).json({error:"This picture is no longer stored. It was made before pictures were saved permanently, or picture storage was full."})}}));
 app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageStudio.remove(req.user.id,idOf(req.params.id)))return res.status(404).json({error:"Image not found."});res.json({ok:true})}));
+
+// ---------------- Neural AI Voice TTS (Sam Live Voice) ----------------
+app.get("/api/voice/status", requireAuth, (req, res) => res.json({ neural: voiceTts.configured(), voices: voiceTts.VOICES }));
+app.post("/api/voice/speak", requireAuth, chatLimiter, api(async (req, res) => {
+  const out = await voiceTts.speak({ text: req.body?.text, voice: req.body?.voice, speed: req.body?.speed });
+  res.set({ "Content-Type": out.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "X-Voice-Provider": out.provider });
+  res.send(out.buffer);
+}));
 
 // ---------------- Prompt-to-Video Studio ----------------
 app.get("/api/video/presets", requireAuth, (req, res) => res.json({ styles: videoStudio.STYLES, shapes: videoStudio.SHAPES, durations: videoStudio.DURATIONS, ideas: videoStudio.PROMPT_IDEAS, aiVisuals: imageStudio.configured(), veoAvailable: videoVeo.available() }));

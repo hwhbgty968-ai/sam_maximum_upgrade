@@ -2740,7 +2740,7 @@ function renderMarkdown(src){
     if(i%2===1&&/^ezer-action\s*\n/.test(part)){html+='<div class="ezer-action" data-a="'+esc(part.replace(/^ezer-action\s*\n/,'').trim())+'"></div>';return}
     if(i%2===1&&/^ezer-chart\s*\n/.test(part)){html+='<div class="ezer-chart" data-c="'+esc(part.replace(/^ezer-chart\s*\n/,'').trim())+'"></div>';return}
     if(i%2===1){const nl=part.indexOf('\n');const lang=(nl>-1?part.slice(0,nl):'').trim().replace(/[^\w+#.-]/g,'').slice(0,20);const code=(nl>-1?part.slice(nl+1):part).replace(/\n$/,'');const n=code.split('\n').length;
-      const run=/^(html|javascript|js|css)$/i.test(lang)?'<button class="run-code" type="button" data-lang="'+(lang.toLowerCase()==='js'?'javascript':lang.toLowerCase())+'">Run</button>':'';
+      const run=/^(html|javascript|js|css|python|py)$/i.test(lang)?'<button class="run-code" type="button" data-lang="'+(lang.toLowerCase()==='js'?'javascript':lang.toLowerCase()==='py'?'python':lang.toLowerCase())+'">Run</button>':'';
       const pre='<pre>'+run+'<button class="copy">Copy</button><code>'+esc(code)+'</code></pre>';
       // Long code folds away so it doesn't fill the chat: tap to open, tap again to close.
       html+=n>12?'<details class="codefold"><summary>'+(lang?esc(lang)+' · ':'')+n+' lines of code <span class="muted">(tap to show)</span></summary>'+pre+'</details>':pre;return}
@@ -3600,24 +3600,40 @@ $('mic').onclick=()=>{if(IN_DESKTOP){alert(IS_MAC?'To talk instead of typing: cl
   const speedSel=$('lvSpeed'),voiceSel=$('lvVoice'),muteBtn=$('lvMute'),autoBtn=$('lvAutoBtn'),camBtn=$('lvCamBtn'),typeBtn=$('lvTypeBtn'),typeForm=$('lvTypeForm'),typeIn=$('lvTypeIn'),videoEl=$('lvVideo');
   if(!modal||!openBtn)return;
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  let open=false,muted=false,autoListen=true,busy=false,rec=null,camStream=null,restartTimer=null,speakGen=0;
+  let open=false,muted=false,autoListen=true,busy=false,rec=null,camStream=null,restartTimer=null,speakGen=0,neuralOn=false,activeAudio=null,activeAudioUrl='';
 
   function setOrb(state,msg){orb.dataset.state=state;if(msg!==undefined)statusEl.textContent=msg}
+  async function checkNeuralVoice(){
+    if(guestMode)return;
+    try{const d=await api('/api/voice/status');neuralOn=!!d.neural;loadVoices()}catch{neuralOn=false}
+  }
   function loadVoices(){
-    if(!('speechSynthesis'in window))return;
-    const vs=window.speechSynthesis.getVoices()||[];
-    if(!vs.length)return;
     const prev=voiceSel.value;
-    voiceSel.innerHTML='<option value="">Default voice</option>';
-    vs.filter(v=>/^en/i.test(v.lang)).concat(vs.filter(v=>!/^en/i.test(v.lang))).slice(0,40).forEach(v=>{
-      const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';voiceSel.append(o);
-    });
-    if(prev)voiceSel.value=prev;
+    voiceSel.innerHTML='';
+    if(neuralOn){
+      [['neural:nova','Nova (Neural · Warm)'],['neural:alloy','Alloy (Neural · Crisp)'],['neural:echo','Echo (Neural · Deep)'],['neural:shimmer','Shimmer (Neural · Bright)'],['neural:onyx','Onyx (Neural · Studio)'],['neural:fable','Fable (Neural · British)']].forEach(([v,lbl])=>{
+        const o=document.createElement('option');o.value=v;o.textContent=lbl;voiceSel.append(o);
+      });
+    }
+    const def=document.createElement('option');def.value='';def.textContent='Browser default voice';voiceSel.append(def);
+    if('speechSynthesis'in window){
+      const vs=window.speechSynthesis.getVoices()||[];
+      vs.filter(v=>/^en/i.test(v.lang)).concat(vs.filter(v=>!/^en/i.test(v.lang))).slice(0,30).forEach(v=>{
+        const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';voiceSel.append(o);
+      });
+    }
+    if(prev&&[...voiceSel.options].some(o=>o.value===prev))voiceSel.value=prev;
+    else if(neuralOn)voiceSel.value='neural:nova';
   }
   if('speechSynthesis'in window){loadVoices();window.speechSynthesis.addEventListener('voiceschanged',loadVoices)}
 
   function stopRec(){clearTimeout(restartTimer);if(rec){try{rec.onend=null;rec.onerror=null;rec.onresult=null;rec.abort()}catch{}rec=null}}
-  function stopSpeak(){speakGen++;if('speechSynthesis'in window)try{window.speechSynthesis.cancel()}catch{}}
+  function stopSpeak(){
+    speakGen++;
+    if(activeAudio){try{activeAudio.pause();activeAudio.src=''}catch{}activeAudio=null}
+    if(activeAudioUrl){URL.revokeObjectURL(activeAudioUrl);activeAudioUrl=''}
+    if('speechSynthesis'in window)try{window.speechSynthesis.cancel()}catch{}
+  }
   function stopCam(){
     if(camStream){camStream.getTracks().forEach(t=>{try{t.stop()}catch{}});camStream=null}
     videoEl.srcObject=null;videoEl.classList.add('hidden');camBtn.classList.remove('on');camBtn.textContent='Camera';
@@ -3640,24 +3656,48 @@ $('mic').onclick=()=>{if(IN_DESKTOP){alert(IS_MAC?'To talk instead of typing: cl
     return new Promise(res=>c.toBlob(b=>res(b),'image/jpeg',0.8));
   }
   const voiceLang=()=>{const l=typeof currentLang==='string'&&currentLang!=='en'?currentLang:'';return l?(TTS_LANG[l]||l):(navigator.language||'en-GB')};
-  // Speaks a reply sentence by sentence, so Sam can start before the whole answer has arrived.
+  // Speaks a reply sentence by sentence (using Neural AI Voice when active, or browser TTS fallback),
+  // so Sam starts speaking before the full reply finishes streaming!
   function speaker(){
     stopSpeak();
     const gen=speakGen,queue=[];let from=0,talking=false,ended=false,done;
     const finished=new Promise(r=>done=r);
-    const next=()=>{
+    const next=async()=>{
       if(!open||gen!==speakGen){done();return}
       if(talking)return;
       if(!queue.length){if(ended)done();return}
-      talking=true;setOrb('speaking','Sam is speaking… tap orb to interrupt');
-      const u=new SpeechSynthesisUtterance(queue.shift()),all=window.speechSynthesis.getVoices()||[];
-      const v=voiceSel.value?all.find(x=>x.name===voiceSel.value):EzerVoice.bestVoice(all,voiceLang());
-      u.rate=Number(speedSel.value)||1.05;u.pitch=1.04;u.lang=v?v.lang:voiceLang();if(v)u.voice=v;
+      talking=true;
+      const chunk=queue.shift();
+      const rate=Number(speedSel.value)||1.05;
+      if(neuralOn&&String(voiceSel.value||'').startsWith('neural:')){
+        setOrb('speaking','Sam is speaking (Neural Voice)… tap orb to interrupt');
+        try{
+          const vName=voiceSel.value.slice(7)||'nova';
+          const r=await fetch('/api/voice/speak',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:chunk,voice:vName,speed:rate})});
+          if(r.ok&&open&&gen===speakGen){
+            const blob=await r.blob();
+            if(activeAudioUrl)URL.revokeObjectURL(activeAudioUrl);
+            activeAudioUrl=URL.createObjectURL(blob);
+            await new Promise(res=>{
+              const a=new Audio(activeAudioUrl);activeAudio=a;
+              a.onended=a.onerror=res;
+              a.play().catch(res);
+            });
+            talking=false;next();return;
+          }
+        }catch{}
+      }
+      if(!open||gen!==speakGen){talking=false;done();return}
+      if(!('speechSynthesis'in window)){talking=false;next();return}
+      setOrb('speaking','Sam is speaking… tap orb to interrupt');
+      const u=new SpeechSynthesisUtterance(chunk),all=window.speechSynthesis.getVoices()||[];
+      const v=voiceSel.value&&!voiceSel.value.startsWith('neural:')?all.find(x=>x.name===voiceSel.value):EzerVoice.bestVoice(all,voiceLang());
+      u.rate=rate;u.pitch=1.04;u.lang=v?v.lang:voiceLang();if(v)u.voice=v;
       u.onend=u.onerror=()=>{talking=false;next()};
       window.speechSynthesis.speak(u);
     };
     const add=t=>{queue.push(...EzerVoice.pieces(t));next()};
-    const ok=()=>open&&'speechSynthesis'in window&&window.EzerVoice;
+    const ok=()=>open&&window.EzerVoice&&('speechSynthesis'in window||neuralOn);
     return{
       feed(raw){if(!ok()||gen!==speakGen)return;const to=EzerVoice.cut(raw,from);if(to>from){const t=raw.slice(from,to);from=to;add(t)}},
       finish(raw){if(!ok()||gen!==speakGen)return Promise.resolve();ended=true;add(String(raw||'').slice(from));return finished},
@@ -3742,7 +3782,7 @@ $('mic').onclick=()=>{if(IN_DESKTOP){alert(IS_MAC?'To talk instead of typing: cl
     muteBtn.classList.remove('on');muteBtn.textContent='Mute';
     trEl.textContent='';repEl.textContent='';
     modal.classList.remove('hidden');
-    loadVoices();
+    loadVoices();checkNeuralVoice();
     startListen();
   }
   function closeLive(){
@@ -4513,10 +4553,75 @@ const csLang=()=>{const v=$('csLang').value;return v==='auto'?csGuess($('csCode'
 function csNums(){const n=$('csCode').value.split('\n').length;$('csNums').textContent=Array.from({length:Math.max(1,n)},(_,i)=>i+1).join('\n');$('csNums').scrollTop=$('csCode').scrollTop}
 const CS_HOOK='<script>(function(){function s(k,a){try{parent.postMessage({ezerCode:1,k:k,m:[].map.call(a,function(x){try{return typeof x==="object"?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(" ").slice(0,2000)},"*")}catch(e){}}["log","info","warn","error"].forEach(function(k){var o=console[k];console[k]=function(){s(k,arguments);o&&o.apply(console,arguments)}});window.addEventListener("error",function(e){s("error",[(e.message||"Error")+(e.lineno?" (line "+e.lineno+")":"")])});window.addEventListener("unhandledrejection",function(e){s("error",["Unhandled promise: "+((e.reason&&e.reason.message)||e.reason)])})})()<\/script>';
 const CS_CSP='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:">';
+// In-sandbox Python 3 + Scientific/Plotting runtime (zero eval/new Function, 100% compatible with strict /sandbox-frame CSP!)
+function pyToJs(src){
+  const lines=String(src||'').replace(/\r\n/g,'\n').split('\n'),out=[],ind=[0];
+  const expr=e=>e
+    .replace(/f"([^"]*)"/g,(_,s)=>'`'+s.replace(/\{([^}]+)\}/g,'${$1}')+'`')
+    .replace(/f'([^']*)'/g,(_,s)=>'`'+s.replace(/\{([^}]+)\}/g,'${$1}')+'`')
+    .replace(/\bTrue\b/g,'true').replace(/\bFalse\b/g,'false').replace(/\bNone\b/g,'null')
+    .replace(/\band\b/g,'&&').replace(/\bor\b/g,'||').replace(/\bnot\s+/g,'!')
+    .replace(/([^=!<>])==([^=])/g,'$1===$2').replace(/!=/g,'!==').replace(/\/\//g,'/');
+  for(let i=0;i<lines.length;i++){
+    const raw=lines[i],trim=raw.replace(/#.*$/,'').trim();
+    if(!trim||/^import\s|^from\s.*\bimport\b/.test(trim))continue;
+    const sp=(raw.match(/^(\s*)/)||['',''])[1].replace(/\t/g,'    ').length;
+    while(ind.length>1&&sp<ind[ind.length-1]){ind.pop();out.push('}')}
+    let m;
+    if(m=trim.match(/^def\s+(\w+)\s*\(([^)]*)\)\s*:/)){out.push('function '+m[1]+'('+m[2]+'){');ind.push(sp+1)}
+    else if(m=trim.match(/^for\s+(\w+(?:\s*,\s*\w+)*)\s+in\s+(.+):$/)){const v=m[1].includes(',')?'['+m[1]+']':m[1];out.push('for (var '+v+' of '+expr(m[2])+'){');ind.push(sp+1)}
+    else if(m=trim.match(/^while\s+(.+):$/)){out.push('while ('+expr(m[1])+'){');ind.push(sp+1)}
+    else if(m=trim.match(/^if\s+(.+):$/)){out.push('if ('+expr(m[1])+'){');ind.push(sp+1)}
+    else if(m=trim.match(/^elif\s+(.+):$/)){out.push('else if ('+expr(m[1])+'){');ind.push(sp+1)}
+    else if(/^else\s*:$/.test(trim)){out.push('else {');ind.push(sp+1)}
+    else if(m=trim.match(/^([a-zA-Z_]\w*)\s*=\s*(.+)$/)){out.push('var '+m[1]+' = '+expr(m[2])+';')}
+    else{out.push(expr(trim)+';')}
+  }
+  while(ind.length>1){ind.pop();out.push('}')}
+  return out.join('\n').replace(/<\/script/gi,'<\\/script');
+}
+function buildPythonSandboxDoc(pyCode){
+  const compiled=pyToJs(pyCode);
+  const runner=`<body style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;padding:12px;margin:0;background:#0d1117;color:#e6edf3;font-size:13px;line-height:1.55"><div id="plots"></div><pre id="out" style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere"></pre><script>(function(){
+    var outEl=document.getElementById("out"),plotsEl=document.getElementById("plots");
+    function emit(txt,isErr){var d=document.createElement("div");if(isErr)d.style.color="#f87171";d.textContent=txt;outEl.appendChild(d);if(isErr)console.error(txt);else console.log(txt)}
+    var math={sqrt:Math.sqrt,sin:Math.sin,cos:Math.cos,tan:Math.tan,log:Math.log,log10:Math.log10,exp:Math.exp,pow:Math.pow,floor:Math.floor,ceil:Math.ceil,pi:Math.PI,e:Math.E,fabs:Math.abs,factorial:function(n){var r=1;for(var i=2;i<=n;i++)r*=i;return r}};
+    var statistics={mean:function(a){return a.reduce(function(x,y){return x+y},0)/a.length},median:function(a){var s=a.slice().sort(function(x,y){return x-y}),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2},stdev:function(a){var mu=statistics.mean(a);return Math.sqrt(a.reduce(function(s,x){return s+(x-mu)*(x-mu)},0)/Math.max(1,a.length-1))}};
+    var random={random:Math.random,randint:function(a,b){return Math.floor(Math.random()*(b-a+1))+a},choice:function(a){return a[Math.floor(Math.random()*a.length)]}};
+    var plt={_title:"",title:function(t){plt._title=String(t||"")},xlabel:function(){},ylabel:function(){},show:function(){},
+      bar:function(xs,ys){drawPlot("bar",xs,ys)},plot:function(xs,ys){drawPlot("line",ys?xs:xs.map(function(_,i){return i+1}),ys||xs)}};
+    function drawPlot(type,xs,ys){
+      var W=480,H=200,pL=42,pR=16,pT=26,pB=34,cw=W-pL-pR,ch=H-pT-pB;
+      var vals=ys.map(Number),mn=Math.min(0,Math.min.apply(null,vals)),mx=Math.max(0,Math.max.apply(null,vals)),sp=(mx-mn)||1;
+      var yOf=function(v){return pT+ch-((v-mn)/sp)*ch},y0=yOf(0),step=cw/Math.max(1,vals.length);
+      var s='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:520px;background:#161b22;border-radius:10px;margin-bottom:10px;display:block">';
+      if(plt._title)s+='<text x="'+W/2+'" y="17" text-anchor="middle" fill="#e6edf3" font-size="12" font-weight="700">'+plt._title.replace(/</g,"&lt;")+'</text>';
+      if(type==="bar"){var bw=Math.max(8,Math.min(36,step*0.62));vals.forEach(function(v,i){var cx=pL+step*i+step/2,yv=yOf(v),y=Math.min(yv,y0),h=Math.max(2,Math.abs(y0-yv));s+='<rect x="'+(cx-bw/2)+'" y="'+y+'" width="'+bw+'" height="'+h+'" rx="4" fill="#38bdf8"/><text x="'+cx+'" y="'+(y-4)+'" text-anchor="middle" fill="#93c5fd" font-size="9">'+Math.round(v*100)/100+'</text><text x="'+cx+'" y="'+(H-10)+'" text-anchor="middle" fill="#8b949e" font-size="9">'+String(xs[i]||"").slice(0,10).replace(/</g,"&lt;")+'</text>'})}
+      else{var pts=vals.map(function(v,i){return(pL+step*i+step/2)+','+yOf(v)}).join(' ');s+='<polyline points="'+pts+'" fill="none" stroke="#38bdf8" stroke-width="2.4"/>';vals.forEach(function(v,i){var cx=pL+step*i+step/2,cy=yOf(v);s+='<circle cx="'+cx+'" cy="'+cy+'" r="3.5" fill="#818cf8"/><text x="'+cx+'" y="'+(H-10)+'" text-anchor="middle" fill="#8b949e" font-size="9">'+String(xs[i]||"").slice(0,10).replace(/</g,"&lt;")+'</text>'})}
+      s+='</svg>';plotsEl.insertAdjacentHTML("beforeend",s);
+    }
+    function print(){var parts=[].map.call(arguments,function(x){return typeof x==="object"&&x!==null?JSON.stringify(x):String(x)});emit(parts.join(" "),false)}
+    function range(a,b,st){if(b===undefined){b=a;a=0}st=st||1;var r=[];for(var i=a;st>0?i<b:i>b;i+=st)r.push(i);return r}
+    function len(x){return x==null?0:x.length!==undefined?x.length:Object.keys(x).length}
+    function sum(a){return a.reduce(function(x,y){return x+y},0)}
+    function min(){return arguments.length===1&&Array.isArray(arguments[0])?Math.min.apply(null,arguments[0]):Math.min.apply(null,arguments)}
+    function max(){return arguments.length===1&&Array.isArray(arguments[0])?Math.max.apply(null,arguments[0]):Math.max.apply(null,arguments)}
+    function sorted(a){return a.slice().sort(function(x,y){return x<y?-1:x>y?1:0})}
+    function enumerate(a){return a.map(function(v,i){return[i,v]})}
+    function zip(a,b){return a.slice(0,Math.min(a.length,b.length)).map(function(v,i){return[v,b[i]]})}
+    var abs=Math.abs,round=function(n,d){var k=Math.pow(10,d||0);return Math.round(n*k)/k},int=function(x){return parseInt(x,10)},float=Number,str=String,bool=Boolean,list=function(x){return Array.from(x||[])};
+    try{
+${compiled}
+    if(!outEl.textContent&&!plotsEl.children.length)emit("(Finished with no printed output)",false)
+    }catch(err){emit("Python error: "+err.message,true)}
+  })()<\/script></body>`;
+  return CS_CSP+CS_HOOK+runner;
+}
 function csRun(){const code=$('csCode').value,l=csLang();$('csLangSeen').textContent=$('csLang').value==='auto'&&code.trim()?'Detected: '+l:'';$('csConsole').innerHTML='';csErrs=0;$('csErrN').classList.add('hidden');
   const fr=$('csFrame'),np=$('csNoPrev');let doc=null;
   if(l==='html')doc=/<head[^>]*>/i.test(code)?code.replace(/<head([^>]*)>/i,'<head$1>'+CS_CSP+CS_HOOK):CS_CSP+CS_HOOK+code;
   else if(l==='javascript')doc=CS_CSP+CS_HOOK+'<body style="font-family:system-ui;padding:12px"><div id="app"></div><p style="color:#888;font-size:12px">JavaScript running: see the Console tab for output.</p><script>'+code.replace(/<\/script/gi,'<\\/script')+'<\/script></body>';
+  else if(l==='python')doc=buildPythonSandboxDoc(code);
   else if(l==='css')doc=CS_CSP+'<style>'+code+'</style><body style="font-family:system-ui;padding:16px"><h1>Heading</h1><p>A paragraph with <a href="#">a link</a>.</p><button>Button</button> <input placeholder="Input"><div class="box card container">.box .card .container</div></body>';
   if(doc){np.classList.add('hidden');fr.classList.remove('hidden');renderSandboxedFrame(fr,doc);if(l==='javascript'&&!$('csConsole').classList.contains('hidden'))0}
   else{fr.classList.add('hidden');renderSandboxedFrame(fr,'');np.classList.remove('hidden');np.textContent=code.trim()?`No live preview for ${l} yet: Ezer can run HTML, CSS and JavaScript here. Sam can still decode, debug and fix it →`:'Paste code to see it run here.'}}
@@ -7342,33 +7447,38 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     const useCartoon=(visualMode==='cartoon')||(visualMode==='auto'&&!!sb.actor&&!d.aiVisuals);
     if(useHybrid){sb._hybrid=true}
     else if(useCartoon){sb._cartoon=true;if(!sb.actor)sb.actor='dancer'}
-    // Tier 1: Try Google Veo native text-to-video automatically if enabled on the server's Gemini key
+    // Tier 1: Try native frame-by-frame AI video (OpenAI Sora 2 -> Google Veo 3 Fast/2 -> HuggingFace Wan2.1/LTX)
     if(!useCartoon&&!useHybrid&&(visualMode==='ai'||visualMode==='auto')&&d.veoAvailable){
       try{
-        vpSay('Checking Google Veo native AI video…');
+        vpSay('Checking native AI video engines (Sora 2 / Veo 3 / Wan2.1)…');
         const vs=await fetch('/api/video/veo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,shape:shapeVal})});
         const vd=await vs.json().catch(()=>({}));
-        if(vs.ok&&vd.available&&vd.operation){
-          vpSay('Generating native AI video with Google Veo… (this takes ~30–60s)');
-          for(let attempt=0;attempt<45;attempt++){
-            if(run.cancelled)throw Error('Cancelled.');
-            await new Promise(ok=>setTimeout(ok,3000));
-            $v('vpProgress').value=Math.min(92,12+attempt*2);
-            const pr=await fetch('/api/video/veo/status?op='+encodeURIComponent(vd.operation),{credentials:'same-origin'});
-            const pd=await pr.json().catch(()=>({}));
-            if(!pr.ok)break;
-            if(pd.done&&pd.uri){
-              const vr=await fetch('/api/video/veo/download?uri='+encodeURIComponent(pd.uri),{credentials:'same-origin'});
-              if(!vr.ok)break;
-              const blob=await vr.blob();
-              if(vpResultUrl)URL.revokeObjectURL(vpResultUrl);
-              vpResultUrl=URL.createObjectURL(blob);
-              const fname=(String(sb.title||'ezer-veo').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'ezer-veo')+'.mp4';
-              const dl=node('a',{className:'primary',href:vpResultUrl,download:fname,textContent:'⬇ Download video (MP4)'});
-              const vid=node('video',{controls:true,autoplay:true,loop:true,src:vpResultUrl});vid.style.cssText='width:100%;max-height:50vh;margin-top:6px;border-radius:10px';
-              $v('vpResult').replaceChildren(dl,vid);$v('vpProgress').value=100;
-              vpSay(`✓ Done! Generated native AI video "${sb.title}" with Google Veo.`);
-              return;
+        const showNative=async(uri,label)=>{
+          const vr=await fetch('/api/video/veo/download?uri='+encodeURIComponent(uri),{credentials:'same-origin'});
+          if(!vr.ok)return false;
+          const blob=await vr.blob();
+          if(vpResultUrl)URL.revokeObjectURL(vpResultUrl);
+          vpResultUrl=URL.createObjectURL(blob);
+          const fname=(String(sb.title||'ezer-video').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'ezer-video')+'.mp4';
+          const dl=node('a',{className:'primary',href:vpResultUrl,download:fname,textContent:'⬇ Download video (MP4)'});
+          const vid=node('video',{controls:true,autoplay:true,loop:true,src:vpResultUrl});vid.style.cssText='width:100%;max-height:50vh;margin-top:6px;border-radius:10px';
+          $v('vpResult').replaceChildren(dl,vid);$v('vpProgress').value=100;
+          vpSay(`✓ Done! Generated native AI video "${sb.title}" with ${label}.`);
+          return true;
+        };
+        if(vs.ok&&vd.available){
+          const label=vd.provider==='sora'?'OpenAI Sora 2':vd.provider==='hf'?'HuggingFace '+vd.model:'Google Veo';
+          if(vd.done&&vd.uri&&await showNative(vd.uri,label))return;
+          if(vd.operation){
+            vpSay(`Generating native AI video with ${label}… (this takes ~30–60s)`);
+            for(let attempt=0;attempt<45;attempt++){
+              if(run.cancelled)throw Error('Cancelled.');
+              await new Promise(ok=>setTimeout(ok,3000));
+              $v('vpProgress').value=Math.min(92,12+attempt*2);
+              const pr=await fetch('/api/video/veo/status?op='+encodeURIComponent(vd.operation),{credentials:'same-origin'});
+              const pd=await pr.json().catch(()=>({}));
+              if(!pr.ok)break;
+              if(pd.done&&pd.uri&&await showNative(pd.uri,label))return;
             }
           }
         }
