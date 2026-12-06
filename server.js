@@ -3035,8 +3035,8 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   if (String(pickedModel || "") === "ultra:ezer") {
     if (roles.isOwner(req.user)) { ultra = true; pickedModel = "gemini-pro:gemini-4-neon"; } else pickedModel = "auto";
   }
-  if (planId === "free" && String(pickedModel || "") === "fable:ezer-v1-deep") {
-    pickedModel = "fable:ezer-v1";
+  if (planId === "free" && /^fable:ezer-v\d-deep$/.test(String(pickedModel || ""))) {
+    pickedModel = String(pickedModel).replace(/-deep$/, "");
     fableDeepCapped = true;
   }
   const effort = ai.effortForPlan(planId, ultra ? "deep" : (req.body.speed ?? settings.defaultSpeed), { mode: effMode, message });
@@ -3138,9 +3138,9 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     // about something current) first. No credits. Off when Search is off; never logged in Private Mode.
     const isV1 = /^fable:/.test(String(pickedModel || ""));
     if (!webContext && searchOn && ezerResearch.wantsKnowledge(asked)) {
-      send({ status: ultra ? "Ezer Ultra is researching Wikipedia & web sources…" : isV1 ? "Ezer v1 is checking Wikipedia…" : "Checking Wikipedia…" });
+      send({ status: ultra ? "Ezer Ultra is researching Wikipedia & web sources…" : isV1 ? (/ezer-v2/.test(pickedModel) ? "Ezer v2" : "Ezer v1") + " is checking Wikipedia…" : "Checking Wikipedia…" });
       const rn = await ezerResearch.gather(asked, { deep: ultra, webSearch: q => search.buildWebContext(q, {}) }).catch(() => null);
-      if (rn) { webContext = rn.text; send({ status: (ultra ? "Ezer Ultra" : isV1 ? "Ezer v1" : "Ezer") + " read " + rn.sources.length + " source" + (rn.sources.length === 1 ? "" : "s"), plugin: "web-search" }); }
+      if (rn) { webContext = rn.text; send({ status: (ultra ? "Ezer Ultra" : isV1 ? (/ezer-v2/.test(pickedModel) ? "Ezer v2" : "Ezer v1") : "Ezer") + " read " + rn.sources.length + " source" + (rn.sources.length === 1 ? "" : "s"), plugin: "web-search" }); }
     }
     // Other connected plugins Sam can use for this message (weather, Wikipedia, calculator…). Council and regenerate use them too.
     let pluginBlock = "";

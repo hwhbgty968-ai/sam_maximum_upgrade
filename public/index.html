@@ -2692,7 +2692,7 @@ function renderPlan(){
 function estimateCredits(){
   const c=samCredits;if(!c)return null;const k=c.costs;
   const tierCost=t=>k[t]??k.balanced;
-  const costOf=id=>{const m=samModels.find(x=>x.id===id);const nm=String(id||'').split(':').slice(1).join(':');if(k.models[nm]!=null)return k.models[nm];if(m?.provider==='fable'||/^ezer-v1/i.test(nm))return 0;return tierCost(m?.tier)};
+  const costOf=id=>{const m=samModels.find(x=>x.id===id);const nm=String(id||'').split(':').slice(1).join(':');if(k.models[nm]!=null)return k.models[nm];if(m?.provider==='fable'||/^ezer-v\d/i.test(nm))return 0;return tierCost(m?.tier)};
   const extra=messageMode()==='web'||messageMode()==='research'?k.web:0;
   if(councilOn()){const ids=councilSelection();return ids.reduce((s,id)=>s+costOf(id),0)+k.balanced+extra}
   const pick=$('modelPick').value,speed=$('speedPick').value;
