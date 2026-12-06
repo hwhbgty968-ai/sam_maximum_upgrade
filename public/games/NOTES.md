@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-06 · Ryder's Claude** · LOBBY LOOKS COOLER (Ryder). lobby.html only: new #bg 2D canvas (candy-sunset sky, stars, aurora, striped sun, ridges, clouds, parallax with camera yaw) behind the WebGL canvas (now cleared transparent); drawScene() draws a floating checker stage with underside tiers, risers, neon pillars/beams/crystals/motes from boxMesh meshes (STAGE cache); #vg vignette, gradient title; default camera pitch .2. Gameplay/networking untouched. Tested with mocked peers (peers show black there because mock type index 0 is a black skin).
+
 **2026-12-05 · Ryder's Claude** · COCK PEAK SHARPER (Ryder). cock-peak.html: scene FBO is supersampled (FX.ss 1.5, 1.25 on dpr>=1.75, 1 on touch/huge screens; FX.w/h = scene size, canvas size = cv.width), composite adds a sharpen pass (uSh) and slight lens fringe; desktop shadow map 4096 over a 40 m box (touch 1024/46 m). fxAdapt drops ss to 1 first, then shadows, then post. Swiftshader tested only.
 
 **2026-12-05 · Ryder's Claude** · COCK PEAK GRAPHICS UPGRADE (Ryder). cock-peak.html: scene renders to an FBO at exposure 0.5 (uExp in MAIN/SKY/PTS), then postPass: quarter-res bloom (bright pass + 2 blur rounds) and a composite with lite FXAA, highlight roll-off, grade, vignette, light grain. Sun shadow map (RGBA-packed depth, 2048, 1024 on touch) from shadowPass() with 3x3 PCF in MAIN's shd(); casters = feats/npcs/balls/cat/yeti/skier only. FX.lvl 2=shadows+post, 1=post, 0=off; auto-drops on slow frames; localStorage arcade.gfx 'low'/'med' forces it; window.__cpFx overrides for testing. drawNode uses CUR program and skips missing attribs. Tested in swiftshader only (all 3 themes, levels 0/1/2), not on real GPUs.
