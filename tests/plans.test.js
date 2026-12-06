@@ -63,6 +63,7 @@ async function mkUser(username, { plan = "free", role = "user" } = {}) {
     const uPrem = await mkUser("pl_prem", { plan: "premium" });
     const uMax = await mkUser("pl_max", { plan: "max" });
     const uInv = await mkUser("pl_inv", { plan: "free", role: "investor" });
+    const uAdmin = await mkUser("pl_admin", { plan: "free", role: "admin" });
     const uOwner = await mkUser("pl_owner", { plan: "free", role: "owner" });
 
     // Custom assistants: Free=2, Premium=10, Max/Investor/Owner=unlimited
@@ -143,6 +144,22 @@ async function mkUser(username, { plan = "free", role = "user" } = {}) {
     assert.equal((await plans.checkAccess(uPrem, "max", "stocks")).ok, false);
     assert.equal((await plans.checkAccess(uMax, "max", "stocks")).ok, true);
     assert.equal((await plans.checkAccess(uInv, "max", "stocks")).ok, true);
+
+    // Admins & Creator (owner) have ZERO restrictions across caps, access, daily limits, images & schedules
+    for (const staff of [uAdmin, uOwner]) {
+      const sp = await plans.resolveUserPlan(staff);
+      for (const capKey of Object.keys(plans.TIER_LIMITS)) {
+        assert.equal((await plans.checkCap(staff, capKey, 99999)).ok, true, `${staff.role} unrestricted on ${capKey}`);
+      }
+      assert.equal((await plans.checkAccess(staff, "max", "video_native_ai")).ok, true);
+      assert.equal((await plans.checkAccess(staff, "max", "stocks")).ok, true);
+      for (const tool of Object.keys(limits.TOOLS)) {
+        assert.equal(limits.limitFor(null, sp, tool), null, `${staff.role} has no daily limit on ${tool}`);
+      }
+      assert.equal(limits.imageRules(sp).all, true);
+      assert.equal(limits.imageBurst(staff, true).skip, true);
+      assert.equal(schedules.maxActiveFor(staff, sp), null);
+    }
   });
 
   await db.close();

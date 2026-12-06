@@ -192,9 +192,10 @@ const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, limit: Number(process.env.SIGNUPS_PER_HOUR) || 50,
   standardHeaders: true, legacyHeaders: false, message: { error: "Too many new accounts from this network. Try again later." }
 });
+const isUnrestrictedStaff = req => !!(req.user && !req.user.disabled && (req.user.role === "owner" || req.user.role === "admin"));
 const chatLimiter = rateLimit({
   windowMs: 60 * 1000, limit: Number(process.env.CHAT_RATE_PER_MIN) || 20,
-  skip: req => admin.isAdmin(req.user) && credits.adminFullAccessNow(), // admins with full access (the site-wide 300 requests/minute guard still applies)
+  skip: isUnrestrictedStaff,
   keyGenerator: req => "user:" + req.session.userId, standardHeaders: true, legacyHeaders: false,
   message: { error: "You're sending messages very fast — give Sam a few seconds." }
 });
@@ -2026,7 +2027,7 @@ app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageSt
 app.get("/api/voice/status", requireAuth, (req, res) => res.json({ neural: voiceTts.configured(), voices: voiceTts.VOICES }));
 app.post("/api/voice/speak", requireAuth, chatLimiter, api(async (req, res) => {
   const cfg = await credits.config();
-  const plan = await credits.planOf(req.user.id, cfg);
+  const plan = await plans.resolveUserPlan(req.user);
   const lim = await limits.take(req.user.id, "voice", { cfg, plan });
   if (!lim.ok) return res.status(lim.status || 429).json({ error: lim.message, code: "DAILY_LIMIT", limit: lim });
   try {
@@ -2044,7 +2045,7 @@ app.get("/api/video/presets", requireAuth, (req, res) => res.json({ styles: vide
 app.post("/api/video/storyboard", requireAuth, chatLimiter, api(async (req, res) => {
   const b = req.body || {};
   const cfg = await credits.config();
-  const plan = await credits.planOf(req.user.id, cfg);
+  const plan = await plans.resolveUserPlan(req.user);
   const lim = await limits.take(req.user.id, "videos", { cfg, plan });
   if (!lim.ok) return res.status(lim.status || 429).json({ error: lim.message, code: "DAILY_LIMIT", limit: lim });
   try {
@@ -2289,11 +2290,11 @@ async function zorplePlan(q) {
 }
 const zorpleEngine = zorple.createZorple({ db, newsSearch: q => search.searchWith("news", q), planQueries: zorplePlan });
 search.useZorple(q => zorpleEngine.forSam(q)); // the opt-in "Zorple (Brave)" engine for Sam
-const zorpleLimiter = rateLimit({ windowMs: 24 * 60 * 60 * 1000, limit: () => zorpleConfig.limit("searchesPerDay"), standardHeaders: true, legacyHeaders: false, message: { error: "That's today's Zorple searches used up from this network. Try again tomorrow." } });
-const zorpleAnswerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Give Sam a few seconds, then try again." } });
+const zorpleLimiter = rateLimit({ windowMs: 24 * 60 * 60 * 1000, limit: () => zorpleConfig.limit("searchesPerDay"), skip: isUnrestrictedStaff, standardHeaders: true, legacyHeaders: false, message: { error: "That's today's Zorple searches used up from this network. Try again tomorrow." } });
+const zorpleAnswerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, skip: isUnrestrictedStaff, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Give Sam a few seconds, then try again." } });
 const zorplePage = require("./lib/zorple-page");
 const zorpleOpen = zorplePage.createPages();
-const zorplePageLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of pages. Wait a few minutes and try again." } });
+const zorplePageLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, skip: isUnrestrictedStaff, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of pages. Wait a few minutes and try again." } });
 // Using Zorple counts towards "last active" on the admin dashboard.
 app.use("/api/zorple", (req, res, next) => {
   res.on("finish", () => { if (res.statusCode < 400 && req.session?.userId) lastActive.touch(req.session.userId, "zorple").catch(() => {}); });
@@ -2324,7 +2325,7 @@ app.get("/api/zorple/me", requireAuth, api(async (req, res) => {
   res.json({ username: who.username, name: who.name || who.username, avatar: stamp ? "/api/avatars/" + encodeURIComponent(who.username) + "?v=" + encodeURIComponent(stamp) : "", look: { theme: s.theme, accent: s.accent, skin: s.skin || "midnight", colors: s.customColors || null } });
 }));
 // A member's own quick links and saved pages.
-const zorpleSaveLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of changes. Wait a few minutes and try again." } });
+const zorpleSaveLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, skip: isUnrestrictedStaff, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of changes. Wait a few minutes and try again." } });
 app.get("/api/zorple/library", requireAuth, api(async (req, res) => res.json(await zorpleLibrary.get(req.user.id))));
 app.put("/api/zorple/links", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.setLinks(req.user.id, req.body?.links ?? null))));
 app.post("/api/zorple/saved", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.save(req.user.id, req.body))));
@@ -2332,7 +2333,7 @@ app.delete("/api/zorple/saved", requireAuth, zorpleSaveLimiter, api(async (req, 
 app.put("/api/zorple/prefs", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.setPrefs(req.user.id, req.body))));
 const zorpleWeather = zorpleTools.createWeather();
 const zorpleSuggest = zorpleTools.createSuggest();
-const zorpleWeatherLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of weather checks. Wait a few minutes." } });
+const zorpleWeatherLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, skip: isUnrestrictedStaff, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of weather checks. Wait a few minutes." } });
 app.get("/api/zorple/weather", requireAuth, zorpleWeatherLimiter, api(async (req, res) => res.json(await zorpleWeather(req.query.place))));
 app.get("/api/zorple/suggest", requireAuth, zorpleWeatherLimiter, api(async (req, res) => res.json({ suggestions: await zorpleSuggest(req.query.q) })));
 app.get("/zorple-opensearch.xml", (req, res) => {
@@ -3845,7 +3846,7 @@ app.post("/api/explore/:slug/remix", requireAuth, api(async (req, res) => {
   const cap = await plans.checkCap(req.user, "saved_apps", Number(cntRow?.c || 0));
   if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
   const cfg = await credits.config();
-  const plan = await credits.planOf(req.user.id, cfg);
+  const plan = await plans.resolveUserPlan(req.user);
   const lim = await limits.take(req.user.id, "remixes", { cfg, plan });
   if (!lim.ok) return res.status(lim.status || 429).json({ error: lim.message, code: "DAILY_LIMIT", limit: lim });
   const src = await db.get("SELECT id, title, slug, html, category, tags FROM workspace_apps WHERE slug=? AND published=1", appdata.cleanSlug(req.params.slug));
