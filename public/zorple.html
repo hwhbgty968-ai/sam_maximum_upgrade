@@ -1,0 +1,1267 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zorple · Powered by Ezer</title>
+<meta name="description" content="Zorple is a web search page powered by Ezer.">
+<link rel="icon" type="image/svg+xml" href="/icons/zorple-mark.svg">
+<link rel="manifest" href="/zorple.webmanifest"><link rel="apple-touch-icon" href="/icons/zorple-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Zorple">
+<style>
+  @font-face{font-family:"Space Grotesk";src:url(/fonts/space-grotesk.woff2) format("woff2");font-weight:300 700;font-display:swap}
+  /* Ezer style: navy panels, blue to violet gradient, sidebar, tabs on top and the search box at the bottom. */
+  :root{--bg:#0a0e1f;--bar:#0b1024e6;--side:#0d1226;--card:#121838;--soft:#1a2150;--hover:#ffffff0b;--line:#222a55;--line2:#323d75;--text:#f2f4ff;--muted:#b4bbdd;--dim:#8d95bd;--blue:#8fb4ff;--accent:#a78bfa;--cyan:#5fd6f5;--visited:#c3a6fa;--btn:linear-gradient(135deg,#3b66d6,#7c4dff);--shadow:0 12px 32px #02041066;--display:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color-scheme:dark}
+  /* The look chosen on Ezer: the same accents, themes and own colours (copied from Ezer's stylesheet). */
+  body{--panel:#121838;--panel2:#1a2150;--accent-ink:#0b1020;--grad:linear-gradient(100deg,#5fd6f5,#7d8cff 50%,#c08bfa);--box:#131940f5;--track:#080b1acc;--tile:linear-gradient(165deg,#171d47,#11163a);--answer:linear-gradient(165deg,#20205c,#131840 75%);--answer-line:#5a4ba8;--strip:#0f1433b3;--prose:#dde0f6;--btn-ink:#fff}
+  body.light{--bg:#f4f6fb;--side:#ffffff;--panel:#ffffff;--panel2:#f2f4f9;--line:#e3e7ef;--line2:#d3d9e4;--text:#121722;--muted:#5b6578;--dim:#6d7689;--grad:linear-gradient(100deg,#0e7fa3,#6d3fe6);color-scheme:light}
+  body.themed{--fill:var(--accent);--fill-ink:var(--accent-ink);--accent2:var(--accent)}
+  body.light[data-accent=cyan]{--accent:#6d3fe6;--accent-ink:#fff}
+  body[data-accent=blue]{--accent:#7aa7ff;--accent-ink:#07152e}
+  body[data-accent=purple]{--accent:#b49cff;--accent-ink:#1a1033}
+  body[data-accent=green]{--accent:#5fd6a0;--accent-ink:#062317}
+  body[data-accent=orange]{--accent:#ffb36b;--accent-ink:#2b1604}
+  body[data-accent=silver]{--accent:#d7dbe2;--accent-ink:#17191e}
+  body[data-skin=ocean]{--bg:#061a2b;--side:#071f33;--panel:#0a2740;--panel2:#0d2f4c;--line:#123a5b;--line2:#18496f;--text:#e6f4ff;--muted:#8fb3cf;--accent:#22d3ee;--accent-ink:#032029;--grad:linear-gradient(135deg,#22d3ee,#3b82f6)}
+  body[data-skin=sunset]{--bg:#1c0f1f;--side:#221126;--panel:#2a142e;--panel2:#331838;--line:#43203f;--line2:#57294f;--text:#fdeef5;--muted:#c79db3;--accent:#fb923c;--accent-ink:#2b1204;--grad:linear-gradient(135deg,#fb923c,#f43f5e)}
+  body[data-skin=forest]{--bg:#0b1710;--side:#0d1c13;--panel:#112418;--panel2:#152c1d;--line:#1d3a27;--line2:#264a33;--text:#eafbf0;--muted:#94b8a0;--accent:#4ade80;--accent-ink:#04210f;--grad:linear-gradient(135deg,#4ade80,#a3e635)}
+  body[data-skin=rose]{--bg:#1d0d16;--side:#23101b;--panel:#2b1422;--panel2:#341829;--line:#461f37;--line2:#5a2846;--text:#ffeef6;--muted:#d6a3bd;--accent:#f472b6;--accent-ink:#2d0718;--grad:linear-gradient(135deg,#f472b6,#fda4af)}
+  body[data-skin=galaxy]{--bg:#0b0820;--side:#0e0a28;--panel:#140f36;--panel2:#1a1442;--line:#261d57;--line2:#33276f;--text:#efeaff;--muted:#a99fd6;--accent:#c084fc;--accent-ink:#1d0833;--grad:linear-gradient(135deg,#c084fc,#60a5fa)}
+  body[data-skin=neon]{--bg:#07060d;--side:#0a0912;--panel:#100e1b;--panel2:#161325;--line:#2a1f3d;--line2:#3a2b55;--text:#f5f0ff;--muted:#a79bc4;--accent:#f0abfc;--accent-ink:#2a0631;--grad:linear-gradient(135deg,#f0abfc,#22d3ee)}
+  body[data-skin=paper]{--bg:#f7f3ea;--side:#fbf8f2;--panel:#fffdf8;--panel2:#f3eee3;--line:#e6dfd0;--line2:#d8cfbd;--text:#1f2937;--muted:#6b6458;--dim:#9a9184;--accent:#b45309;--accent-ink:#fff7ed;--grad:linear-gradient(135deg,#b45309,#1f2937)}
+  body[data-skin=paper]{color-scheme:light}
+  body.bright{--shadow:0 10px 28px #1b254718}
+  body.bright .fact svg{color:#15753c}
+  body.cc-bg{--bg:var(--cbg);--side:color-mix(in srgb,var(--cbg) 96%,var(--ctx));--panel:color-mix(in srgb,var(--cbg) 92%,var(--ctx));--panel2:color-mix(in srgb,var(--cbg) 86%,var(--ctx));--line:color-mix(in srgb,var(--cbg) 82%,var(--ctx));--line2:color-mix(in srgb,var(--cbg) 70%,var(--ctx));--text:var(--ctx);--muted:color-mix(in srgb,var(--ctx) 72%,var(--cbg));--dim:color-mix(in srgb,var(--ctx) 58%,var(--cbg))}
+  body.themed{--card:var(--panel);--soft:var(--panel2);--bar:color-mix(in srgb,var(--bg) 90%,transparent);--blue:var(--accent2);--cyan:var(--accent2);--visited:var(--accent2);--box:var(--panel);--track:var(--side);--tile:var(--panel);--answer:var(--panel);--answer-line:var(--accent);--strip:var(--panel);--prose:var(--text);--btn:var(--fill);--btn-ink:var(--fill-ink)}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(800px 520px at 100% 100%,#2b1f6366,transparent 70%),radial-gradient(760px 420px at 40% -180px,#1d3a6e55,transparent 70%),var(--bg);background-attachment:fixed;color:var(--text);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+  html body.themed{background:var(--bg)}
+  a{color:var(--blue)}
+  svg{flex:none;width:18px;height:18px}
+  button{font:inherit;cursor:pointer;color:inherit}
+  button:disabled{opacity:.35;cursor:default}
+  :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .app{display:flex;min-height:100vh;min-height:100dvh}
+  .col{flex:1;min-width:0;display:flex;flex-direction:column}
+  /* Sidebar: always there on a computer, a drawer on a phone. */
+  .side{width:264px;flex:none;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:20px 14px;background:var(--side);border-right:1px solid var(--line)}
+  #shade{display:none}
+  /* The sidebar opens and closes: it slides away on a computer, and is a drawer on a phone. */
+  #sideClose{position:absolute;top:22px;right:10px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:9px;background:none;color:var(--muted);cursor:pointer}
+  #sideClose:hover{background:var(--soft);color:var(--text)}
+  #sideClose svg{width:18px;height:18px}
+  @media(min-width:821px){.side{transition:margin-left .28s cubic-bezier(.2,.8,.2,1),visibility .28s}body.noside .side{margin-left:-264px;visibility:hidden}}
+  .mark{display:flex;align-items:center;gap:12px;padding:0 6px 20px;color:var(--text);text-decoration:none}
+  .mark .zmark{width:42px;height:42px}
+/* The Zorple logo is drawn from the page's own colour variables, so it adapts to any theme, accent, skin or background. */
+.zmark{display:block;flex:none}.zmark .zt{fill:color-mix(in srgb,var(--accent) 12%,var(--panel));stroke:color-mix(in srgb,var(--accent) 45%,var(--panel))}.zmark .z1{stop-color:color-mix(in srgb,var(--accent2,var(--accent)) 50%,var(--text))}.zmark .z2{stop-color:color-mix(in srgb,var(--accent) 50%,var(--text))}body.cc-bg .zmark .zt{fill:var(--bg)}body.cc-bg .zmark .z1,body.cc-bg .zmark .z2{stop-color:color-mix(in srgb,var(--accent) 8%,var(--text))}
+  .mark b{display:block;font:700 17px var(--display);letter-spacing:3px;line-height:1.3}
+  .mark small{display:block;font-size:10px;letter-spacing:1.7px;text-transform:uppercase;color:var(--dim)}
+  #new{display:flex;align-items:center;justify-content:center;min-height:44px;margin-bottom:14px;border:0;border-radius:12px;background:var(--btn);color:var(--btn-ink);font-weight:600;box-shadow:0 10px 26px #7c4dff3d;transition:filter .2s,transform .2s}
+  #new:hover,.send:hover{filter:brightness(1.12)}
+  .side nav{display:flex;flex-direction:column;gap:2px}
+  .side nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:var(--muted);font-weight:500;font-size:14px;text-decoration:none;transition:background .2s,color .2s}
+  .side nav a:hover{background:var(--card);color:var(--text)}
+  .side nav a.home{background:var(--soft);color:var(--text)}
+  body.searched .side nav a.home,body.paged .side nav a.home{background:none;color:var(--muted)}
+  .side nav svg{color:var(--accent)}
+  .side hr{width:100%;border:0;border-top:1px solid var(--line);margin:10px 0}
+  /* Top row: back, forward, tabs, new tab. */
+  div.top{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+  .addrbar{display:flex;align-items:center;gap:8px;max-width:640px;margin:8px auto 0;padding:0 14px;height:34px;border:1px solid var(--line);border-radius:999px;background:var(--track);color:var(--muted)}
+  .addrbar:focus-within{border-color:var(--text)}
+  .addrbar svg{width:15px;height:15px;flex:none}
+  .addrbar input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--text);font:inherit;font-size:14px;text-align:center}
+  .addrbar input:focus{text-align:left}
+  .toolbar{display:flex;align-items:center;gap:6px;padding:9px 14px}
+  .icon{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border:0;border-radius:10px;background:none;color:var(--muted);transition:background .2s,color .2s}
+  .icon:hover:not(:disabled){background:var(--soft);color:var(--text)}
+  .icon svg{width:19px;height:19px}
+  /* The search box, built like Ezer's message box. */
+  .dock{position:sticky;bottom:0;z-index:4;width:100%;max-width:820px;margin:0 auto;padding:14px 24px 10px;background:linear-gradient(transparent,var(--bg) 24px)}
+  .search{position:relative}
+  #f{padding:8px 10px 10px 14px;border:1px solid var(--line2);border-radius:22px;background:var(--box);box-shadow:var(--shadow);transition:border-color .2s,box-shadow .2s}
+  #f:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px #7c4dff26,var(--shadow)}
+  .field{display:flex;align-items:center;gap:6px}
+  input{flex:1;min-width:0;font:inherit;font-size:16.5px;color:var(--text);background:transparent;border:0;outline:0;padding:10px 2px;text-overflow:ellipsis}
+  input::placeholder{color:var(--dim)}
+  input:focus-visible{outline:0}
+  input::-webkit-search-cancel-button{display:none}
+  .bar{display:flex;align-items:center;gap:8px;margin-top:2px}
+  .mode{display:inline-flex;align-items:center;gap:7px;padding:0 8px 0 0;color:var(--muted);font-size:13px;font-weight:500}
+  .mode svg{width:15px;height:15px;color:var(--cyan)}
+  #clear{flex:none;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;color:var(--dim);font-size:21px;line-height:1}
+  #auto{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border:1px solid var(--line2);border-radius:999px;background:none;color:var(--muted);font-size:13px;font-weight:600;white-space:nowrap;transition:background .2s,border-color .2s}
+  #auto svg{width:15px;height:15px;color:var(--accent)}
+  #auto[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 22%,transparent);border-color:var(--accent);color:var(--text)}
+  .send{margin-left:auto;width:42px;height:42px;flex:none;display:grid;place-items:center;border:0;border-radius:13px;background:var(--btn);color:var(--btn-ink);transition:filter .2s}
+  .send svg{width:19px;height:19px}
+  #sug{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:8;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 18px 50px #00000030}
+  .opt{display:flex;align-items:center;border-radius:9px}
+  .opt:hover,.opt.sel{background:var(--soft)}
+  .opt button{border:0;background:none}
+  .opt .pick{display:flex;flex:1;min-width:0;align-items:center;gap:11px;padding:9px 10px;text-align:left}
+  .pick svg{color:var(--dim);width:15px;height:15px}
+  .pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .opt .drop{padding:6px 12px;color:var(--dim);font-size:18px;line-height:1}
+  #tabs{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;position:relative;margin:0 6px;padding:3px;border:1px solid var(--line);border-radius:13px;background:var(--track)}
+  #tabs::-webkit-scrollbar{display:none}
+  .tab{position:relative;display:flex;align-items:center;flex:1 1 0;min-width:90px;height:30px;padding:0 4px;border-radius:9px;color:var(--muted);transition:background .2s,color .2s}
+  .tab:hover{background:var(--card)}
+  .tab.on{background:var(--soft);color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+  #tabs button{background:none;border:0;color:inherit;border-radius:6px}
+  #tabs .open{flex:1;min-width:0;height:100%;padding:0 4px 0 28px;text-align:center;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tab .open{order:1}.tab .x{order:2}
+  #tabs .x{flex:none;width:22px;height:22px;padding:0;font-size:16px;line-height:1;opacity:0}
+  #tabs .tab:hover .x,#tabs .tab.on .x,#tabs .x:focus-visible{opacity:1}
+  #tabs .add{display:none}
+  /* A line between neighbouring tabs; the open tab is already set apart by its own shape. */
+  .tab+.tab::before{content:'';position:absolute;left:-3px;top:6px;bottom:6px;width:2px;border-radius:2px;background:color-mix(in srgb,var(--text) 22%,transparent)}
+  .tab.on::before,.tab.on+.tab::before{opacity:0}
+  /* Narrow tabs give the room to the name: only the open tab keeps its close button. */
+  .tab{container-type:inline-size}
+  @container (max-width:140px){#tabs .tab .open{padding:0 3px 0 7px}#tabs .tab:not(.on) .x{display:none}}
+  #tabs .x:hover{background:#9d7cff40}
+  #tabs :focus-visible{outline-offset:-2px}
+  @media(hover:none){#tabs .x{opacity:1}}
+  main{flex:1;width:100%;max-width:820px;margin:0 auto;padding:40px 24px 16px}
+  body.searched main{padding-top:20px}
+  body.searched #home{display:none}
+  #home{animation:rise .45s cubic-bezier(.2,.8,.2,1)}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .hello{order:-1;width:100%;max-width:820px;margin:0 auto;padding:clamp(24px,9vh,84px) 24px 0;text-align:center}
+  .hello p{margin:8px 0 0}
+  body.searched .hello,body.paged .hello{display:none}
+  /* On the home page the search box sits under the heading; once you search it drops back to the bottom. */
+  body:not(.searched):not(.paged) .dock{order:-1;position: static;padding-top:22px;background:none}
+  body:not(.searched):not(.paged) .dock footer{display:none}
+  /* Home is just the search box and quick links. Everything else opens from the sidebar, one at a time. */
+  body:not([data-pane]) #account,body:not([data-pane]) #weather,body:not([data-pane]) #saved,body:not([data-pane]) #privacy,body:not([data-pane]) #recent,body:not([data-pane]) #updates{display:none}
+  body[data-pane] #home>section,body[data-pane] .homefoot,body[data-pane] .hello,body[data-pane] .dock{display:none}
+  body[data-pane=account] #home>section#account,body[data-pane=weather] #home>section#weather,body[data-pane=saved] #home>section#saved,body[data-pane=privacy] #home>section#privacy,body[data-pane=recent] #home>section#recent,body[data-pane=updates] #home>section#updates{display:block}
+  #paneBack{margin:0 0 18px}
+  .setgrid{display:grid;gap:14px}
+  .card{padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--strip)}
+  .card h3{margin:0 0 6px;font:700 11px var(--display);letter-spacing:2px;text-transform:uppercase;color:var(--cyan)}
+  .card h4{margin:16px 0 8px;font-size:13px;color:var(--muted);font-weight:600}
+  .card .row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+  .card h3+.row{border-top:0}
+  .card .row b{display:block;font-size:14.5px;font-weight:600}.card .row small{display:block;margin-top:2px;color:var(--dim);font-size:12.5px}
+  .card .who{display:flex;align-items:center;gap:12px;margin-bottom:12px}.card .who small{display:block;color:var(--dim)}.card .who strong{font-size:16px}
+  .face.big{width:52px;height:52px;font-size:20px}
+  .card .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+  .card .seg button{padding:7px 13px;border:0;background:none;color:var(--muted);font:inherit;font-size:13.5px}
+  .card .seg button[aria-pressed=true]{background:var(--soft);color:var(--text);font-weight:600}
+  .card .swatches{display:flex;gap:9px;flex:none}
+  .card .swatches button{width:26px;height:26px;border-radius:50%;border:2px solid transparent;padding:0}
+  .card .swatches button[aria-pressed=true]{border-color:var(--text);box-shadow:0 0 0 2px var(--bg)}
+  .card .links{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}.card .links a{padding:8px 14px;border:1px solid var(--line);border-radius:10px;color:var(--text);text-decoration:none;font-size:14px}
+  .card select{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--box);color:var(--text);font:inherit;font-size:14px}
+  .card .pill{padding:3px 12px;border-radius:999px;background:var(--soft);color:var(--text);font-size:12.5px;font-weight:600}
+  .card .hint{margin:10px 0 0;color:var(--dim);font-size:12.5px}
+  .switch{position:relative;display:inline-block;width:44px;height:26px;flex:none}
+  .switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+  .switch span{position:absolute;inset:0;border-radius:999px;background:var(--line2,#555);transition:background .2s}
+  .switch span::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+  .switch input:checked+span{background:var(--accent)}.switch input:checked+span::after{transform:translateX(18px)}
+  .switch input:focus-visible+span{outline:2px solid var(--text);outline-offset:2px}
+  .homefoot{margin-top:26px;padding-bottom:18px}
+  body:not(.searched):not(.paged) #sug{bottom:auto;top:calc(100% + 8px)}
+  body:not(.searched):not(.paged) main{padding-top:20px}
+  div.top,#views{order:-3}
+  h1{margin:0;font:700 clamp(32px,5vw,46px)/1.15 var(--display);letter-spacing:-1.2px}
+  h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hello p{margin:8px 0 0;color:var(--muted);font-size:16px}
+  h2{margin:0 2px 13px;font:700 11px var(--display);letter-spacing:2.2px;text-transform:uppercase;color:var(--cyan)}
+  section{margin-bottom:34px}
+  .favs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .favs a{display:flex;align-items:center;gap:12px;min-width:0;padding:13px;border:1px solid var(--line);border-radius:16px;background:var(--tile);color:var(--text);text-decoration:none;transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s}
+  .favs a:hover{transform:translateY(-2px);border-color:#6a5cd0}
+  .favs b{display:block;font-size:13.5px;line-height:1.35}
+  .favs small{display:block;color:var(--dim);font-size:12px;line-height:1.35}
+  .favs a>span:last-child{min-width:0}
+  .tile{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;border:1px solid var(--line2);background:var(--soft);font:700 16px var(--display);color:var(--accent)}
+  .tile img{width:26px;height:26px;border-radius:7px}
+  .tile.c2,.tile.c5{color:var(--cyan)}
+  .panel.news{display:block}.news div+div{margin-top:14px}.news b{display:block;margin-bottom:5px;color:var(--text)}.news ul{margin:0;padding-left:18px;color:var(--muted);line-height:1.55}.news strong{color:var(--text);font-weight:600;margin-right:4px}
+  .panel{display:flex;flex-wrap:wrap;gap:6px 28px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--strip)}
+  .fact{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px}
+  .fact svg{width:17px;height:17px;color:#6fe0ae}
+  .fact b{display:block;font-weight:600;color:var(--text)}
+  .fact small{display:none}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+  .head h2{margin:0 2px}
+  .more{padding:4px 14px;border:1px solid var(--line2);border-radius:999px;background:var(--card);font-size:12px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips button{display:inline-flex;align-items:center;gap:9px;max-width:100%;padding:8px 15px;border:1px solid var(--line2);border-radius:999px;background:var(--card);font-size:13.5px;transition:border-color .2s}
+  .chips button:hover{border-color:var(--accent)}
+  .chips span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chips svg{width:14px;height:14px;color:var(--dim)}
+  #notice{color:var(--muted);font-size:13.5px;margin:0 2px 10px}
+  #tools{display:flex;justify-content:flex-end}
+  #ask{display:inline-flex;align-items:center;gap:8px;padding:8px 15px;border:0;border-radius:999px;background:var(--card);box-shadow:var(--shadow);color:var(--accent);font-weight:600;font-size:13.5px}
+  #answer{margin:4px 0 14px;padding:18px 20px 16px;border:1px solid var(--answer-line);border-radius:18px;background:var(--answer);box-shadow:var(--shadow);overflow-wrap:anywhere;animation:rise .35s ease}
+  #answer::before{content:"Ezer answer";display:block;margin-bottom:9px;font:700 11px var(--display);letter-spacing:2.2px;text-transform:uppercase;color:var(--accent)}
+  #answer p{margin:0 0 10px}
+  #answer h3{margin:16px 0 6px;font-size:15px}
+  #answer ul,#answer ol{margin:0 0 10px;padding-left:20px}
+  #answer li{margin:4px 0}
+  .cite{display:inline-block;min-width:17px;margin-left:3px;padding:0 4px;border-radius:5px;background:var(--soft);color:var(--text);font-size:11px;line-height:17px;text-align:center;text-decoration:none;vertical-align:1px}
+  .sources{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .sources a{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:5px 12px 5px 6px;border-radius:999px;background:var(--soft);color:var(--text);font-size:12.5px;text-decoration:none}
+  .sources i{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--card);font:700 11px var(--sans)}
+  #answer .fine{margin:12px 0 0;color:var(--dim);font-size:12px}
+  #answer .login{display:inline-block;padding:8px 18px;border-radius:999px;background:var(--btn);color:var(--btn-ink);font-weight:600;font-size:13.5px;text-decoration:none}
+  #answer .body.clip{max-height:230px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent)}
+  #answer .body>:last-child{margin-bottom:0}
+  .fold{display:block;width:100%;margin-top:10px;padding:8px;border:0;border-radius:10px;background:var(--soft);font-weight:600;font-size:13.5px}
+  #answer .foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+  #answer .foot .fine{margin:0}
+  #answer .copy{flex:none;white-space:nowrap;padding:5px 13px;border:0;border-radius:8px;background:var(--soft);font-size:12.5px}
+  .line{height:12px;margin:10px 0;border-radius:6px;background:linear-gradient(100deg,var(--soft) 30%,var(--hover) 50%,var(--soft) 70%);background-size:300% 100%;animation:shine 1.3s linear infinite}
+  .r{padding:16px 4px;overflow-wrap:anywhere}
+  .r+.r{border-top:1px solid var(--line)}
+  .r.own{margin:8px 0;padding:15px 18px;border:1px solid var(--answer-line);border-radius:16px;background:var(--card);box-shadow:var(--shadow)}
+  .site{display:flex;align-items:center;gap:11px;margin-bottom:5px}
+  .fav{width:30px;height:30px;flex:none;border-radius:50%;border:1px solid var(--line2);background:var(--soft);display:grid;place-items:center;font:700 13px var(--sans);color:var(--muted);text-transform:uppercase}
+  .where{min-width:0;line-height:1.35}
+  .u{font-size:13.5px}
+  .path{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .r a{font:700 18.5px/1.35 var(--display);color:var(--blue);text-decoration:none}
+  .r a:hover{text-decoration:underline;text-underline-offset:3px}
+  .r a:visited{color:var(--visited)}
+  .r p{margin:4px 0 0;color:var(--muted);font-size:14.5px}
+  .r p b{color:var(--text);font-weight:600}
+  .chip{display:inline-block;margin-left:8px;padding:0 7px;border-radius:5px;background:#2e9e5b24;color:var(--text);font-size:11px;vertical-align:1px}
+  .skel{height:92px;margin-top:12px;border-radius:14px;background:linear-gradient(100deg,var(--soft) 30%,var(--hover) 50%,var(--soft) 70%);background-size:300% 100%;animation:shine 1.3s linear infinite}
+  @keyframes shine{from{background-position:100% 0}to{background-position:0 0}}
+  footer{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px;padding:9px 0 0;color:var(--dim);font-size:12px;text-align:center}
+  footer a{color:var(--muted);text-decoration:none}
+  footer a:hover{color:var(--text)}
+  /* A page opened in a Zorple tab fills the space under the toolbar. */
+  body.paged .col{height:100vh;height:100dvh}
+  body.paged main,body.paged .dock{display:none}
+  #views{display:none}
+  body.paged #views{display:flex;flex:1;min-height:0;flex-direction:column}
+  .view{display:flex;flex:1;min-height:0;flex-direction:column;animation:rise .3s ease}
+  .nav{display:flex;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+  .nav button,.nav a,.stuck a{flex:none;padding:5px 13px;border:0;border-radius:8px;background:var(--soft);color:var(--text);font-size:13px;text-decoration:none;white-space:nowrap}
+  .nav .at{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:var(--dim);font-size:13px}
+  .page{flex:1;min-height:0;overflow:auto}
+  .view iframe{flex:1;width:100%;min-height:0;border:0;background:#fff}
+  .view iframe.ours{background:var(--bg)}
+  .reader{max-width:680px;margin:0 auto;padding:30px 22px 60px;font-size:17.5px;line-height:1.7;overflow-wrap:anywhere}
+  .reader h2{margin:26px 0 8px;font:700 20px/1.35 var(--display);letter-spacing:0;text-transform:none;color:var(--text)}
+  .reader h2.top{margin-top:4px;font-size:31px;letter-spacing:-.6px}
+  .reader p,.reader li{color:var(--prose)}
+  .reader p{margin:0 0 16px}
+  .reader li{margin:5px 0 5px 20px}
+  .reader pre{overflow:auto;padding:13px;border-radius:12px;background:var(--soft);font-size:13.5px}
+  .reader small{display:block;margin-bottom:6px;color:var(--dim)}
+  .reader img{display:block;width:100%;height:auto;max-height:440px;object-fit:cover;margin:18px 0;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+  .reader h2 a{color:var(--text);text-decoration:none}
+  .reader a{color:var(--blue);text-decoration:none}
+  .reader a:hover{text-decoration:underline;text-underline-offset:3px}
+  .stuck{max-width:440px;margin:12vh auto 0;padding:0 24px;text-align:center;color:var(--muted)}
+  .stuck a{display:inline-block;margin-top:8px}
+  @media(max-width:1100px){.favs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:820px){
+    .side{position:fixed;left:0;z-index:10;width:272px;transform:translateX(-100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}
+    body.menu .side{transform:none;visibility:visible;box-shadow:20px 0 60px #000a}
+    #shade{display:block;position:fixed;inset:0;z-index:9;border:0;background:#030514a6;opacity:0;visibility:hidden;transition:opacity .28s,visibility .28s}
+    body.menu #shade{opacity:1;visibility:visible}
+    /* On a phone the tabs get a row of their own, the full width of the screen. */
+    .nav{flex-wrap:wrap;gap:6px;padding:7px 8px}
+    .nav .at{flex:1 1 40%;text-align:right}
+    .nav .at~button,.nav .at~a{flex:1 0 auto;text-align:center}
+    .toolbar{flex-wrap:wrap;gap:2px;padding:8px}
+    #tabs{order:1;flex:1 0 100%}
+    #plus{margin-left:auto}
+    #prev,#next{width:32px}
+    #tabs{margin:4px 0 0}
+    .tab{min-width:78px}
+    .tab.on{min-width:108px}
+    #tabs .open{padding:0 2px 0 8px}
+    #tabs .tab:only-of-type .open{padding-left:28px}
+    main{padding:24px 16px 12px}
+    .hello{padding-top:22px}
+    .dock{padding:10px 10px 8px}
+    .mode{display:none}
+    .favs{gap:9px}
+    .favs a{gap:10px;padding:11px}
+    .panel{flex-direction:column;gap:11px}
+    footer{font-size:11px}
+  }
+  @media(max-height:520px){.dock{position:static}}
+  /* Web and News, saved pages, your quick links, follow-ups and the home-screen app. */
+  #kinds{display:inline-flex;flex-wrap:wrap;max-width:100%;gap:3px;margin:0 0 16px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--side)}
+  #kinds[hidden]{display:none}
+  #kinds button{min-width:76px;padding:7px 14px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+  #kinds button[aria-pressed=true]{background:var(--soft);color:var(--text)}
+  .save,.small{border:1px solid var(--line);border-radius:999px;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:600;padding:5px 12px;cursor:pointer}
+  .save:hover,.small:hover{color:var(--text);border-color:var(--line2)}
+  .save[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+  .r .save{margin-top:9px}
+  .linkwrap{position:relative;display:grid;min-width:0}
+  .linkwrap .gone{position:absolute;top:-7px;right:-5px;z-index:1;width:26px;height:26px;border:1px solid var(--line2);border-radius:50%;background:var(--panel2);color:var(--text);font-size:16px;line-height:1;cursor:pointer}
+  .editing .favs a{opacity:.75;cursor:default}
+  #addLink{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  #addLink[hidden]{display:none}
+  #addLink input,.follow input{flex:1 1 150px;min-width:0;padding:10px 13px;border:1px solid var(--line2);border-radius:11px;background:var(--panel2);color:var(--text);font:inherit;font-size:16px}
+  #addLink button[type=submit],.follow button{padding:9px 16px;border:0;border-radius:11px;background:var(--grad);color:var(--btn-ink);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+  #linkNote{flex-basis:100%;margin:0;color:var(--muted);font-size:12.5px}
+  #saved ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+  #saved li{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  #saved li a{flex:1;min-width:0;color:var(--text);text-decoration:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  #saved li a b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+  #saved li a small{color:var(--muted);font-size:12px}
+  #saved .empty{margin:0;color:var(--muted);font-size:13.5px}
+  .turn{margin-top:16px;padding-top:14px;border-top:1px solid var(--answer-line)}
+  .turn .asked{margin:0 0 8px;font-weight:700}
+  .follow{display:flex;gap:8px;margin-top:14px}
+  .follow input{flex-basis:0}
+  .follow button:disabled{opacity:.55;cursor:default}
+  #install,#openSettings,#openWeather,#openRecent,#openPrivacy{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-weight:500;font-size:14px;text-align:left;cursor:pointer}
+  #install:hover,#openSettings:hover,#openWeather:hover,#openRecent:hover,#openPrivacy:hover{background:var(--card);color:var(--text)}
+  #install svg,#openSettings svg,#openWeather svg,#openRecent svg,#openPrivacy svg{width:18px;height:18px;color:var(--accent);flex:none}
+  #install[hidden],#installHelp[hidden]{display:none}
+  #installHelp{margin:2px 4px 6px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;color:var(--text);font-size:12.5px;line-height:1.5}
+  /* Voice, instant answers, pictures, weather, settings, summaries, pinned and private tabs. */
+  #mic{display:grid;place-items:center;width:36px;height:36px;margin-left:auto;border:0;border-radius:11px;background:none;color:var(--muted);cursor:pointer}
+  #mic[hidden]{display:none}
+  #mic svg{width:20px;height:20px}
+  #mic:hover{background:var(--soft);color:var(--text)}
+  #mic[aria-pressed=true]{background:var(--soft);color:var(--accent);animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.45}}
+  #mic:not([hidden])+.send{margin-left:4px}
+  .card{margin:0 0 18px;padding:18px 20px;border:1px solid var(--answer-line);border-radius:18px;background:var(--answer)}
+  .card[hidden]{display:none}
+  .card small{display:block;color:var(--muted);font-size:12px}
+  .card .big{margin:6px 0 8px;font-size:clamp(20px,5vw,28px);font-weight:700;overflow-wrap:anywhere}
+  .card .small{margin-top:10px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  .grid a{display:flex;flex-direction:column;gap:5px;min-width:0;color:var(--text);text-decoration:none;font-size:12.5px}
+  .grid img{width:100%;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+  .grid span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .grid.vids{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  #filters{display:flex;flex-wrap:wrap;gap:10px;margin:-4px 0 16px}#filters label{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12.5px}#filters select{padding:5px 8px;border:1px solid var(--line);border-radius:9px;background:var(--box);color:var(--text);font:inherit;font-size:13px}
+  .steps{margin:0 0 12px;color:var(--dim);font-size:13px}.steps b{color:var(--muted)}
+  .grid.vids .thumb{position:relative}
+  .grid.vids img{aspect-ratio:16/9}
+  .grid.vids .thumb b{position:absolute;right:6px;bottom:6px;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.78);color:#fff;font:600 11.5px var(--font,inherit)}
+  .grid.vids span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .shopline{display:flex;align-items:center;gap:8px;margin:2px 0 4px}
+  .shopline strong{font-size:17px;color:var(--text)}
+  .grid small{color:var(--muted);font-size:11.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .r .acts{display:flex;gap:7px;margin-top:9px}
+  .r .acts .save{margin:0}
+  .line-form{display:flex;gap:8px}
+  .line-form[hidden],#forecast[hidden],#settings[hidden]{display:none}
+  .line-form input{flex:1;min-width:0;padding:10px 13px;border:1px solid var(--line2);border-radius:11px;background:var(--panel2);color:var(--text);font:inherit;font-size:16px}
+  .line-form button{padding:9px 16px;border:0;border-radius:11px;background:var(--grad);color:var(--btn-ink);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+  .hint{margin:8px 0 0;color:var(--muted);font-size:12px}
+  #forecast{padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+  #forecast .now{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+  #forecast .now b{font-size:32px;line-height:1.1}
+  #forecast .now span{color:var(--muted);font-size:13.5px}
+  #forecast ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--line);list-style:none}
+  #forecast li{font-size:12px;color:var(--muted)}
+  #forecast li b{display:block;color:var(--text);font-size:13px}
+  #settings .panel{display:block}
+  #settings label{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px}
+  #settings input[type=checkbox]{flex:none;width:19px;height:19px;accent-color:var(--accent)}
+  .line-form input:focus-visible,.follow input:focus-visible,#addLink input:focus-visible{border-color:var(--accent)}
+  #settings h3{margin:16px 0 8px;font-size:14px}
+  #hiddenList{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 9px}
+  .summary{max-height:45%;overflow-y:auto;margin:0;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--side)}
+  .summary h3{font-size:14px;margin:10px 0 6px}
+  .summary p,.summary ul{margin:6px 0;max-width:720px}
+  #tabMenu[aria-expanded=true]{background:var(--soft);color:var(--text)}
+  #tabOptions{position:absolute;top:100%;right:10px;z-index:8;display:grid;min-width:210px;padding:6px;border:1px solid var(--line2);border-radius:13px;background:var(--side);box-shadow:0 16px 40px #0006}
+  #tabOptions[hidden]{display:none}
+  #tabOptions button{padding:10px 12px;border:0;border-radius:8px;background:none;color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+  #tabOptions button:hover:not(:disabled){background:var(--soft)}
+  #tabOptions button:disabled{opacity:.4;cursor:default}
+  .tab.pinned .open::before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--accent);vertical-align:2px}
+  #tabs .tab.pinned .x{display:none}
+  .tab.secret{border:1px dashed var(--line2)}
+  #privacyNote{margin:0 0 16px;padding:11px 14px;border:1px dashed var(--line2);border-radius:12px;color:var(--muted);font-size:13px}
+  #privacyNote b{color:var(--text)}
+  #privacyNote[hidden]{display:none}
+  /* Members only: the log-in screen, and the member's picture. */
+  body.locked .app{display:none}
+  #gate{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;padding:24px;text-align:center}
+  #gate .zmark{width:78px;height:78px;filter:drop-shadow(0 12px 26px #6a4cf077)}
+  #gate h1{margin-top:12px}
+  #gate p{max-width:340px;margin:8px 0 22px;color:var(--muted)}
+  #gate a{min-width:220px;padding:12px 28px;border-radius:13px;background:var(--btn);color:var(--btn-ink);font-weight:600;text-decoration:none}
+  #gate small{margin-top:26px;color:var(--dim)}
+  .face{display:grid;place-items:center;width:34px;height:34px;flex:none;overflow:hidden;border-radius:50%;background:var(--btn);color:var(--btn-ink);font:700 14px var(--display);text-transform:uppercase}
+  .face img{width:100%;height:100%;object-fit:cover}
+  #meTop{display:grid;place-items:center;width:38px;height:38px;flex:none;margin-left:2px;border-radius:50%;text-decoration:none}
+  #meSide{display:flex;align-items:center;gap:11px;margin-top:auto;padding:10px;border:1px solid var(--line);border-radius:14px;color:var(--text);text-decoration:none}
+  #meSide:hover{border-color:var(--accent)}
+  #meSide>span:last-child{min-width:0;line-height:1.3}
+  #meSide strong,#meSide small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #meSide strong{font-size:13.5px}
+  #meSide small{color:var(--dim);font-size:11.5px}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body class="locked">
+<div id="gate" hidden>
+  <svg class="zmark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="zgGate" gradientUnits="userSpaceOnUse" x1="14" y1="14" x2="52" y2="52"><stop class="z1" offset="0"/><stop class="z2" offset="1"/></linearGradient></defs><rect class="zt" x=".75" y=".75" width="62.5" height="62.5" rx="14.5" stroke-width="1.5"/><g fill="none" stroke="url(#zgGate)" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17h30L17 47h14" stroke-width="7"/><circle cx="44" cy="43.5" r="7" stroke-width="5.5"/></g></svg><h1>Zorple</h1><p>Zorple is for Ezer members. Log in to search.</p>
+  <a id="login" href="/" data-out>Log in</a><small>Powered by Ezer</small>
+</div>
+<div class="app">
+<aside class="side" id="side">
+  <button id="sideClose" type="button" aria-label="Close sidebar" title="Close sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <a class="mark" href="/zorple"><svg class="zmark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="zgSide" gradientUnits="userSpaceOnUse" x1="14" y1="14" x2="52" y2="52"><stop class="z1" offset="0"/><stop class="z2" offset="1"/></linearGradient></defs><rect class="zt" x=".75" y=".75" width="62.5" height="62.5" rx="14.5" stroke-width="1.5"/><g fill="none" stroke="url(#zgSide)" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17h30L17 47h14" stroke-width="7"/><circle cx="44" cy="43.5" r="7" stroke-width="5.5"/></g></svg><span><b>ZORPLE</b><small>Powered by Ezer</small></span></a>
+  <button id="new" type="button">+&#160; New search</button>
+  <nav aria-label="Zorple">
+    <a class="home" href="/zorple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+    <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>Ezer AI</a>
+    <a href="https://sites.google.com/view/zorple-hub/community-creations" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3.5 3.5 0 0 1 0 6.5M17.5 14.5c2.1.7 3.5 2.8 3.5 5.5"/></svg>Community Creations</a>
+    <a href="https://sites.google.com/view/zorple-hub/submit-your-creation" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Submit Your Creation</a>
+    <a id="savedNav" href="#saved" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>Saved pages</a>
+    <hr>
+    <a id="updatesLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Updates</a>
+    <a href="https://sites.google.com/view/zorple-hub/about-us" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About Us</a>
+    <button id="openWeather" class="navbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 8.5a4.75 4.75 0 0 1 0 9.5z"/></svg>Weather</button>
+    <button id="openRecent" class="navbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Recent searches</button>
+    <button id="openPrivacy" class="navbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/></svg>Privacy</button>
+    <button id="openSettings" class="navbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Search settings</button>
+  <button id="install" type="button" aria-expanded="false" aria-controls="installHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M12 8v6M9 11h6"/></svg>Add to Home Screen</button>
+    <p id="installHelp" hidden></p>
+  </nav>
+  <a id="meSide" href="/zorple" title="Settings" data-out><span class="face" aria-hidden="true"></span><span><strong></strong><small>Profile and settings</small></span></a>
+</aside>
+<button id="shade" type="button" aria-label="Close menu"></button>
+<div class="col">
+<div class="top">
+<form id="addrBar" class="addrbar" autocomplete="off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><input id="addr" type="text" inputmode="search" enterkeyhint="search" placeholder="Search or enter a web address" aria-label="Address" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500"></form>
+<header class="toolbar">
+  <button id="menu" class="icon" type="button" aria-label="Open or close the sidebar" title="Open or close the sidebar" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14"/></svg></button>
+  <button id="prev" class="icon" type="button" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="next" class="icon" type="button" aria-label="Forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div id="tabs" role="group" aria-label="Search tabs"></div>
+  <button id="plus" class="icon" type="button" aria-label="New tab" title="New tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="tabMenu" class="icon" type="button" aria-label="Tab options" title="Tab options" aria-haspopup="true" aria-expanded="false" aria-controls="tabOptions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+  <a id="meTop" href="/zorple" title="Settings" aria-label="Settings" data-out><span class="face" aria-hidden="true"></span></a>
+</header>
+<div id="tabOptions" hidden><button type="button" data-do="pin">Pin tab</button><button type="button" data-do="left">Move left</button><button type="button" data-do="right">Move right</button><button type="button" data-do="private">New private tab</button><button type="button" data-do="close">Close tab</button></div>
+</div>
+<div id="views"></div>
+<div class="hello"><h1>Search with <span>Zorple</span></h1><p>Clear results and instant answers, powered by Ezer.</p></div>
+<main>
+  <div id="home">
+    <button id="paneBack" class="more" type="button" hidden>‹ Home</button>
+
+    <section id="updates" hidden><div class="head"><h2>Updates</h2><button class="more" id="doneUpdates" type="button">Done</button></div>
+      <div class="panel news">
+        <div><b>Today</b><ul><li><strong>Research tab</strong> Sam runs up to three searches, then writes a cited summary of what sources agree on, where they differ and what’s missing.</li><li><strong>Filters</strong> Date, region and language on every results page.</li><li><strong>Faster, cheaper repeats</strong> The same search within ten minutes costs no extra search.</li><li><strong>Cleaner results</strong> Duplicate pages and stories are shown once, and pictures show their size.</li><li><strong>Videos tab</strong> Thumbnails with length and channel. Each opens on the site that hosts it.</li><li><strong>Shopping tab</strong> UK shops first, with a price when the result states one.</li><li><strong>Address bar</strong> Shows where you are. Type a search into it and press Enter.</li></ul></div>
+        <div><b>Earlier</b><ul><li><strong>Voice search</strong> Tap the mic and say what you want.</li><li><strong>Images tab</strong> Picture results with strict safe search.</li><li><strong>Instant answers</strong> Sums, unit and currency conversions at the top of results.</li><li><strong>Weather</strong> Set your town on the home page.</li><li><strong>Page summaries</strong> Summarise any page you open.</li><li><strong>Tabs</strong> Pin, move and private tabs.</li><li><strong>Search settings</strong> UK results first and hidden sites.</li></ul></div>
+      </div>
+    </section>
+    <section id="account"><div class="head"><h2>Settings</h2></div>
+      <div class="setgrid">
+        <div class="card"><h3>Profile</h3><div class="who"><span class="face big" id="acctFace" aria-hidden="true"></span><div><strong id="acctName"></strong><small id="acctUser"></small></div></div>
+          <form id="nameForm" class="line-form"><input id="nameInput" maxlength="40" placeholder="Display name" aria-label="Display name" required><button type="submit">Save name</button></form>
+          <p class="hint" id="acctNote" role="status">Your name and picture come from your Ezer account.</p>
+          <div class="links"><a href="/" data-out>Change picture in Ezer</a></div></div>
+        <div class="card"><h3>Appearance</h3><div class="row"><div><b>Theme</b><small>Shared with Ezer</small></div><div class="seg" id="themeSeg" role="group" aria-label="Theme"><button type="button" data-theme="dark">Dark</button><button type="button" data-theme="light">Light</button></div></div><div class="row"><div><b>Accent colour</b><small>Shared with Ezer</small></div><div class="swatches" id="accentSeg" role="group" aria-label="Accent colour"></div></div><div class="row"><div><b>Text size</b><small>Just for results on this device</small></div><div class="seg" id="sizeSeg" role="group" aria-label="Text size"><button type="button" data-size="1">Normal</button><button type="button" data-size="1.12">Large</button><button type="button" data-size="1.25">Larger</button></div></div><p class="hint">Themes you buy in the Ezer shop replace these.</p></div>
+        <div class="card"><h3>Search</h3><div class="row"><div><b>Ezer answers</b><small>Write a short answer above web results</small></div><label class="switch"><input id="answersDefault" type="checkbox"><span></span></label></div><div class="row"><div><b>UK results first</b><small>Put UK sites at the top</small></div><label class="switch"><input id="ukFirst" type="checkbox"><span></span></label></div><div class="row"><div><b>Open searches on</b><small>The tab a new search starts on</small></div><select id="kindSel" aria-label="Open searches on"><option value="web">Web</option><option value="news">News</option><option value="images">Images</option><option value="videos">Videos</option><option value="shopping">Shopping</option></select></div><div class="row"><div><b>Safe search</b><small>Always strict, so it can’t be turned off</small></div><span class="pill">On</span></div><h4>Hidden sites</h4><div id="hiddenList"></div><form id="hideForm" class="line-form"><input id="hideSite" maxlength="200" placeholder="Site to hide, e.g. example.com" aria-label="Site to hide" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="submit">Hide</button></form><p class="hint" id="settingsNote" role="status">Hidden sites are left out of web, news, picture, video and shopping results.</p></div>
+        <div class="card"><h3>Privacy</h3><div class="row"><div><b>Recent searches</b><small>Kept in this browser only, never in your account</small></div><button class="small" id="clearRecent" type="button">Clear</button></div><div class="row"><div><b>Weather town</b><small>Used for the weather panel</small></div><button class="small" id="townLink" type="button">Change</button></div></div>
+        <div class="card"><h3>Connected to Ezer</h3><p class="hint">Zorple is part of your Ezer account, so your profile, look and these settings follow you across both.</p><div class="links"><a href="/" data-out>Open Ezer</a><a href="/" data-out>Ezer settings</a></div></div>
+      </div>
+    </section>
+    <section id="weather"><div class="head"><h2>Weather</h2><button class="more" id="changeTown" type="button" hidden>Change town</button></div><form id="townForm" class="line-form"><input id="townName" maxlength="60" placeholder="Your town, e.g. Elgin" aria-label="Your town" required><button type="submit">Show</button></form><div id="forecast" hidden></div><p class="hint" id="weatherNote" role="status">Your town is saved to your account and looked up with postcodes.io or Wikipedia, and MET Norway.</p></section>
+    <section id="links">
+      <div class="head"><h2>Quick links</h2><button class="more" id="editLinks" type="button">Edit</button></div>
+      <div class="favs">
+        <a href="/"><span class="tile"><img src="/icons/logo-256.png" alt=""></span><span><b>Ezer AI</b><small>Ask Sam</small></span></a>
+        <a href="https://en.wikipedia.org/wiki/Main_Page" rel="noopener"><span class="tile c1" aria-hidden="true">W</span><span><b>Wikipedia</b><small>Reference</small></span></a>
+        <a href="https://www.bbc.co.uk/news" rel="noopener"><span class="tile c2" aria-hidden="true">B</span><span><b>BBC News</b><small>News</small></span></a>
+        <a href="https://www.gov.uk/" rel="noopener"><span class="tile c3" aria-hidden="true">G</span><span><b>GOV.UK</b><small>Government</small></span></a>
+        <a href="https://www.theguardian.com/uk" rel="noopener"><span class="tile c4" aria-hidden="true">G</span><span><b>The Guardian</b><small>News</small></span></a>
+        <a href="https://www.nhs.uk/" rel="noopener"><span class="tile c5" aria-hidden="true">N</span><span><b>NHS</b><small>Health</small></span></a>
+        <a href="https://www.metoffice.gov.uk/" rel="noopener"><span class="tile c6" aria-hidden="true">M</span><span><b>Met Office</b><small>Weather</small></span></a>
+        <a href="https://sites.google.com/view/zorple-hub/about-us" rel="noopener"><span class="tile c7" aria-hidden="true">Z</span><span><b>About Zorple</b><small>Who we are</small></span></a>
+      </div>
+      <form id="addLink" hidden><input id="linkName" maxlength="40" placeholder="Name" aria-label="Link name"><input id="linkUrl" maxlength="500" placeholder="Web address, e.g. sky.com" aria-label="Web address" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="submit">Add</button><button class="small" id="resetLinks" type="button">Use the standard links</button><p id="linkNote" role="status">Links you type in open in your browser. Standard links and saved results open inside Zorple.</p></form>
+    </section>
+    <section id="privacy">
+      <h2>Your privacy</h2>
+      <div class="panel">
+        <div class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/></svg><span><b>Safe search</b><small>Strict filtering is on for web results.</small></span></div>
+        <div class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Not saved to your account</b><small>Zorple doesn’t keep a search history on your Ezer account.</small></span></div>
+        <div class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Yours to clear</b><small>Recent searches are stored in this browser only.</small></span></div>
+      </div>
+    </section>
+    <section id="saved"><div class="head"><h2>Saved pages</h2></div><p class="empty">Nothing saved yet. Tap Save on a search result or an open page.</p><ul></ul></section>
+    <section id="recent"><div class="head"><h2>Recent searches</h2><button class="more" id="forget" type="button">Clear</button></div><div class="chips"></div><p class="empty" id="recentEmpty">No recent searches yet.</p></section>
+    <footer class="homefoot"><span>Zorple · Powered by Ezer</span><a href="/">Open Ezer</a><a href="/privacy">Privacy</a><a href="https://www.tiktok.com/@ezer.ai007" rel="noopener">TikTok</a></footer>
+  </div>
+  <div id="kinds" role="group" aria-label="Type of results" hidden><button type="button" data-kind="web">Web</button><button type="button" data-kind="news">News</button><button type="button" data-kind="images">Images</button><button type="button" data-kind="videos">Videos</button><button type="button" data-kind="shopping">Shopping</button><button type="button" data-kind="research">Research</button></div>
+  <div id="filters" hidden><label>Date<select id="fFresh"><option value="">Any time</option><option value="day">Past day</option><option value="week">Past week</option><option value="month">Past month</option><option value="year">Past year</option></select></label><label>Region<select id="fRegion"><option value="">Default</option><option value="uk">United Kingdom</option><option value="us">United States</option><option value="world">Anywhere</option></select></label><label>Language<select id="fLang"><option value="">Any</option><option value="en">English</option><option value="fr">French</option><option value="de">German</option><option value="es">Spanish</option></select></label></div>
+  <p id="privacyNote" hidden><b>Private tab.</b> Searches here aren’t kept on this device. Brave, Ezer’s servers, your network and websites you open can still see what you do.</p>
+  <p id="notice" role="status" hidden></p>
+  <div id="instant" class="card" aria-live="polite" hidden></div>
+  <div id="tools" hidden>
+    <button id="ask" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>Ezer answer</button>
+  </div>
+  <div id="answer" aria-live="polite" hidden></div>
+  <div id="results"></div>
+</main>
+<div class="dock">
+  <div class="search"><form id="f" action="/zorple" role="search">
+    <div class="field"><input id="q" name="q" type="search" maxlength="200" placeholder="Search anything..." aria-label="Search the web" autocomplete="off" required><button id="clear" type="button" aria-label="Clear" hidden>×</button></div>
+    <div class="bar"><span class="mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span id="modeName">Web</span></span><button id="auto" type="button" aria-pressed="true" title="Show an Ezer answer with every search (free with an Ezer login)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span>Ezer answers</span></button><button id="mic" type="button" hidden aria-label="Search by voice" aria-pressed="false" title="Search by voice. Your browser turns speech into text and may use its own speech service."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="send" type="submit" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+  </form><div id="sug" role="group" aria-label="Recent searches" hidden></div></div>
+  <footer><span>Zorple · Powered by Ezer</span><span id="credit">Safe search is on for web results.</span><a href="/">Open Ezer</a><a href="/privacy">Privacy</a><a href="https://www.tiktok.com/@ezer.ai007" rel="noopener">TikTok</a></footer>
+</div>
+</div>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var el=function(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
+  var say=function(text){$('notice').textContent=text||'';$('notice').hidden=!text};
+  async function json(url,opts){var r=await fetch(url,opts),d=await r.json().catch(function(){return{}});if(!r.ok){var e=new Error(d.error||'Something went wrong. Try again.');e.status=r.status;throw e}return d}
+  var KEY='zorple-tabs',MAX=8,KEEP=16,CREDIT=$('credit').textContent;
+  // Open tabs and their results are kept for this browser tab only, so switching or reloading doesn't search again.
+  var state={tabs:[],active:0,next:1,cache:[]};
+  try{var s=JSON.parse(sessionStorage.getItem(KEY));if(s&&Array.isArray(s.tabs)&&s.tabs.length&&Array.isArray(s.cache))state=s}catch(e){}
+  state.tabs.forEach(function(t){t.loading=false;t.error='';if(t.answer&&!t.answer.done)t.answer=null;if(t.answer&&t.answer.turns)t.answer.turns=t.answer.turns.filter(function(x){return!x.asking})});
+  if(state.auto!==false)state.auto=true;
+  var loggedOut=false;
+  // Private tabs, and their results, are never written to this device.
+  var PINS='zorple-pins';
+  function save(){
+    var tabs=state.tabs.filter(function(t){return!t.private}),active=tabs.some(function(t){return t.n===state.active})?state.active:tabs[0]?tabs[0].n:0;
+    try{sessionStorage.setItem(KEY,JSON.stringify(Object.assign({},state,{tabs:tabs,active:active,cache:state.cache.filter(function(c){return c.q.charAt(0)!=='\u0001'})})))}catch(e){}
+    if(started)try{localStorage.setItem(PINS,JSON.stringify(tabs.filter(function(t){return t.pinned}).map(function(t){return{q:t.q||'',kind:t.kind,page:t.page?{url:t.page.url,title:t.page.title,k:t.page.k}:null}})))}catch(e){}
+  }
+  function pinKey(t){return(t.page?t.page.url:t.q||'')+'|'+(t.kind||'')}
+  // Pinned tabs come back the next time Zorple is opened on this device.
+  function restorePins(){
+    var list=[];try{list=JSON.parse(localStorage.getItem(PINS))||[]}catch(e){}
+    if(!Array.isArray(list))return;
+    var have=state.tabs.filter(function(t){return t.pinned}).map(pinKey);
+    list.slice(0,MAX).forEach(function(p){
+      if(!p||state.tabs.length>=MAX||have.indexOf(pinKey(p))>=0)return;
+      var t=newTab(p.page?'':p.q);t.kind=p.kind;t.pinned=true;if(p.page)t.page={url:p.page.url,title:p.page.title,k:p.page.k,from:0};
+    });
+    state.tabs.sort(function(a,b){return(b.pinned?1:0)-(a.pinned?1:0)});
+  }
+  function newTab(q){var t={n:state.next++,q:q||''};state.tabs.push(t);return t}
+  function tab(){return state.tabs.find(function(t){return t.n===state.active})||state.tabs[0]}
+  function cached(q){var c=state.cache.find(function(x){return x.q===q});return c&&c.d}
+  function ck(t,q){return(t.private?'\u0001'+t.n+'\n':'')+(t.kind?t.kind+'\n':'')+(t.fresh||t.region||t.lang?'f:'+[t.fresh,t.region,t.lang].join(',')+'\n':'')+(t.web?'web\n':'')+(q===undefined?t.q:q)}
+  function searchUrl(q,kind,web,t){return'/api/zorple/search?q='+encodeURIComponent(q)+(kind?'&type='+kind:'')+(web?'&web=1':'')+(t&&t.fresh?'&fresh='+t.fresh:'')+(t&&t.region?'&region='+t.region:'')+(t&&t.lang?'&lang='+t.lang:'')}
+  function remember(q,d){state.cache=state.cache.filter(function(x){return x.q!==q});state.cache.push({q:q,d:d});state.cache=state.cache.slice(-KEEP)}
+  function address(t,push){history[push?'pushState':'replaceState']({tab:t.n},'',t.q&&!t.private?'/zorple?q='+encodeURIComponent(t.q)+(t.kind?'&t='+t.kind:''):'/zorple')}
+  function setQuery(t,q){if(t.page){t.page=null;t.q=null}if(t.q!==q){t.q=q;t.web=false;t.answer=null;t.error='';t.loading=false}}
+
+  function load(t){
+    var q=t.q,kind=t.kind,key=ck(t);t.loading=true;t.error='';
+    return json(searchUrl(q,kind,t.web,t)).then(function(d){
+      remember(key,d);if(ck(t)!==key)return;t.loading=false;
+    },function(e){if(ck(t)!==key)return;t.loading=false;t.error=e.message;if(e.status===401)lock()}).then(function(){save();if(tab()===t)render()});
+  }
+
+  function drawTabs(){
+    var bar=$('tabs');bar.textContent='';
+    state.tabs.forEach(function(t){
+      var on=t===tab(),name=t.page?t.page.title:t.q||(t.private?'Private tab':'New tab'),box=el('div','tab'+(on?' on':'')+(t.pinned?' pinned':'')+(t.private?' secret':'')),open=el('button','open',name),x=el('button','x','×');
+      open.type=x.type='button';open.title=name+(t.pinned?' (pinned)':'')+(t.private?' (private)':'');
+      box.draggable=true;box.ondragstart=function(e){dragged=t;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','tab')};box.ondragend=function(){dragged=null};
+      box.ondragover=function(e){if(dragged)e.preventDefault()};box.ondrop=function(e){if(!dragged)return;e.preventDefault();place(dragged,state.tabs.indexOf(t));dragged=null};if(on)open.setAttribute('aria-current','page');
+      x.setAttribute('aria-label','Close tab: '+name);
+      open.onclick=function(){if(tab()===t)return;state.active=t.n;address(t);render()};
+      x.onclick=function(){close(t)};
+      box.append(x,open);bar.append(box);
+    });
+    $('plus').disabled=state.tabs.length>=MAX;
+    var add=el('button','add','+');add.type='button';add.setAttribute('aria-label','New tab');
+    add.disabled=state.tabs.length>=MAX;add.title=add.disabled?'Close a tab to open another':'New tab';
+    add.onclick=function(){var t=newTab();state.active=t.n;address(t,true);render();$('q').focus()};
+    bar.append(add);
+    var cur=bar.querySelector('.on');if(cur)bar.scrollLeft=Math.max(0,cur.offsetLeft+cur.offsetWidth+50-bar.clientWidth);
+  }
+
+  // Pinned tabs stay together at the front, so a tab can only be moved within its own group.
+  var dragged=null;
+  function place(t,to){
+    var from=state.tabs.indexOf(t),pins=state.tabs.filter(function(x){return x.pinned}).length;
+    to=Math.max(t.pinned?0:pins,Math.min(to,t.pinned?pins-1:state.tabs.length-1));
+    if(from<0||to===from)return;
+    state.tabs.splice(from,1);state.tabs.splice(to,0,t);drawTabs();save();
+  }
+  function pin(t){
+    t.pinned=!t.pinned;state.tabs.splice(state.tabs.indexOf(t),1);
+    var pins=state.tabs.filter(function(x){return x.pinned}).length;state.tabs.splice(pins,0,t);drawTabs();save();
+  }
+  function privateTab(){if(state.tabs.length>=MAX)return;var t=newTab();t.private=true;state.active=t.n;address(t,true);render();$('q').focus()}
+  function options(open){
+    var box=$('tabOptions'),t=tab(),i=state.tabs.indexOf(t);box.hidden=!open;$('tabMenu').setAttribute('aria-expanded',String(open));
+    if(!open)return;
+    var b=function(name){return box.querySelector('[data-do='+name+']')},beside=function(n){return state.tabs[n]&&!!state.tabs[n].pinned===!!t.pinned};
+    b('pin').textContent=t.pinned?'Unpin tab':'Pin tab';b('pin').disabled=!!t.private;
+    b('left').disabled=!beside(i-1);b('right').disabled=!beside(i+1);b('private').disabled=state.tabs.length>=MAX;
+  }
+  $('tabMenu').onclick=function(){options($('tabOptions').hidden)};
+  $('tabOptions').onclick=function(e){
+    var what=e.target.dataset&&e.target.dataset.do,t=tab();if(!what)return;options(false);
+    if(what==='pin')pin(t);else if(what==='left')place(t,state.tabs.indexOf(t)-1);else if(what==='right')place(t,state.tabs.indexOf(t)+1);else if(what==='private')privateTab();else close(t);
+  };
+  document.addEventListener('click',function(e){if(!$('tabOptions').hidden&&!e.target.closest('#tabOptions,#tabMenu'))options(false)});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('tabOptions').hidden){options(false);$('tabMenu').focus()}});
+
+  function close(t){
+    var i=state.tabs.indexOf(t),was=t===tab();
+    state.tabs.splice(i,1);t.q='';t.page=null;
+    if(t.private)state.cache=state.cache.filter(function(c){return c.q.indexOf('\u0001'+t.n+'\n')!==0});
+    if(!state.tabs.length)newTab();
+    if(was){state.active=state.tabs[Math.min(i,state.tabs.length-1)].n;address(tab())}
+    render();
+  }
+
+  function shownAddress(t){
+    if(t.page){try{var u=new URL(t.page.url,location.origin);return u.hostname.replace(/^www\./,'')+(u.pathname==='/'?'':u.pathname)}catch(e){return t.page.title||''}}
+    return t.q&&!t.private?'ezer.uk/zorple?q='+t.q:t.q?'Private search':''}
+  function render(){
+    var t=tab();if(document.activeElement!==$('addr'))$('addr').value=shownAddress(t);
+    var d=t.q&&!t.loading&&!t.error?cached(ck(t)):null,news=t.kind==='news';
+    if(t.q&&!d&&!t.loading&&!t.error)load(t);
+    drawTabs();save();drawViews();
+    if(document.body.classList.contains('paged')&&!t.page)loadMe();
+    document.body.classList.toggle('paged',!!t.page);
+    if(t.page){$('q').value='';drawClear();hideSuggest()}
+    if(t.page){document.title=(t.private?'Private tab':t.page.title)+' · Zorple';return}
+    if(t.q||t.page)closePane();document.body.classList.toggle('searched',!!t.q);$('q').value=t.q;drawClear();hideSuggest();drawRecent();document.title=(t.private?'Private tab':t.q||'Search')+' · Zorple';
+    $('privacyNote').hidden=!t.private;$('instant').hidden=true;$('instant').textContent='';
+    say('');$('results').textContent='';$('credit').textContent=CREDIT;
+    $('kinds').hidden=!t.q;$('modeName').textContent=news?'News':({images:'Images',videos:'Videos',shopping:'Shopping',research:'Research'})[t.kind]||'Web';
+    var fb=$('filters');fb.hidden=!t.q;$('fFresh').value=t.fresh||'';$('fRegion').value=t.region||'';$('fLang').value=t.lang||'';$('fFresh').disabled=t.kind==='images';
+    $('kinds').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.kind===(t.kind||'web')))});
+    $('tools').hidden=true;$('answer').hidden=true;
+    if(d&&d.id&&(!t.kind||t.kind==='research')){if((state.auto||t.kind==='research')&&!t.answer)askFor(t);else drawAnswer(t)}
+    if(!t.q)return;
+    if(t.loading){say('Searching…');for(var i=0;i<4;i++)$('results').append(el('div','skel'));return}
+    if(!d){say(t.error);return}
+    if(d.instant){
+      var card=$('instant'),more=el('button','small','Search the web too');more.type='button';card.hidden=false;
+      more.onclick=function(){t.web=true;t.loading=false;t.error='';render()};
+      card.append(el('small',null,d.instant.kind),el('p','big',d.instant.text),el('small',null,d.instant.source),more);
+      $('credit').textContent='Instant answer';return;
+    }
+    say(d.results.length?d.notice:'No results found.');
+    $('credit').textContent=d.source==='brave'?(news?'News':'Results')+' from Brave Search, filtered by Ezer, safe search on':'News headlines from Google News';
+    if(t.kind==='research'&&d.steps&&d.steps.length){var st=el('p','steps');st.append(el('b',null,'Searched: '),document.createTextNode(d.steps.join('  \u00b7  ')));$('results').append(st)}
+    var own=(d.own||[]).map(function(x){return Object.assign({label:'From Zorple and Ezer'},x)});
+    if(t.kind==='images'){
+      var grid=el('div','grid');
+      d.results.filter(notHidden).forEach(function(x){
+        var a=el('a'),img=el('img');a.href=x.link;a.rel='noopener noreferrer';a.title=x.title;if(x.k)a.dataset.k=x.k;
+        img.src=x.thumb;img.alt=x.title;img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=function(){a.remove()};
+        a.append(img,el('span',null,x.title),el('small',null,x.size?x.site+' \u00b7 '+x.size:x.site));grid.append(a);
+      });
+      $('results').append(grid);return;
+    }
+    if(t.kind==='videos'){
+      var vids=el('div','grid vids');
+      d.results.filter(notHidden).forEach(function(x){
+        var a=el('a'),box=el('div','thumb'),img=el('img');a.href=x.link;a.rel='noopener noreferrer';a.title=x.title;
+        img.src=x.thumb;img.alt=x.title;img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=function(){a.remove()};
+        box.append(img);if(x.duration)box.append(el('b',null,x.duration));
+        a.append(box,el('span',null,x.title),el('small',null,[x.by||x.site,x.age].filter(Boolean).join(' \u00b7 ')));vids.append(a);
+      });
+      $('results').append(vids);return;
+    }
+    own.concat(d.results.filter(notHidden)).forEach(function(x){
+      var box=el('div',x.label?'r own':'r'),a=el('a',null,x.title),host='',path='';if(x.k)a.dataset.k=x.k;
+      var u=null;try{u=new URL(x.link,location.origin);host=u.hostname.replace(/^www\./,'');path=u.pathname.split('/').filter(Boolean).slice(0,3).join(' \u203a ')}catch(e){}
+      if(x.label){host=x.label;path=''}
+      try{path=decodeURIComponent(path)}catch(e){}
+      var site=el('div','site'),where=el('div','where'),name=el('div','u',host),fav=el('div','fav',x.label?'Z':host.charAt(0));
+      if(x.trusted)name.append(el('span','chip','Trusted site'));
+      if(x.age)name.append(el('span','chip',x.age));
+      if(x.seen>1)name.append(el('span','chip',x.seen+' searches found this'));
+      fav.setAttribute('aria-hidden','true');where.append(name);if(path)where.append(el('div','path',path));site.append(fav,where);
+      a.href=x.link;a.rel='noopener noreferrer';
+      var acts=el('div','acts');acts.append(saver(x.link,x.title,x.k));
+      if(!x.label&&/^https?:/i.test(x.link)&&host){var hide=el('button','save','Hide site');hide.type='button';hide.title='Leave '+host+' out of your results';hide.onclick=function(){putPrefs({hidden:library.prefs.hidden.concat([host])})};acts.append(hide)}
+      if(t.kind==='shopping'&&(x.price||x.shop)){var tag=el('div','shopline');if(x.price)tag.append(el('strong',null,x.price));if(x.shop)tag.append(el('span','chip','Shop'));box.append(site,a,tag,marked(el('p'),x.snippet,t.q),acts)}
+      else box.append(site,a,marked(el('p'),x.snippet,t.q),acts);$('results').append(box);
+    });
+  }
+
+  // Recent searches stay in this browser only and power the suggestions, as in Google and Safari.
+  var HIST='zorple-recent',picks=[],sel=-1;
+  function recent(){try{var a=JSON.parse(localStorage.getItem(HIST));return Array.isArray(a)?a.filter(function(x){return typeof x==='string'&&x}).slice(0,20):[]}catch(e){return[]}}
+  function keep(list){try{localStorage.setItem(HIST,JSON.stringify(list.slice(0,20)))}catch(e){}drawRecent()}
+  function without(q){return recent().filter(function(x){return x!==q})}
+  function icon(){var s=$('f').querySelector('svg').cloneNode(true);return s}
+  $('addr').addEventListener('focus',function(){var a=this;if(a.value==='Private search')a.value='';setTimeout(function(){a.select()},0)});
+  $('addr').addEventListener('blur',function(){this.value=shownAddress(tab())});
+  $('addrBar').addEventListener('submit',function(e){e.preventDefault();var v=$('addr').value.trim();if(!v)return;$('addr').blur();search(v)});
+  function search(q){$('q').value=q;$('f').requestSubmit()}
+  function drawRecent(){
+    var list=recent().slice(0,8),chips=$('recent').querySelector('.chips');$('recent').hidden=false;$('recentEmpty').hidden=!!list.length;chips.textContent='';
+    list.forEach(function(q){var b=el('button');b.type='button';b.title=q;b.append(icon(),el('span',null,q));b.onclick=function(){search(q)};chips.append(b)});
+  }
+  function hideSuggest(){$('sug').hidden=true;sel=-1}
+  function suggest(){
+    var typed=$('q').value.trim().toLowerCase(),box=$('sug');sel=-1;box.textContent='';
+    picks=recent().filter(function(q){var l=q.toLowerCase();return l!==typed&&l.indexOf(typed)>=0}).slice(0,6);
+    picks.forEach(function(q){
+      var row=el('div','opt'),b=el('button','pick'),x=el('button','drop','×');b.type=x.type='button';x.setAttribute('aria-label','Remove from history: '+q);
+      b.append(icon(),el('span',null,q));b.onclick=function(){search(q)};x.onclick=function(){keep(without(q));$('q').focus();suggest()};
+      row.append(b,x);box.append(row);
+    });
+    box.hidden=!picks.length;
+  }
+  function drawClear(){$('clear').hidden=!$('q').value}
+  // Only on a click or typing, so a new tab doesn't drop the list over the buttons.
+  $('q').onclick=suggest;
+  $('q').oninput=function(){drawClear();suggest()};
+  $('q').onkeydown=function(e){
+    if(e.key==='Escape'&&!$('sug').hidden){e.preventDefault();hideSuggest();return}
+    if(e.key==='ArrowDown'&&$('sug').hidden){e.preventDefault();suggest();return}
+    if((e.key!=='ArrowDown'&&e.key!=='ArrowUp')||$('sug').hidden)return;
+    e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:sel<0?0:-1)+picks.length)%picks.length;
+    $('q').value=picks[sel];drawClear();Array.from($('sug').children).forEach(function(row,i){row.classList.toggle('sel',i===sel)});
+  };
+  $('sug').onmousedown=function(e){e.preventDefault()};
+  document.querySelector('.search').addEventListener('focusout',function(e){if(!e.currentTarget.contains(e.relatedTarget))hideSuggest()});
+  $('clear').onclick=function(){$('q').value='';drawClear();$('q').focus();suggest()};
+  $('forget').onclick=function(){keep([])};
+  document.addEventListener('keydown',function(e){if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&e.target!==$('q')){e.preventDefault();$('q').focus()}});
+
+  // Search words are picked out in bold in each snippet.
+  function marked(node,text,q){
+    var words=q.split(/\s+/).filter(function(w){return w.length>2}).map(function(w){return w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')});
+    if(!words.length){node.append(text||'');return node}
+    String(text||'').split(new RegExp('('+words.join('|')+')','gi')).forEach(function(bit,i){if(bit)node.append(i%2?el('b',null,bit):bit)});
+    return node;
+  }
+
+  $('f').onsubmit=function(e){
+    e.preventDefault();var q=$('q').value.trim();if(!q)return;
+    var t=tab(),same=t.q===q&&!t.web;t.web=false;if(!t.q&&!t.page&&!t.kind&&library.prefs.kind&&library.prefs.kind!=='web')t.kind=library.prefs.kind;
+    state.cache=state.cache.filter(function(x){return x.q!==ck(t,q)});
+    hideSuggest();if(!t.private)keep([q].concat(without(q)));setQuery(t,q);t.answer=null;t.loading=false;t.error='';address(t,!same);$('q').blur();render();window.scrollTo(0,0);
+  };
+
+  ['fFresh','fRegion','fLang'].forEach(function(id){$(id).onchange=function(){
+    var t=tab();if(!t.q)return;t.fresh=$('fFresh').value||undefined;t.region=$('fRegion').value||undefined;t.lang=$('fLang').value||undefined;t.answer=null;t.loading=false;t.error='';render();
+  }});
+  $('ask').onclick=function(){loggedOut=false;var t=tab();t.answer=null;askFor(t)};
+  $('kinds').querySelectorAll('button').forEach(function(b){b.onclick=function(){
+    var t=tab(),kind=b.dataset.kind==='web'?undefined:b.dataset.kind;if(!t.q||t.kind===kind)return;
+    t.kind=kind;t.answer=null;t.loading=false;t.error='';address(t,true);render();
+  }});
+
+  // The answer is built from text only: headings, lists, bold and numbered links to the results it used.
+  function inline(node,text,results,used){
+    text.split(/(\*\*[^*]+\*\*|\[\d+(?:\s*,\s*\d+)*\])/).forEach(function(bit){
+      if(!bit)return;
+      if(/^\*\*[^*]+\*\*$/.test(bit)){node.append(el('strong',null,bit.slice(2,-2)));return}
+      if(/^\[[\d,\s]+\]$/.test(bit)){bit.slice(1,-1).split(',').forEach(function(n){n=+n;var r=results[n-1];if(!r){node.append('['+n+']');return}
+        var a=el('a','cite',String(n));a.href=r.link;if(r.k)a.dataset.k=r.k;a.rel='noopener noreferrer';a.title=r.title;node.append(a);if(used.indexOf(n)<0)used.push(n)});return}
+      node.append(bit);
+    });
+  }
+  function write(box,text,results){
+    var used=[],list=null;
+    text.split('\n').forEach(function(line){
+      line=line.trim();if(!line){list=null;return}
+      var head=line.match(/^#{1,4}\s+(.*)/),item=line.match(/^(?:([-*•])|\d+[.)])\s+(.*)/);
+      if(head){list=null;box.append(el('h3',null,head[1].replace(/\*\*/g,'')))}
+      else if(item){var kind=item[1]?'UL':'OL';if(!list||list.tagName!==kind){list=el(kind);box.append(list)}var li=el('li');inline(li,item[2],results,used);list.append(li)}
+      else{list=null;var p=el('p');inline(p,line,results,used);box.append(p)}
+    });
+    return used;
+  }
+  function drawAnswer(t){
+    if(tab()!==t)return;
+    if(t.kind){$('tools').hidden=true;$('answer').hidden=true;return}
+    var d=cached(ck(t)),a=t.answer,box=$('answer');
+    var typing=box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT';
+    $('tools').hidden=!(d&&d.id&&(!a||a.failed));
+    box.hidden=!a;box.textContent='';box.setAttribute('aria-busy',String(!!(a&&a.asking)));
+    if(!a||!d)return;
+    if(a.login){box.append(el('p',null,'Log in to Ezer to get an instant, detailed answer with every search. It’s free.'));var go=el('a','login','Log in to Ezer');go.href='/';go.setAttribute('data-out','');box.append(go);return}
+    var body=el('div','body');box.append(body);var used=write(body,a.text||'',d.results);
+    if(a.asking){if(!a.text)[92,100,78,86].forEach(function(w){var l=el('div','line');l.style.width=w+'%';box.append(l)});fold(t,box,body);return}
+    if(a.failed){box.append(el('p',null,a.failed));return}
+    var row=el('div','sources');
+    (used.length?used.sort(function(x,y){return x-y}):[1,2,3]).forEach(function(n){var r=d.results[n-1];if(!r)return;var host='';try{host=new URL(r.link,location.origin).hostname.replace(/^www\./,'')}catch(e){}
+      var link=el('a');link.href=r.link;if(r.k)link.dataset.k=r.k;link.rel='noopener noreferrer';link.title=r.title;link.append(el('i',null,String(n)),el('span',null,host));row.append(link)});
+    var foot=el('div','foot'),copy=el('button','copy','Copy');copy.type='button';
+    copy.onclick=function(){navigator.clipboard.writeText(a.text.replace(/\*\*|^## /gm,'')).then(function(){copy.textContent='Copied'},function(){copy.textContent='Couldn\u2019t copy'})};
+    foot.append(el('p','fine','AI answers can be wrong. Check the sources.'),copy);
+    fold(t,box,body);box.append(row,foot);followUps(t,d,box);
+    if(typing){var input=box.querySelector('.follow input');if(input&&!input.disabled)input.focus()}
+  }
+
+  // Follow-up questions are answered from the same results, so they cost no new web search.
+  var FOLLOWS=4;
+  function followUps(t,d,box){
+    var a=t.answer,turns=a.turns||(a.turns=[]);
+    turns.forEach(function(turn){
+      var part=el('div','turn'),body=el('div','body');part.append(el('p','asked',turn.q),body);write(body,turn.a||'',d.results);
+      if(turn.asking&&!turn.a)[88,64].forEach(function(w){var l=el('div','line');l.style.width=w+'%';part.append(l)});
+      if(turn.failed)part.append(el('p',null,turn.failed));
+      box.append(part);
+    });
+    if(turns.filter(function(x){return!x.failed}).length>=FOLLOWS){box.append(el('p','fine','That’s the limit for follow-ups here. Start a new search to keep going.'));return}
+    var busy=turns.some(function(x){return x.asking}),form=el('form','follow'),input=el('input'),send=el('button',null,'Ask');
+    input.maxLength=200;input.placeholder='Ask a follow-up…';input.setAttribute('aria-label','Ask a follow-up question');input.value=t.draft||'';
+    input.oninput=function(){t.draft=input.value};input.disabled=send.disabled=busy;
+    form.onsubmit=function(e){e.preventDefault();var q=input.value.trim();if(q&&!busy){t.draft='';followUp(t,q)}};
+    form.append(input,send);box.append(form);
+  }
+  async function followUp(t,question){
+    var a=t.answer,key=ck(t),q=t.q,d=cached(key);if(!d||!a)return;
+    a.turns=a.turns.filter(function(x){return!x.failed});
+    var history=[{q:q,a:a.text}].concat(a.turns.map(function(x){return{q:x.q,a:x.a}})),turn={q:question,a:'',asking:true},waiting=false;
+    a.turns.push(turn);var draw=function(){if(t.answer===a)drawAnswer(t)};draw();
+    var add=function(more){turn.a+=more;if(waiting)return;waiting=true;setTimeout(function(){waiting=false;if(turn.asking)draw()},80)};
+    try{
+      var extra={follow:question,history:history};
+      try{await stream(d.id,add,extra)}catch(e){
+        if(e.status!==410)throw e;
+        d=await json(searchUrl(q,t.kind,t.web,t));remember(key,d);turn.a='';await stream(d.id,add,extra);
+      }
+    }catch(e){if(e.status===401){lock();turn.failed='Log in to Ezer to ask more.'}else turn.failed=e.message;turn.a=''}
+    turn.asking=false;
+    // Kept with the results, so switching to News and back doesn't lose the conversation.
+    d.answerText=a.text;d.turns=a.turns.filter(function(x){return!x.asking&&!x.failed});save();draw();
+  }
+
+  function fold(t,box,body){
+    if(body.scrollHeight<=300)return;
+    var open=t.answer.open,b=el('button','fold',open?'Show less':'Show more');b.type='button';b.setAttribute('aria-expanded',String(!!open));
+    if(!open)body.classList.add('clip');
+    b.onclick=function(){t.answer.open=!open;save();drawAnswer(t)};body.after(b);
+  }
+
+  // Reads the answer as it is written, so words appear straight away.
+  function stream(id,onDelta,extra){return sse('/api/zorple/answer',Object.assign({id:id},extra),onDelta)}
+  async function sse(url,body,onDelta){
+    var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok){var d=await r.json().catch(function(){return{}}),e=new Error(d.error||'Something went wrong. Try again.');e.status=r.status;throw e}
+    var reader=r.body.getReader(),text=new TextDecoder(),buffer='',done=false;
+    for(;;){
+      var part=await reader.read();if(part.done)break;
+      buffer+=text.decode(part.value,{stream:true});
+      var events=buffer.split('\n\n');buffer=events.pop();
+      for(var i=0;i<events.length;i++){if(events[i].indexOf('data: ')!==0)continue;var m=JSON.parse(events[i].slice(6));if(m.error)throw new Error(m.error);if(m.delta)onDelta(m.delta);if(m.done)done=true}
+    }
+    if(!done)throw new Error('The answer stopped part-way. Try again.');
+  }
+
+  async function askFor(t){
+    var q=t.q,key=ck(t),d=cached(key);if((t.kind&&t.kind!=='research')||!d||!d.id)return;
+    if(t.answer&&(t.answer.asking||t.answer.done))return;
+    if(d.answerText){t.answer={text:d.answerText,done:true,turns:(d.turns||[]).slice()};drawAnswer(t);return}
+    if(loggedOut){t.answer={login:true};drawAnswer(t);return}
+    var a=t.answer={text:'',asking:true},waiting=false;drawAnswer(t);
+    var add=function(more){a.text+=more;if(waiting)return;waiting=true;setTimeout(function(){waiting=false;if(a.asking&&t.answer===a)drawAnswer(t)},80)};
+    try{
+      try{await stream(d.id,add)}catch(e){
+        if(e.status!==410)throw e;
+        // The server only holds results for a few minutes: search again, then ask once more.
+        d=await json(searchUrl(q,t.kind,t.web,t));remember(key,d);a.text='';await stream(d.id,add);
+      }
+      a.done=true;d.answerText=a.text;
+    }catch(e){
+      if(e.status===401){loggedOut=true;a.login=true;lock()}else{a.failed=e.message;a.text=''}
+    }
+    a.asking=false;save();if(t.answer===a)drawAnswer(t);
+  }
+
+  var phone=matchMedia('(max-width:820px)');
+  function shut(){return document.body.classList.contains('noside')}
+  function sideState(){$('menu').setAttribute('aria-expanded',String(phone.matches?document.body.classList.contains('menu'):!shut()))}
+  // menu() is the phone drawer. On a computer the choice to hide the sidebar is remembered on this device.
+  function menu(open){document.body.classList.toggle('menu',open);sideState()}
+  function sidebar(open){
+    if(phone.matches)return menu(open);
+    document.body.classList.toggle('noside',!open);try{localStorage.setItem('zorple-side',open?'':'closed')}catch(e){}sideState();
+  }
+  if(stored('zorple-side')==='closed')document.body.classList.add('noside');
+  sideState();phone.addEventListener('change',function(){menu(false)});
+  $('menu').onclick=function(){sidebar(phone.matches?!document.body.classList.contains('menu'):shut())};
+  $('sideClose').onclick=function(){sidebar(false);$('menu').focus()};$('shade').onclick=function(){menu(false)};
+  $('side').addEventListener('keydown',function(e){if(e.key==='Escape'&&phone.matches){menu(false);$('menu').focus()}});
+
+  document.querySelectorAll('.mark,.side .home').forEach(function(link){link.onclick=function(e){
+    if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;
+    e.preventDefault();menu(false);var t=tab();if(t.q||t.page){setQuery(t,'');address(t,true);render()}$('q').focus();
+  }});
+
+  $('new').onclick=function(){
+    menu(false);
+    if(tab().q||tab().page){if(state.tabs.length<MAX){state.active=newTab().n}else setQuery(tab(),'');address(tab(),true);render()}
+    $('q').focus();
+  };
+
+  // The toolbar buttons: back, forward and a new tab.
+  $('prev').onclick=function(){history.back()};
+  $('next').onclick=function(){history.forward()};
+  $('plus').onclick=function(){var add=$('tabs').querySelector('.add');if(add)add.click()};
+
+  function drawAuto(){$('auto').setAttribute('aria-pressed',String(!!state.auto))}
+  $('auto').onclick=function(){state.auto=!state.auto;drawAuto();save();if(state.auto)render()};
+
+  // Links open in a new Zorple tab instead of leaving. Each tab keeps its page while you look at others.
+  var views={};
+  function openPage(url,title,k){
+    var from=tab(),t;
+    if(state.tabs.length<MAX){t=newTab();t.private=from.private;t.page={url:url,title:title,k:k,from:from.n};state.active=t.n}
+    else{t=from;t.page={url:url,title:title,k:k,was:from.page?from.page.was:from.q};t.q=''}
+    address(t,true);render();
+  }
+  function back(t){
+    if(t.page.was!==undefined){var was=t.page.was;setQuery(t,was||'');address(t);render();return}
+    var from=t.page.from;if(!t.pinned)close(t);
+    if(state.tabs.some(function(x){return x.n===from})){state.active=from;address(tab());render()}
+  }
+  function outside(url,text){var a=el('a',null,text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('data-out','');return a}
+  function stuck(box,url,why){var s=el('div','stuck');s.append(el('p',null,why));box.append(s)}
+  function frame(url,title,ours){
+    var f=document.createElement('iframe');f.title=title;f.setAttribute('allowfullscreen','');
+    // Other sites are sandboxed so they can't take over the Zorple window.
+    if(ours){f.className='ours';f.setAttribute('allow','fullscreen; autoplay; gamepad; microphone; camera; clipboard-write')}
+    else f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
+    f.src=url;return f;
+  }
+  function reader(d){
+    var wrap=el('div','page'),art=el('article','reader');art.append(el('small',null,'Reader view'),el('h2','top',d.title||new URL(d.url).hostname));
+    d.blocks.forEach(function(b,i){
+      if(!i&&b.t==='h'&&b.x===d.title)return;
+      if(b.t==='img'){var pic=el('img');pic.alt=b.x||'';pic.loading='lazy';pic.referrerPolicy='no-referrer';pic.onerror=function(){pic.remove()};pic.src=b.src;art.append(pic);return}
+      var line=el(b.t==='h'?'h2':b.t==='li'?'li':b.t==='pre'?'pre':'p',null,b.href?'':b.x);
+      if(b.href){var a=el('a',null,b.x);a.href=b.href;a.dataset.k=b.k;line.append(a)}
+      art.append(line);
+    });
+    wrap.append(art);return wrap;
+  }
+  function summariser(p){
+    var b=el('button',null,'Summarise');b.type='button';b.title='Ezer sums up this page. Uses one of today’s Ezer answers.';
+    b.onclick=async function(){
+      var view=b.closest('.view'),old=view.querySelector('.summary');if(old){old.remove();return}
+      if(b.disabled)return;b.disabled=true;
+      var box=el('div','summary'),text='';box.setAttribute('aria-live','polite');box.append(el('p',null,'Reading the page…'));b.parentNode.after(box);
+      var draw=function(){box.textContent='';write(box,text,[])};
+      try{await sse('/api/zorple/summary',{u:p.url,k:p.k||''},function(more){text+=more;draw()});box.append(el('p','hint','AI summaries can be wrong. Check the page.'))}
+      catch(e){box.textContent='';box.append(el('p',null,e.message));if(e.status===401)lock()}
+      b.disabled=false;
+    };
+    return b;
+  }
+  function build(t){
+    var p=t.page,u=new URL(p.url,location.origin),ours=u.origin===location.origin,view=el('div','view'),nav=el('div','nav'),body=el('div','view');
+    var b=el('button',null,'‹ Back');b.type='button';b.onclick=function(){back(t)};
+    nav.append(b,el('span','at',u.hostname.replace(/^www\./,'')+(ours?u.pathname.replace(/\/$/,''):'')));
+    view.append(nav,body);
+    if(ours){
+      var f=frame(u.href,p.title,true);
+      // Going to Zorple from inside a tab shows the Zorple home page, not Zorple inside Zorple.
+      f.onload=function(){var at='';try{at=f.contentWindow.location.pathname}catch(e){}if(at==='/zorple'&&t.page){setQuery(t,'');address(t);render()}};
+      body.append(f);return view;
+    }
+    nav.append(summariser(p),saver(p.url,p.title,p.k));
+    var wait=el('div','stuck');wait.append(el('p',null,'Opening…'));body.append(wait);
+    json('/api/zorple/page?u='+encodeURIComponent(p.url)+'&k='+encodeURIComponent(p.k||'')).then(function(d){
+      var mode=d.framable?'site':'reader';
+      function show(){
+        body.textContent='';
+        if(mode==='site')body.append(frame(d.url,p.title,false));
+        else if(d.blocks.length)body.append(reader(d));
+        else stuck(body,d.url,'Zorple can’t show this page. Try another result.');
+      }
+      if(d.framable&&d.blocks.length){var swap=el('button',null,'Reader');swap.type='button';swap.onclick=function(){mode=mode==='site'?'reader':'site';swap.textContent=mode==='site'?'Reader':'Website';show()};nav.insertBefore(swap,nav.querySelector('.save'))}
+      show();
+    }).catch(function(e){body.textContent='';stuck(body,p.url,e.message)});
+    return view;
+  }
+  function drawViews(){
+    var now=tab();
+    Object.keys(views).forEach(function(n){var t=state.tabs.find(function(x){return x.n===+n});if(!t||!t.page||t.page.url!==views[n].url){views[n].node.remove();delete views[n]}});
+    if(now.page&&!views[now.n]){views[now.n]={url:now.page.url,node:build(now)};$('views').append(views[now.n].node)}
+    Object.keys(views).forEach(function(n){views[n].node.hidden=+n!==now.n});
+  }
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a[href]');
+    if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.hasAttribute('data-out'))return;
+    var u=new URL(a.href,location.href);
+    if(!/^https?:$/.test(u.protocol)||(u.origin===location.origin&&u.pathname==='/zorple'))return;
+    e.preventDefault();menu(false);
+    var name=a.querySelector('b');
+    openPage(u.href,((name&&name.textContent)||a.title||a.textContent||u.hostname).trim().slice(0,80),a.dataset.k||'');
+  });
+
+  function fromAddress(){return(new URLSearchParams(location.search).get('q')||'').trim().slice(0,200)}
+  function kindFromAddress(){var k=new URLSearchParams(location.search).get('t');return k==='news'||k==='images'||k==='videos'||k==='shopping'||k==='research'?k:undefined}
+  window.onpopstate=function(e){
+    var n=e.state&&e.state.tab;if(state.tabs.some(function(t){return t.n===n}))state.active=n;
+    var want=fromAddress(),now=tab();if(!now.private&&(!now.page||want)){if(want&&now.kind!==kindFromAddress()){now.kind=kindFromAddress();now.answer=null;now.loading=false}setQuery(now,want)}render();
+  };
+
+  // Your quick links and saved pages live with your Ezer account.
+  var library={links:null,saved:[],prefs:{uk:false,hidden:[],town:''}},editing=false;
+  var defaults=Array.from(document.querySelectorAll('.favs a')).map(function(a){return{url:a.getAttribute('href'),title:a.querySelector('b').textContent,node:a.cloneNode(true)}});
+  // Opens inside Zorple when Zorple vouches for the link (or it is Ezer's own); anything else opens in the browser.
+  function aim(a,url,k){
+    var inside=!!k||url.charAt(0)==='/'||defaults.some(function(d){return d.url===url});
+    a.href=url;a.rel='noopener noreferrer';if(k)a.dataset.k=k;
+    if(!inside){a.target='_blank';a.setAttribute('data-out','')}
+    return inside;
+  }
+  function hostName(url){try{var u=new URL(url,location.origin);return u.origin===location.origin?'Ezer':u.hostname.replace(/^www\./,'')}catch(e){return''}}
+  function links(){return library.links||defaults.map(function(d){return{url:d.url,title:d.title,k:''}})}
+  function drawLinks(){
+    var box=document.querySelector('.favs');box.textContent='';
+    links().forEach(function(x,i){
+      var d=defaults.find(function(y){return y.url===x.url&&y.title===x.title}),a;
+      if(d)a=d.node.cloneNode(true);
+      else{
+        a=el('a');var inside=aim(a,x.url,x.k),tile=el('span','tile c'+(i%7+1),x.title.charAt(0).toUpperCase()),words=el('span');
+        tile.setAttribute('aria-hidden','true');words.append(el('b',null,x.title),el('small',null,hostName(x.url)+(inside?'':' ↗')));a.append(tile,words);
+      }
+      if(!editing){box.append(a);return}
+      var wrap=el('div','linkwrap'),gone=el('button','gone','×');gone.type='button';gone.setAttribute('aria-label','Remove '+x.title);
+      a.onclick=function(e){e.preventDefault()};
+      gone.onclick=function(){putLinks(links().filter(function(_,n){return n!==i}))};
+      wrap.append(a,gone);box.append(wrap);
+    });
+    $('addLink').hidden=!editing;$('editLinks').textContent=editing?'Done':'Edit';
+    box.closest('section').classList.toggle('editing',editing);
+    paintEzer();
+  }
+  function drawSaved(){
+    var list=$('saved').querySelector('ul');list.textContent='';$('saved').querySelector('.empty').hidden=!!library.saved.length;
+    library.saved.forEach(function(x){
+      var li=el('li'),a=el('a'),gone=el('button','small','Remove'),inside=aim(a,x.url,x.k);gone.type='button';gone.setAttribute('aria-label','Remove saved page: '+x.title);
+      a.title=x.title;a.append(el('b',null,x.title),el('small',null,hostName(x.url)+(inside?'':' ↗')));
+      gone.onclick=function(){change('DELETE','/api/zorple/saved',{url:x.url})};
+      li.append(a,gone);list.append(li);
+    });
+    document.querySelectorAll('button.save').forEach(markSave);
+  }
+  function full(url){try{return new URL(url,location.origin).href}catch(e){return url}}
+  function isSaved(url){var want=full(url);return library.saved.some(function(x){return full(x.url)===want})}
+  function kept(url){var want=full(url),x=library.saved.find(function(y){return full(y.url)===want});return x?x.url:url}
+  function markSave(b){var on=isSaved(b.dataset.url);b.textContent=on?'Saved':'Save';b.setAttribute('aria-pressed',String(on))}
+  function saver(url,title,k){
+    // Ezer's own pages are kept as a path, so they still work if the address changes.
+    try{var u=new URL(url,location.origin);if(u.origin===location.origin)url=u.pathname+u.search+u.hash}catch(e){}
+    var b=el('button','save');b.type='button';b.dataset.url=url;markSave(b);
+    b.onclick=function(){if(isSaved(url))change('DELETE','/api/zorple/saved',{url:kept(url)});else change('POST','/api/zorple/saved',{url:url,title:title,k:k||''})};
+    return b;
+  }
+  function show(d){var p=d.prefs||{};var first=!library.loaded;library={loaded:true,links:d.links||null,saved:d.saved||[],prefs:{uk:!!p.uk,hidden:p.hidden||[],town:p.town||'',answers:p.answers!==false,kind:p.kind||'web'}};if(first){state.auto=library.prefs.answers;drawAuto()}drawAccount();drawLinks();drawSaved();drawSettings();drawWeather()}
+  function loadLibrary(){if(editing)return;json('/api/zorple/library').then(show,function(){})}
+  function change(method,url,body){
+    return json(url,{method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(d){show(d);return true},function(e){if(e.status===401)lock();else{$('linkNote').textContent=e.message;alertLine(e.message)}return false});
+  }
+  function alertLine(text){if(!editing)say(text)}
+  // Search settings. Changing them forgets kept results, so the next search follows the new choice.
+  function notHidden(x){var h='';try{h=new URL(x.link,location.origin).hostname.replace(/^www\./,'')}catch(e){}return!library.prefs.hidden.some(function(d){return h===d||h.slice(-d.length-1)==='.'+d})}
+  function drawSettings(){
+    $('ukFirst').checked=library.prefs.uk;var list=$('hiddenList');list.textContent='';
+    library.prefs.hidden.forEach(function(d){var b=el('button','small',d+' ×');b.type='button';b.setAttribute('aria-label','Show '+d+' again');b.onclick=function(){putPrefs({hidden:library.prefs.hidden.filter(function(x){return x!==d})})};list.append(b)});
+    if(!library.prefs.hidden.length)list.append(el('span','hint','None yet.'));
+  }
+  function putPrefs(patch){
+    return json('/api/zorple/prefs',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)}).then(function(d){
+      show(d);if(patch.uk!==undefined)state.cache=[];save();var t=tab();if(t.q&&!t.page&&patch.hidden)render();return true;
+    },function(e){if(e.status===401)lock();$('settingsNote').textContent=e.message;say(tab().q?e.message:'');return false});
+  }
+  function goHome(){
+    menu(false);closePane();var t=tab();
+    if(t.q||t.page){if(state.tabs.length<MAX){state.active=newTab().n}else setQuery(t,'');address(tab(),true);render()}
+  }
+  function openPane(name){goHome();document.body.dataset.pane=name;$('paneBack').hidden=false;if(name==='updates')$(name).hidden=false;if(name==='recent')drawRecent();scrollTo(0,0);var m=document.querySelector('main');if(m)m.scrollTop=0}
+  function closePane(){delete document.body.dataset.pane;$('paneBack').hidden=true;$('updates').hidden=true}
+  [['meSide','account'],['meTop','account'],['openSettings','account'],['openWeather','weather'],['openRecent','recent'],['openPrivacy','privacy'],['savedNav','saved'],['updatesLink','updates']].forEach(function(p){$(p[0]).onclick=function(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openPane(p[1])}});
+  $('paneBack').onclick=closePane;$('doneUpdates').onclick=closePane;
+  $('ukFirst').onchange=function(){putPrefs({uk:this.checked})};
+  $('hideForm').onsubmit=function(e){e.preventDefault();var v=$('hideSite').value.trim();if(v)putPrefs({hidden:library.prefs.hidden.concat([v])}).then(function(ok){if(ok)$('hideForm').reset()})};
+
+  // The weather for the member's town.
+  var weatherFor='',weatherAt=0,changingTown=false;
+  function drawWeather(){
+    var town=library.prefs.town,ask=!town||changingTown;$('townForm').hidden=!ask;$('weatherNote').hidden=!ask;$('changeTown').hidden=!town;
+    $('changeTown').textContent=changingTown?'Cancel':'Change town';
+    if(!town){$('forecast').hidden=true;weatherFor='';return}
+    if(town===weatherFor&&Date.now()-weatherAt<18e5)return;
+    weatherFor=town;weatherAt=Date.now();var box=$('forecast');box.hidden=false;box.textContent='Getting the weather…';
+    json('/api/zorple/weather?place='+encodeURIComponent(town)).then(function(w){
+      if(weatherFor!==town)return;box.textContent='';
+      var now=el('div','now');now.append(el('b',null,w.temp+'°C'),el('strong',null,w.place+(w.area&&w.area!==w.place?', '+w.area:'')),el('span',null,[w.words,'wind '+w.wind+' mph'].filter(Boolean).join(' · ')));
+      var list=el('ul');w.days.forEach(function(d,i){var li=el('li');li.append(el('b',null,i?new Date(d.day+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short'}):'Today'),el('div',null,d.min+'° to '+d.max+'°'),el('div',null,d.words));list.append(li)});
+      box.append(now,list,el('p','hint',w.source));
+    },function(e){if(weatherFor!==town)return;box.textContent=e.message;weatherAt=0});
+  }
+  $('changeTown').onclick=function(){changingTown=!changingTown;drawWeather();if(changingTown)$('townName').focus()};
+  $('townForm').onsubmit=function(e){
+    e.preventDefault();var v=$('townName').value.trim();if(!v)return;
+    putPrefs({town:v}).then(function(ok){if(ok){changingTown=false;weatherAt=0;$('townForm').reset();drawWeather()}});
+  };
+
+  // Voice search, where the browser can do it. The browser turns speech into text; Zorple only gets the words.
+  var Speech=window.SpeechRecognition||window.webkitSpeechRecognition,listening=null;
+  if(Speech)$('mic').hidden=false;
+  $('mic').onclick=function(){
+    if(listening){listening.stop();return}
+    var r=new Speech(),heard='';r.lang='en-GB';r.interimResults=true;
+    r.onresult=function(e){var all=Array.from(e.results);$('q').value=all.map(function(x){return x[0].transcript}).join('').slice(0,200);drawClear();if(all[all.length-1].isFinal)heard=$('q').value.trim()};
+    r.onerror=function(e){if(e.error!=='aborted')say(e.error==='not-allowed'||e.error==='service-not-allowed'?'Allow the microphone and speech recognition to search by voice.':'Zorple didn’t catch that. Try again.')};
+    r.onend=function(){listening=null;$('mic').setAttribute('aria-pressed','false');if(heard)$('f').requestSubmit()};
+    try{r.start();listening=r;$('mic').setAttribute('aria-pressed','true');hideSuggest();say('')}catch(e){say('Voice search couldn’t start.')}
+  };
+
+  function putLinks(list){return change('PUT','/api/zorple/links',{links:list&&list.map(function(x){return{url:x.url,title:x.title,k:x.k||''}})})}
+  $('editLinks').onclick=function(){editing=!editing;drawLinks()};
+  $('resetLinks').onclick=function(){putLinks(null)};
+  $('addLink').onsubmit=function(e){
+    e.preventDefault();var url=$('linkUrl').value.trim();if(!url)return;
+    if(!/^[a-z][a-z0-9+.-]*:/i.test(url)&&url.charAt(0)!=='/')url='https://'+url;
+    putLinks(links().concat([{url:url,title:$('linkName').value.trim(),k:''}])).then(function(ok){if(ok){$('addLink').reset();$('linkName').focus()}});
+  };
+
+  // Add to Home Screen: Zorple then opens like an app, with its own icon.
+  var prompt=null,standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  $('install').hidden=standalone;
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();prompt=e});
+  window.addEventListener('appinstalled',function(){$('install').hidden=true;$('installHelp').hidden=true});
+  $('install').onclick=function(){
+    if(prompt){prompt.prompt();prompt=null;return}
+    var apple=/iPad|iPhone|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
+    $('installHelp').textContent=apple?'In Safari, tap the Share button, then “Add to Home Screen”. You’ll log in once inside the app.':'Open your browser’s menu and choose “Install app” or “Add to Home screen”.';
+    $('installHelp').hidden=!$('installHelp').hidden;this.setAttribute('aria-expanded',String(!$('installHelp').hidden));
+  };
+
+  // The member's picture, and the look they chose on Ezer.
+  var LOOK=['--accent','--accent-ink','--accent2','--fill','--fill-ink','--grad','--cbg','--ctx','--muted','--dim'],ACCENTS={blue:1,purple:1,green:1,orange:1,silver:1};
+  function hex(v){return/^#[0-9a-f]{6}$/i.test(v||'')?v.toLowerCase():null}
+  function lum(h){var v=[1,3,5].map(function(i){var c=parseInt(h.substr(i,2),16)/255;return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4)});return.2126*v[0]+.7152*v[1]+.0722*v[2]}
+  function mix(a,b,t){var p=function(i){return Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')};return'#'+p(1)+p(3)+p(5)}
+  function contrast(a,b){var x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+  function ink(c){return contrast(c,'#ffffff')>=contrast(c,'#0b1020')?'#ffffff':'#0b1020'}
+  function applyLook(L){
+    L=L||{};var b=document.body,st=b.style,skin=L.skin||'midnight',accent=ACCENTS[L.accent]?L.accent:'cyan',light=L.theme==='light'&&skin==='midnight',c=L.colors||{},a=hex(c.accent),bg=hex(c.bg);
+    var themed=light||skin!=='midnight'||accent!=='cyan'||!!a||!!bg,set=function(k,v){st.setProperty(k,v)};
+    LOOK.forEach(function(p){st.removeProperty(p)});st.colorScheme='';
+    b.dataset.skin=skin;b.dataset.accent=accent;b.classList.toggle('light',light);b.classList.toggle('cc-bg',!!bg);b.classList.toggle('themed',themed);b.classList.remove('bright');
+    if(bg){set('--cbg',bg);set('--ctx',ink(bg))}
+    if(!themed)return paintLogo(null);
+    // Whatever was picked, it has to stay readable: text and accent colours are checked against the background.
+    var css=getComputedStyle(b),read=function(k){return hex(css.getPropertyValue(k).trim())};
+    var base=bg||read('--bg')||'#0a0e1f',text=bg?ink(bg):read('--text')||ink(base),raw=a||read('--accent')||'#a78bfa',bright=lum(base)>.35;
+    b.classList.toggle('bright',bright);if(bg)st.colorScheme=bright?'light':'dark';
+    if(bg&&contrast(text,base)<9){set('--muted',text);set('--dim',mix(text,base,.1))}
+    var t=raw;for(var i=0;i<20&&contrast(t,base)<4.8;i++)t=mix(t,text,.15);
+    var fill=contrast(raw,base)<1.9?t:raw;
+    set('--accent',t);set('--accent2',t);set('--accent-ink',ink(t));set('--fill',fill);set('--fill-ink',ink(fill));set('--grad','linear-gradient(100deg,'+t+','+mix(t,text,.3)+')');
+    paintLogo(a||accent!=='cyan'||skin!=='midnight'?fill:null);
+  }
+  // The logos take on the chosen colour, as Ezer's does. The default colours keep the original artwork.
+  var logoColour=null,ezerArt=null;
+  function zorpleArt(c){
+    var tile=mix(c,'#080b1c',.82),line=c;for(var i=0;i<14&&contrast(line,tile)<4.5;i++)line=mix(line,'#ffffff',.15);
+    return'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="14" y1="14" x2="52" y2="52"><stop offset="0" stop-color="'+mix(line,'#ffffff',.35)+'"/><stop offset="1" stop-color="'+line+'"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="'+tile+'"/><rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1.5"/><g fill="none" stroke="url(#g)" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17h30L17 47h14" stroke-width="7"/><circle cx="44" cy="43.5" r="7" stroke-width="5.5"/></g></svg>');
+  }
+  function paintEzer(){
+    var tile=document.querySelector('.tile img');if(!tile)return;
+    if(!logoColour){tile.src='/icons/logo-256.png';return}
+    if(!ezerArt){ezerArt=new Image();ezerArt.onload=paintEzer;ezerArt.src='/icons/logo-256.png';return}
+    if(!ezerArt.complete||!ezerArt.naturalWidth)return;
+    var c=logoColour,cv=document.createElement('canvas');cv.width=cv.height=128;var x=cv.getContext('2d');x.drawImage(ezerArt,0,0,128,128);var img=x.getImageData(0,0,128,128),p=img.data;
+    var stops=[[0,mix(c,'#000000',.88)],[.1,mix(c,'#000000',.7)],[.42,c],[.72,mix(c,'#ffffff',.5)],[1,'#ffffff']].map(function(s){return[s[0],[1,3,5].map(function(i){return parseInt(s[1].substr(i,2),16)})]});
+    for(var n=0;n<p.length;n+=4){var l=(.2126*p[n]+.7152*p[n+1]+.0722*p[n+2])/255,k=1;while(k<stops.length-1&&l>stops[k][0])k++;var u=stops[k-1],v=stops[k],f=Math.min(1,Math.max(0,(l-u[0])/(v[0]-u[0])));for(var j=0;j<3;j++)p[n+j]=Math.round(u[1][j]+(v[1][j]-u[1][j])*f)}
+    x.putImageData(img,0,0);tile.src=cv.toDataURL('image/png');
+  }
+  function paintLogo(c){
+    logoColour=c;var url=c?zorpleArt(c):'/icons/zorple-mark.svg';
+    document.querySelectorAll('link[rel=icon]').forEach(function(n){if(n.getAttribute('href')!==url)n.setAttribute('href',url)});
+    paintEzer();
+  }
+  function stored(key){try{return localStorage.getItem(key)}catch(e){return null}}
+  try{applyLook(JSON.parse(stored('zorple-look')))}catch(e){}
+  var shown='';
+  var me=null,curLook={theme:'dark',accent:'cyan'},COLS={cyan:'#22d3ee',blue:'#3b82f6',purple:'#a855f7',green:'#22c55e',orange:'#f97316',silver:'#cbd5e1'};
+  function drawAccount(){
+    if(!me)return;$('acctName').textContent=me.name;$('acctUser').textContent='@'+me.username;if(document.activeElement!==$('nameInput'))$('nameInput').value=me.name;
+    $('themeSeg').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.theme===(curLook.theme==='light'?'light':'dark')))});
+    var box=$('accentSeg');if(!box.children.length)Object.keys(COLS).forEach(function(k){var b=el('button');b.type='button';b.dataset.accent=k;b.title=k;b.setAttribute('aria-label',k+' accent');b.style.background=COLS[k];b.onclick=function(){saveLook({accent:k})};box.append(b)});
+    box.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.accent===(curLook.accent||'cyan')))});
+    $('answersDefault').checked=library.prefs.answers!==false;$('kindSel').value=library.prefs.kind||'web';
+    var z=zoomNow();$('sizeSeg').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.size===z))});
+  }
+  function saveLook(patch){
+    return json('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)}).then(function(d){
+      var st=d.settings||{};curLook=Object.assign({},curLook,{theme:st.theme||patch.theme||curLook.theme,accent:st.accent||patch.accent||curLook.accent});
+      applyLook(Object.assign({},me&&me.look,curLook));if(me)me.look=Object.assign({},me.look,curLook);try{localStorage.setItem('zorple-look',JSON.stringify(me.look))}catch(e){}drawAccount();
+    }).catch(function(e){if(e.status===401)lock();$('acctNote').textContent=e.message});
+  }
+  function zoomNow(){var v=+stored('zorple-size');return v===1.12||v===1.25?v:1}
+  function applyZoom(){var m=document.querySelector('main');if(m)m.style.zoom=zoomNow()===1?'':String(zoomNow())}
+  $('sizeSeg').onclick=function(e){var b=e.target.closest('button');if(!b)return;try{localStorage.setItem('zorple-size',b.dataset.size)}catch(x){}applyZoom();drawAccount()};
+  $('kindSel').onchange=function(){putPrefs({kind:this.value})};
+  $('clearRecent').onclick=function(){try{localStorage.removeItem(HIST)}catch(e){}drawRecent();this.textContent='Cleared'};
+  $('townLink').onclick=function(){openPane('weather')};
+  $('themeSeg').onclick=function(e){var b=e.target.closest('button');if(b)saveLook({theme:b.dataset.theme})};
+  $('nameForm').onsubmit=function(e){e.preventDefault();var v=$('nameInput').value.trim();if(!v)return;
+    json('/api/profile/name',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v})}).then(function(){me.name=v;paintMe(me);$('acctNote').textContent='Name saved.'}).catch(function(e2){if(e2.status===401)lock();$('acctNote').textContent=e2.message})};
+  $('answersDefault').onchange=function(){var on=this.checked;state.auto=on;drawAuto();save();putPrefs({answers:on})};
+  function paintMe(m){me=m;
+    var key=m.avatar+'|'+m.name;if(key===shown)return;shown=key;
+    document.querySelectorAll('.face').forEach(function(face){face.textContent='';if(m.avatar){var i=el('img');i.alt='';i.src=m.avatar;i.onerror=function(){face.textContent=m.name.charAt(0)};face.append(i)}else face.textContent=m.name.charAt(0)});
+    $('meSide').querySelector('strong').textContent=m.name;
+  }
+  function lock(){document.body.classList.add('locked');$('gate').hidden=false}
+  function loadMe(){
+    return json('/api/zorple/me').then(function(m){
+      // Someone else's tabs and searches are never shown to the next person on a shared device.
+      var last=stored('zorple-user');
+      if(last&&last!==m.username){state={tabs:[],active:0,next:1,cache:[],auto:true};try{localStorage.removeItem('zorple-recent');localStorage.removeItem(PINS);sessionStorage.removeItem(KEY)}catch(e){}if(started){location.replace('/zorple')}else history.replaceState(null,'','/zorple')}
+      try{localStorage.setItem('zorple-user',m.username);localStorage.setItem('zorple-look',JSON.stringify(m.look))}catch(e){}
+      curLook=m.look||curLook;applyLook(m.look);applyZoom();paintMe(m);drawAccount();document.body.classList.remove('locked');$('gate').hidden=true;
+      return true;
+    },function(e){if(e.status===401){lock();return false}document.body.classList.remove('locked');return true});
+  }
+  var started=false;
+  $('login').onclick=function(){try{sessionStorage.setItem('ezer.backToZorple','1')}catch(e){}};
+  window.addEventListener('focus',function(){loadMe().then(function(ok){if(ok&&started)loadLibrary()})});
+  window.addEventListener('pageshow',function(e){if(e.persisted)loadMe()});
+  // While Ezer is open in a Zorple tab, changes made there show up straight away.
+  setInterval(function(){var t=started&&tab();if(t&&t.page&&!document.hidden&&new URL(t.page.url,location.origin).origin===location.origin)loadMe()},4000);
+
+  function start(){
+  var fresh=!state.tabs.length;restorePins();started=true;
+  // Opening Zorple afresh starts on a new tab, with the pinned ones waiting beside it.
+  if(fresh&&state.tabs.length&&state.tabs.length<MAX)state.active=newTab().n;
+  if(!state.tabs.length||!state.tabs.some(function(t){return t.n===state.active}))state.active=state.tabs.length?state.tabs[0].n:0;
+  if(!state.tabs.length)state.active=newTab().n;
+  var q=fromAddress(),kind=kindFromAddress();
+  if(q&&(tab().q!==q||tab().kind!==kind||tab().page)){
+    var t=state.tabs.find(function(x){return x.q===q&&x.kind===kind&&!x.private});
+    if(!t){t=(!tab().q&&!tab().page)||state.tabs.length>=MAX?tab():newTab();t.kind=kind;t.answer=null;setQuery(t,q)}
+    state.active=t.n;
+  }
+  state.active=tab().n;drawAuto();address(tab());render();loadLibrary();
+  if(!tab().q&&!tab().page)$('q').focus();
+  }
+  loadMe().then(function(ok){if(ok)start()});
+})();
+</script>
+
+</body>
+</html>

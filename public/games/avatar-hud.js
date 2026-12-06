@@ -1,6 +1,7 @@
 /* Ezer Arcade — universal character. Loaded into every game; shows the Shop character you have equipped. */
 (function(){
 try{if(!window.__ezI18n){var _cs=document.currentScript;var _s=document.createElement('script');_s.src=(_cs&&_cs.src?_cs.src.replace(/avatar-hud\.js.*$/,''):'/games/')+'i18n.js';document.head.appendChild(_s)}if(!window.EzerSettings){var _t=document.createElement('script');_t.src=(_cs&&_cs.src?_cs.src.replace(/avatar-hud\.js.*$/,''):'/games/')+'settings.js';document.head.appendChild(_t)}}catch(e){}
+try{if(!window.EzerPets){var _cs2=document.currentScript;var _p=document.createElement('script');_p.src=(_cs2&&_cs2.src?_cs2.src.replace(/avatar-hud\.js.*$/,''):'/games/')+'pets3d.js';document.head.appendChild(_p)}}catch(e){}
 const TAU=Math.PI*2;
 // ---- tiny hand-rolled WebGL layer: one lit + fogged shader, a sky shader, column-major matrices
 const M4={
@@ -123,7 +124,7 @@ c*=mix(vec3(.97,.99,1.05),vec3(1.05,1.01,.95),smoothstep(.25,.8,l));vec2 d=v-.5;
 const TAU=Math.PI*2;
 // palettes
 const SKINS={light:[.95,.78,.62],tan:[.82,.62,.46],brown:[.55,.38,.26],dark:[.36,.24,.18],pale:[.98,.88,.8],white:[1,1,1],whiteface:[1,1,1]};
-const OUTFITS={blue:[.2,.45,.9],red:[.85,.2,.25],green:[.2,.7,.4],purple:[.6,.3,.85],black:[.12,.12,.16],white:[.92,.94,1],cyan:[.18,.85,.8],orange:[.95,.5,.15],pink:[1,.4,.7],gold:[.95,.78,.25]};
+const OUTFITS={blue:[.2,.45,.9],red:[.85,.2,.25],green:[.2,.7,.4],purple:[.6,.3,.85],black:[.12,.12,.16],white:[.92,.94,1],cyan:[.18,.85,.8],orange:[.95,.5,.15],pink:[1,.4,.7],gold:[.95,.78,.25],santa:[.8,.08,.12],elf:[.08,.55,.18],frost:[.55,.82,1],berry:[.5,.1,.35]};
 const col=(m,d)=>Array.isArray(m)?m:(m||d);
 
 // ---- character builders. Each returns nothing; it adds to the GB g. Centered at origin, standing on y=0, ~2 tall. ----
@@ -630,15 +631,138 @@ window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFIT
   draw:function(g,x,y,h,o){o=o||{};if(window.__ezNoChar)return false;var f=Math.round((((o.t||0)%6.2832)+6.2832)%6.2832/6.2832*16)%16,s=window.EzerAvatar.sprite(o.view||'side',o.pose,f);if(!s)return false;if(!o.hud)window.__ezUsed=1;var z=h/1.9*3.16,bn=o.pose==='run'?-Math.abs(Math.sin(o.t||0))*h*.045:0;
    if(o.shadow){g.save();g.globalAlpha=o.shadow*(o.alpha==null?1:o.alpha);g.fillStyle='#000';g.beginPath();g.ellipse(x,y+1,h*.2*(1+bn/h*2),h*.045,0,0,6.3);g.fill();g.restore()}
    g.save();g.translate(x,y+bn);if(o.rot)g.rotate(o.rot);if(o.flip)g.scale(-1,1);if(o.sx||o.sy)g.scale(o.sx||1,o.sy||1);if(o.alpha!=null)g.globalAlpha=o.alpha;g.drawImage(s,-z/2,-.8165*z,z,z);g.restore();return true}};
+ // swap button: play with your Shop character, or with the game's own built-in skins
+ (function(){var sb=null,pending=0;
+  function lab(){return window.__ezNoChar?'Skin: Game':'Skin: Shop'}
+  function pausebtn(){var P=document.getElementById('pause')||document.getElementById('paused');if(!P)return;var card=P.querySelector('.card')||P,pb=document.getElementById('ezSkinBig');
+   if(!pb||pb.parentNode!==card){if(pb)pb.remove();pb=document.createElement('button');pb.type='button';pb.id='ezSkinBig';pb.style.cssText='display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:16px 14px;font:800 17px system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#4f8cff,#8a5cff);border:0;border-radius:14px;cursor:pointer;box-shadow:0 4px 18px rgba(79,140,255,.45);letter-spacing:.2px';pb.onclick=function(e){e.stopPropagation();if(sb)sb.onclick(e);pausebtn()};var h=card.querySelector('h1,h2,h3');if(h&&h.parentNode===card)h.insertAdjacentElement('afterend',pb);else card.insertBefore(pb,card.firstChild)}
+   var t=window.__ezNoChar?'🎮 Skin: this game\'s own  ·  tap for your Shop skin':'🧍 Skin: your Shop character  ·  tap for the game\'s own';if(pb.textContent!==t)pb.textContent=t}
+  function place(){if(!sb)return;pausebtn();sb.style.display='none';var bx=null;try{bx=box}catch(e){}var vis=bx&&bx.style.display!=='none'&&bx.parentNode&&bx.offsetHeight>0;sb.style.bottom=(vis?bx.offsetHeight+18:10)+'px';if(sb.textContent!==lab())sb.textContent=lab()}
+  function make(){if(sb||!document.body)return;
+   sb=document.createElement('button');sb.type='button';sb.id='ezSkinSwap';sb.title='Switch between your Shop character and this game\'s own skins';
+   sb.style.cssText='position:fixed;left:10px;z-index:9001;font:700 11px system-ui,sans-serif;color:#e8edf5;background:rgba(14,18,34,.88);border:1px solid rgba(120,160,255,.4);border-radius:999px;padding:6px 11px;cursor:pointer;backdrop-filter:blur(6px)';
+   sb.onclick=function(e){e.stopPropagation();var E=window.EzerSettings;if(!E)return;E.set('char',window.__ezNoChar?1:0);try{window.dispatchEvent(new Event('ezer-avatar'))}catch(x){}place();
+    try{var K=typeof Kit!=='undefined'?Kit:null;if(K&&K.toast)K.toast(window.__ezNoChar?'Using this game\'s own skin':'Using your Shop character')}catch(x){}};
+   document.body.appendChild(sb);place();setInterval(place,600)}
+  if(document.body)make();else document.addEventListener('DOMContentLoaded',make)})();
+// pet, emotes, pointer trail and Endless Mix bar (all optional, chosen in Arcade Settings)
+ (function(){var EM=['👏','🔥','😂','😎','💀','🎉'],PETS={dog:'🐶',cat:'🐱',dragon:'🐉',robot:'🤖',duck:'🦆',fox:'🦊',penguin:'🐧',turtle:'🐢',frog:'🐸',rabbit:'🐰',monkey:'🐵',owl:'🦉',octopus:'🐙',panda:'🐼',dino:'🦖',unicorn:'🦄'},EMO={clap:'👏',fire:'🔥',laugh:'😂',cool:'😎',skull:'💀',party:'🎉',heart:'❤️',mind:'🤯',rocket:'🚀',crown:'👑',ghost:'👻',gg:'🤝'};var EKEYS=Object.keys(EMO);function ownedEmotes(){var o={};try{o=(JSON.parse(localStorage.getItem('arcade.shop.v1'))||{}).owned||{}}catch(e){}var l=['clap'];EKEYS.forEach(function(k){if(k!=='clap'&&o['emote_'+k])l.push(k)});return l}
+  function ls(k){try{return localStorage.getItem(k)||''}catch(e){return''}}
+  var css=document.createElement('style');css.textContent='@keyframes ezb{0%,100%{transform:scaleX(var(--fl,1)) translateY(0)}50%{transform:scaleX(var(--fl,1)) translateY(-7px)}}@keyframes ezr{0%,100%{transform:scaleX(var(--fl,1)) translateY(0) rotate(-6deg)}50%{transform:scaleX(var(--fl,1)) translateY(-12px) rotate(6deg)}}@keyframes ezh{0%{transform:translate(0,0) scale(.6);opacity:1}100%{transform:translate(var(--dx,0),-90px) scale(1.6);opacity:0}}#ezPet{position:fixed;z-index:9002;font-size:34px;line-height:1;cursor:pointer;user-select:none;animation:ezb 1.1s ease-in-out infinite;filter:drop-shadow(0 3px 3px rgba(0,0,0,.45))}#ezEmo{position:fixed;z-index:9002;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(14,18,34,.85);font-size:16px;line-height:1;cursor:pointer;padding:0}@media(pointer:coarse){#ezEmo{width:48px;height:48px;font-size:26px}#ezEmoP button{font-size:30px;padding:4px 6px}}#ezEmoP{position:fixed;z-index:9003;display:none;gap:4px;padding:6px;border-radius:999px;background:rgba(14,18,34,.95);border:1px solid rgba(255,255,255,.25)}#ezEmoP button{font-size:22px;background:none;border:0;cursor:pointer;padding:2px 4px}.ezfl{position:fixed;z-index:9004;font-size:34px;pointer-events:none;animation:ezh 1.3s ease-out forwards}';document.head.appendChild(css);
+  var pet=null,emo=null,pp=null,px0=null,py0=null,lastX=0,fl=1;
+  try{var _d=window.EzerAvatar&&window.EzerAvatar.draw;if(_d&&!window.EzerAvatar.__pw){window.EzerAvatar.__pw=1;window.EzerAvatar.draw=function(g,x,y,h,o){var r=_d.apply(this,arguments);try{if(r&&!(o&&o.hud)){var m=g.getTransform(),c=g.canvas,b=c.getBoundingClientRect(),k=b.width/c.width;window.__ezPlayer={sx:b.left+(m.a*x+m.c*y+m.e)*k,sy:b.top+(m.b*x+m.d*y+m.f)*k,sh:h*(m.a>0?m.a:1)*k,dir:o&&o.flip?-1:1,t:performance.now()}}}catch(e){}return r}}}catch(e){}
+  function petView(fs,run,now){var k=pet.__k;if(!k||!window.EzerPets)return;var s=EzerPets.sprite(k,{size:96,yaw:-.55,run:run,phase:now/80%8/8*6.2832});if(!s)return;
+   if(!pet._cv){pet.textContent='';pet._cv=document.createElement('canvas');pet._cv.width=pet._cv.height=96;pet._cv.style.cssText='display:block';pet.appendChild(pet._cv);pet.__3d=1;pet.style.lineHeight='0'}
+   var d=Math.round(fs*2);if(pet._cv.style.width!==d+'px'){pet._cv.style.width=pet._cv.style.height=d+'px'}var g=pet._cv.getContext('2d');g.clearRect(0,0,96,96);g.drawImage(s,0,0)}
+  function follow(){requestAnimationFrame(follow);if(!pet||pet.style.display==='none')return;var P=window.__ezPlayer,now=performance.now(),play=false;try{var K=typeof Kit!=='undefined'?Kit:null;play=!!K&&K.state==='play'}catch(e){}
+   var fs=34,run=false;
+   if(P&&now-P.t<350&&play){fs=Math.max(26,Math.min(46,P.sh*.5));var sz=pet.__3d?fs*2:fs,tx=P.sx-P.dir*Math.max(38,P.sh*1.1)-sz/2,ty=P.sy-sz*(pet.__3d?.92:1);if(px0==null){px0=tx;py0=ty}
+    px0+=(tx-px0)*.18;py0+=(ty-py0)*.22;var vx=tx-px0;if(Math.abs(vx)>1.5)fl=vx>0?1:-1;else fl=P.dir;
+    pet.style.left=px0+'px';pet.style.top=py0+'px';pet.style.bottom='auto';pet.style.fontSize=fs+'px';pet.style.setProperty('--fl',fl);pet.style.animation=pet.__3d?'none':'ezr .28s ease-in-out infinite';pet.__f=1;run=true}
+   else{if(pet.__f){pet.__f=0;px0=null;pet.style.top='auto';pet.style.fontSize='';pet.style.setProperty('--fl',1)}pet.style.animation=pet.__3d?(play?'none':'ezb 2.4s ease-in-out infinite'):(play?'ezr .32s ease-in-out infinite':'');run=play}petView(fs,run,now)}
+  follow();
+  function fly(ch,x,y){var f=document.createElement('div');f.className='ezfl';f.textContent=ch;f.style.left=x+'px';f.style.top=y+'px';f.style.setProperty('--dx',(Math.random()*60-30)+'px');document.body.appendChild(f);setTimeout(function(){f.remove()},1400)}
+  function spot(){var bx=null;try{bx=box}catch(e){}var vis=bx&&bx.style.display!=='none'&&bx.parentNode&&bx.offsetHeight>0;return vis?156:12}
+  function tick(){var E=window.EzerSettings,S=E?E.get():{},pk=ls('arcade.pet.v1'),em=!!S.emotes,x=spot();
+   if(pk&&PETS[pk]&&document.body){if(!pet){pet=document.createElement('div');pet.id='ezPet';pet.title='Tap me';pet.onclick=function(e){var r=pet.getBoundingClientRect();for(var i=0;i<4;i++)setTimeout(function(){fly('❤️',r.left+Math.random()*20,r.top-10)},i*90)};document.body.appendChild(pet)}
+    if(pet.__k!==pk){pet.__k=pk;pet.__3d=0;pet._cv=null;pet.textContent=PETS[pk]}if(!pet.__f){pet.style.left=x+'px';pet.style.bottom='12px'}pet.style.display=''}else if(pet)pet.style.display='none';
+   if(em&&document.body){if(!emo){emo=document.createElement('button');emo.id='ezEmo';emo.type='button';emo.textContent='😀';emo.title='Emotes';pp=document.createElement('div');pp.id='ezEmoP';emo.onclick=function(e){e.stopPropagation();pp.style.display=pp.style.display==='flex'?'none':'flex'};document.body.appendChild(pp);document.body.appendChild(emo)}
+    var oe=ownedEmotes(),sig=oe.join('');if(pp.__sig!==sig){pp.__sig=sig;pp.innerHTML='';oe.forEach(function(k,i){var b=document.createElement('button');b.type='button';b.innerHTML=EMO[k]+'<small style="font:700 10px system-ui;opacity:.6;margin-left:2px">'+(i+1)+'</small>';b.onclick=function(e){e.stopPropagation();pp.style.display='none';doEmote(k)};pp.appendChild(b)})}var px=x+(pk&&PETS[pk]?46:0);var co=window.matchMedia&&matchMedia('(pointer:coarse)').matches;emo.style.left=px+'px';emo.style.bottom=co?'12px':'16px';emo.style.display='';pp.style.left=px+'px';pp.style.bottom=co?'66px':'52px'}else if(emo){emo.style.display='none';pp.style.display='none'}}
+  var emoCnt=0,emoState=null,seenEm={},lastGame=0,liveLoaded=false,lastScore=null,partyUrl=/[?&]party=1/.test(location.search);
+  function bump(k){try{var K='arcade.dpc.v1',o=JSON.parse(localStorage.getItem(K))||{},d=new Date().toISOString().slice(0,10);if(o.d!==d)o={d:d};o[k]=(o[k]||0)+1;localStorage.setItem(K,JSON.stringify(o))}catch(e){}}
+  function petTrick(){try{var c=pet&&pet._cv;if(c&&c.animate)c.animate([{transform:'translateY(0) rotate(0deg)'},{transform:'translateY(-34px) rotate(180deg)',offset:.45},{transform:'translateY(0) rotate(360deg)'}],{duration:760,easing:'ease-out'})}catch(e){}}
+  addEventListener('ezer-win',function(){petTrick();setTimeout(petTrick,900)});
+  function wantEm(){var E=window.EzerSettings;return !!(E&&E.get().emotes)}
+  function ensureLive(){if(window.EzerLive){var L=window.EzerLive;if(!L.__w){L.__w=1;var o=L.send;L.send=function(st){lastGame=performance.now();if(emoState&&performance.now()<emoState.until)st.extra=Object.assign({},st.extra,{em:emoState.em,en:emoState.en});if(lastScore!=null&&!window.__ezLobby&&(!st.extra||Object.keys(st.extra).length<8))st.extra=Object.assign({},st.extra,{sc:lastScore});return o.call(L,st)}}return L}
+   if(!liveLoaded&&location.protocol!=='file:'){liveLoaded=true;var sc=document.createElement('script');var cs=document.currentScript;sc.src='/games/live.js';document.head.appendChild(sc)}return null}
+  function doEmote(k){var i=EKEYS.indexOf(k);if(i<0)return;petTrick();try{if(window.EzerLive&&EzerLive.active)bump('emotes')}catch(e){}var r=(emo||pet||document.body).getBoundingClientRect?(emo||pet||document.body).getBoundingClientRect():{left:20,top:300};fly(EMO[k],r.left,r.top-30);window.__ezEmoteAt=performance.now();
+   try{window.dispatchEvent(new CustomEvent('ezer-emote',{detail:{key:k,emoji:EMO[k],idx:i+1,mine:true}}))}catch(e){}
+   emoState={em:i+1,en:++emoCnt+Math.floor(Date.now()/1000)%1000*1000,until:performance.now()+3500};var L=ensureLive();if(L&&L.active&&L.send)L.send({mode:'emote',x:0,y:0,extra:{em:emoState.em,en:emoState.en}})}
+  window.EzerEmote={send:doEmote,keys:function(){return ownedEmotes()},emoji:EMO,list:EKEYS};
+  var feed=0;
+  function shown(name,k){var f=document.createElement('div');f.className='ezfl';f.style.cssText='left:'+(18+(feed++%5)*70)+'px;top:140px;font-size:30px;text-align:center';f.innerHTML=EMO[k]+'<div style="font:800 11px system-ui;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap">@'+name+'</div>';document.body.appendChild(f);setTimeout(function(){f.remove()},1400)}
+  setInterval(function(){if(!wantEm())return;var L=ensureLive();if(!L||!L.active)return;var now=performance.now();
+   if(emoState&&now<emoState.until&&now-lastGame>350&&L.send)L.send({mode:'emote',x:0,y:0,extra:{em:emoState.em,en:emoState.en}});
+   (L.peers||[]).forEach(function(p){var x=p.extra;if(!x||!x.en)return;if(seenEm[p.n]===undefined){seenEm[p.n]=x.en;if((p.age||0)>1500)return}else if(seenEm[p.n]===x.en)return;seenEm[p.n]=x.en;var k=EKEYS[x.em-1];if(!k)return;
+    try{window.dispatchEvent(new CustomEvent('ezer-emote',{detail:{key:k,emoji:EMO[k],idx:x.em,mine:false,name:p.n}}))}catch(e){}
+    if(!window.__ezLobby)shown(p.n,k)})},250);
+    // party scoreboard: in a party game everybody sees everybody's live score
+  (function(){var tries=0,t=setInterval(function(){tries++;if(typeof Kit!=='undefined'&&Kit.hud&&!Kit.hud.__pb){var o=Kit.hud;Kit.hud=function(s){try{var t=String(s).trim();if(/^[\d,.]+$/.test(t)){var n=parseFloat(t.replace(/,/g,''));if(isFinite(n))lastScore=Math.round(n)}}catch(e){}return o.apply(this,arguments)};Kit.hud.__pb=1;clearInterval(t)}else if(tries>60)clearInterval(t)},500)})();
+  var pbEl=null;
+  setInterval(function(){var L=window.EzerLive||(partyUrl?ensureLive():null);if(!L||!L.active||window.__ezLobby){if(pbEl)pbEl.style.display='none';return}
+   var now=performance.now(),st=typeof Kit!=='undefined'?Kit.state:0;
+   if(lastScore!=null&&st==='play'&&now-lastGame>1500&&L.send)L.send({mode:'score',x:0,y:0,extra:{sc:lastScore}});
+   var rows=[];if(lastScore!=null)rows.push({n:'You',s:lastScore,me:1});(L.peers||[]).forEach(function(p){if(p.extra&&p.extra.sc!=null)rows.push({n:'@'+p.n,s:p.extra.sc})});
+   if(rows.length<2){if(pbEl)pbEl.style.display='none';return}
+   rows.sort(function(a,b){return b.s-a.s});
+   if(!pbEl){pbEl=document.createElement('div');pbEl.style.cssText='position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 120px);z-index:9001;pointer-events:none;background:rgba(8,10,20,.72);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 9px;font:700 12px system-ui,sans-serif;color:#fff;min-width:110px;max-width:170px';document.body.appendChild(pbEl)}
+   pbEl.style.display='block';pbEl.innerHTML='<div style="opacity:.6;font-size:10px;letter-spacing:.06em;margin-bottom:2px">PARTY</div>'+rows.slice(0,6).map(function(r,i){return '<div style="display:flex;justify-content:space-between;gap:10px;'+(r.me?'color:#ffe27d':'')+'"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+['🥇','🥈','🥉'][i]+(['🥇','🥈','🥉'][i]?' ':(i+1)+'. ')+String(r.n).replace(/[&<>]/g,'')+'</span><span>'+r.s.toLocaleString('en-GB')+'</span></div>'}).join('')},1000);
+  // E opens the emote picker, then press 1-9 (or E again to close)
+  addEventListener('keydown',function(e){if(window.__ezLobby||!wantEm()||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;var t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT'||(e.target&&e.target.isContentEditable))return;
+   if(e.code==='KeyE'){if(!pp)return;e.preventDefault();pp.style.display=pp.style.display==='flex'?'none':'flex';return}
+   if(pp&&pp.style.display==='flex'&&/^Digit[1-9]$/.test(e.code)){var oe=ownedEmotes(),k=oe[+e.code.slice(5)-1];if(k){e.preventDefault();e.stopPropagation();pp.style.display='none';doEmote(k)}}},true);
+  setInterval(tick,600);
+  // pointer trail
+  var cv=null,g=null,ps=[],raf=0,kind='';
+  var COL={sparkles:function(){return'hsl('+(40+Math.random()*30)+',100%,'+(65+Math.random()*25)+'%)'},fire:function(){return'hsl('+(5+Math.random()*40)+',100%,55%)'},rainbow:function(){return'hsl('+(performance.now()/4%360)+',100%,60%)'},snow:function(){return'#fff'},hearts:function(){return'#ff5fa8'}};
+  function frame(){raf=requestAnimationFrame(frame);if(!g)return;g.clearRect(0,0,cv.width,cv.height);for(var i=ps.length-1;i>=0;i--){var p=ps[i];p.l-=.035;if(p.l<=0){ps.splice(i,1);continue}p.x+=p.vx;p.y+=p.vy;if(kind==='snow')p.vy+=.02;if(kind==='fire')p.vy-=.03;g.globalAlpha=Math.max(0,p.l);g.fillStyle=p.c;if(kind==='hearts'){g.font=(10+p.l*12)+'px system-ui';g.fillText('♥',p.x,p.y)}else{g.beginPath();g.arc(p.x,p.y,2+p.l*4,0,6.3);g.fill()}}g.globalAlpha=1}
+  function move(e){if(!kind||!COL[kind])return;for(var i=0;i<2;i++)ps.push({x:e.clientX+Math.random()*6-3,y:e.clientY+Math.random()*6-3,vx:Math.random()*1.2-.6,vy:Math.random()*1.2-.6,l:1,c:COL[kind]()});if(ps.length>160)ps.splice(0,ps.length-160)}
+  function trailInit(){kind=ls('arcade.trail.v1');if(!kind||!COL[kind]){if(cv)cv.style.display='none';return}
+   if(!cv&&document.body){cv=document.createElement('canvas');cv.id='ezTrail';cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:8998';g=cv.getContext('2d');function rs(){cv.width=innerWidth;cv.height=innerHeight}rs();addEventListener('resize',rs);document.body.appendChild(cv);addEventListener('pointermove',move,{passive:true});addEventListener('pointerdown',move,{passive:true});frame()}
+   if(cv)cv.style.display=''}
+  setInterval(trailInit,1000);
+  // Endless Mix: a run of random games, a few minutes each
+  var mixBar=null,M=null;try{M=JSON.parse(sessionStorage.getItem('arcade.mix'))}catch(e){}
+  function mixGo(next){var gl=[];fetch('arcade.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){gl=(j.games||[]).map(function(x){return x.file}).filter(function(f){return f&&f!==location.pathname.replace(/.*\//,'')&&!/splitscreen/.test(f)});
+    if(next&&gl.length){M.n++;sessionStorage.setItem('arcade.mix',JSON.stringify(M));location.href=gl[Math.floor(Math.random()*gl.length)]}else{sessionStorage.removeItem('arcade.mix');location.href='./'}}).catch(function(){sessionStorage.removeItem('arcade.mix');location.href='./'})}
+  if(M&&M.end){mixBar=document.createElement('div');mixBar.id='ezMix';mixBar.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9005;display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:999px;background:rgba(14,18,34,.92);border:1px solid rgba(255,210,63,.6);color:#ffe9a8;font:700 12px system-ui,sans-serif';
+   var t=document.createElement('span'),sk=document.createElement('button'),st=document.createElement('button');[sk,st].forEach(function(b){b.type='button';b.style.cssText='border:0;border-radius:999px;padding:4px 10px;font:800 11px system-ui;cursor:pointer;background:#ffd23f;color:#1a1300'});sk.textContent='Skip ▶';st.textContent='Stop';st.style.background='#3a3f5a';st.style.color='#fff';
+   sk.onclick=function(){mixGo(M.n<M.total)};st.onclick=function(){sessionStorage.removeItem('arcade.mix');mixBar.remove();M=null};mixBar.appendChild(t);mixBar.appendChild(sk);mixBar.appendChild(st);
+   function mt(){if(!M)return;var left=Math.max(0,Math.round((M.end-Date.now())/1000));t.textContent='🔀 Endless Mix '+M.n+'/'+M.total+' · next in '+Math.floor(left/60)+':'+('0'+left%60).slice(-2);if(left<=0){M.end=Date.now()+M.secs*1000;mixGo(M.n<M.total)}}
+   function add(){if(document.body){document.body.appendChild(mixBar);mt();setInterval(mt,1000)}else setTimeout(add,100)}add()}
+ })();
+// cheat access: admins only, and only when the same can-play check that unlocks premium games says yes
+ (function(){if(location.protocol==='file:')return;var raw=!!window.__ARCADE_ADMIN,play=null,id=location.pathname.replace(/.*\//,'').replace('.html','');
+  function cached(){var pc=null;try{pc=JSON.parse(localStorage.getItem('arcade.paid.v1'))}catch(e){}return !!(pc&&pc.t&&Date.now()-pc.t<432e5)}
+  try{Object.defineProperty(window,'__ARCADE_ADMIN',{configurable:true,get:function(){return raw&&play!==false},set:function(v){raw=!!v}})}catch(e){return}
+  try{fetch('/api/arcade/can-play?game='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(j&&typeof j.allowed==='boolean')play=j.allowed}).catch(function(){})}catch(e){}})();
+// admin score picker: admins can set what their score is during a run
+ (function(){var off=0,raw=null,hasNum=false,wrapped=false,pop=null,btn=null,KK=function(){try{return typeof Kit!=='undefined'?Kit:null}catch(e){return null}};
+  var RX=/^(\D*?)(-?\d[\d,]*(?:\.\d+)?)(\D*)$/;
+  function fmtLike(n,orig){var d=(orig.split('.')[1]||'').length,t=d?n.toFixed(d):String(Math.round(n));return orig.indexOf(',')>=0||Math.abs(n)>=10000&&!d?Number(t).toLocaleString('en-GB',{maximumFractionDigits:d}):t}
+  function adj(v){if(v==null||(typeof v!=='string'&&typeof v!=='number'))return v;var m=RX.exec(String(v));if(!m)return v;var n=parseFloat(m[2].replace(/,/g,''));raw=n;hasNum=true;return off?m[1]+fmtLike(n+off,m[2])+m[3]:v}
+  function wrap(){var K=KK();if(wrapped||!K||!K.hud||!K.gameOver||!K.start)return;wrapped=true;
+   var h=K.hud,g=K.gameOver,st=K.start;
+   K.hud=function(sc){var a=[].slice.call(arguments);a[0]=adj(a[0]);return h.apply(K,a)};
+   K.start=function(){off=0;raw=null;hasNum=false;return st.apply(K,arguments)};
+   K.gameOver=function(o){if(o&&off&&K.state==='play'){var n=Number(o.score)||0,nn=n+off;o.score=nn;o.noBest=true;if(typeof o.scoreText==='string')o.scoreText=o.scoreText.replace(/\d[\d,]*(?:\.\d+)?/,function(x){return fmtLike(nn,x)})}off=0;return g.call(K,o)}}
+  function setScore(t){var K=KK();
+   if(typeof window.__ezSetScore==='function'){return window.__ezSetScore(t)!==false}
+   wrap();if(!K||K.state!=='play'&&K.state!=='pause')return false;
+   if(!hasNum){return false}off=t-raw;return true}
+  function close(){if(pop){pop.remove();pop=null}}
+  function open(){if(pop){close();return}var K=KK();
+   pop=document.createElement('div');pop.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9500;background:#0e1222;border:1px solid rgba(120,160,255,.5);border-radius:14px;padding:16px;font:600 17px system-ui,sans-serif;color:#e8edf5;box-shadow:0 8px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:10px;min-width:340px';
+   pop.innerHTML='<div style="font-weight:800;font-size:22px">Set my score</div><input type="number" step="any" placeholder="Score" style="font:800 28px system-ui;padding:14px;border-radius:8px;border:1px solid #456;background:#070a14;color:#fff"><div style="display:flex;gap:8px"><button data-a="ok" style="flex:1;padding:14px;font-size:18px;border-radius:10px;border:0;background:#4f8cff;color:#fff;font-weight:800;cursor:pointer">Set</button><button data-a="x" style="padding:14px 18px;font-size:16px;border-radius:10px;border:1px solid #456;background:none;color:#cfe0ff;cursor:pointer">Close</button></div><div style="font-size:11px;opacity:.7">Admin only. A run with a picked score does not count as a best or go on the leaderboard.</div>';
+   document.body.appendChild(pop);var inp=pop.querySelector('input');inp.focus();
+   function go(){var v=parseFloat(inp.value);if(!isFinite(v))return;var ok=setScore(v);try{if(K&&K.toast)K.toast(ok?'Score set to '+v:'Start a run first')}catch(e){}if(ok)close()}
+   pop.querySelector('[data-a=ok]').onclick=go;pop.querySelector('[data-a=x]').onclick=close;inp.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter')go();if(e.key==='Escape')close()}}
+  function closeBtn(cx){return cx.querySelector('#chX,#cheatClose,[data-back]')||[].slice.call(cx.querySelectorAll('button')).reverse().find(function(b){return /close|back/i.test(b.textContent)})}
+  function tick(){var cx=document.getElementById('cheats'),admin=true,cb=cx&&closeBtn(cx),shown=!!(cx&&admin&&cx.getBoundingClientRect().width>0&&getComputedStyle(cx).visibility!=='hidden'&&!cx.hidden&&(cx.classList.contains('on')||getComputedStyle(cx).display!=='none'&&parseFloat(getComputedStyle(cx).opacity)>0.5));
+   if(cb&&shown){var par=cb.parentElement;if(getComputedStyle(par).position==='static')par.style.position='relative';
+    if(!btn||btn.parentElement!==par){if(btn)btn.remove();wrap();btn=document.createElement('i');btn.id='ezScoreSet';btn.setAttribute('aria-hidden','true');btn.style.cssText='position:absolute;width:22px;height:22px;border-radius:50%;background:currentColor;opacity:.6;cursor:pointer;z-index:5;padding:8px;margin:-8px;box-sizing:content-box;background-clip:content-box';btn.onclick=function(e){e.stopPropagation();open()};par.appendChild(btn)}
+    var narrow=cb.offsetWidth<220;btn.style.left=(narrow?cb.offsetLeft-32:cb.offsetLeft+cb.offsetWidth-34)+'px';btn.style.top=(cb.offsetTop+cb.offsetHeight/2-11)+'px'}
+   if(btn)btn.style.display=shown?'':'none';if(!shown&&pop)close()}
+  setInterval(tick,500)})();
  var gfx='high';try{gfx=localStorage.getItem('arcade.gfx')||'high'}catch(e){}
  if(!window.Avatar||gfx==='low')return;
  var box,cv,tt,hg,hidden=false,phase=0,cheerUntil=0,lastCoins=null,lastT=0;
  // the corner character lives in the game: it runs while you play, cheers when your coins go up, slumps when the run is over, and steps aside in games where it is already the player
  function loop(ts){requestAnimationFrame(loop);if(!box||!hg)return;
-  if(window.__ezUsed){box.style.display='none';return}box.style.display='';if(hidden||document.hidden)return;
+  if(window.__ezUsed||window.__ezNoChar){box.style.display='none';return}box.style.display='';if(hidden||document.hidden)return;
   var K=null;try{K=typeof Kit!=='undefined'?Kit:null}catch(e){}var st=K&&K.state,co=K&&K.save&&typeof K.save.coins==='number'?K.save.coins:null;
   if(co!=null&&lastCoins!=null&&co>lastCoins)cheerUntil=ts+1400;if(co!=null)lastCoins=co;
-  var pose=st==='over'?'slump':ts<cheerUntil?'cheer':st==='play'?'run':'';
+  if(window.__ezEmoteAt&&performance.now()-window.__ezEmoteAt<1400)cheerUntil=ts+200;var pose=st==='over'?'slump':ts<cheerUntil?'cheer':st==='play'?'run':'';
   var dt=Math.min(.05,(ts-(lastT||ts))/1000);lastT=ts;phase+=dt*(pose==='run'?11:3);
   var bob=pose==='cheer'?-Math.abs(Math.sin(ts/130))*10:Math.sin(ts/420)*2;
   hg.clearRect(0,0,216,244);hg.fillStyle='rgba(0,0,0,.28)';hg.beginPath();hg.ellipse(108,214,46,8,0,0,6.3);hg.fill();

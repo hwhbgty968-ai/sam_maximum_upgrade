@@ -41,12 +41,19 @@ h2{font-size:22px;margin:40px 0 12px}.steps{background:#121833;border:1px solid 
   </div>
 
   <h2>Installing it</h2>
-  <div class="tabs" id="tabs"><button data-t="win">Windows</button><button data-t="linux">Linux</button><button data-t="web">Mac, Chromebook or no download</button></div>
+  <div class="tabs" id="tabs"><button data-t="win">Windows</button><button data-t="mac">Mac</button><button data-t="linux">Linux</button><button data-t="web">Chromebook or no download</button></div>
   <div class="steps">
     <div data-s="win" class="hidden"><h3>Windows (HP, Dell, Lenovo, Acer, ASUS, Microsoft Surface…)</h3><ol>
       <li>Download <b>Ezer-windows-setup.exe</b> and open it. Ezer installs and opens by itself (no admin password needed).</li>
       <li>If Windows shows "Windows protected your PC", press <b>More info → Run anyway</b>. That shows because Ezer isn't registered with Microsoft yet.</li>
       <li>Ezer is now in your Start menu and on your desktop.</li></ol></div>
+    <div data-s="mac" class="hidden"><h3>Mac</h3>
+      <p><b>Easiest (no warnings):</b> open <a href="/">ezer.uk</a> in <b>Safari</b> and choose File → <b>Add to Dock</b> (or in Chrome press the install icon in the address bar). You get the Ezer icon and its own window.</p>
+      <p><b>Mac app (adds the Cmd + Shift + E hotkey to open Ezer from any app):</b></p><ol>
+      <li>Download <b>Ezer-mac.dmg</b>, open it and drag Ezer into Applications.</li>
+      <li>Open Ezer. macOS will say it can't verify it, because the app isn't signed with a paid Apple certificate. Click <b>Done</b> (not Move to Bin), then go to <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>. You only do this once.</li>
+      <li>Then <b>Cmd + Shift + E</b> opens Ezer from any app, and <b>Cmd + Shift + Space</b> is quick ask.</li>
+    </ol></div>
     <div data-s="linux" class="hidden"><h3>Linux</h3><ol>
       <li>Download <b>Ezer-linux.AppImage</b>.</li>
       <li>Make it runnable: right-click → Properties → Allow executing as a program (or <code>chmod +x Ezer-linux.AppImage</code>).</li>
@@ -64,19 +71,20 @@ h2{font-size:22px;margin:40px 0 12px}.steps{background:#121833;border:1px solid 
   var os=/CrOS/.test(ua)?"chromebook":/Mac/i.test(plat)||/Macintosh/.test(ua)?"mac":/Win/i.test(plat)||/Windows/.test(ua)?"win":/Linux|X11/i.test(plat+ua)&&!/Android/.test(ua)?"linux":/iPhone|iPad|Android/.test(ua)?"phone":"win";
   var names={mac:"Mac",chromebook:"Chromebook",win:"Windows laptop",linux:"Linux PC",phone:"computer"};document.getElementById("osName").textContent=names[os];
   function tab(t){[].forEach.call(document.querySelectorAll("[data-s]"),function(x){x.classList.toggle("hidden",x.getAttribute("data-s")!==t)});[].forEach.call(document.querySelectorAll("#tabs button"),function(b){b.classList.toggle("on",b.getAttribute("data-t")===t)})}
-  [].forEach.call(document.querySelectorAll("#tabs button"),function(b){b.onclick=function(){tab(b.getAttribute("data-t"))}});tab(os==="win"||os==="linux"?os:os==="phone"?"win":"web");
+  [].forEach.call(document.querySelectorAll("#tabs button"),function(b){b.onclick=function(){tab(b.getAttribute("data-t"))}});tab(os==="win"||os==="linux"||os==="mac"?os:os==="phone"?"win":"web");
   function mb(n){return n?" · "+Math.round(n/1048576)+" MB":""}
   function link(f,label,sub){var a=document.createElement("a");a.className="btn";a.href=f.url;a.innerHTML="⬇ "+label+(sub?" <small>"+sub+"</small>":"");return a}
   fetch("/api/desktop/latest").then(function(r){return r.json()}).then(function(d){
     var p=document.getElementById("primary"),o=document.getElementById("others");p.innerHTML="";
-    if(os==="mac"||os==="chromebook"){var b=document.createElement("button");b.className="btn";b.textContent="+ Install Ezer from your browser";b.onclick=function(){tab("web");document.getElementById("tabs").scrollIntoView({behavior:"smooth"})};p.append(b);
-      document.getElementById("ver").textContent=(os==="mac"?"There's no Mac download: on a Mac you add Ezer to your Dock from Safari or Chrome in a few seconds.":"Chromebooks install Ezer straight from Chrome in a few seconds.");return}
+    if(os==="chromebook"||os==="mac"){var b=document.createElement("button");b.className="btn";b.textContent="+ Install Ezer from your browser";b.onclick=function(){tab("web");document.getElementById("tabs").scrollIntoView({behavior:"smooth"})};p.append(b);if(os==="mac"&&d.available&&d.files&&d.files.mac){o.append("Mac app with hotkey: ");var m=document.createElement("a");m.href=d.files.mac.url;m.textContent="Download Ezer-mac.dmg"+mb(d.files.mac.size);o.append(m)}
+      document.getElementById("ver").textContent=(os==="mac"?"Add Ezer to your Dock from Safari or Chrome in a few seconds, no warnings. Want the Cmd + Shift + E hotkey? Use the Mac app below.":"Chromebooks install Ezer straight from Chrome in a few seconds.");return}
     if(!d.available){p.innerHTML='<span class="btn off">The first build is on its way: check back soon</span>';document.getElementById("ver").textContent="Meanwhile you can install Ezer from your browser (see \"No download\" below).";return}
     var f=d.files,main=null;
     if(os==="win")main=f.windows&&link(f.windows,"Download for Windows",mb(f.windows.size).slice(3));
     else if(os==="linux")main=f.linux&&link(f.linux,"Download for Linux","AppImage");
+    else if(os==="mac")main=f.mac&&link(f.mac,"Download for Mac",mb(f.mac.size).slice(3));
     if(main)p.append(main);else p.innerHTML='<span class="btn off">Pick your computer below</span>';
-    var alts=[["windows","Windows"],["linux","Linux"]];
+    var alts=[["mac","Mac"],["windows","Windows"],["linux","Linux"]];
     o.append("Other downloads: ");alts.forEach(function(a){if(f[a[0]]){var x=document.createElement("a");x.href=f[a[0]].url;x.textContent=a[1];o.append(x)}});
     document.getElementById("ver").textContent="Version "+d.version+(d.published?" · "+new Date(d.published).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}):"");
   }).catch(function(){document.getElementById("primary").innerHTML='<span class="btn off">Couldn\'t reach the downloads: try again in a minute</span>'});

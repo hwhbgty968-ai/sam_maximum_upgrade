@@ -58,6 +58,22 @@ button{font:inherit;color:inherit}
 #touch button.on{background:rgba(255,74,36,.8)}
 .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:flex-start;padding:max(4vw,16px);z-index:6;background:linear-gradient(90deg,rgba(16,40,60,.6),rgba(16,40,60,.1) 62%,rgba(16,40,60,0))}
 .screen.on{display:flex}
+/* ---- the cheat console (same look as every other game) ---- */
+#cheats{justify-content:center;align-items:center;background:rgba(1,6,3,.74);backdrop-filter:blur(3px)}
+#cheats .card{position:relative;overflow:auto;max-height:92vh;width:min(640px,100%);background:#040a07;border:1px solid #1cff8c;border-radius:14px;padding:18px;color:#c8ffe2;font:600 14px/1.45 ui-monospace,Menlo,Consolas,"Courier New",monospace;box-shadow:0 0 0 1px #0a3d22,0 0 48px rgba(28,255,140,.25),inset 0 0 70px rgba(28,255,140,.06)}
+#cheats .card::before,#cheats .card::after{display:none}
+.cx-title{font:800 30px ui-monospace,Menlo,Consolas,monospace;color:#1cff8c;letter-spacing:.06em;text-shadow:2px 0 #ff2bd6,-2px 0 #00e5ff}
+.cx-sub{color:#5fbf8f;font-size:12px;margin:2px 0 6px}
+.cx-sec{margin:16px 0 7px;color:#ff2bd6;font-size:11px;letter-spacing:.18em}
+.cx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:6px}
+.cx-tog{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:9px 10px;border:1px solid #13402a;border-radius:8px;background:#07130d;color:#c8ffe2;text-align:left;font:inherit;font-size:13px;cursor:pointer}
+.cx-tog i{width:34px;height:18px;border-radius:9px;background:#183326;position:relative;flex:none;transition:.15s}
+.cx-tog i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#5f7f6f;transition:.15s}
+.cx-tog.on{border-color:#1cff8c;box-shadow:0 0 12px rgba(28,255,140,.28)}.cx-tog.on i{background:#1cff8c}.cx-tog.on i::after{left:18px;background:#03140b}
+.cx-btn{padding:9px 10px;border:1px solid #1d5c3d;border-radius:8px;background:#0a1d13;color:#1cff8c;font:inherit;font-size:13px;text-align:center;cursor:pointer}
+.cx-btn:active,.cx-tog:active{transform:scale(.97)}.cx-btn.warn{color:#ff5a7a;border-color:#5c1d2c;background:#16070b}
+.cx-foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px;color:#5fbf8f;font-size:11px}
+
 .card{position:relative;background:var(--snow);color:var(--slate);border-radius:20px;padding:26px 26px 22px 46px;width:min(440px,100%);box-shadow:0 24px 60px rgba(8,24,40,.4);max-height:calc(100vh - 32px);overflow:auto}
 .card.wide{width:min(780px,100%)}
 .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:20px;background:var(--red);border-radius:20px 0 0 20px}
@@ -270,15 +286,17 @@ body.photo #hud,body.photo #touch,body.photo #pops{display:none!important}
 
 <section class="screen" id="cheats">
   <div class="card">
-    <h2>Cheats</h2>
-    <p class="sub" style="margin-bottom:4px">Switch them on and off any time, even mid-run.</p>
-    <div class="list" id="cheatList"></div>
-    <div class="row2" style="margin-top:10px">
-      <button class="btn ghost" id="cCoins">+10,000 coins</button>
-      <button class="btn ghost" id="cUnlock">Unlock all skins</button>
+    <div class="cx-title">CHEAT//CONSOLE</div>
+    <div class="cx-sub">// Cock Peak · switch them on and off any time, even mid-run</div>
+    <div class="cx-sec">» COCK PEAK</div>
+    <div class="cx-grid" id="cheatList"></div>
+    <div class="cx-sec">» ECONOMY</div>
+    <div class="cx-grid">
+      <button class="cx-btn" id="cCoins">+10,000 coins</button>
+      <button class="cx-btn" id="cUnlock">Unlock every skin</button>
+      <button class="cx-btn warn" id="cReset">Reset this game</button>
     </div>
-    <button class="btn ghost" id="cReset">Reset all progress</button>
-    <button class="btn primary" data-back>Back</button>
+    <div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX" data-back>[ close ]</button></div>
   </div>
 </section>
 
@@ -331,6 +349,7 @@ body.photo #hud,body.photo #touch,body.photo #pops{display:none!important}
 </section>
 
 <div id="photoUI" hidden><div class="ph-hint">Drag to move the camera · scroll or − + to zoom</div><div class="ph-row"><button class="btn" id="phOut" aria-label="Zoom out">−</button><button class="btn" id="phIn" aria-label="Zoom in">+</button><button class="btn primary" id="phSave">Save photo</button><button class="btn ghost" id="phDone">Done</button></div></div>
+<script src="/games/live.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -403,26 +422,30 @@ function prog(vs,fs){const p=gl.createProgram();
  return{p,u,a}}
 const MAIN=prog(`attribute vec3 aP,aN,aC;uniform mat4 uVP,uM;varying vec3 vN,vC,vW;
 void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=(uM*vec4(aN,0.)).xyz;vC=aC;gl_Position=uVP*w;}`,
-HP+`varying vec3 vN,vC,vW;uniform vec4 uCol;uniform vec3 uSun,uCam,uUp,uFogC,uAmbA,uAmbB,uSunC;uniform float uEm,uFog,uFogN,uFogR;
+HP+`varying vec3 vN,vC,vW;uniform vec4 uCol;uniform vec3 uSun,uCam,uUp,uFogC,uAmbA,uAmbB,uSunC;uniform float uEm,uFog,uFogN,uFogR,uShad,uSMs,uExp;uniform sampler2D uSM;uniform mat4 uLP;
+float shd(vec3 w,vec3 n){if(uShad<.5)return 1.;vec4 lp=uLP*vec4(w+n*.05,1.);vec3 s=lp.xyz/lp.w*.5+.5;if(s.x<0.||s.x>1.||s.y<0.||s.y>1.||s.z>1.)return 1.;
+ float e=smoothstep(0.,.1,min(min(s.x,1.-s.x),min(s.y,1.-s.y)));float bias=.0011+.0016*(1.-max(dot(n,uSun),0.));float t=1./uSMs,o=0.;
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec4 q=texture2D(uSM,s.xy+vec2(float(i),float(j))*t);float d=dot(q,vec4(1.,1./255.,1./65025.,1./16581375.));o+=(s.z-bias>d)?0.:1.;}
+ return mix(1.,o/9.,e);}
 float hsh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 float vno(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hsh(vec3(i,0.)),hsh(vec3(i+vec2(1.,0.),0.)),f.x),mix(hsh(vec3(i+vec2(0.,1.),0.)),hsh(vec3(i+vec2(1.,1.),0.)),f.x),f.y);}
 void main(){vec3 n=normalize(vN);vec3 V=normalize(uCam-vW);if(dot(n,V)<0.)n=-n;
-float dif=max(dot(n,uSun),0.);float hemi=dot(n,uUp)*.5+.5;
+float dif=max(dot(n,uSun),0.);float sh=shd(vW,n);dif*=sh;float hemi=dot(n,uUp)*.5+.5;
 vec3 amb=mix(uAmbA,uAmbB,hemi);vec3 b=vC*uCol.rgb;
 // real snow: soft undulations, groomer lines close up, sparkle where the sun catches it, blue in the shade
 float lum=dot(b,vec3(.3333)),sat=max(b.r,max(b.g,b.b))-min(b.r,min(b.g,b.b)),snow=smoothstep(.8,.9,lum)*(1.-smoothstep(.07,.15,sat))*(1.-step(.01,uEm));
 float dist=length(uCam-vW);vec2 q=mod(vW.xz,512.);
 if(snow>0.){float m=vno(q*.11)*.55+vno(q*.5)*.3+vno(q*2.7)*.15;b*=mix(1.,.93+.07*m,snow);
  b*=mix(1.,.965+.035*(.5+.5*sin(q.x*26.))*(.75+.25*sin(q.x*3.1+q.y*.07)),snow*(1.-smoothstep(10.,42.,dist))*step(.88,n.y));}
-float sp=pow(max(dot(reflect(-uSun,n),V),0.),24.)*.18;
+float sp=pow(max(dot(reflect(-uSun,n),V),0.),24.)*.3*sh;
 float rim=pow(1.-max(dot(n,V),0.),3.)*.1;
 vec3 c=b*(amb*.62+uSunC*dif*.7)+b*uEm+sp*uSunC+uSunC*rim;
-float sg_=hsh(floor(mod(vW,512.)*36.)),spk=step(.987,sg_)*pow(max(dot(reflect(-uSun,n),V),0.),1.4)*snow*(1.-smoothstep(6.,32.,dist));
-c+=spk*uSunC*1.3;c=mix(c,c*vec3(.92,.96,1.04),snow*(1.-dif)*.5);
-float f=clamp((length(uCam-vW)-uFogN)/uFogR*uFog,0.,1.);vec3 kn=max(c-vec3(.93),0.);c-=kn*.6*snow*(1.-f);c=mix(c,uFogC,f*f*(3.-2.*f));
-gl_FragColor=vec4(c,uCol.a);}`);
+float sg_=hsh(floor(mod(vW,512.)*36.)),spk=step(.987,sg_)*pow(max(dot(reflect(-uSun,n),V),0.),1.4)*snow*(1.-smoothstep(6.,32.,dist))*sh;
+c+=spk*uSunC*2.6;c=mix(c,c*vec3(.92,.96,1.04),snow*(1.-dif)*.5);
+float f=clamp((length(uCam-vW)-uFogN)/uFogR*uFog,0.,1.);vec3 kn=max(c-vec3(.93),0.);c-=kn*.6*snow*(1.-f);vec3 fcl=uFogC+uSunC*pow(max(dot(normalize(vW-uCam),uSun),0.),6.)*.07;c=mix(c,fcl,f*f*(3.-2.*f));
+gl_FragColor=vec4(c*uExp,uCol.a);}`);
 const SKY=prog(`attribute vec2 aQ;varying vec2 vQ;void main(){vQ=aQ;gl_Position=vec4(aQ,.9999,1.);}`,
-HP+`varying vec2 vQ;uniform mat4 uInv;uniform vec3 uCam,uUp,uSun,uHor,uZen,uSunC;uniform float uGlow,uDisc,uStars,uTime,uCloud;
+HP+`varying vec2 vQ;uniform mat4 uInv;uniform vec3 uCam,uUp,uSun,uHor,uZen,uSunC;uniform float uGlow,uDisc,uStars,uTime,uCloud,uExp;
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -436,10 +459,11 @@ if(e>.004){vec2 uv=d.xz/max(e,.1)*2.1+vec2(uTime*.012,uTime*.005);
  float cl=smoothstep(.44,.78,f)*smoothstep(.004,.12,e)*uCloud;
  vec3 cc=mix(uHor,vec3(1.),.5)*(.82+max(dot(d,uSun),0.)*.4);
  c=mix(c,cc,cl*.8);}
-gl_FragColor=vec4(c,1.);}`);
+gl_FragColor=vec4(c*uExp,1.);}`);
 const PTS=prog(`attribute vec3 aP;attribute vec4 aC;attribute float aS;uniform mat4 uVP;uniform float uH;varying vec4 vC;
 void main(){vec4 p=uVP*vec4(aP,1.);gl_Position=p;gl_PointSize=clamp(aS*uH/max(p.w,.1),1.,64.);vC=aC;}`,
-HP+`varying vec4 vC;void main(){vec2 q=gl_PointCoord-.5;float r=dot(q,q);if(r>.25)discard;gl_FragColor=vec4(vC.rgb,vC.a*(1.-r*3.));}`);
+HP+`varying vec4 vC;uniform float uExp;void main(){vec2 q=gl_PointCoord-.5;float r=dot(q,q);if(r>.25)discard;gl_FragColor=vec4(vC.rgb*uExp,vC.a*(1.-r*3.));}`);
+let CUR=MAIN;
 let enabled=[];
 function use(P_){gl.useProgram(P_.p);for(const i of enabled)gl.disableVertexAttribArray(i);enabled=Object.values(P_.a);for(const i of enabled)gl.enableVertexAttribArray(i)}
 gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.86,.93,1,1);
@@ -911,7 +935,9 @@ const SK={parts:[]};
 })();
 /* the Shop character as the skier: the rig keeps doing the tricks and the lean, and the character rides along on it */
 (function(){let cur='',av=null,tries=0;
+ window.__ezSetScore=function(v){if(state!=='play'&&state!=='pause')return false;run.score=v;cheat.scorePick=true;return true};window.__ezIn=function(){return state==='play'||state==='pause'};
  function put(){try{if(!window.EzerAvatar||!EzerAvatar.verts)return false;
+  if(window.__ezNoChar){[SK.torso,SK.thighL,SK.thighR,SK.shinL,SK.shinR,SK.pelvis].forEach(n=>{if(n)n.vis=true});if(av){const i=SK.body.kids.indexOf(av);if(i>=0)SK.body.kids.splice(i,1);av=null;cur=''}return true}
   const k=JSON.stringify(EzerAvatar.get());if(k===cur&&av)return true;
   const A=EzerAvatar.verts({pose:{lt:.55,rt:.55,lk:.95,rk:.95,la:.65,ra:.65,le:.9,re:.9,lean:.3},h:1.78,ry:Math.PI,oy:.07});if(!A)return false;
   [SK.torso,SK.thighL,SK.thighR,SK.shinL,SK.shinR,SK.pelvis].forEach(n=>{if(n)n.vis=false});
@@ -1615,18 +1641,89 @@ function buildTracks(){const a=[],c=save.tod==='night'?[.5,.56,.72]:[.83,.87,.94
 const AV={on:false,n:node(MESH.ava,[1,1,1],{fog:.6,em:.16})};
 function drawYeti(){const r=YETI.root,sw=Math.sin(T*9);r.p=[Y.x,Math.abs(sw)*.25,-Y.d];r.q=qx(TH*.8);r.s=[1.2,1.2,1.2];
  YETI.armL.q=qx(run.caught?2.6:sw*1.1);YETI.armR.q=qx(run.caught?2.6:-sw*1.1);YETI.legL.q=qx(-sw*.8);YETI.legR.q=qx(sw*.8);upd(r);drawTree(r,false)}
-function drawNode(n){if(!n.vis||!n.mesh)return;const m=n.mesh,A=MAIN.a,U=MAIN.u;
- if(lastB!==m.b){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.vertexAttribPointer(A.aP,3,gl.FLOAT,false,36,0);gl.vertexAttribPointer(A.aN,3,gl.FLOAT,false,36,12);gl.vertexAttribPointer(A.aC,3,gl.FLOAT,false,36,24);lastB=m.b}
+function drawNode(n){if(!n.vis||!n.mesh)return;const m=n.mesh,A=CUR.a,U=CUR.u;
+ if(lastB!==m.b){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);if(A.aP!==undefined)gl.vertexAttribPointer(A.aP,3,gl.FLOAT,false,36,0);if(A.aN!==undefined)gl.vertexAttribPointer(A.aN,3,gl.FLOAT,false,36,12);if(A.aC!==undefined)gl.vertexAttribPointer(A.aC,3,gl.FLOAT,false,36,24);lastB=m.b}
  gl.uniformMatrix4fv(U.uM,false,n.W);gl.uniform4fv(U.uCol,n.col);gl.uniform1f(U.uEm,n.em);gl.uniform1f(U.uFog,n.fog);gl.drawArrays(gl.TRIANGLES,0,m.n)}
 function drawTree(n,alpha){if(n.vis===false)return;if(!!n.alpha===alpha)drawNode(n);for(const k of n.kids)drawTree(k,alpha)}
-function resize(){const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(innerWidth*dpr)),h=Math.max(1,Math.round(innerHeight*dpr));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h)}
+function resize(){const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(innerWidth*dpr)),h=Math.max(1,Math.round(innerHeight*dpr));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);if(window.__cpFx!=null)FX.lvl=window.__cpFx;fxSize(w,h)}
+// ================= graphics upgrade: sun shadows, bloom, edge smoothing, filmic grade
+const FX={lvl:2,w:0,h:0,exp:1,ok:false,coarse:!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches),smS:(window.matchMedia&&matchMedia('(pointer:coarse)').matches)?1024:4096,ss:1,ema:16,bad:0,last:0,LP:new Float32Array(16),big:{}};
+try{const g=localStorage.getItem('arcade.gfx');if(g==='low')FX.lvl=0;else if(g==='med')FX.lvl=1}catch(e){}
+const QV=`attribute vec2 aQ;varying vec2 vU;void main(){vU=aQ*.5+.5;gl_Position=vec4(aQ,0.,1.);}`;
+let SHP=null,BRP=null,BLP=null,COP=null;
+function mkTex(w,h,lin){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);const f=lin?gl.LINEAR:gl.NEAREST;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,f);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
+function mkFB(w,h,lin,depth){const tex=mkTex(w,h,lin),fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);let rb=null;
+ if(depth){rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb)}
+ const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{tex,fb,rb,w,h,ok}}
+function killFB(o){if(!o)return;gl.deleteTexture(o.tex);gl.deleteFramebuffer(o.fb);if(o.rb)gl.deleteRenderbuffer(o.rb)}
+try{
+ SHP=prog(`attribute vec3 aP,aN,aC;uniform mat4 uVP,uM;varying float vD;void main(){vec4 p=uVP*uM*vec4(aP,1.);gl_Position=p;vD=p.z*.5+.5;}`,
+  HP+`varying float vD;void main(){float d=min(vD,.99999);vec4 e=fract(d*vec4(1.,255.,65025.,16581375.));e-=e.yzww*vec4(1./255.,1./255.,1./255.,0.);gl_FragColor=e;}`);
+ BRP=prog(QV,HP+`varying vec2 vU;uniform sampler2D uT;void main(){vec3 c=texture2D(uT,vU).rgb*2.;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.96,1.5,m),1.);}`);
+ BLP=prog(QV,HP+`varying vec2 vU;uniform sampler2D uT;uniform vec2 uD;void main(){vec3 s=texture2D(uT,vU).rgb*.2270;
+  s+=(texture2D(uT,vU+uD*1.3846).rgb+texture2D(uT,vU-uD*1.3846).rgb)*.3162;s+=(texture2D(uT,vU+uD*3.2308).rgb+texture2D(uT,vU-uD*3.2308).rgb)*.0703;gl_FragColor=vec4(s,1.);}`);
+ COP=prog(QV,HP+`varying vec2 vU;uniform sampler2D uT,uB;uniform vec2 uPx,uCp;uniform float uTime,uBl,uVg,uSh;
+ vec3 tm(vec3 c){vec3 o=max(c-.85,0.);return min(c,vec3(.85))+.15*(1.-exp(-o*6.667));}
+ vec3 sc(vec2 u){return tm(texture2D(uT,u).rgb*2.);}
+ float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
+ void main(){vec2 u=vU;vec3 m=sc(u),nw=sc(u+vec2(-1.,-1.)*uPx),ne=sc(u+vec2(1.,-1.)*uPx),sw=sc(u+vec2(-1.,1.)*uPx),se=sc(u+vec2(1.,1.)*uPx);
+  float lM=lu(m),lNW=lu(nw),lNE=lu(ne),lSW=lu(sw),lSE=lu(se),lmn=min(lM,min(min(lNW,lNE),min(lSW,lSE))),lmx=max(lM,max(max(lNW,lNE),max(lSW,lSE)));
+  vec2 dir=vec2(-((lNW+lNE)-(lSW+lSE)),((lNW+lSW)-(lNE+lSE)));float dr=max((lNW+lNE+lSW+lSE)*.03125,.0078125),rc=1./(min(abs(dir.x),abs(dir.y))+dr);dir=clamp(dir*rc,-8.,8.)*uPx;
+  vec3 a=.5*(sc(u+dir*(1./3.-.5))+sc(u+dir*(2./3.-.5)));vec3 b=a*.5+.25*(sc(u+dir*-.5)+sc(u+dir*.5));float lb=lu(b);vec3 c=(lb<lmn||lb>lmx)?a:b;
+  {vec3 av=(texture2D(uT,u+vec2(uCp.x,0.)).rgb+texture2D(uT,u-vec2(uCp.x,0.)).rgb+texture2D(uT,u+vec2(0.,uCp.y)).rgb+texture2D(uT,u-vec2(0.,uCp.y)).rgb)*.5;vec3 df=c-tm(av);c+=clamp(df,-.12,.12)*uSh;}
+  vec2 ca=(u-.5)*.0009;c.r=mix(c.r,sc(u+ca).r,.6);c.b=mix(c.b,sc(u-ca).b,.6);
+  c+=texture2D(uB,u).rgb*uBl;
+  float l=lu(c);c=mix(vec3(l),c,1.2);c=(c-.5)*1.1+.5;c+=vec3(-.012,-.002,.02)*(1.-smoothstep(.1,.7,l));c+=vec3(.014,.008,-.006)*smoothstep(.65,1.,l);
+  vec2 q=u-.5;c*=1.-dot(q,q)*uVg;
+  float g=fract(sin(dot(u*vec2(1731.,911.)+uTime,vec2(12.9898,78.233)))*43758.5453);c+=(g-.5)*.016;
+  gl_FragColor=vec4(clamp(c,0.,1.),1.);}`);
+ FX.ok=true;
+}catch(e){FX.ok=false;FX.lvl=0;try{console.warn('fx off',e)}catch(_){}}
+function fxSize(cw,ch){if(!FX.ok||FX.lvl<1)return;if(FX.ss0==null)FX.ss0=FX.ss=(FX.coarse||Math.max(cw,ch)>2600)?1:(window.devicePixelRatio>=1.75?1.25:1.5);
+ const w=Math.round(cw*FX.ss),h=Math.round(ch*FX.ss);if(FX.w===w&&FX.h===h&&FX.sc)return;
+ killFB(FX.sc);killFB(FX.b1);killFB(FX.b2);FX.w=w;FX.h=h;const bw=Math.max(2,cw>>2),bh=Math.max(2,ch>>2);
+ FX.sc=mkFB(w,h,true,true);FX.b1=mkFB(bw,bh,true,false);FX.b2=mkFB(bw,bh,true,false);
+ if(!FX.sc.ok||!FX.b1.ok||!FX.b2.ok){FX.lvl=0}
+ if(FX.lvl>=2&&!FX.sm){FX.sm=mkFB(FX.smS,FX.smS,false,true);if(!FX.sm.ok){FX.sm=null;FX.lvl=1}}}
+const ortho=(o,h,n,f)=>{o.fill(0);o[0]=1/h;o[5]=1/h;o[10]=-2/(f-n);o[14]=-(f+n)/(f-n);o[15]=1;return o};
+const LPV=new Float32Array(16),LPP=new Float32Array(16);
+function shadowPass(){const c=[P.x,P.y,-P.d],L=SUNL,up=Math.abs(L[0]*UPL[0]+L[1]*UPL[1]+L[2]*UPL[2])>.95?[1,0,0]:UPL,E=FX.coarse?46:40,tx=2*E/FX.smS;
+ // snap the box to whole shadow texels so the shadows do not crawl as you move
+ let ex=c[0]+L[0]*140,ey=c[1]+L[1]*140,ez=c[2]+L[2]*140;M.look(LPV,[ex,ey,ez],c,up);
+ const sx=Math.round(LPV[12]/tx)*tx-LPV[12],sy=Math.round(LPV[13]/tx)*tx-LPV[13];LPV[12]+=sx;LPV[13]+=sy;
+ ortho(LPP,E,1,320);M.mul(FX.LP,LPP,LPV);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,FX.sm.fb);gl.viewport(0,0,FX.smS,FX.smS);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ use(SHP);CUR=SHP;lastB=null;gl.uniformMatrix4fv(SHP.u.uVP,false,FX.LP);
+ for(const f of feats){if(f.d1<P.d-40||f.d0>P.d+170)continue;for(const n of f.nodes)drawNode(n)}
+ for(const o of npcs)drawNode(o.n);for(const b of balls)drawNode(b.n);
+ if(cat.on)drawTree(cat.root,false);if(Y.on&&(state==='play'||state==='pause'))drawTree(YETI.root,false);
+ drawTree(SK.root,false);
+ CUR=MAIN;lastB=null;gl.clearColor(.86,.93,1,1)}
+function postPass(){const w=cv.width,h=cv.height;gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);lastB=null;
+ gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+ const tri=(P_)=>{use(P_);gl.vertexAttribPointer(P_.a.aQ,2,gl.FLOAT,false,0,0)};
+ gl.activeTexture(gl.TEXTURE0);
+ // bright pass -> blur (two rounds) at quarter size
+ gl.bindFramebuffer(gl.FRAMEBUFFER,FX.b1.fb);gl.viewport(0,0,FX.b1.w,FX.b1.h);tri(BRP);gl.bindTexture(gl.TEXTURE_2D,FX.sc.tex);gl.uniform1i(BRP.u.uT,0);gl.drawArrays(gl.TRIANGLES,0,3);
+ for(let i=0;i<2;i++){
+  gl.bindFramebuffer(gl.FRAMEBUFFER,FX.b2.fb);tri(BLP);gl.bindTexture(gl.TEXTURE_2D,FX.b1.tex);gl.uniform1i(BLP.u.uT,0);gl.uniform2f(BLP.u.uD,(1.4+i)/FX.b1.w,0);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,FX.b1.fb);tri(BLP);gl.bindTexture(gl.TEXTURE_2D,FX.b2.tex);gl.uniform1i(BLP.u.uT,0);gl.uniform2f(BLP.u.uD,0,(1.4+i)/FX.b1.h);gl.drawArrays(gl.TRIANGLES,0,3)}
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);tri(COP);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,FX.b1.tex);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,FX.sc.tex);
+ gl.uniform1i(COP.u.uT,0);gl.uniform1i(COP.u.uB,1);gl.uniform2f(COP.u.uPx,1/FX.w,1/FX.h);gl.uniform2f(COP.u.uCp,1/w,1/h);gl.uniform1f(COP.u.uSh,FX.ss>1?.55:.8);gl.uniform1f(COP.u.uTime,(performance.now()%1000)/1000*7.);gl.uniform1f(COP.u.uBl,save.tod==='night'?.7:.38);gl.uniform1f(COP.u.uVg,.7);
+ gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST)}
+function fxAdapt(){const n=performance.now();if(FX.last){const d=n-FX.last;if(d<250){FX.ema+=(d-FX.ema)*.05;
+  if(window.__cpFx==null&&state==='play'){if(FX.ema>30&&FX.lvl>0){if(++FX.bad>120){if(FX.ss>1)FX.ss=1;else FX.lvl=FX.lvl>=2?1:0;FX.bad=0;FX.ema=16}}else FX.bad=Math.max(0,FX.bad-2)}}}FX.last=n}
 function render(){resize();
  M.persp(PROJ,cam.fov*Math.PI/180,cv.width/cv.height,.3,4000);M.look(VIEW,cam.p,cam.t,UPL);M.mul(VP,PROJ,VIEW);M.inv(INV,VP);
+ fxAdapt();if(window.__cpFx!=null)FX.lvl=window.__cpFx;const post=FX.ok&&FX.lvl>=1&&FX.sc&&FX.sc.ok,shad=post&&FX.lvl>=2&&FX.sm;FX.exp=post?.5:1;
+ if(shad)shadowPass();
+ if(post){gl.bindFramebuffer(gl.FRAMEBUFFER,FX.sc.fb);gl.viewport(0,0,FX.w,FX.h)}
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  use(SKY);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.vertexAttribPointer(SKY.a.aQ,2,gl.FLOAT,false,0,0);
- gl.uniformMatrix4fv(SKY.u.uInv,false,INV);gl.uniform3fv(SKY.u.uCam,cam.p);gl.uniform3fv(SKY.u.uUp,UPL);gl.uniform3fv(SKY.u.uSun,SUNL);gl.uniform3fv(SKY.u.uHor,TH_.hor);gl.uniform3fv(SKY.u.uZen,TH_.zen);gl.uniform3fv(SKY.u.uSunC,TH_.sunC);gl.uniform1f(SKY.u.uGlow,TH_.glow);gl.uniform1f(SKY.u.uDisc,TH_.disc);gl.uniform1f(SKY.u.uStars,TH_.stars);gl.uniform1f(SKY.u.uTime,T);gl.uniform1f(SKY.u.uCloud,WX_.cloud);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.uniform1f(SKY.u.uExp,FX.exp);gl.uniformMatrix4fv(SKY.u.uInv,false,INV);gl.uniform3fv(SKY.u.uCam,cam.p);gl.uniform3fv(SKY.u.uUp,UPL);gl.uniform3fv(SKY.u.uSun,SUNL);gl.uniform3fv(SKY.u.uHor,TH_.hor);gl.uniform3fv(SKY.u.uZen,TH_.zen);gl.uniform3fv(SKY.u.uSunC,TH_.sunC);gl.uniform1f(SKY.u.uGlow,TH_.glow);gl.uniform1f(SKY.u.uDisc,TH_.disc);gl.uniform1f(SKY.u.uStars,TH_.stars);gl.uniform1f(SKY.u.uTime,T);gl.uniform1f(SKY.u.uCloud,WX_.cloud);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
- use(MAIN);lastB=null;const U=MAIN.u;gl.uniformMatrix4fv(U.uVP,false,VP);gl.uniform3fv(U.uSun,SUNL);gl.uniform3fv(U.uCam,cam.p);gl.uniform3fv(U.uUp,UPL);gl.uniform3fv(U.uFogC,TH_.hor);gl.uniform3fv(U.uAmbA,TH_.ambA);gl.uniform3fv(U.uAmbB,TH_.ambB);gl.uniform3fv(U.uSunC,TH_.sunC);gl.uniform1f(U.uFogN,WX_.fogN);gl.uniform1f(U.uFogR,WX_.fogR);
+ use(MAIN);lastB=null;const U=MAIN.u;gl.uniformMatrix4fv(U.uVP,false,VP);gl.uniform1f(U.uExp,FX.exp);gl.uniform1f(U.uShad,shad?1:0);gl.uniform1f(U.uSMs,FX.smS);gl.uniform1i(U.uSM,1);if(shad){gl.uniformMatrix4fv(U.uLP,false,FX.LP);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,FX.sm.tex);gl.activeTexture(gl.TEXTURE0)}gl.uniform3fv(U.uSun,SUNL);gl.uniform3fv(U.uCam,cam.p);gl.uniform3fv(U.uUp,UPL);gl.uniform3fv(U.uFogC,TH_.hor);gl.uniform3fv(U.uAmbA,TH_.ambA);gl.uniform3fv(U.uAmbB,TH_.ambB);gl.uniform3fv(U.uSunC,TH_.sunC);gl.uniform1f(U.uFogN,WX_.fogN);gl.uniform1f(U.uFogR,WX_.fogR);
  const Pw=toWorld([0,P.y,-P.d]);
  for(const m of MTN){m.n.p=toLocal([Pw[0]+m.o[0],Pw[1]+m.o[1],Pw[2]+m.o[2]]);m.n.q=qx(TH);m.n.s=[m.r,m.h,m.r];upd(m.n);drawNode(m.n)}
  gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -1644,6 +1741,7 @@ function render(){resize();
  for(const b of balls){b.n.p=[b.x,b.y,-b.d];upd(b.n);drawNode(b.n)}
  if(cat.on)drawCat();
  if(AV.on&&(state==='play'||state==='pause'||state==='results')){AV.n.p=[P.x*.25,0,-Y.d];AV.n.q=qx(TH);upd(AV.n);drawNode(AV.n)}
+ if(window.__cpLive){try{__cpLive.tick();__cpLive.draw()}catch(e){}}
  drawTree(SK.root,false);
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
  if(save.tod==='night')for(const f of feats)if(f.pools&&f.d1>P.d-25)for(const n of f.pools)drawNode(n);
@@ -1652,10 +1750,11 @@ function render(){resize();
  let n=0;const put=(x,y,z,c,s)=>{const o=n*8;pbuf[o]=x;pbuf[o+1]=y;pbuf[o+2]=z;pbuf[o+3]=c[0];pbuf[o+4]=c[1];pbuf[o+5]=c[2];pbuf[o+6]=c[3];pbuf[o+7]=s;n++};
  for(const p of parts){const a=p.life/p.max;put(p.x,p.y,p.z,[p.c[0],p.c[1],p.c[2],p.c[3]*a],p.size*(.6+a*.6))}
  for(let i=0;i<Math.min(flakes.length,WX_.flakes);i++){const f=flakes[i];put(cam.p[0]+f[0],cam.p[1]-14+f[1],cam.p[2]+f[2],[1,1,1,.8],WX_.size)}
- use(PTS);gl.bindBuffer(gl.ARRAY_BUFFER,pgl);gl.bufferData(gl.ARRAY_BUFFER,pbuf.subarray(0,n*8),gl.DYNAMIC_DRAW);
+ use(PTS);gl.uniform1f(PTS.u.uExp,FX.exp);gl.bindBuffer(gl.ARRAY_BUFFER,pgl);gl.bufferData(gl.ARRAY_BUFFER,pbuf.subarray(0,n*8),gl.DYNAMIC_DRAW);
  gl.vertexAttribPointer(PTS.a.aP,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(PTS.a.aC,4,gl.FLOAT,false,32,12);gl.vertexAttribPointer(PTS.a.aS,1,gl.FLOAT,false,32,28);
- gl.uniformMatrix4fv(PTS.u.uVP,false,VP);gl.uniform1f(PTS.u.uH,cv.height/(2*Math.tan(cam.fov*Math.PI/360)));gl.drawArrays(gl.POINTS,0,n);
- gl.depthMask(true);gl.disable(gl.BLEND)}
+ gl.uniformMatrix4fv(PTS.u.uVP,false,VP);gl.uniform1f(PTS.u.uH,(post?FX.h:cv.height)/(2*Math.tan(cam.fov*Math.PI/360)));gl.drawArrays(gl.POINTS,0,n);
+ gl.depthMask(true);gl.disable(gl.BLEND);
+ if(post)postPass()}
 
 // ================= HUD
 const H={score:$('#score'),chain:$('#chain'),timer:$('#timer'),coins:$('#coins'),speed:$('#speed'),live:$('#live'),pops:$('#pops'),bal:$('#bal'),bali:$('#bal i'),popm:$('#popm'),popi:$('#popm i')};
@@ -1803,11 +1902,12 @@ $('#upg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
 $('#skins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.eq){save.skin=b.dataset.eq;applySkin();persist();renderShop()}
  else if(b.dataset.buy){const s=skinById(b.dataset.buy);if(save.coins>=s.price&&!save.owned.includes(s.id)){save.coins-=s.price;save.owned.push(s.id);save.skin=s.id;applySkin();persist();SFX.bank();renderShop()}}});
-function renderCheats(){$('#cheatList').innerHTML=CHEATS.map(c=>`<label class="toggle"><span><b>${esc(c.name)}</b><small>${esc(c.d)}</small></span><input type="checkbox" data-ch="${c.id}" ${cheat[c.id]?'checked':''}></label>`).join('')}
-$('#cheatList').addEventListener('change',e=>{const id=e.target.dataset.ch;if(id)cheat[id]=e.target.checked});
+function renderCheats(){$('#cheatList').innerHTML=CHEATS.map(c=>`<button type="button" class="cx-tog${cheat[c.id]?' on':''}" data-ch="${c.id}" title="${esc(c.d)}"><span>${esc(c.name)}</span><i></i></button>`).join('')}
+$('#cheatList').addEventListener('click',e=>{const b=e.target.closest('[data-ch]');if(!b)return;const id=b.dataset.ch;cheat[id]=!cheat[id];b.classList.toggle('on',!!cheat[id])});
+addEventListener('keydown',e=>{if(e.code==='Escape'&&state!=='play'&&document.getElementById('cheats').classList.contains('on')&&!(e.target&&e.target.tagName==='INPUT'))show(back)});
 $('#cCoins').onclick=()=>{save.coins+=10000;persist();$('#cCoins').textContent='Added!';setTimeout(()=>$('#cCoins').textContent='+10,000 coins',900)};
 $('#cUnlock').onclick=()=>{save.owned=SKINS.map(s=>s.id).concat(GEAR.map(g=>g.id));persist();$('#cUnlock').textContent='All unlocked'};
-let resetArm=false;$('#cReset').onclick=()=>{if(!resetArm){resetArm=true;$('#cReset').textContent='Click again to wipe coins, skins and bests';setTimeout(()=>{resetArm=false;$('#cReset').textContent='Reset all progress'},3000);return}
+let resetArm=false;$('#cReset').onclick=()=>{if(!resetArm){resetArm=true;$('#cReset').textContent='Click again to wipe coins, skins and bests';setTimeout(()=>{resetArm=false;$('#cReset').textContent='Reset this game'},3000);return}
  save=freshSave();save.coins=Wallet.pull();normSave();ensureMissions();persist();applySkin();applyGear();applyRide();setTheme();setWx();resetArm=false;$('#cReset').textContent='Progress wiped'};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();
  if(b.dataset.go)start(b.dataset.go);
@@ -1854,6 +1954,33 @@ for(const b of document.querySelectorAll('#touch [data-k]')){const k=b.dataset.k
 // ================= go
 // handy for poking at the game from the browser console
 window.CP={get save(){return save},SKINS,P,K,run,feats,cheat,cam,get state(){return state},get mode(){return mode},start,step,endRun,heightAt,spawnKicker,SZ,save};
+/* Party skiers: friends in your party who are also in Cock Peak show up on the slope with their name. */
+(function(){
+ var G={},tags=null;
+ function idx(l,v){var i=l.indexOf(v);return i<0?0:i}
+ function enc(){var a=window.Avatar,c=window.EzerAvatar&&EzerAvatar.get&&EzerAvatar.get();if(!a||!c)return{};return{t:idx(a.TYPES,c.type),s:idx(Object.keys(a.SKINS),c.skin),o:idx(Object.keys(a.OUTFITS),c.outfit),a:idx(a.ACCESSORIES,c.accessory)}}
+ function cfgOf(x){var a=window.Avatar;if(!a)return null;var sk=Object.keys(a.SKINS),ou=Object.keys(a.OUTFITS);return{type:a.TYPES[x.t|0]||'human',skin:sk[x.s|0]||'light',outfit:ou[x.o|0]||'blue',accessory:a.ACCESSORIES[x.a|0]||'none'}}
+ function build(x){
+  var root=node(null),cfg=cfgOf(x),ok=false;
+  if(cfg){try{var f=Avatar.build(cfg).f32(),a=Avatar.poseMesh(f,Object.assign(Avatar.poseOf(''),{lt:.55,rt:.55,lk:.95,rk:.95,la:.65,ra:.65,le:.9,re:.9,lean:.3})),n=a.length/9,o=new Array(a.length),sc=1.78/1.85;
+   for(var i=0;i<n;i++){var j=i*9;o[j]=-a[j]*sc;o[j+1]=a[j+1]*sc+.07;o[j+2]=-a[j+2]*sc;o[j+3]=-a[j+3];o[j+4]=a[j+4];o[j+5]=-a[j+5];o[j+6]=a[j+6];o[j+7]=a[j+7];o[j+8]=a[j+8]}
+   root.kids.push(node(mesh({a:o}),null,{p:[0,0,0]}));ok=true}catch(e){}}
+  if(!ok)root.kids.push(node(mesh(box(.5,1.5,.4,[.9,.3,.3])),null,{p:[0,.75,0]}));
+  var sm=mesh(box(.12,.04,1.4,[.15,.16,.22]));[-1,1].forEach(function(sx){root.kids.push(node(sm,null,{p:[sx*.13,.02,0]}))});
+  return root}
+ function peers(){var L=window.EzerLive;if(!L||!L.active||!L.peers)return[];return L.peers.filter(function(p){return p.mode===mode})}
+ var DOM=null;
+ function tagsEl(){if(!DOM){DOM=document.createElement('div');DOM.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden';document.body.appendChild(DOM)}return DOM}
+ function proj(x,y,z){var c=[0,0,0,0];for(var r=0;r<4;r++)c[r]=VP[r]*x+VP[4+r]*y+VP[8+r]*z+VP[12+r];if(c[3]<=.01)return null;return{x:(c[0]/c[3]*.5+.5)*innerWidth,y:(1-(c[1]/c[3]*.5+.5))*innerHeight,w:c[3]}}
+ window.__cpLive={tick:function(){var L=window.EzerLive;if(!L||!L.active||typeof P==='undefined')return;
+   if(state==='play'&&L.send){var air=P.air;L.send({x:P.x,y:P.d,a:air?P.airPsi:P.psi,vx:air?P.vx:P.v*Math.sin(P.psi),vy:air?P.vd:P.v*Math.cos(P.psi),mode:mode,extra:Object.assign(enc(),{h:Math.round(P.y*10)})})}},
+  draw:function(){var el=tagsEl(),html='',list=(state==='play'||state==='pause')?peers():[];var now=performance.now();
+   list.forEach(function(p){var x=p.extra||{},dt=Math.min(.4,(now-(p._at||now))/1000),px=p.x+(p.vx||0)*dt,pd=p.y+(p.vy||0)*dt;if(Math.abs(pd-P.d)>500)return;
+    var g=G[p.n];var key=JSON.stringify([x.t,x.s,x.o,x.a]);if(!g||g.k!==key){g=G[p.n]={k:key,root:build(x)}}
+    var py=(x.h||0)/10;g.root.p=[px,py,-pd];g.root.q=qy(-(p.a||0));upd(g.root);drawTree(g.root,false);
+    var q=proj(px,py+2.3,-pd);if(q&&state==='play')html+='<div style="position:absolute;left:'+q.x.toFixed(0)+'px;top:'+q.y.toFixed(0)+'px;transform:translate(-50%,-100%);font:800 13px system-ui;color:#7dffb0;text-shadow:0 1px 4px #000,0 0 2px #000;white-space:nowrap">@'+String(p.n).replace(/[&<>"]/g,'')+'<small style="display:block;text-align:center;font:700 10px system-ui;color:#fff;opacity:.8">'+Math.round(Math.abs(pd-P.d))+(pd>P.d?' m ahead':' m behind')+'</small></div>'});
+   if(el.__h!==html){el.__h=html;el.innerHTML=html}}};
+})();
 ensureMissions();setTheme();setWx();resetWorld();show('menu');requestAnimationFrame(frame);
 })();
 </script>

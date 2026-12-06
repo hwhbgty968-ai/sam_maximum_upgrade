@@ -48,5 +48,76 @@ const T = require(repo + "/lib/translate.js");
     const html = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "index.html"), "utf8");
     assert.match(html, /item\('Translate','translate',ev=>\{[^\n]*trPickLang\(anchor,async c=>\{[^\n]*trText\(m\.text,c\)/);
   });
+  await t("Desktop app: Ctrl/Cmd+Shift+E opens Ezer from anywhere (global shortcut, toggles, in menu and tray)", () => {
+    const m = require("fs").readFileSync(require("path").join(__dirname, "..", "desktop", "main.js"), "utf8");
+    assert.match(m, /OPEN_KEYS = \["CommandOrControl\+Shift\+E"/); assert.match(m, /globalShortcut\.register\(k, showMain\)/); assert.match(m, /function registerOpenKey/); assert.match(m, /accelerator: OPEN_KEY/);
+    assert.match(m, /function askBackgroundOnce/); assert.match(m, /setLoginItemSettings\(\{ openAtLogin/); assert.match(m, /backgroundOn\(\)\) && !quitting/); assert.match(m, /window-all-closed", \(\) => \{ if \(!IS_MAC && !backgroundOn\(\)\)/);
+  });
+  await t("Desktop: Mac build (dmg) is built in CI, offered by the API and the download page", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    assert.match(rd(".github/workflows/desktop.yml"), /macos-latest/); assert.match(rd(".github/workflows/desktop.yml"), /Ezer-mac\.dmg/);
+    assert.equal(JSON.parse(rd("desktop/package.json")).build.mac.artifactName, "Ezer-mac.${ext}");
+    assert.match(rd("server.js"), /mac: pick\(\/\^Ezer-mac\\\.dmg\$\/\)/); assert.match(rd("public/download.html"), /Download for Mac/);
+  });
+  await t("Desktop CI: Mac app is signed + notarized when Apple secrets exist, unsigned build otherwise", () => {
+    const y = require("fs").readFileSync(require("path").join(__dirname, "..", ".github", "workflows", "desktop.yml"), "utf8");
+    assert.match(y, /MAC_CSC_LINK/); assert.match(y, /APPLE_APP_SPECIFIC_PASSWORD/); assert.match(y, /-c\.mac\.notarize=true/); assert.match(y, /CSC_IDENTITY_AUTO_DISCOVERY=false/);
+  });
+  await t("Desktop overlay: Ctrl/Cmd+Shift+J opens a standalone Sam overlay from anywhere; the page streams /api/chat; in-app panel uses it", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const m = rd("desktop/main.js"), o = rd("public/overlay.js"), pre = rd("desktop/preload.js"), idx = rd("public/index.html");
+    assert.match(m, /OVERLAY_KEYS = \["CommandOrControl\+Shift\+J"/); assert.match(m, /globalShortcut\.register\(k, toggleOverlay\)/); assert.match(m, /loadURL\(START \+ "\/overlay\.html"\)/);
+    assert.match(m, /fromOverlay\(e\)/); assert.doesNotMatch(m, /sysKey/);
+    assert.match(pre, /overlay: \{[\s\S]*clipboard:[\s\S]*openMain:/);
+    assert.match(o, /fetch\('\/api\/chat'/); assert.match(o, /message: sendText/); assert.doesNotMatch(o, /prompt: txt/);
+    assert.match(idx, /overlay\.html\?embed=1/); assert.ok(require("fs").existsSync(require("path").join(__dirname, "..", "public", "overlay.html")));
+  });
+  await t("Overlay can see a window/screen: capture runs in the main process, the page posts a JPEG to /api/analyse-image", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const m = rd("desktop/main.js"), o = rd("public/overlay.js"), pre = rd("desktop/preload.js");
+    assert.match(m, /desktopCapturer\.getSources/); assert.match(m, /ezer:ov-capture"[\s\S]*fromOverlay\(e\)/); assert.match(m, /Privacy_ScreenCapture/); assert.match(m, /overlay\.hide\(\); await new Promise/);
+    assert.match(pre, /capture: \(id, opts\) => ipcRenderer\.invoke\("ezer:ov-capture"/);
+    assert.match(o, /fetch\('\/api\/analyse-image'/); assert.match(o, /fd\.append\('image'/); assert.match(o, /getDisplayMedia/);
+  });
+  await t("Web app overlay can pop out (picture-in-picture window or popup) so it floats over other apps", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const idx = rd("public/index.html"), o = rd("public/overlay.js"), h = rd("public/overlay.html");
+    assert.match(idx, /documentPictureInPicture\.requestWindow/); assert.match(idx, /function overlayPopOut/); assert.match(idx, /ezerOverlay === 'popout'/);
+    assert.match(o, /ezerOverlay: 'popout'/); assert.match(o, /get\('c'\)/); assert.match(h, /id="pop"/);
+  });
+  await t("Overlay live view: watches a chosen window/screen and sends a fresh frame with each question; overlay excluded from captures", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const m = rd("desktop/main.js"), o = rd("public/overlay.js");
+    assert.match(m, /setContentProtection\(true\)/); assert.match(m, /live = !!\(opts && opts\.live\)/); assert.match(m, /isScreen && wasVisible && !live/);
+    assert.match(o, /function startLive/); assert.match(o, /liveFrame\(true\)/); assert.match(o, /setInterval\(tickLive/); assert.match(o, /document\.hidden/);
+  });
+  await t("Overlay asks before looking at the screen when a question needs it, and Esc stops sharing first", () => {
+    const o = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "overlay.js"), "utf8");
+    assert.match(o, /NEEDS_SCREEN\.test\(text\)/); assert.match(o, /function askShare/); assert.match(o, /Share my screen/); assert.match(o, /Answer without it/);
+    assert.match(o, /e\.key === 'Escape'[^\n]*if \(live \|\| shot\) \{ stopLive\(\)/);
+  });
+  await t("Esc cuts off screen access from any app: global Escape only while sharing, released immediately", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const m = rd("desktop/main.js"), o = rd("public/overlay.js"), pre = rd("desktop/preload.js");
+    assert.match(m, /globalShortcut\.register\("Escape", stopSharing\)/); assert.match(m, /globalShortcut\.unregister\("Escape"\)/); assert.match(m, /"ezer:ov-sharing"/); assert.match(m, /"ezer:ov-stop-share"/);
+    assert.match(pre, /sharing: on =>/); assert.match(o, /D\.sharing\(true\)/); assert.match(o, /D\.sharing\(false\)/); assert.match(o, /D\.onStopShare\(/);
+  });
+  await t("Sam decides when it needs your screen: [[NEED_SCREEN]] -> overlay asks permission -> answers with a fresh frame", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const sv = rd("server.js"), o = rd("public/overlay.js");
+    assert.match(sv, /req\.body\.screenAware \? /); assert.match(sv, /\[\[NEED_SCREEN\]\]/); assert.match(sv, /send\(\{ needScreen: true \}\)/); assert.match(sv, /voicePrompt \+ screenPrompt/);
+    assert.match(o, /screenAware: !opts\.noScreenAI/); assert.match(o, /d\.needScreen/); assert.match(o, /askShare\(text\)/);
+  });
+  await t("Overlay quick bar: light rounded card, big input + New, 'Quickly share content with Ezer' row (screenshots, files), grows to fit", () => {
+    const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    const h = rd("public/overlay.html"), o = rd("public/overlay.js"), m = rd("desktop/main.js"), c = rd("public/overlay.css");
+    assert.match(h, /What can I help you with today\?/); assert.match(h, /Quickly share content with Ezer/); assert.match(h, /Turn on screenshots/); assert.match(h, /Turn on file sharing/); assert.match(h, /id="newc"[^>]*>New</);
+    assert.match(c, /prefers-color-scheme:dark/); assert.match(o, /\/api\/documents\/text/); assert.match(o, /D\.requestScreen\(\)/); assert.match(o, /new ResizeObserver/);
+    assert.match(m, /transparent: true/); assert.match(m, /"ezer:ov-resize"/); assert.match(m, /"ezer:ov-screen-request"/);
+  });
+  await t("Overlay polish: starter suggestions, resume recent chat, drag-and-drop files, live status, code copy", () => {
+    const o = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "overlay.js"), "utf8");
+    assert.match(o, /function showStart/); assert.match(o, /ezerOvConv/); assert.match(o, /async function handleFiles/); assert.match(o, /addEventListener\('drop'/); assert.match(o, /d\.status && !answer/); assert.match(o, /class=\\"cc\\"|class="cc"/);
+  });
   done("translate");
 })();

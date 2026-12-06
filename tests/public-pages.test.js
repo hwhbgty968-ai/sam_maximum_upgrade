@@ -51,18 +51,18 @@ function assertCleanHtml(html, label) {
       trialDays: 7
     });
     const $ = assertCleanHtml(htmlOff, "/pricing");
-    assert.ok($("title").text().includes("£5.99") && $("title").text().includes("£11.99"));
+    assert.ok($("title").text().includes("£4.99") && $("title").text().includes("£9.99"));
     assert.equal($('link[rel="canonical"]').attr("href"), "https://ezer.uk/pricing");
     assert.ok(htmlOff.includes("500 Ezer Credits"));
     assert.ok(htmlOff.includes("2,500 Ezer Credits"));
-    assert.ok(htmlOff.includes("£0") && htmlOff.includes("£5.99") && htmlOff.includes("£11.99"));
+    assert.ok(htmlOff.includes("£0") && htmlOff.includes("£4.99") && htmlOff.includes("£9.99"));
     assert.ok(htmlOff.includes("Planned pricing"));
     for (const meta of Object.values(limits.TOOLS)) {
       assert.ok(htmlOff.includes(meta.label), `/pricing comparison table should list ${meta.label}`);
     }
     const ld = JSON.parse($('script[type="application/ld+json"]').text());
     assert.equal(ld.offers.length, 3);
-    assert.deepEqual(ld.offers.map(o => o.price), ["0", "5.99", "11.99"]);
+    assert.deepEqual(ld.offers.map(o => o.price), ["0", "4.99", "9.99"]);
     assert.ok(!/\/games\//i.test(htmlOff), "/pricing must not link to or modify Arcade");
 
     const htmlOn = publicPages.renderPricingPage({

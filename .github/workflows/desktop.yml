@@ -1,5 +1,5 @@
 name: Desktop app
-# Builds Ezer for Windows and Linux, checks each one really opens and loads
+# Builds Ezer for Mac, Windows and Linux, checks each one really opens and loads
 # Ezer, and (on main) publishes them as a GitHub Release that ezer.uk/download links to.
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -37,16 +37,31 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a npx electron . --smoke --no-sandbox
       - name: Build installers
+        shell: bash
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --publish never
+          # Optional: add these repo secrets and the Mac app is signed + notarized by Apple (no "unverified developer" warning).
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ] && [ -n "$CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
+            echo "Signing and notarizing the Mac app"
+            npx electron-builder --publish never -c.mac.hardenedRuntime=true -c.mac.notarize=true
+          else
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            npx electron-builder --publish never
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ezer-${{ runner.os }}
           path: |
             desktop/dist/Ezer-windows-setup.exe
             desktop/dist/Ezer-linux.AppImage
+            desktop/dist/Ezer-mac.dmg
           if-no-files-found: error
 
   release:
@@ -66,7 +81,7 @@ jobs:
           VER=$(node -p "require('./desktop/package.json').version")
           TAG="desktop-v$VER"
           ls -la out
-          NOTES="Ezer for Windows and Linux ($VER). Download from https://ezer.uk/download. Ezer itself loads live, so it always has the newest features."
+          NOTES="Ezer for Mac, Windows and Linux ($VER). Download from https://ezer.uk/download. Ezer itself loads live, so it always has the newest features."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --clobber
           else

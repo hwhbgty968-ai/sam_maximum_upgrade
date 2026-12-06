@@ -3,7 +3,7 @@
 // reaches the app straight away. The shell adds what a website can't: a Dock/taskbar icon with an
 // unread badge, native menus and shortcuts, a menu-bar icon, a "Quick ask" hotkey from anywhere,
 // a right-click menu with spelling fixes, remembered window size, and a friendly offline screen.
-const { app, BrowserWindow, Menu, Tray, shell, session, globalShortcut, ipcMain, nativeImage, dialog, net } = require("electron");
+const { app, BrowserWindow, Menu, Tray, shell, session, globalShortcut, ipcMain, nativeImage, dialog, net, clipboard, screen, desktopCapturer, systemPreferences } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -12,9 +12,14 @@ const ORIGIN = new URL(START).origin;
 const SMOKE = process.argv.includes("--smoke");
 const IS_MAC = process.platform === "darwin";
 const QUICK_KEY = "CommandOrControl+Shift+Space";
+const OPEN_KEYS = ["CommandOrControl+Shift+E", "CommandOrControl+Alt+E", "CommandOrControl+Shift+Alt+E"]; // first one that is free wins
+let OPEN_KEY = OPEN_KEYS[0];
+const OVERLAY_KEYS = ["CommandOrControl+Shift+J", "CommandOrControl+Alt+J", "CommandOrControl+Shift+Alt+J"]; // the Ezer overlay, from anywhere
+let OVERLAY_KEY = OVERLAY_KEYS[0];
+const OPEN_KEY_DEFAULT = OPEN_KEYS[0]; // opens Ezer from anywhere: a new window if it was closed, or straight to it if it's already open
 const RELEASES = "https://api.github.com/repos/hwhbgty968-ai/sam_maximum_upgrade/releases/latest";
 
-let win = null, quick = null, tray = null, quitting = false;
+let win = null, quick = null, overlay = null, tray = null, quitting = false;
 
 if (!SMOKE && !app.requestSingleInstanceLock()) app.quit();
 app.setName("Ezer");
@@ -22,6 +27,24 @@ app.setName("Ezer");
 // ---------------------------------------------------------------- window size memory
 const stateFile = () => path.join(app.getPath("userData"), "window-state.json");
 function loadState() { try { return JSON.parse(fs.readFileSync(stateFile(), "utf8")); } catch { return { width: 1280, height: 820 }; } }
+// Background mode: Ezer keeps running (tray / menu bar) after the window is closed and starts hidden at login,
+// so the open-Ezer hotkey always works. Asked once; the choice is remembered and can be changed from the menu.
+const prefsFile = () => path.join(app.getPath("userData"), "prefs.json");
+function loadPrefs() { try { return JSON.parse(fs.readFileSync(prefsFile(), "utf8")); } catch { return {}; } }
+function savePrefs(p) { try { fs.writeFileSync(prefsFile(), JSON.stringify({ ...loadPrefs(), ...p })); } catch {} }
+const backgroundOn = () => loadPrefs().background === true;
+function setBackground(on) {
+  savePrefs({ background: !!on, asked: true });
+  try { app.setLoginItemSettings({ openAtLogin: !!on, openAsHidden: !!on }); } catch {}
+  buildMenu(); if (tray) tray.setContextMenu(trayMenu());
+}
+async function askBackgroundOnce() {
+  if (SMOKE || loadPrefs().asked) return;
+  const { response } = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: "question", buttons: ["Yes, keep Ezer ready", "No thanks"], defaultId: 0, cancelId: 1,
+    message: "Open Ezer from anywhere with " + (IS_MAC ? "⌘" : "Ctrl") + " + Shift + E?",
+    detail: "Ezer will keep running quietly in the " + (IS_MAC ? "menu bar" : "tray") + " when you close the window, and start hidden when you log in. Then the shortcut opens Ezer even if you closed it, or jumps to it if it's already open. You can change this any time from the menu." });
+  setBackground(response === 0);
+}
 function saveState() {
   if (!win || win.isDestroyed() || win.isMinimized()) return;
   try { fs.writeFileSync(stateFile(), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() })); } catch {}
@@ -78,14 +101,72 @@ function createMain() {
   });
   if (s.maximized) win.maximize();
   wire(win);
-  win.once("ready-to-show", () => { if (!SMOKE) win.show(); });
+  const startHidden = !!(app.getLoginItemSettings().wasOpenedAtLogin || app.getLoginItemSettings().wasOpenedAsHidden) && backgroundOn();
+  win.once("ready-to-show", () => { if (!SMOKE && !startHidden) { win.show(); setTimeout(() => askBackgroundOnce().catch(() => {}), 4000); } });
   win.on("resize", saveState); win.on("move", saveState);
-  win.on("close", e => { saveState(); if (IS_MAC && !quitting && !SMOKE) { e.preventDefault(); win.hide(); } });
+  win.on("close", e => { saveState(); if ((IS_MAC || backgroundOn()) && !quitting && !SMOKE) { e.preventDefault(); win.hide(); } });
   win.on("closed", () => { win = null; });
   win.loadURL(START + "/?source=desktop");
   return win;
 }
 function showMain() { if (!win) createMain(); else { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } }
+
+// Ezer overlay: a small always-on-top chat with Sam. Works from anywhere, even when the main window is closed
+// (Ezer just has to be running; "Keep Ezer running in the background" does that).
+function toggleOverlay() {
+  if (overlay && !overlay.isDestroyed() && overlay.isVisible() && overlay.isFocused()) { overlay.hide(); return; }
+  showOverlay();
+}
+function showOverlay() {
+  if (!overlay || overlay.isDestroyed()) {
+    const p = loadPrefs(), pin = p.overlayPinned !== false;
+    overlay = new BrowserWindow({ width: p.ovW || 700, height: 230, minWidth: 460, minHeight: 150, frame: false, transparent: true, hasShadow: false, show: false, alwaysOnTop: pin, skipTaskbar: true,
+      minimizable: false, fullscreenable: false, backgroundColor: "#00000000", title: "Ezer overlay", webPreferences, roundedCorners: true });
+    wire(overlay);
+    try { overlay.setContentProtection(true); } catch {} // the overlay is left out of screen captures and screen shares
+    if (IS_MAC) { try { overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {} }
+    if (pin) { try { overlay.setAlwaysOnTop(true, "floating"); } catch {} }
+    overlay.loadURL(START + "/overlay.html");
+    overlay.on("blur", () => { if (loadPrefs().overlayBlurHide && overlay && !overlay.isDestroyed() && !overlay.webContents.isDevToolsFocused()) overlay.hide(); });
+    const keep = () => { if (!overlay || overlay.isDestroyed()) return; const b = overlay.getBounds(); savePrefs({ ovW: b.width, ovX: b.x, ovY: b.y }); };
+    overlay.on("resized", keep); overlay.on("moved", keep);
+    overlay.on("closed", () => { overlay = null; setSharing(false); });
+    placeOverlay(true);
+    overlay.webContents.once("did-finish-load", () => { overlay.show(); overlay.focus(); overlay.webContents.send("ezer:ov-shown"); });
+    return;
+  }
+  placeOverlay(false);
+  overlay.show(); overlay.focus(); overlay.webContents.send("ezer:ov-shown");
+}
+// Open on the screen the mouse is on: where you left it last time if that spot is still on screen, otherwise top-centre.
+function placeOverlay(first) {
+  if (!overlay || overlay.isDestroyed()) return;
+  const p = loadPrefs(), cursor = screen.getCursorScreenPoint(), disp = screen.getDisplayNearestPoint(cursor), wa = disp.workArea, [w, h] = overlay.getSize();
+  let x = Math.round(wa.x + (wa.width - w) / 2), y = Math.round(wa.y + Math.min(80, wa.height * 0.1));
+  if (typeof p.ovX === "number" && typeof p.ovY === "number") {
+    const d2 = screen.getDisplayMatching({ x: p.ovX, y: p.ovY, width: w, height: h });
+    if (d2.id === disp.id && p.ovX >= wa.x - 20 && p.ovY >= wa.y - 20 && p.ovX + w <= wa.x + wa.width + 20 && p.ovY + h <= wa.y + wa.height + 20) { x = p.ovX; y = p.ovY; }
+  }
+  overlay.setPosition(x, y);
+}
+// While Sam has access to your screen, Esc works from ANY app to cut that access off. The key is only grabbed while sharing is on
+// and handed back the moment you press it (or stop sharing), so Esc behaves normally the rest of the time.
+let sharing = false;
+function setSharing(on) {
+  on = !!on; if (on === sharing) return; sharing = on;
+  if (on) { try { globalShortcut.register("Escape", stopSharing); } catch {} } else { try { globalShortcut.unregister("Escape"); } catch {} }
+  try { if (tray && IS_MAC) tray.setTitle(on ? " ● Ezer sees your screen · Esc stops" : ""); if (tray) tray.setToolTip(on ? "Ezer can see your screen. Press Esc to stop." : "Ezer"); } catch {}
+}
+function stopSharing() { setSharing(false); try { if (overlay && !overlay.isDestroyed()) overlay.webContents.send("ezer:ov-stop-share"); } catch {} }
+
+const fromOverlay = e => overlay && !overlay.isDestroyed() && e.sender === overlay.webContents;
+function registerOverlayKey() {
+  for (const k of OVERLAY_KEYS) {
+    let ok = false; try { ok = globalShortcut.register(k, toggleOverlay) && globalShortcut.isRegistered(k); } catch {}
+    if (ok) { OVERLAY_KEY = k; if (k !== OVERLAY_KEYS[0] && !SMOKE) setTimeout(() => dialog.showMessageBox({ type: "info", message: "Another app already uses " + niceKey(OVERLAY_KEYS[0]), detail: "Ezer's overlay shortcut is " + niceKey(k) + " instead." }).catch(() => {}), 9000); return true; }
+  }
+  OVERLAY_KEY = OVERLAY_KEYS[0]; return false;
+}
 
 // Quick ask: a small window over everything, from anywhere, with ⌘/Ctrl + Shift + Space.
 function toggleQuick() {
@@ -121,6 +202,9 @@ function buildMenu() {
     { label: "File", submenu: [
       { label: "New chat", accelerator: "CmdOrCtrl+N", click: () => go("newchat") },
       { label: "Quick ask", accelerator: QUICK_KEY, click: toggleQuick },
+      { label: "Open Ezer from anywhere", accelerator: OPEN_KEY, click: showMain },
+      { label: "Ezer overlay", accelerator: OVERLAY_KEY, click: toggleOverlay },
+      { label: "Keep Ezer running in the background (start at login)", type: "checkbox", checked: backgroundOn(), click: m => setBackground(m.checked) },
       { label: "New window", accelerator: "CmdOrCtrl+Shift+N", click: () => { const w = new BrowserWindow({ width: 1100, height: 800, backgroundColor: "#0a0e16", webPreferences }); wire(w); w.loadURL(START + "/?source=desktop"); } },
       { type: "separator" },
       ...(IS_MAC ? [{ role: "close" }] : [{ label: "Settings", accelerator: "Ctrl+,", click: () => go("settings") }, { label: "Check for updates…", click: () => checkUpdates(true) }, { type: "separator" }, { role: "quit" }])] },
@@ -143,20 +227,37 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(t));
 }
 
+function trayMenu() {
+  return Menu.buildFromTemplate([
+    { label: "Open Ezer", accelerator: OPEN_KEY, click: showMain },
+    { label: "Ezer overlay", accelerator: OVERLAY_KEY, click: showOverlay },
+    { label: "Quick ask", accelerator: QUICK_KEY, click: toggleQuick },
+    { label: "New chat", click: () => go("newchat") },
+    { label: "Messages", click: () => go("messages") },
+    { label: "Keep running in the background", type: "checkbox", checked: backgroundOn(), click: m => setBackground(m.checked) },
+    { type: "separator" }, { label: "Quit Ezer", role: "quit" }]);
+}
 function buildTray() {
   const file = path.join(__dirname, "assets", IS_MAC ? "trayTemplate.png" : "tray.png");
   const img = nativeImage.createFromPath(file);
   if (IS_MAC) img.setTemplateImage(true);
   tray = new Tray(img);
   tray.setToolTip("Ezer");
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "Open Ezer", click: showMain },
-    { label: "Quick ask", accelerator: QUICK_KEY, click: toggleQuick },
-    { label: "New chat", click: () => go("newchat") },
-    { label: "Messages", click: () => go("messages") },
-    { type: "separator" }, { label: "Quit Ezer", role: "quit" }]));
+  tray.setContextMenu(trayMenu());
   if (!IS_MAC) tray.on("click", showMain);
 }
+
+// Open-Ezer hotkey: try Cmd/Ctrl+Shift+E, and if another app already owns it fall back to the next free combo and say so.
+function registerOpenKey() {
+  for (const k of OPEN_KEYS) {
+    let ok = false; try { ok = globalShortcut.register(k, showMain) && globalShortcut.isRegistered(k); } catch {}
+    if (ok) { OPEN_KEY = k; if (k !== OPEN_KEY_DEFAULT && !SMOKE) setTimeout(() => dialog.showMessageBox({ type: "info", message: "Another app already uses " + niceKey(OPEN_KEY_DEFAULT), detail: "Ezer's open-from-anywhere shortcut is " + niceKey(k) + " instead." }).catch(() => {}), 6000); return true; }
+  }
+  OPEN_KEY = OPEN_KEY_DEFAULT;
+  if (!SMOKE) setTimeout(() => dialog.showMessageBox({ type: "warning", message: "Couldn't set the open-Ezer shortcut", detail: "Every shortcut Ezer tried is taken by another app. You can still open Ezer from the menu bar icon." }).catch(() => {}), 6000);
+  return false;
+}
+const niceKey = k => k.replace("CommandOrControl", IS_MAC ? "⌘" : "Ctrl").replace("Alt", IS_MAC ? "⌥" : "Alt").replace(/\+/g, " + ");
 
 // ---------------------------------------------------------------- updates (of this small shell only)
 const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
@@ -178,7 +279,7 @@ app.on("before-quit", () => { quitting = true; });
 app.on("will-quit", () => {
   try { globalShortcut.unregisterAll(); } catch {}
 });
-app.on("window-all-closed", () => { if (!IS_MAC) app.quit(); });
+app.on("window-all-closed", () => { if (!IS_MAC && !backgroundOn()) app.quit(); });
 
 app.whenReady().then(() => {
   // Identify as the desktop app (Ezer hides "install" prompts) without the Electron token some sign-in pages dislike.
@@ -196,6 +297,64 @@ ipcMain.handle("ezer:capture-screen", async () => {
   return img.toDataURL();
 });
   ipcMain.on("ezer:system-overlay-toggle", () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.send("ezer:toggle-overlay"); } });
+  ipcMain.handle("ezer:ov-clipboard", e => fromOverlay(e) ? String(clipboard.readText() || "").slice(0, 20000) : "");
+  ipcMain.on("ezer:ov-sharing", (e, on) => { if (fromOverlay(e)) setSharing(on); });
+  ipcMain.on("ezer:ov-hide", e => { if (fromOverlay(e)) overlay.hide(); });
+  ipcMain.on("ezer:ov-open-main", (e, convId) => {
+    if (!fromOverlay(e)) return; overlay.hide(); showMain();
+    if (convId && /^[A-Za-z0-9_-]{1,64}$/.test(String(convId))) {
+      const run = () => win.webContents.executeJavaScript("typeof openConversation==='function'&&openConversation(" + JSON.stringify(String(convId)) + ")").catch(() => {});
+      if (win.webContents.isLoading()) win.webContents.once("did-finish-load", run); else run();
+    }
+  });
+  // Screen / window picker for the overlay ("Ask Sam about this"). Captures happen here; the page only gets a JPEG.
+  const screenOk = () => !IS_MAC || systemPreferences.getMediaAccessStatus("screen") === "granted";
+  ipcMain.handle("ezer:ov-sources", async e => {
+    if (!fromOverlay(e)) return { sources: [] };
+    try {
+      const list = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
+      const own = overlay ? overlay.getMediaSourceId() : "";
+      return { needsPermission: !screenOk(), sources: list.filter(x => x.id !== own && !(x.thumbnail.isEmpty() && x.id.startsWith("window:"))).slice(0, 30)
+        .map(x => ({ id: x.id, name: x.name || (x.id.startsWith("screen:") ? "Screen" : "Window"), screen: x.id.startsWith("screen:"), thumb: x.thumbnail.isEmpty() ? "" : x.thumbnail.toDataURL() })) };
+    } catch (err) { return { sources: [], error: String(err && err.message || err) }; }
+  });
+  ipcMain.handle("ezer:ov-capture", async (e, id, opts) => {
+    if (!fromOverlay(e) || !/^(screen|window):[\w:.-]{1,80}$/.test(String(id))) return { error: "Bad source." };
+    if (!screenOk()) return { needsPermission: true };
+    const isScreen = id.startsWith("screen:"), live = !!(opts && opts.live), wasVisible = overlay.isVisible(), want = Math.max(160, Math.min(1920, Number(opts && opts.width) || 1920));
+    try {
+      if (isScreen && wasVisible && !live) { overlay.hide(); await new Promise(r => setTimeout(r, 300)); } // keep the overlay out of the screenshot
+      const d = screen.getPrimaryDisplay(), w = Math.min(want, Math.round(d.size.width * d.scaleFactor));
+      const list = await desktopCapturer.getSources({ types: [isScreen ? "screen" : "window"], thumbnailSize: { width: w, height: Math.round(w * 0.75) }, fetchWindowIcons: false });
+      const src = list.find(x => x.id === id);
+      if (!src || src.thumbnail.isEmpty()) return { error: "Couldn't capture that. Try another window." };
+      const img = src.thumbnail; const sz = img.getSize();
+      return { name: src.name, width: sz.width, height: sz.height, jpeg: "data:image/jpeg;base64," + img.toJPEG(live && want < 700 ? 60 : 82).toString("base64") };
+    } catch (err) { return { error: String(err && err.message || err) }; }
+    finally { if (isScreen && wasVisible && !live && overlay && !overlay.isDestroyed()) { overlay.show(); overlay.focus(); } }
+  });
+  ipcMain.handle("ezer:ov-screen-status", e => ({ granted: fromOverlay(e) ? screenOk() : false }));
+  ipcMain.handle("ezer:ov-screen-request", async e => { // the Mac shows its own "Allow screen recording" prompt; if it was already refused, open the right settings page
+    if (!fromOverlay(e)) return { granted: false };
+    if (screenOk()) return { granted: true };
+    try { await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1, height: 1 } }); } catch {}
+    if (!screenOk() && IS_MAC) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+    return { granted: screenOk() };
+  });
+  ipcMain.on("ezer:ov-resize", (e, h) => { // grow/shrink the card to fit what's in it, keeping its top edge where it is
+    if (!fromOverlay(e) || !(h > 0)) return; const wa = screen.getDisplayMatching(overlay.getBounds()).workArea, b = overlay.getBounds();
+    const nh = Math.max(150, Math.min(Math.round(h), wa.height - 40)); if (Math.abs(nh - b.height) < 3) return;
+    overlay.setBounds({ x: b.x, y: Math.min(b.y, wa.y + wa.height - nh - 10), width: b.width, height: nh });
+  });
+  ipcMain.on("ezer:ov-screen-settings", e => { if (fromOverlay(e) && IS_MAC) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"); });
+  ipcMain.handle("ezer:ov-prefs-get", e => { if (!fromOverlay(e)) return {}; const p = loadPrefs(); return { overlayBlurHide: !!p.overlayBlurHide, overlayPinned: p.overlayPinned !== false, speed: ["fast", "balanced", "deep"].includes(p.speed) ? p.speed : "" }; });
+  ipcMain.on("ezer:ov-prefs-set", (e, p) => {
+    if (!fromOverlay(e) || !p || typeof p !== "object") return;
+    const o = {}; if (typeof p.overlayBlurHide === "boolean") o.overlayBlurHide = p.overlayBlurHide;
+    if (typeof p.overlayPinned === "boolean") { o.overlayPinned = p.overlayPinned; try { overlay.setAlwaysOnTop(p.overlayPinned, "floating"); } catch {} }
+    if (["fast", "balanced", "deep"].includes(p.speed)) o.speed = p.speed;
+    savePrefs(o);
+  });
   app.setAboutPanelOptions({ applicationName: "Ezer", applicationVersion: app.getVersion(), copyright: "Ezer: one platform, endless possibilities", website: START });
 
   if (SMOKE) { // CI check: the app starts, loads Ezer, and the page is really Ezer.
@@ -213,19 +372,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
     });
     return;
   }
-  buildMenu(); buildTray(); createMain();
+  registerOpenKey(); registerOverlayKey(); buildMenu(); buildTray(); createMain();
   try { globalShortcut.register(QUICK_KEY, toggleQuick); } catch {}
-  const sysKey = IS_MAC ? "CommandOrControl+Shift+J" : "Ctrl+Shift+J";
-  try {
-    globalShortcut.register(sysKey, () => {
-      if (win) {
-        if (win.isMinimized()) win.restore();
-        win.show();
-        win.focus();
-        try { win.setAlwaysOnTop(true, "screen-saver"); } catch {}
-        win.webContents.send("ezer:toggle-overlay");
-      }
-    });
-  } catch {}
   setTimeout(() => checkUpdates(false), 8000);
 });

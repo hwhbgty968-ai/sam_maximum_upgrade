@@ -87,12 +87,16 @@ const { t, done } = require("./_env")("sched");
     assert.throws(() => schedules.normalizeTimezone("Mars/Olympus"), e => e.status === 400);
   });
 
-  await t("plan limits: Free=0, Premium=3 active, Max/Investor=20, Creator=unlimited", async () => {
-    await assert.rejects(() => schedules.create(freeUser, { phrase: "every weekday at 8am, news", timezone: "UTC" }), e => e.status === 403);
+  await t("plan limits: Free=1, Premium=5 active, Max/Investor=20, Creator=unlimited", async () => {
+    const f1 = await schedules.create(freeUser, { phrase: "every weekday at 8am, news", timezone: "UTC" });
+    await assert.rejects(() => schedules.create(freeUser, { phrase: "every day at 9am, more news", timezone: "UTC" }), e => e.status === 403);
+    await schedules.remove(freeUser.id, f1.id);
 
     const p1 = await schedules.create(premUser, { phrase: "every weekday at 8am, BBC tech news", timezone: "Europe/London" });
     const p2 = await schedules.create(premUser, { phrase: "every day at 9am, weather", timezone: "UTC" });
     const p3 = await schedules.create(premUser, { phrase: "every 2 hours, headlines", timezone: "UTC" });
+    const more = [];
+    for (let i = 4; i <= 5; i++) more.push(await schedules.create(premUser, { phrase: "every day at 7am, extra " + i, timezone: "UTC" }));
     await assert.rejects(() => schedules.create(premUser, { phrase: "every hour, extra task", timezone: "UTC" }), e => e.status === 403);
 
     // Pausing frees a slot; resuming past the limit is refused.
@@ -102,6 +106,7 @@ const { t, done } = require("./_env")("sched");
     await schedules.remove(premUser.id, p4.id);
     await schedules.remove(premUser.id, p2.id);
     await schedules.remove(premUser.id, p3.id);
+    for (const m of more) await schedules.remove(premUser.id, m.id);
     // Keep p1 for execution tests below.
     assert.equal((await schedules.list(premUser.id)).length, 1);
 

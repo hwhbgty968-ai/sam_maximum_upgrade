@@ -52,9 +52,9 @@ const wikiReply = { query: { pages: {
     assert.ok(g && /WEB/.test(g.text) && !/WIKIPEDIA/.test(g.text));
     assert.equal(await R.gather("What is the latest on X?", { fetchImpl: async () => ({ ok: false, status: 500, json: async () => ({}) }), webSearch: boom }), null);
   });
-  await t("server wires it in only for Ezer v1, only when Search is on", () => {
+  await t("server wires it in for every model, only when Search is on", () => {
     const src = require("fs").readFileSync(repo + "/server.js", "utf8");
-    assert.match(src, /searchOn && \(ultra \|\| \/\^fable:\/\.test\(String\(pickedModel/); assert.match(src, /ezerResearch\.wantsKnowledge\(asked\)/);
+    assert.match(src, /!webContext && searchOn && ezerResearch\.wantsKnowledge\(asked\)/); assert.match(src, /ezerResearch\.wantsKnowledge\(asked\)/);
   });
   console.log(`ezer-research.js: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

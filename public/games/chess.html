@@ -117,7 +117,8 @@ body.inmenu #exitTop{display:block}
 
 :root{--bg:#14110d;--panel:#221c15;--ink:#f3ead8;--muted:#b3a58c;--accent:#e2b153;--accent2:#8a5a2b;--onaccent:#2a1a07;--soft:#2e261c;--mode:#2e261c;--onmode:#f3ead8;--line:#3e3324}
 </style>
-<script>window.__ARCADE_ADMIN=(location.protocol==="file:");if(location.protocol!=="file:")fetch("/api/status").then(function(r){return r.ok?r.json():null}).then(function(j){window.__ARCADE_ADMIN=!!(j&&(j.isAdmin||j.isOwner||j.canCheat))}).catch(function(){});</script></head>
+<script>window.__ARCADE_ADMIN=(location.protocol==="file:");if(location.protocol!=="file:")fetch("/api/status").then(function(r){return r.ok?r.json():null}).then(function(j){window.__ARCADE_ADMIN=!!(j&&(j.isAdmin||j.isOwner||j.canCheat))}).catch(function(){});</script><script src="live.js"></script>
+</head>
 <body>
 <noscript>This game needs JavaScript switched on.</noscript>
 <script>
@@ -421,11 +422,11 @@ function think(st,level,budget){const ms=legal(st);if(!ms.length)return null;
 
 // ---------------- game state ----------------
 let G=null;
-function newGame(mode){const lvl={cpu1:0,cpu2:1,cpu3:2}[mode];let side='w';if(mode!=='pass'){const pref=Kit.save.side||'w';side=pref==='r'?(Math.random()<.5?'w':'b'):pref}
- G={mode,lvl,human:mode==='pass'?'both':side,st:startPos(),hist:[],sans:[],keys:[],sel:-1,targets:[],last:null,anim:null,promo:null,over:false,thinking:false,takebacks:0,hint:null,flip:mode!=='pass'&&side==='b',caps:{w:[],b:[]},t0:performance.now()};
- G.keys.push(posKey(G.st));if(mode!=='pass'&&side==='b')setTimeout(cpuMove,500)}
-const humanTurn=()=>G&&!G.over&&(G.human==='both'||(G.human==='w')===G.st.w);
-function doMove(m){const st=G.st,all=legal(st),s=san(st,m,all);G.hist.push({st,last:G.last,caps:{w:G.caps.w.slice(),b:G.caps.b.slice()}});G.sans.push(s);
+function newGame(mode){const lvl={cpu1:0,cpu2:1,cpu3:2}[mode];let side='w';if(mode!=='pass'&&mode!=='online'){const pref=Kit.save.side||'w';side=pref==='r'?(Math.random()<.5?'w':'b'):pref}
+ G={mode,lvl,human:mode==='pass'?'both':mode==='online'?null:side,nonce:1+Math.floor(Math.random()*4900),mv:0,promoCode:0,opp:'',oppNonce:0,st:startPos(),hist:[],sans:[],keys:[],sel:-1,targets:[],last:null,anim:null,promo:null,over:false,thinking:false,takebacks:0,hint:null,flip:mode!=='pass'&&mode!=='online'&&side==='b',caps:{w:[],b:[]},t0:performance.now()};
+ G.keys.push(posKey(G.st));if(mode!=='pass'&&mode!=='online'&&side==='b')setTimeout(cpuMove,500)}
+const humanTurn=()=>G&&!G.over&&G.human&&(G.human==='both'||(G.human==='w')===G.st.w);
+function doMove(m){if(G.mode==='online'&&(G.human==='w')===G.st.w){G.mv=m.f*64+m.t;G.promoCode=m.pr?('qrbn'.indexOf(m.pr.toLowerCase())+1):0}const st=G.st,all=legal(st),s=san(st,m,all);G.hist.push({st,last:G.last,caps:{w:G.caps.w.slice(),b:G.caps.b.slice()}});G.sans.push(s);
  if(m.cap)(st.w?G.caps.w:G.caps.b).push(m.cap);
  G.anim={pc:m.pr?st.b[m.f]:st.b[m.f],f:m.f,t:m.t,k:0};G.st=make(st,m);G.last={f:m.f,t:m.t};G.sel=-1;G.targets=[];G.hint=null;G.keys.push(posKey(G.st));
  const chk=inCheck(G.st);if(m.cap)Kit.sfx(180,.12,'triangle',.08,120);else Kit.sfx(320,.06,'triangle',.06,260);if(chk)setTimeout(()=>Kit.sfx(880,.1,'square',.04,660),90);
@@ -436,17 +437,17 @@ function checkEnd(){const st=G.st,ms=legal(st);let res=null;
  if(!res){if(!humanTurn())setTimeout(cpuMove,280);return}
  G.over=true;const why={'draw-stalemate':'Stalemate','draw-50':'Draw by the 50-move rule','draw-material':'Draw: not enough pieces to mate','draw-repetition':'Draw by repetition'}[res];
  const moves=Math.ceil(G.sans.length/2);
- setTimeout(()=>{if(G.mode==='pass'){Kit.gameOver({title:why||(res==='w'?'White wins':'Black wins'),scoreText:why?'½–½':res==='w'?'1–0':'0–1',score:0,noBest:true,coins:25,lines:[['Moves',String(moves)]]});return}
+ setTimeout(()=>{if(G.mode==='online'){const w=res===G.human,d=!!why;Kit.sfx(w?660:240,.15,'triangle',.08,w?990:120);Kit.gameOver({title:d?why:w?'Checkmate! You win':'Checkmate. @'+(G.opp||'your friend')+' wins',scoreText:d?'½–½':res==='w'?'1–0':'0–1',score:0,noBest:true,coins:w?100:d?30:15,lines:[['Moves',String(moves)],['Opponent','@'+(G.opp||'friend')]]});return}if(G.mode==='pass'){Kit.gameOver({title:why||(res==='w'?'White wins':'Black wins'),scoreText:why?'½–½':res==='w'?'1–0':'0–1',score:0,noBest:true,coins:25,lines:[['Moves',String(moves)]]});return}
   const youWin=res===G.human,draw=!!why,base=[300,700,1200][G.lvl];
   if(youWin){const sc=Math.max(base*.5,base+Math.max(0,60-moves)*10-G.takebacks*100);Kit.sfx(660,.15,'triangle',.08,990);
    Kit.gameOver({title:'Checkmate! You win',score:Math.round(sc),coins:[60,150,300][G.lvl],lines:[['Moves',String(moves)],['Takebacks',String(G.takebacks)]]})}
   else Kit.gameOver({title:draw?why:'Checkmate. The computer wins',scoreText:draw?'½–½':'0–1',score:0,noBest:true,coins:draw?[20,50,90][G.lvl]:10,lines:[['Moves',String(moves)]]})},900)}
-function cpuMove(){if(!G||G.over||humanTurn()||Kit.state!=='play'){if(G&&!G.over&&!humanTurn()&&Kit.state==='pause')G.pendingCpu=true;return}G.thinking=true;
+function cpuMove(){if(G&&G.mode==='online')return;if(!G||G.over||humanTurn()||Kit.state!=='play'){if(G&&!G.over&&!humanTurn()&&Kit.state==='pause')G.pendingCpu=true;return}G.thinking=true;
  setTimeout(()=>{if(!G||G.over)return;const lvl=Kit.cheat.weak?0:G.lvl;const m=think(G.st,lvl,[0,500,1400][lvl]);G.thinking=false;if(m)doMove(m)},60)}
-function undo(){if(!G||G.thinking||!G.hist.length)return;let n=G.mode==='pass'?1:(humanTurn()?2:1);if(G.mode!=='pass'&&G.hist.length<n)n=G.hist.length;
+function undo(){if(!G||G.mode==='online'||G.thinking||!G.hist.length)return;let n=G.mode==='pass'?1:(humanTurn()?2:1);if(G.mode!=='pass'&&G.hist.length<n)n=G.hist.length;
  if(G.over)return;for(let i=0;i<n&&G.hist.length;i++){const h=G.hist.pop();G.st=h.st;G.last=h.last;G.caps=h.caps;G.sans.pop();G.keys.pop()}
  G.sel=-1;G.targets=[];G.anim=null;G.hint=null;if(G.mode!=='pass')G.takebacks++;Kit.sfx(240,.06,'sine',.05);if(!humanTurn())setTimeout(cpuMove,300)}
-function showHint(){if(!G||!humanTurn())return;const m=think(G.st,2,700);if(m)G.hint={f:m.f,t:m.t}}
+function showHint(){if(!G||G.mode==='online'||!humanTurn())return;const m=think(G.st,2,700);if(m)G.hint={f:m.f,t:m.t}}
 
 // ---------------- layout and input ----------------
 function layout(){const W=Kit.W,H=Kit.H,land=W>H*1.15;const top=land?Math.max(64,H*.09):Math.max(118,H*.15);
@@ -461,10 +462,23 @@ function tap(x,y){if(!G||G.over)return;Kit.audio();
  if(G.sel>=0){const ms=G.targets.filter(m=>m.t===s);if(ms.length){if(ms.length>1)G.promo={opts:['q','r','b','n'].map(q=>ms.find(m=>m.pr.toLowerCase()===q))};else doMove(ms[0]);return}}
  if(pc&&isW(pc)===G.st.w){G.sel=s;G.targets=legal(G.st).filter(m=>m.f===s);Kit.sfx(600,.03,'sine',.03)}else{G.sel=-1;G.targets=[]}}
 
+function net(){const L=window.EzerLive;G.netMsg='';
+ if(!L||!L.active){G.netMsg='Start or join a party on the Arcade, and the party leader picks Chess as the party game';return}
+ const ps=(L.peers||[]).filter(p=>p.mode==='chess'),p=ps[0];
+ if(!G.over)L.send({mode:'chess',x:G.sans.length,y:G.mv,vx:G.promoCode,vy:G.nonce,a:0});
+ if(!G.human){if(!p){G.netMsg='Waiting for a friend in your party to pick Online…';return}
+  if(p.x!==0||p.vx!==0){G.netMsg='Waiting for your friend to start a new game…';return}
+  if(p.vy===G.nonce){G.nonce=1+Math.floor(Math.random()*4900);return}
+  G.human=G.nonce>p.vy?'w':'b';G.oppNonce=p.vy;G.opp=p.n||'friend';G.flip=G.human==='b';Kit.sfx(520,.12,'triangle',.08,780);return}
+ if(G.over||!p||p.vy!==G.oppNonce)return;
+ if(p.vx===9){G.over=true;setTimeout(()=>{Kit.gameOver({title:'@'+G.opp+' resigned. You win!',scoreText:G.human==='w'?'1–0':'0–1',score:0,noBest:true,coins:80,lines:[['Moves',String(Math.ceil(G.sans.length/2))]]})},400);return}
+ if(!humanTurn()&&p.x===G.sans.length+1){const f=p.y>>6,t=p.y&63,pl=p.vx>=1&&p.vx<=4?'qrbn'[p.vx-1]:'';
+  const m=legal(G.st).find(m=>m.f===f&&m.t===t&&(!m.pr||m.pr.toLowerCase()===pl));if(m)doMove(m)}}
 function update(dt){if(!G)return;if(G.anim){G.anim.k+=dt/.16;if(G.anim.k>=1)G.anim=null}
+ if(G.mode==='online')net();
  if(G.pendingCpu&&Kit.state==='play'){G.pendingCpu=false;cpuMove()}
  if(Kit.P.undo)undo();if(Kit.P.flip)G.flip=!G.flip;if(Kit.P.hint&&Kit.cheat.hints)showHint();
- const turn=G.st.w?'White':'Black',who=G.mode==='pass'?turn+' to move':humanTurn()?'Your move':'Computer is thinking…';
+ const turn=G.st.w?'White':'Black',who=G.mode==='pass'?turn+' to move':G.mode==='online'?(G.netMsg||(!G.human?'Pairing…':humanTurn()?'Your move':'@'+G.opp+' is thinking…')):humanTurn()?'Your move':'Computer is thinking…';
  Kit.hud(G.sans.length?`Move ${Math.ceil(G.sans.length/2)}`:'New game',G.over?'Game over':(inCheck(G.st)?'Check! ':'')+who,'',fmt(Kit.save.coins))}
 
 function render(){const g=Kit.canvas.getContext('2d'),W=Kit.W,H=Kit.H,dp=Kit.dpr;g.setTransform(dp,0,0,dp,0,0);const sk=Kit.skinObj();
@@ -487,7 +501,7 @@ function render(){const g=Kit.canvas.getContext('2d'),W=Kit.W,H=Kit.H,dp=Kit.dpr
    G.promo.opts.forEach((m,k)=>drawPiece(g,sk,m.pr,cx+k*sq+sq/2,cy+sq/2,sq))}
   // side panel: players, captured pieces, moves
   const P=L,fs=Math.max(12,Math.min(16,P.pw/20));g.textAlign='left';
-  const name=c=>G.mode==='pass'?(c==='w'?'White':'Black'):(G.human===c?'You':['Beginner','Club','Master'][G.lvl]+' computer');
+  const name=c=>G.mode==='pass'?(c==='w'?'White':'Black'):(G.human===c?'You':G.mode==='online'?'@'+(G.opp||'friend'):['Beginner','Club','Master'][G.lvl]+' computer');
   const row=(c,y)=>{const on=(c==='w')===G.st.w&&!G.over;g.fillStyle=on?'rgba(226,177,83,.22)':'rgba(255,255,255,.06)';g.fillRect(P.px,y,P.pw,fs*2.6);
    g.fillStyle=c==='w'?sk.w:sk.b;g.strokeStyle='#000';g.lineWidth=1;g.fillRect(P.px+8,y+fs*.6,fs*1.3,fs*1.3);g.strokeRect(P.px+8,y+fs*.6,fs*1.3,fs*1.3);
    g.fillStyle='#f3ead8';g.font=`800 ${fs}px var(--body)`;g.fillText(name(c)+(on&&G.thinking?'  …':''),P.px+fs*2.2,y+fs*1.65);
@@ -500,21 +514,22 @@ function render(){const g=Kit.canvas.getContext('2d'),W=Kit.W,H=Kit.H,dp=Kit.dpr
    g.save();g.fillStyle='rgba(255,255,255,.06)';g.fillRect(P.px,L.by-fs*2.9,P.pw,fs*2.5);g.restore();g.fillStyle='#f3ead8';g.font=`800 ${fs}px var(--body)`;g.fillText(name(top)+(G.thinking?'  …':''),P.px+8,L.by-fs*1.25)}}
 }
 
-Kit.setup({id:'chess.v1',title:'Chess',tagline:'Real chess against the computer, or a friend on the same screen.',code:'checkmate',
+Kit.setup({id:'chess.v1',title:'Chess',tagline:'Real chess against the computer, a friend on the same screen, or a friend online.',code:'checkmate',
  skins:SKINS,drawSkin,maxDpr:2,saveDefaults:{side:'w'},
  modes:[
   {id:'cpu1',label:'vs Computer: Beginner',sub:'makes mistakes · good for learning'},
   {id:'cpu2',label:'vs Computer: Club',sub:'thinks two moves ahead'},
   {id:'cpu3',label:'vs Computer: Master',sub:'thinks hard · beat it for big coins'},
-  {id:'pass',label:'Two players',sub:'pass the device between moves'}],
+  {id:'pass',label:'Two players',sub:'pass the device between moves'},
+  {id:'online',label:'Online: play a friend',sub:'same party, leader picks Chess as the party game, then both pick this'}],
  menuExtra:[{label:()=>'Play as: '+({w:'White',b:'Black',r:'Random'}[Kit.save.side||'w']),fn:()=>{const o=['w','b','r'];Kit.save.side=o[(o.indexOf(Kit.save.side||'w')+1)%3];Kit.persist()}}],
  keys:{KeyU:'undo',KeyF:'flip',KeyH:'hint',KeyR:'none'},
  pad:{r:[{k:'undo',label:'UNDO'},{k:'flip',label:'FLIP'}]},
- help:'<p>Tap or click one of your pieces to see where it can go, then tap the square you want. All the real rules are here: castling, en passant, promotion (you choose the piece), check, checkmate, stalemate and draws.</p><p><b>Undo</b> (U) takes your last move back. Against the computer each takeback costs you 100 points. <b>Flip</b> (F) turns the board round.</p><p>Win against the computer for coins and a score: harder levels and quicker wins score more. Choose White, Black or Random from the menu.</p>',
+ help:'<p><b>Online:</b> start a party on the Arcade (or join a friend’s), the party leader picks <b>Chess</b> as the party game, then both of you open Chess and pick <b>Online: play a friend</b>. The game pairs you up and gives one of you White. Leaving the game counts as resigning.</p><p>Tap or click one of your pieces to see where it can go, then tap the square you want. All the real rules are here: castling, en passant, promotion (you choose the piece), check, checkmate, stalemate and draws.</p><p><b>Undo</b> (U) takes your last move back. Against the computer each takeback costs you 100 points. <b>Flip</b> (F) turns the board round.</p><p>Win against the computer for coins and a score: harder levels and quicker wins score more. Choose White, Black or Random from the menu.</p>',
  cheats:[{id:'hints',label:'Hint key (H shows the best move)'},{id:'weak',label:'Computer plays like a beginner'}],
  cheatActions:[['Show best move',()=>{if(Kit.state==='pause')Kit.pause(false);setTimeout(showHint,50)}]],
  onStart:m=>newGame(m),
- onMenu:()=>{G=null}});
+ onMenu:()=>{if(G&&G.mode==='online'&&!G.over&&G.human&&window.EzerLive&&EzerLive.active){const n=G.sans.length,v=G.nonce,k=G.mv;[0,150,300,450].forEach(d=>setTimeout(()=>{try{EzerLive.send({mode:'chess',x:n,y:k,vx:9,vy:v,a:0})}catch(e){}},d))}G=null}});
 Kit.loop(update,render);
 window.__chess={startPos,legal,make,think,san,inCheck,attacked};
 Kit.canvas.addEventListener('pointerdown',e=>{if(Kit.state!=='play')return;e.preventDefault();const r=Kit.canvas.getBoundingClientRect();tap(e.clientX-r.left,e.clientY-r.top)});

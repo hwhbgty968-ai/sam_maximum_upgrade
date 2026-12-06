@@ -35,31 +35,15 @@ const search = require(repo + "/lib/search.js");
     }
   });
 
-  await t("searchWeb uses Brave API when BRAVE_SEARCH_API_KEY is present", async () => {
+  await t("Ezer never spends the Brave key: it is reserved for Zorple", async () => {
     process.env.BRAVE_SEARCH_API_KEY = "test_brave_key";
-    const origFetch = global.fetch;
-    global.fetch = async (url, opts) => {
-      if (url.includes("api.search.brave.com")) {
-        assert.equal(opts.headers["X-Subscription-Token"], "test_brave_key");
-        return {
-          ok: true,
-          json: async () => ({
-            web: {
-              results: [
-                { title: "Brave AI Result", url: "https://example.com/brave", description: "Brave search result description" }
-              ]
-            }
-          })
-        };
-      }
-      return origFetch(url, opts);
-    };
-
+    const origFetch = global.fetch, urls = [];
+    global.fetch = async url => { urls.push(String(url)); return { ok: true, text: async () => "<rss></rss>" }; };
     try {
-      const res = await search.searchWeb("AI developments");
-      assert.equal(res.length, 1);
-      assert.equal(res[0].title, "Brave AI Result");
-      assert.equal(res[0].link, "https://example.com/brave");
+      await search.searchWeb("AI developments");
+      assert.ok(urls.length && urls.every(u => !u.includes("brave.com")));
+      assert.ok(!search.listProviders().some(p => p.id === "brave"));
+      await assert.rejects(search.searchWith("brave", "cats"), /Unknown search engine/);
     } finally {
       global.fetch = origFetch;
       delete process.env.BRAVE_SEARCH_API_KEY;

@@ -12,6 +12,7 @@ h1{font:800 clamp(28px,5vw,46px)/1 var(--disp);text-shadow:3px 3px 0 #000}
 .coin{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6b0,#ffc31f 45%,#c98a00)}
 .top{max-width:1200px;margin:0 auto 6px;padding:0 16px;display:grid;grid-template-columns:360px 1fr;gap:16px}
 @media(max-width:820px){.top{grid-template-columns:1fr}}
+.preview{position:sticky;top:10px;align-self:start;z-index:5}.preview{position:sticky}#pvpet{position:absolute;right:20px;bottom:52px;font-size:46px;line-height:1;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))}.rcol{min-width:0}.top .sections{padding:0;margin:16px 0 0}@media(max-width:820px){.preview{top:0;padding:6px;border-radius:0 0 14px 14px}.preview canvas{max-width:170px!important;margin:0 auto;display:block}.pvname{font-size:14px;margin-top:2px}#pvpet{right:calc(50% - 130px);bottom:30px;font-size:34px}}
 .preview{background:linear-gradient(180deg,#101830,#0a0e1c);border:2px solid var(--line);border-radius:18px;padding:14px;text-align:center}
 .preview canvas{width:100%;max-width:330px;height:360px;border-radius:12px;background:#0a0618}
 .pvname{font:800 18px var(--body);margin-top:8px}
@@ -36,13 +37,13 @@ h2{font:800 15px var(--body);text-transform:uppercase;letter-spacing:.1em;color:
 #msg.on{opacity:1}
 .note{color:var(--muted);font-size:12px;max-width:1200px;margin:16px auto 0;padding:0 16px}
 .top>*,.custom,.row,.hscroll{min-width:0}.preview canvas{max-width:100%;height:auto;aspect-ratio:330/360}@media(max-width:420px){.top{padding:0 8px}.sections{padding:0 8px}.bar{padding:0 8px}.hscroll{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}.tile{padding:8px 6px}}
-</style><script src="i18n.js"></script><script src="settings.js"></script></head><body>
+</style><script src="i18n.js"></script><script src="settings.js"></script><script src="pets3d.js"></script></head><body>
 <div class="bar"><a class="back" href="./">← Arcade</a><h1>🛒 ITEM SHOP</h1><div class="purse"><span class="coin"></span><span id="purse">0</span></div></div>
 <div class="top">
- <div class="preview"><canvas id="av" width="330" height="360"></canvas><div class="pvname" id="pvname">Your avatar</div></div>
- <div class="custom" id="custom"></div>
+ <div class="preview"><canvas id="av" width="330" height="360"></canvas><div id="pvpet" aria-hidden="true"></div><div class="pvname" id="pvname">Your avatar</div></div>
+ <div class="rcol"><div class="custom" id="custom"></div>
+<div class="sections" id="sections"></div></div>
 </div>
-<div class="sections" id="sections"></div>
 <p class="note">Your avatar shows on the Arcade home screen, spinning on its platform. Name colours and badges appear on the online leaderboards for everyone. Themes and boosts are saved on this device.</p>
 <div id="msg"></div>
 <script>const TAU=Math.PI*2;</script>
@@ -167,7 +168,7 @@ c*=mix(vec3(.97,.99,1.05),vec3(1.05,1.01,.95),smoothstep(.25,.8,l));vec2 d=v-.5;
 const TAU=Math.PI*2;
 // palettes
 const SKINS={light:[.95,.78,.62],tan:[.82,.62,.46],brown:[.55,.38,.26],dark:[.36,.24,.18],pale:[.98,.88,.8],white:[1,1,1],whiteface:[1,1,1]};
-const OUTFITS={blue:[.2,.45,.9],red:[.85,.2,.25],green:[.2,.7,.4],purple:[.6,.3,.85],black:[.12,.12,.16],white:[.92,.94,1],cyan:[.18,.85,.8],orange:[.95,.5,.15],pink:[1,.4,.7],gold:[.95,.78,.25]};
+const OUTFITS={blue:[.2,.45,.9],red:[.85,.2,.25],green:[.2,.7,.4],purple:[.6,.3,.85],black:[.12,.12,.16],white:[.92,.94,1],cyan:[.18,.85,.8],orange:[.95,.5,.15],pink:[1,.4,.7],gold:[.95,.78,.25],santa:[.8,.08,.12],elf:[.08,.55,.18],frost:[.55,.82,1],berry:[.5,.1,.35]};
 const col=(m,d)=>Array.isArray(m)?m:(m||d);
 
 // ---- character builders. Each returns nothing; it adds to the GB g. Centered at origin, standing on y=0, ~2 tall. ----
@@ -626,13 +627,19 @@ function startPreview(){let gl=false;try{gl=!!document.createElement('canvas').g
 // ---- catalogue ----
 const TYPES=[['human','Newcomer','🧑',0],['robot','Clank','🤖',800],['alien','Visitor','👽',1000],['skeleton','Bones','💀',1200],['ninja','Shadow Step','🥷',1500],['astronaut','Moonwalker','🧑‍🚀',2000],['zombie','Shambler','🧟',1200],['knight','Ironclad','🛡️',1800],['wizard','Spellweaver','🧙',2200],['pirate','Saltbeard','🏴‍☠️',2000],['mummy','Wraps','🧻',1600],['devil','Imp','😈',2500],['cyborg','Circuit','🦾',2800],['ghost','Wisp','👻',1400],['cat','Whiskers','🐱',1500],['clown','Giggles','🤡',1800],['king','Sovereign','👑',3000],['diver','Deep End','🤿',1700],['galaxy','Galaxy','🌌',0,'admin'],['viking','Raider','🪓',1800],['samurai','Ronin','🗡️',2200],['cowboy','Drifter','🤠',1600],['superhero','Skyline','🦸',2600],['vampire','Nightshade','🧛',2000],['panda','Bamboo','🐼',1500],['frog','Lily Pad','🐸',1200],['dinosaur','Chomp','🦖',2400],['penguin','Waddles','🐧',1400],['chef','Sous Chef','👨‍🍳',1300],['gx20','GX20','🏆',0,'code'],['jetblack','????','⬛',0,'code']];
 const SKINS=[['light','Light','#f2c79e'],['tan','Tan','#d19e75'],['brown','Brown','#8c6242'],['dark','Dark','#5c3e2e'],['pale','Pale','#fae1cc'],['white','Pure white','#ffffff'],['whiteface','White, black eyes and lips','#ffffff']];
-const OUTFITS=[['blue','Blue','#3372e6'],['red','Red','#d93340'],['green','Green','#33b366'],['purple','Purple','#9a4dd9'],['black','Black','#1f2029'],['white','White','#eaeeff'],['cyan','Cyan','#2ed9cc'],['orange','Orange','#f28026'],['pink','Pink','#ff66b3'],['gold','Gold','#f2c740']];
+const OUTFITS=[['blue','Blue','#3372e6'],['red','Red','#d93340'],['green','Green','#33b366'],['purple','Purple','#9a4dd9'],['black','Black','#1f2029'],['white','White','#eaeeff'],['cyan','Cyan','#2ed9cc'],['orange','Orange','#f28026'],['pink','Pink','#ff66b3'],['gold','Gold','#f2c740'],['santa','Santa red (Christmas)','#cc1420'],['elf','Elf green (Christmas)','#148c2e'],['frost','Frost (Christmas)','#8cd1ff'],['berry','Berry (Christmas)','#80195a']];
 function platGet(){try{return localStorage.getItem('arcade.platform.v1')||''}catch(e){return''}}
 const PLATS=[['blue','Blue','#2673f2'],['red','Red','#e5484d'],['green','Green','#2fbf71'],['purple','Purple','#8b5cf6'],['gold','Gold','#f5c542'],['pink','Pink','#ff66b3'],['orange','Orange','#f28026'],['cyan','Cyan','#25d0e5'],['black','Black','#22252e'],['white','White','#f4f6fb']];
 const ACCS=[['none','None','—',0],['cap','Snapback','🧢',300],['glasses','Specs','🕶️',300],['headphones','Cans','🎧',500],['crown','Regalia','👑',1000],['tophat','Gent\'s Topper','🎩',700],['partyhat','Confetti Cone','🥳',400],['bowtie','Dapper Tie','🎀',300],['scarf','Winter Wrap','🧣',400],['backpack','Trail Pack','🎒',500],['jetpack','Rocket Rig','🚀',1500],['antlers','Stag Crown','🦌',800],['flower','Bloom','🌸',300],['bandana','Outlaw Rag','🟥',350],['shades','Cool Cats','😎',600],['gx20','GX20 (glow)','✨',0,'code'],['halo','Aura','😇',0,'admin'],['glowcrown','Neon Regalia','👑',0,'admin'],['wings','Featherfall','🪽',0,'admin'],['cape','Hero Drape','🦸',0,'admin']];
 const COLORS=[['none','None',null,0],['cyan','Cyan','#2fe6c8',300],['pink','Pink','#ff5fa8',300],['gold','Gold','#ffd23f',600],['lime','Lime','#b6ff3c',400],['violet','Violet','#b26bff',400],['orange','Orange','#ff7a3c',300],['ice','Ice','#7fd8ff',500],['red','Red','#ff3b6b',300],['rainbow','Rainbow','rainbow',1500]];
 const BADGES=[['none','None','',0],['star','Star','⭐',200],['fire','Fire','🔥',300],['bolt','Bolt','⚡',300],['heart','Heart','❤️',200],['skull','Skull','💀',400],['diamond','Diamond','💎',800],['rocket','Rocket','🚀',500],['crown','Crown','👑',1000],['goat','GOAT','🐐',1200]];
 const THEMES=[['default','Classic','🎮',0],['neon','Neon','🟣',500],['midnight','Midnight','🌙',500],['sunset','Sunset','🌇',700],['matrix','Matrix','🟩',900]];
+const LBOARDS=[['default','Classic board','⬜',0],['neon','Neon board','🟦',300],['gold','Gold board','🟨',500],['ice','Ice board','🧊',350],['lava','Lava board','🟥',450],['galaxy','Galaxy board','🟪',600]];
+const LDANCES=[['wave','Cheer','🙌',0],['spin','Spin','🌀',250],['bounce','Bounce','⛹️',250],['float','Float','🎈',400]];
+function lobGet(){try{return Object.assign({board:'default',dance:'wave'},JSON.parse(localStorage.getItem('arcade.lobby.v1'))||{})}catch(e){return{board:'default',dance:'wave'}}}
+const PETS=[['none','No pet','—',0],['dog','Dog','🐶',200],['cat','Cat','🐱',200],['duck','Duck','🦆',250],['turtle','Turtle','🐢',300],['fox','Fox','🦊',400],['penguin','Penguin','🐧',400],['robot','Robot','🤖',600],['dragon','Dragon','🐉',1000],['frog','Frog','🐸',200],['rabbit','Rabbit','🐰',250],['monkey','Monkey','🐵',300],['owl','Owl','🦉',350],['octopus','Octopus','🐙',450],['panda','Panda','🐼',500],['dino','Dino','🦖',900],['unicorn','Unicorn','🦄',1200]];
+const EMOTES=[['clap','Clap','👏',0],['fire','Fire','🔥',100],['laugh','Laugh','😂',100],['cool','Cool','😎',150],['skull','Skull','💀',150],['party','Party','🎉',200],['heart','Love','❤️',100],['mind','Mind blown','🤯',200],['rocket','Rocket','🚀',300],['crown','Crown','👑',400],['ghost','Ghost','👻',250],['gg','GG','🤝',150]];
+function petGet(){try{return localStorage.getItem('arcade.pet.v1')||'none'}catch(e){return'none'}}
 const BOOSTS=[['x2_10','2× coins · 10 runs','✖️2',400],['skin','Random skin unlock','🎁',300],['refill','+250 coins (daily free)','🪙',0]];
 
 function owned(key){return shop().owned[key]}
@@ -671,6 +678,9 @@ function renderSections(){
  const colTiles=COLORS.map(([id,nm,sw,price])=>tile({k:'color_'+id,swatch:sw,name:nm,price:id==='none'?0:price,owned:id==='none'||owned('color_'+id),selected:s.color===id})).join('');
  const badgeTiles=BADGES.map(([id,nm,ic,price])=>tile({k:'badge_'+id,ic:ic||'—',name:nm,price:id==='none'?0:price,owned:id==='none'||owned('badge_'+id),selected:s.badge===id})).join('');
  const themeTiles=THEMES.map(([id,nm,ic,price])=>tile({k:'theme_'+id,ic,name:nm,price,owned:price===0||owned('theme_'+id),selected:s.theme===id})).join('');
+ const petTiles=PETS.map(([id,nm,ic,price])=>tile({k:'pet_'+id,ic,name:nm,price,owned:price===0||owned('pet_'+id),selected:petGet()===id})).join('');
+ const lg=lobGet(),lbTiles=LBOARDS.map(([id,nm,ic,price])=>tile({k:'lboard_'+id,ic,name:nm,price,owned:price===0||owned('lboard_'+id),selected:lg.board===id})).join(''),ldTiles=LDANCES.map(([id,nm,ic,price])=>tile({k:'ldance_'+id,ic,name:nm,price,owned:price===0||owned('ldance_'+id),selected:lg.dance===id})).join('');
+ const emoteTiles=EMOTES.map(([id,nm,ic,price])=>{const ow=price===0||owned('emote_'+id);return `<div class="tile" data-e="${id}" data-price="${price}"><div class="ic">${ic}</div><b>${esc(nm)}</b><button class="${ow?'owned':''}">${ow?'Owned':'Buy · '+price}</button></div>`}).join('');
  const boostTiles=BOOSTS.map(([id,nm,ic,price])=>{let lbl=price?('Buy · '+price):'Free',cls='';
    if(id==='x2_10'&&s.boost>0){lbl='Active ('+s.boost+')';cls='on'}
    if(id==='refill'&&s.refillDay===new Date().toISOString().slice(0,10)){lbl='Tomorrow';cls='owned'}
@@ -679,16 +689,30 @@ function renderSections(){
   <div><h2>Leaderboard name colour</h2><div class="hscroll" id="sCol">${colTiles}</div></div>
   <div><h2>Badge</h2><div class="hscroll" id="sBad">${badgeTiles}</div></div>
   <div><h2>Arcade themes</h2><div class="hscroll" id="sThm">${themeTiles}</div></div>
+  <div><h2>Pets</h2><div class="hscroll" id="sPet">${petTiles}</div></div>
+  <div><h2>Lobby boards</h2><div class="hscroll" id="sLb">${lbTiles}</div></div>
+  <div><h2>Lobby dances</h2><div class="hscroll" id="sLd">${ldTiles}</div><p style="margin:6px 2px 0;color:#9aa6bd;font:600 13px system-ui">Your board and dance show in the Lobby: the dance plays when you send an emote.</p></div>
+  <div><h2>Emotes</h2><div class="hscroll" id="sEmo">${emoteTiles}</div><p style="margin:6px 2px 0;color:#9aa6bd;font:600 13px system-ui">Buy emotes, then use them from the 😀 button in any game. Buying one turns the emote button on.</p></div>
   <div><h2>Boosts</h2><div class="hscroll" id="sBst">${boostTiles}</div></div>`;
  el.querySelectorAll('.tile[data-k]').forEach(t=>t.onclick=()=>pickItem(t.dataset.k));
  el.querySelectorAll('.tile[data-b]').forEach(t=>t.onclick=()=>boost(t.dataset.b,+t.dataset.price));
+ el.querySelectorAll('.tile[data-e]').forEach(t=>t.onclick=()=>{const id=t.dataset.e,pr=+t.dataset.price;if(pr>0&&!owned('emote_'+id)&&!buyOwn('emote_'+id,pr))return;if(window.EzerSettings)try{EzerSettings.set('emotes',1)}catch(e){}if(pr===0||true)msg('Emote ready: use the 😀 button in a game');renderSections();paintPurse()});
+ paintPvPet();petArt();
 }
+function paintPvPet(){const e=document.getElementById('pvpet');if(!e)return;const p=PETS.find(x=>x[0]===petGet());if(!p||p[0]==='none'){e.textContent='';e.__k='';return}
+ // 3D animal (falls back to the emoji if the 3D file or WebGL isn't there)
+ if(window.EzerPets&&EzerPets.sprite(p[0],{size:96})){if(e.__k!==p[0]){e.__k=p[0];e.textContent='';const im=document.createElement('img');im.alt='';im.style.cssText='width:120px;height:120px;display:block;margin:-34px 14px -10px 0';e.appendChild(im)}petFrame()}else e.textContent=p[2]}
+let _pf=0;function petFrame(){const e=document.getElementById('pvpet'),im=e&&e.firstChild;if(!im||!e.__k||!window.EzerPets)return;const c=EzerPets.sprite(e.__k,{size:240,yaw:-.5+Math.sin(_pf/14)*.5,run:false});if(c)im.src=c.toDataURL()}
+setInterval(()=>{_pf++;if(document.hidden||_pf%2)return;petFrame()},120);
+function petArt(){if(!window.EzerPets)return;document.querySelectorAll('.tile[data-k^="pet_"]').forEach(t=>{const id=t.dataset.k.slice(4);if(id==='none')return;const c=EzerPets.sprite(id,{size:160,yaw:-.55});const ic=t.querySelector('.ic');if(c&&ic){ic.textContent='';const im=document.createElement('img');im.alt='';im.src=c.toDataURL();im.style.cssText='width:70px;height:70px;display:block;margin:-8px auto 2px';ic.appendChild(im)}})}
 async function pickItem(k){const s=shop();const cat=k.slice(0,k.indexOf('_')),id=k.slice(k.indexOf('_')+1);
- const price=({color:COLORS,badge:BADGES,theme:THEMES})[cat].find(x=>x[0]===id)[3]||0;
+ const price=({color:COLORS,badge:BADGES,theme:THEMES,pet:PETS,lboard:LBOARDS,ldance:LDANCES})[cat].find(x=>x[0]===id)[3]||0;
  if(!buyOwn(cat+'_'+id,price))return;
  if(cat==='color'||cat==='badge'){s[cat]=id;setShop(s);
    if(myName){try{await fetch('/api/arcade/cosmetic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:myName,color:shop().color,badge:shop().badge})})}catch(e){}}else msg('Tip: post a score first so your name is set.')}
  else if(cat==='theme'){s.theme=id;setShop(s)}
+ else if(cat==='lboard'||cat==='ldance'){const l=lobGet();l[cat==='lboard'?'board':'dance']=id;try{localStorage.setItem('arcade.lobby.v1',JSON.stringify(l))}catch(e){}}
+ else if(cat==='pet'){try{if(id==='none')localStorage.removeItem('arcade.pet.v1');else localStorage.setItem('arcade.pet.v1',id)}catch(e){}}
  renderSections();paintPurse();
 }
 function boost(id,price){const s=shop();

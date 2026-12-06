@@ -76,6 +76,16 @@ const publicPages = require(repo + "/lib/public-pages.js");
     assert.equal(await canvas.deleteDoc(u1, doc.id), true);
   });
 
+  await t("Public /explore gallery query only uses columns that exist (regression: a.prompt crashed /explore)", async () => {
+    const src = require("fs").readFileSync(repo + "/server.js", "utf8");
+    const m = src.match(/"(SELECT a\.id, a\.user_id[^"]*FROM workspace_apps a[^"]*)"/);
+    assert.ok(m, "explore query found in server.js");
+    await db.run("INSERT INTO workspace_apps(user_id,title,description,html,published,slug) VALUES(?,?,?,?,1,?)", u1, "Gallery app", "A tiny game", "<p>x</p>", "gallery-app-fce");
+    const rows = await db.all(m[1], 10);
+    const row = rows.find(r => r.slug === "gallery-app-fce");
+    assert.ok(row, "published app is listed"); assert.equal(row.prompt, "A tiny game");
+  });
+
   await t("Public /explore gallery renders CSP-clean SEO HTML with referral remix links", () => {
     assert.ok(csp.ENFORCED_PAGES.includes("/explore"), "/explore is CSP-enforced");
     assert.ok(plans.FEATURE_BY_ID.explore_gallery, "explore_gallery registered in lib/plans.js");

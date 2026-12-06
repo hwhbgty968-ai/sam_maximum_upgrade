@@ -1,0 +1,60 @@
+name: Microsoft Store package
+# Builds the .appx to upload to Partner Center. It does not publish anything; Microsoft signs it after upload.
+# Run it from the Actions tab with the three values shown in Partner Center under "Product identity".
+on:
+  workflow_dispatch:
+    inputs:
+      identity_name:
+        description: "Package/Identity/Name"
+        required: true
+      publisher:
+        description: "Package/Identity/Publisher (starts with CN=)"
+        required: true
+      publisher_display_name:
+        description: "Package/Properties/PublisherDisplayName"
+        required: true
+  pull_request:
+    branches: [main]
+    paths: [".github/workflows/store.yml", "scripts/make-store-assets.py"]
+
+permissions:
+  contents: read
+
+jobs:
+  appx:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # Pull requests only check that the package builds, using stand-in values.
+      IDENTITY_NAME: ${{ inputs.identity_name || '12345Ezer.Ezer' }}
+      PUBLISHER: ${{ inputs.publisher || 'CN=00000000-0000-0000-0000-000000000000' }}
+      PUBLISHER_NAME: ${{ inputs.publisher_display_name || 'Ezer' }}
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - run: python scripts/make-store-assets.py
+      - run: npm install --no-audit --no-fund
+        working-directory: desktop
+      - name: Build the Store package
+        working-directory: desktop
+        shell: bash
+        run: |
+          npx electron-builder --win appx --x64 --publish never \
+            "-c.appx.identityName=$IDENTITY_NAME" \
+            "-c.appx.publisher=$PUBLISHER" \
+            "-c.appx.publisherDisplayName=$PUBLISHER_NAME" \
+            -c.appx.applicationId=Ezer -c.appx.displayName=Ezer \
+            "-c.appx.backgroundColor=#0a0e16" \
+            '-c.win.artifactName=Ezer-store.${ext}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ezer-store-package
+          path: desktop/dist/Ezer-store.appx
+          if-no-files-found: error

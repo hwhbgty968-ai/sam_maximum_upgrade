@@ -15,14 +15,19 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   const a = client(), b = client(), name = "ci" + Date.now().toString(36);
   let r = await a("GET", "/api/status"); check("status", r.status === 200 && r.data.loggedIn === false, JSON.stringify(r.data));
   r = await a("GET", "/features"); check("logged-out /features loads with SEO title", r.status === 200 && /<title>.*Features.*Ezer/i.test(String(r.data)), r.status);
-  r = await a("GET", "/pricing"); check("logged-out /pricing loads with real plan prices", r.status === 200 && /£5\.99/.test(String(r.data)) && /£11\.99/.test(String(r.data)), r.status);
+  r = await a("GET", "/pricing"); check("logged-out /pricing loads with real plan prices", r.status === 200 && /£4\.99/.test(String(r.data)) && /£9\.99/.test(String(r.data)), r.status);
   for (const [p, re] of [["/study", /Study/i], ["/app-builder", /App Builder/i], ["/research", /Research/i]]) {
     r = await a("GET", p); check(`logged-out ${p} loads with SEO title`, r.status === 200 && re.test(String(r.data)), r.status);
   }
+  r = await a("GET", "/zorple"); check("Zorple search page loads", r.status === 200 && /Powered by Ezer/.test(String(r.data)), r.status);
+  r = await a("GET", "/api/zorple/search?q=bikes"); check("Zorple search needs a login", r.status === 401, r.status);
+  r = await a("POST", "/api/zorple/answer", { id: "x" }); check("Zorple answers need a login", r.status === 401, r.status);
   r = await a("GET", "/robots.txt"); check("robots.txt allows SEO landing pages", r.status === 200 && /Allow: \/features/.test(String(r.data)) && /Allow: \/pricing/.test(String(r.data)) && /Allow: \/study/.test(String(r.data)) && /Allow: \/app-builder/.test(String(r.data)) && /Allow: \/research/.test(String(r.data)), r.status);
   r = await a("GET", "/sitemap.xml"); check("sitemap.xml lists SEO landing pages", r.status === 200 && /\/features<\/loc>/.test(String(r.data)) && /\/pricing<\/loc>/.test(String(r.data)) && /\/study<\/loc>/.test(String(r.data)) && /\/app-builder<\/loc>/.test(String(r.data)) && /\/research<\/loc>/.test(String(r.data)), r.status);
   r = await a("POST", "/api/register", { username: name, password: "ci-password-123", age: 20 }); check("sign up", r.status === 200, JSON.stringify(r.data));
   r = await a("GET", "/api/status"); check("logged in", r.data.loggedIn === true, JSON.stringify(r.data));
+  r = await a("GET", "/api/zorple/search?q="); check("Zorple refuses an empty search", r.status === 400, r.status + " " + JSON.stringify(r.data));
+  r = await a("GET", "/api/zorple/page?u=https://example.com/&k=nope"); check("Zorple tabs only open links Zorple listed", r.status === 403, r.status);
   r = await a("POST", "/api/conversations", { mode: "chat" }); const id = r.data && r.data.id; check("new chat", r.status === 200 && !!id, JSON.stringify(r.data));
   r = await a("GET", "/api/conversations"); check("chat list", r.status === 200 && r.data.conversations.some(c => c.id === id), JSON.stringify(r.data));
   r = await a("GET", "/api/messages/threads"); check("messages: chat list", r.status === 200 && Array.isArray(r.data.threads), JSON.stringify(r.data));
@@ -33,7 +38,7 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   r = await a("GET", "/api/usage/live"); check("live usage returns credits, ezerV1, daily tools, and workspace caps", r.status === 200 && r.data?.credits && r.data?.ezerV1 && Array.isArray(r.data?.daily) && Array.isArray(r.data?.caps), JSON.stringify(r.data).slice(0, 140));
   r = await a("GET", "/api/plans/catalog"); check("plans catalog exposes categorized features", r.status === 200 && Array.isArray(r.data?.categories) && r.data.categories.length >= 5, JSON.stringify(r.data).slice(0, 140));
   r = await a("GET", "/api/agents/research"); check("Free plan research agent capped at 3 steps", r.status === 200 && r.data?.caps?.maxSteps === 3, JSON.stringify(r.data));
-  r = await a("POST", "/api/accounts/render/key", { key: "rnd_fake_1234567890" }); check("Free plan cannot connect external accounts (PLAN_REQUIRED)", r.status === 403 && r.data?.code === "PLAN_REQUIRED", r.status + " " + JSON.stringify(r.data));
+  r = await a("POST", "/api/accounts/render/key", { key: "rnd_fake_1234567890" }); check("Free plan may try its one connected app (the fake key is refused, not the plan)", r.status === 400 && r.data?.code !== "PLAN_REQUIRED", r.status + " " + JSON.stringify(r.data));
   r = await a("POST", "/api/accounts/custom", { name: "Test Hook", url: "https://hooks.zapier.com/hooks/catch/1/x" }); check("Free plan cannot create custom connections (PLAN_REQUIRED)", r.status === 403 && r.data?.code === "PLAN_REQUIRED", r.status + " " + JSON.stringify(r.data));
   await a("POST", "/api/assistants", { name: "Helper 1", instructions: "Help with maths." });
   await a("POST", "/api/assistants", { name: "Helper 2", instructions: "Help with English." });
@@ -42,7 +47,8 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   r = await a("GET", "/api/video/presets"); check("GET /api/video/presets", r.status === 200 && Array.isArray(r.data?.ideas), r.status);
   r = await a("POST", "/api/video/storyboard", { prompt: "Launch trailer for Ezer", style: "cinematic", shape: "16:9", duration: 10 }); check("POST /api/video/storyboard returns storyboard", r.status === 200 && Array.isArray(r.data?.storyboard?.scenes), r.status + " " + JSON.stringify(r.data));
   r = await a("POST", "/api/app-builder/enhance", { prompt: "study timer", theme: "dark_saas" }); check("POST /api/app-builder/enhance expands prompt", r.status === 200 && typeof r.data?.enhanced === "string" && r.data.enhanced.length > 30, r.status + " " + JSON.stringify(r.data));
-  r = await a("POST", "/api/schedules", { phrase: "every weekday at 8am, summarise the BBC tech news", timezone: "Europe/London" }); check("Free plan cannot create scheduled tasks", r.status === 403, r.status + " " + JSON.stringify(r.data));
+  r = await a("POST", "/api/schedules", { phrase: "every weekday at 8am, summarise the BBC tech news", timezone: "Europe/London" }); check("Free plan gets one scheduled task", r.status === 201, r.status + " " + JSON.stringify(r.data));
+  r = await a("POST", "/api/schedules", { phrase: "every day at 9am, weather", timezone: "Europe/London" }); check("Free plan cannot create a second scheduled task", r.status === 403, r.status + " " + JSON.stringify(r.data));
   r = await a("DELETE", `/api/conversations/${id}`); check("delete chat", r.status === 200, JSON.stringify(r.data));
   const m1 = (await a("POST", "/api/conversations", { mode: "chat" })).data.id;
   const m2 = (await a("POST", "/api/conversations", { mode: "chat" })).data.id;
