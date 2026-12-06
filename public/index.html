@@ -2297,6 +2297,13 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 .ezer-chart-leg span{display:inline-flex;align-items:center;gap:5px}
 .ezer-chart-leg i{width:9px;height:9px;border-radius:3px;display:inline-block}
 .wb-canvas-sel{font-size:12px;color:var(--accent,#38bdf8);font-weight:600;margin-bottom:4px}
+/* ---- Clean LaTeX / Math rendering (zero external CDN, CSP-safe) ---- */
+.math-block{display:block;text-align:center;margin:10px 0;padding:12px 14px;border-radius:12px;background:rgba(127,127,127,.08);border:1px solid var(--line2);font-family:"Cambria Math","STIX Two Math","Times New Roman",Georgia,serif;font-size:1.12em;line-height:1.5;overflow-x:auto}
+.math-inline{font-family:"Cambria Math","STIX Two Math","Times New Roman",Georgia,serif;font-size:1.05em;padding:0 2px}
+.m-frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px;font-size:0.9em;line-height:1.15}
+.m-num{border-bottom:1.2px solid currentColor;padding:0 4px 1px}
+.m-den{padding:1px 4px 0}
+.m-rad{border-top:1.2px solid currentColor;padding:0 3px;margin-left:1px}
 </style>
 <script>
 // Assistant Drawer global shortcuts and frontend logic
@@ -2762,11 +2769,32 @@ $('guestLeave').onclick=async()=>{await api('/api/guest/end',{method:'POST'}).ca
 $('logout').onclick=async()=>{await api('/api/logout',{method:'POST'});showAuth('You are logged out.')};
 // ---- Safe mini markdown renderer (escapes HTML first, so AI output can't inject scripts) ----
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function renderLatex(raw,display){
+  let s=String(raw||'').trim();
+  const SYMS={'\\alpha':'α','\\beta':'β','\\gamma':'γ','\\delta':'δ','\\epsilon':'ε','\\varepsilon':'ε','\\zeta':'ζ','\\eta':'η','\\theta':'θ','\\lambda':'λ','\\mu':'μ','\\nu':'ν','\\xi':'ξ','\\pi':'π','\\rho':'ρ','\\sigma':'σ','\\tau':'τ','\\phi':'φ','\\varphi':'φ','\\chi':'χ','\\psi':'ψ','\\omega':'ω','\\Gamma':'Γ','\\Delta':'Δ','\\Theta':'Θ','\\Lambda':'Λ','\\Pi':'Π','\\Sigma':'Σ','\\Phi':'Φ','\\Psi':'Ψ','\\Omega':'Ω','\\infty':'∞','\\pm':'±','\\mp':'∓','\\times':'×','\\div':'÷','\\cdot':'·','\\leq':'≤','\\le':'≤','\\geq':'≥','\\ge':'≥','\\neq':'≠','\\ne':'≠','\\approx':'≈','\\equiv':'≡','\\propto':'∝','\\to':'→','\\rightarrow':'→','\\leftarrow':'←','\\Rightarrow':'⇒','\\Leftrightarrow':'⇔','\\sum':'∑','\\prod':'∏','\\int':'∫','\\partial':'∂','\\nabla':'∇','\\forall':'∀','\\exists':'∃','\\in':'∈','\\notin':'∉','\\subset':'⊂','\\cup':'∪','\\cap':'∩','\\degree':'°','\\circ':'°','\\ldots':'…','\\cdots':'⋯','\\quad':'  ','\\qquad':'    ','\\,':' '};
+  s=s.replace(/\\left|\\right/g,'');
+  s=s.replace(/\\text\{([^}]*)\}/g,'$1').replace(/\\mathrm\{([^}]*)\}/g,'$1').replace(/\\mathbf\{([^}]*)\}/g,'<b>$1</b>');
+  for(let k=0;k<3;k++)s=s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g,'<span class="m-frac"><span class="m-num">$1</span><span class="m-den">$2</span></span>');
+  for(let k=0;k<2;k++)s=s.replace(/\\sqrt\{([^{}]+)\}/g,'√<span class="m-rad">$1</span>');
+  s=s.replace(/\\[a-zA-Z]+|\\,/g,m=>SYMS[m]??m);
+  s=s.replace(/\^\{([^{}]+)\}/g,'<sup>$1</sup>').replace(/\^([a-zA-Z0-9+-])/g,'<sup>$1</sup>');
+  s=s.replace(/_\{([^{}]+)\}/g,'<sub>$1</sub>').replace(/_([a-zA-Z0-9+-])/g,'<sub>$1</sub>');
+  s=s.replace(/[{}]/g,'');
+  return display?'<div class="math-block">'+s+'</div>':'<span class="math-inline">'+s+'</span>';
+}
 function inline(s){
-  return s.replace(/`([^`]+)`/g,'<code>$1</code>')
+  const maths=[];
+  s=s.replace(/\\\(([^)\n]+?)\\\)|\$(?!\s)([^$\n]+?)(?<!\s)\$/g,(m,a,b)=>{
+    const inner=a??b;
+    // Skip plain prices like "$5" or "$10 to $20"
+    if(!a&&/^\d[\d,.]*(\s|$)/.test(inner)&&!/[\\^_=+\-*/]/.test(inner))return m;
+    const idx=maths.length;maths.push(renderLatex(inner,false));return'\u0002M'+idx+'\u0003';
+  });
+  s=s.replace(/`([^`]+)`/g,'<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g,'$1<em>$2</em>')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  return maths.length?s.replace(/\u0002M(\d+)\u0003/g,(_,i)=>maths[+i]):s;
 }
 function renderMarkdown(src){
   // Tidy HTML fold tags some models write as text: <summary>X</summary> becomes a bold line, <details> tags go.
@@ -2780,12 +2808,16 @@ function renderMarkdown(src){
       const pre='<pre>'+run+'<button class="copy">Copy</button><code>'+esc(code)+'</code></pre>';
       // Long code folds away so it doesn't fill the chat: tap to open, tap again to close.
       html+=n>12?'<details class="codefold"><summary>'+(lang?esc(lang)+' · ':'')+n+' lines of code <span class="muted">(tap to show)</span></summary>'+pre+'</details>':pre;return}
+    // Extract display math blocks ($$...$$ and \[...\]) before line splitting
+    const dispMath=[];
+    const safePart=esc(part).replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g,(_,a,b)=>{const idx=dispMath.length;dispMath.push(renderLatex(a??b,true));return'\n\u0002DM'+idx+'\u0003\n'});
     let list=null;
     const close=()=>{if(list){html+='</'+list+'>';list=null}};
-    const lines=esc(part).split('\n');
+    const lines=safePart.split('\n');
     const cells=l=>l.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>inline(c.trim()));
     for(let i=0;i<lines.length;i++){
       const line=lines[i];let m;
+      if(m=line.trim().match(/^\u0002DM(\d+)\u0003$/)){close();html+=dispMath[+m[1]];continue}
       if(/^\s*\|/.test(line)&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1]||'')){ // markdown table
         close();html+='<table><thead><tr>'+cells(line).map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>';i++;
         while(i+1<lines.length&&/^\s*\|/.test(lines[i+1])){i++;html+='<tr>'+cells(lines[i]).map(c=>'<td>'+c+'</td>').join('')+'</tr>'}
@@ -3315,6 +3347,7 @@ function convItem(c){
     const act=(label,fn)=>{const x=document.createElement('button');x.textContent=label;x.onclick=async ev=>{ev.stopPropagation();try{await fn()}catch(err){alert(err.message)}};m.append(x)};
     act('✎ Rename',async()=>{const t=prompt('Rename chat',c.title);if(t===null)return;await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({title:t})});await loadConversations()});
     act('Merge…',()=>{m.remove();mergeOpen(c.id)});
+    act('Export .md',async()=>{m.remove();const d=await api('/api/conversations/'+c.id);const md='# '+(d.title||'Chat')+'\n\n'+(d.messages||[]).map(x=>`**${x.role==='user'?'You':'Sam'}:**\n\n${x.content||''}`).join('\n\n---\n\n');const slug=(d.title||'chat').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'chat';wbDownload(slug+'.md',md,'text/markdown')});
     act(c.pinned?'Unpin':'Pin',async()=>{await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({pinned:!c.pinned})});await loadConversations()});
     act(c.archived?'Unarchive':'Archive',async()=>{await api('/api/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({archived:!c.archived})});if(String(c.id)===String(currentConversationId)&&!c.archived)createConversation('chat');await loadConversations()});
     act('Delete',async()=>{if(!confirm('Delete "'+c.title+'"? This can\'t be undone.'))return;await api('/api/conversations/'+c.id,{method:'DELETE'});if(String(c.id)===String(currentConversationId))createConversation('chat');await loadConversations()});
@@ -3415,7 +3448,41 @@ async function runSearch(){
 }
 $('chatSearch').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadConversations().catch(()=>{}),250)};
 
-// ---- message actions: copy, pin, regenerate, edit, council answers ----
+// 1-click Read Aloud on any Sam reply (uses Neural AI Voice when active, else browser TTS)
+let msgAudio=null,msgAudioUrl='',msgSpeakBtn=null;
+function stopMsgRead(){
+  if(msgAudio){try{msgAudio.pause();msgAudio.src=''}catch{}msgAudio=null}
+  if(msgAudioUrl){URL.revokeObjectURL(msgAudioUrl);msgAudioUrl=''}
+  if('speechSynthesis'in window)try{window.speechSynthesis.cancel()}catch{}
+  if(msgSpeakBtn){msgSpeakBtn.textContent='Listen';msgSpeakBtn=null}
+}
+async function readMsgAloud(text,btnEl){
+  if(msgSpeakBtn===btnEl){stopMsgRead();return}
+  stopMsgRead();
+  const clean=String(text||'').replace(/```[\s\S]*?```/g,' (code block) ').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/[*#`_>|]/g,' ').replace(/\s+/g,' ').trim().slice(0,1400);
+  if(!clean)return;
+  msgSpeakBtn=btnEl;btnEl.textContent='Stop';
+  if(!guestMode){
+    try{
+      const r=await fetch('/api/voice/speak',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:clean,voice:'nova',speed:1.05})});
+      if(r.ok&&msgSpeakBtn===btnEl){
+        msgAudioUrl=URL.createObjectURL(await r.blob());
+        const a=new Audio(msgAudioUrl);msgAudio=a;
+        a.onended=a.onerror=stopMsgRead;
+        a.play().catch(stopMsgRead);
+        return;
+      }
+    }catch{}
+  }
+  if(msgSpeakBtn!==btnEl)return;
+  if('speechSynthesis'in window){
+    const u=new SpeechSynthesisUtterance(clean);u.rate=1.04;
+    u.onend=u.onerror=stopMsgRead;
+    window.speechSynthesis.speak(u);
+  }else stopMsgRead();
+}
+
+// ---- message actions: copy, listen, branch, pin, regenerate, edit, council answers ----
 function decorate(el,m){if(m&&m.meta&&m.meta.image)showEdited(el,m.meta.image,m.meta.mime,{kind:m.meta.kind,quality:m.meta.quality,elapsedMs:m.meta.elapsedMs});decorateMsg(el,m)}
 function showVerify(el,v){if(!el)return;const old=el.querySelector('.verify');if(old)old.remove();if(!v||!v.status)return;const n=document.createElement('div');n.className='verify v-'+v.status;n.textContent=(v.status==='sourced'?'✓ ':'⚠ ')+v.label;n.title=v.detail||'';n.tabIndex=0;n.onclick=()=>{n.dataset.open=n.dataset.open?'':'1';n.textContent=(v.status==='sourced'?'✓ ':'⚠ ')+v.label+(n.dataset.open?' — '+v.detail:'')};const via=el.querySelector('.via');via?via.after(n):el.append(n)}
 function decorateMsg(el,m){
@@ -3439,10 +3506,12 @@ function decorateMsg(el,m){
     if(r.left<8)bar.style.left='8px';
   },10);
   btn('Copy','Copy this message',e=>{navigator.clipboard.writeText(el._raw);e.target.textContent='Copied!';setTimeout(()=>e.target.textContent='Copy',1200)});
+  if(m.role!=='user'&&(el._raw||'').trim()){const ls=btn('Listen','Read this reply aloud with Neural AI Voice',()=>readMsgAloud(el._raw,ls))}
   const trBtn=btn('Translate','Translate this message: pick any language',()=>trInline(el._raw,el,null,trBtn));
   const pin=btn(m.pinned?'Pinned':'Pin','Pin this message',async()=>{const on=!pin.classList.contains('on');try{await api('/api/messages/'+el.dataset.id,{method:'PATCH',body:JSON.stringify({pinned:on})});pin.classList.toggle('on',on);pin.textContent=on?'Pinned':'Pin'}catch(err){alert(err.message)}},m.pinned?'on':'');
   if(m.role==='user'&&!String(m.content).startsWith('[Image]'))btn('Edit','Edit and resend',()=>startEdit(el));
   if(m.role!=='user'&&(el._raw||'').length>=80)btn('Canvas','Open and edit this reply side-by-side in Canvas',()=>openChatCanvas(el._raw));
+  if(m.role!=='user'&&!guestMode&&currentConversationId){const br=btn('Branch','Fork a new chat from this point',async()=>{br.disabled=true;br.textContent='Branching…';try{const d=await api('/api/conversations/'+currentConversationId+'/branch',{method:'POST',body:JSON.stringify({upToMessageId:Number(el.dataset.id)||null})});await loadConversations();if(d.conversation?.id)await openConversation(d.conversation.id)}catch(err){br.disabled=false;br.textContent='Branch';alert(err.message)}})}
   if(m.role!=='user'&&!guestMode&&(el._raw||'').length>=180)btn('Flashcards','Turn this reply into an SM-2 flashcard deck',()=>{showSection('flashcards');if($('fcGenSource')){$('fcGenSource').value=el._raw.slice(0,8000);$('fcGenTitle').focus()}});
   if(m.role!=='user')btn('↻ Regenerate','Ask again for a new answer',()=>regenerate(),'regen');
   // Creator: turn what you asked into a real Sam Upgrade (works on the real code, with tests), instead of chat-only code.

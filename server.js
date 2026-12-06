@@ -500,6 +500,16 @@ app.post(P + "/conversations/merge", guard, wrap(async (req, res) => {
   } catch (e) { if (e.status && e.status < 500) return res.status(e.status).json({ error: e.message }); throw e; }
 }));
 
+// Fork/branch a conversation up to a chosen message into a new chat (ChatGPT-style branching).
+app.post(P + "/conversations/:id/branch", guard, wrap(async (req, res) => {
+  try {
+    const id = idOf(req.params.id);
+    if (!id) return res.status(404).json({ error: "Chat not found." });
+    const upTo = req.body?.upToMessageId ? idOf(req.body.upToMessageId) : null;
+    res.status(201).json(await chats.branchConversation(req.user.id, id, upTo));
+  } catch (e) { if (e.status && e.status < 500) return res.status(e.status).json({ error: e.message }); throw e; }
+}));
+
 app.get(P + "/conversations/:id", guard, wrap(async (req, res) => {
   const id = idOf(req.params.id);
   const c = id && await chats.getConversation(req.user.id, id);
