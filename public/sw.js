@@ -1,16 +1,16 @@
 // Ezer's service worker: makes ezer.uk installable and provides an offline-ready Ezer v1 chat page
-// powered by Built-in WebGPU (zero installs) or local Ollama.
-// Pages always come fresh from the network when online (so updates are never stuck); icons, the offline page,
-// the local AI helper, and the WebLLM browser runtime module are cached so offline chat works with zero Wi-Fi.
-const CACHE = "ezer-shell-v3", OFFLINE = "/offline.html", ASSETS = [OFFLINE, "/ollama-local.js", "/icons/icon-192.png", "/icons/icon-512.png"];
-const WEBLLM_HOSTS = new Set(["esm.run", "cdn.jsdelivr.net"]);
+// powered by Built-in Browser AI (Transformers.js WASM — works in Safari, Chrome, Firefox, phones) or local Ollama.
+// Pages always come fresh from the network when online; icons, the offline page, the local AI helper,
+// and the Transformers.js / ONNX WASM runtime are cached so offline chat works with zero Wi-Fi.
+const CACHE = "ezer-shell-v4", OFFLINE = "/offline.html", ASSETS = [OFFLINE, "/ollama-local.js", "/icons/icon-192.png", "/icons/icon-512.png"];
+const RUNTIME_HOSTS = new Set(["esm.run", "cdn.jsdelivr.net"]);
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const r = e.request; if (r.method !== "GET") return;
   const u = new URL(r.url);
-  // Cache the WebLLM ES runtime once loaded so Built-in WebGPU works completely offline with no Wi-Fi.
-  if (WEBLLM_HOSTS.has(u.hostname) && /web-llm/i.test(u.pathname)) {
+  // Cache the Transformers.js + ONNX WASM runtime once loaded so Built-in Offline AI boots with zero Wi-Fi.
+  if (RUNTIME_HOSTS.has(u.hostname) && /(transformers|onnxruntime|web-llm)/i.test(u.pathname)) {
     e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => {
       if (res && (res.ok || res.type === "opaque")) {
         const cp = res.clone();

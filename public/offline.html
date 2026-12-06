@@ -9,7 +9,7 @@ header img{width:28px;height:28px;border-radius:8px}
 .pill.ok{background:#0f2e24;color:#86efac}.pill.warn{background:#2f2411;color:#fde68a}
 .hdr-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 select,button,input,textarea{font:inherit}
-select{background:#121833;color:#f2f4ff;border:1px solid #2f3a70;border-radius:8px;padding:6px 10px;font-size:13px;max-width:220px}
+select{background:#121833;color:#f2f4ff;border:1px solid #2f3a70;border-radius:8px;padding:6px 10px;font-size:13px;max-width:230px}
 .btn{border:1px solid #2f3a70;background:#121833;color:#f2f4ff;border-radius:8px;padding:6px 11px;font-size:13px;font-weight:600;cursor:pointer}
 .btn.primary{border:0;background:linear-gradient(135deg,#38bdf8,#818cf8);color:#091124}
 .btn:disabled{opacity:.5;cursor:not-allowed}
@@ -38,8 +38,8 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
   <span class="pill warn" id="statusPill">Checking offline engines…</span>
   <div class="hdr-right">
     <select id="enginePick" aria-label="Offline AI engine">
-      <option value="auto">Auto (Ollama or Built-in)</option>
-      <option value="webgpu">Built-in WebGPU (no install)</option>
+      <option value="auto">Auto (Built-in AI or Ollama)</option>
+      <option value="webgpu">Built-in AI (no install — Safari/Chrome)</option>
       <option value="ollama">Local Ollama</option>
     </select>
     <select id="modelPick" aria-label="Offline model" class="hidden"></select>
@@ -54,19 +54,19 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
 </div>
 <main id="chat">
   <div class="setup" id="setupBox">
-    <h2>Offline Ezer v1 — Built-in WebGPU or Local Ollama</h2>
-    <p id="setupMsg" style="margin:0 0 8px">Checking for local Ollama or a downloaded Built-in WebGPU model…</p>
-    <div id="webgpuRow" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
-      <select id="wgModelPick" aria-label="Built-in WebGPU model"></select>
-      <button type="button" class="btn primary" id="wgDownloadBtn">Load / Download Built-in Ezer v1</button>
+    <h2>Offline Ezer v1 — Built-in Browser AI (No Ollama Needed)</h2>
+    <p id="setupMsg" style="margin:0 0 8px">Download Ezer's built-in offline AI once while on Wi-Fi (~95–350 MB). Works in Safari, Chrome, Firefox, and phones with zero Ollama install.</p>
+    <div id="webgpuRow" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+      <select id="wgModelPick" aria-label="Built-in offline model"></select>
+      <button type="button" class="btn primary" id="wgDownloadBtn">Download Built-in Ezer v1</button>
     </div>
     <div id="wgProgWrap" class="prog-wrap hidden">
       <progress id="wgProg" max="100" value="0"></progress>
       <div id="wgProgTxt" style="font-size:12px;color:#94a3b8;margin-top:4px"></div>
     </div>
     <ul>
-      <li><strong>Built-in WebGPU (no install):</strong> Download once in Ezer → Settings → Offline Ezer v1 while online, and it runs inside your browser with zero Wi-Fi and zero Ollama install.</li>
-      <li><strong>Local Ollama (desktop power mode):</strong> Run <code>ollama pull llama3.2</code> and start with <code>OLLAMA_ORIGINS=https://ezer.uk ollama serve</code> (zero setup needed in Ezer Desktop).</li>
+      <li><strong>Built-in Browser AI (recommended):</strong> Click <strong>Download Built-in Ezer v1</strong> above (or just type a message while online) — it caches right inside your browser and works with <strong>no Wi-Fi</strong>.</li>
+      <li><strong>Optional Local Ollama:</strong> Run <code>ollama pull llama3.2</code> and start with <code>OLLAMA_ORIGINS=https://ezer.uk ollama serve</code> (zero setup needed in Ezer Desktop).</li>
     </ul>
   </div>
 </main>
@@ -84,7 +84,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
   var enginePick=document.getElementById("enginePick"),modelPick=document.getElementById("modelPick");
   var setupBox=document.getElementById("setupBox"),setupMsg=document.getElementById("setupMsg"),promptEl=document.getElementById("prompt");
   var sendBtn=document.getElementById("sendBtn"),stopBtn=document.getElementById("stopBtn"),onlineBar=document.getElementById("onlineBar");
-  var webgpuRow=document.getElementById("webgpuRow"),wgModelPick=document.getElementById("wgModelPick"),wgDownloadBtn=document.getElementById("wgDownloadBtn");
+  var wgModelPick=document.getElementById("wgModelPick"),wgDownloadBtn=document.getElementById("wgDownloadBtn");
   var wgProgWrap=document.getElementById("wgProgWrap"),wgProg=document.getElementById("wgProg"),wgProgTxt=document.getElementById("wgProgTxt");
   var history=window.EzerOllama?window.EzerOllama.loadOfflineThread():[];
   var abortCtrl=null,activeEngine="",ollamaModels=[];
@@ -101,7 +101,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
     history.forEach(function(m){renderMsg(m.role==="assistant"?"sam":"user",m.content,m.model?("Offline Ezer v1 · "+m.model+" · 0 credits"):"")});
   }
 
-  function populateWebGpuModels(){
+  function populateBuiltinModels(){
     if(!window.EzerOllama)return;
     var cfg=window.EzerOllama.loadConfig();
     wgModelPick.innerHTML="";
@@ -109,20 +109,21 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
       var o=document.createElement("option");o.value=m.id;o.textContent=m.label;wgModelPick.appendChild(o);
     });
     wgModelPick.value=cfg.webgpuModel||window.EzerOllama.WEBGPU_MODELS[1].id;
-    if(window.EzerOllama.hasWebGPU())webgpuRow.classList.remove("hidden");
   }
 
   async function detect(){
     if(!window.EzerOllama){statusPill.textContent="Offline helper unavailable";return}
     var cfg=window.EzerOllama.loadConfig();
     enginePick.value=cfg.engine||"auto";
-    populateWebGpuModels();
+    populateBuiltinModels();
     statusPill.className="pill warn";statusPill.textContent="Checking offline engines…";
 
-    var ol=await window.EzerOllama.listModels(cfg.url,2000);
-    ollamaModels=ol.ok?(ol.models||[]):[];
-    var canWebGpu=window.EzerOllama.hasWebGPU()&&cfg.webgpuReady;
     var pref=enginePick.value;
+    ollamaModels=[];
+    if(pref!=="webgpu"){
+      var ol=await window.EzerOllama.listModels(cfg.url,1500);
+      ollamaModels=ol.ok?(ol.models||[]):[];
+    }
 
     if((pref==="ollama"||(pref==="auto"&&ollamaModels.length))&&ollamaModels.length){
       activeEngine="ollama";
@@ -135,9 +136,9 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
       return;
     }
 
-    if((pref==="webgpu"||pref==="auto")&&canWebGpu){
+    if((pref==="webgpu"||pref==="auto")&&cfg.webgpuReady){
       activeEngine="webgpu";
-      statusPill.className="pill ok";statusPill.textContent="Built-in WebGPU · Ready offline";
+      statusPill.className="pill ok";statusPill.textContent="Built-in AI · Ready offline";
       modelPick.innerHTML="";
       window.EzerOllama.WEBGPU_MODELS.forEach(function(m){var o=document.createElement("option");o.value=m.id;o.textContent=m.label;modelPick.appendChild(o)});
       modelPick.value=cfg.webgpuModel||window.EzerOllama.WEBGPU_MODELS[1].id;
@@ -145,20 +146,20 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
       return;
     }
 
-    activeEngine="";
+    activeEngine=pref==="ollama"?"":"webgpu";
     modelPick.classList.add("hidden");
     setupBox.classList.remove("hidden");
     statusPill.className="pill warn";
-    statusPill.textContent=window.EzerOllama.hasWebGPU()?"Download Built-in AI or start Ollama":"Ollama not detected";
-    setupMsg.textContent=window.EzerOllama.hasWebGPU()
-      ?"No local Ollama detected and Built-in WebGPU model hasn't been downloaded yet. Press 'Load / Download Built-in Ezer v1' below (requires Wi-Fi once), or start Ollama on your computer."
-      :(ol.error||"Ollama isn't running on this device yet.");
+    statusPill.textContent=pref==="ollama"?"Ollama not detected":"Click Download once for offline";
+    setupMsg.textContent=pref==="ollama"
+      ?"Local Ollama isn't running on this device. Switch to Built-in AI (no install) or start Ollama."
+      :"Press 'Download Built-in Ezer v1' below (once while on Wi-Fi) — or just send a message now while online to download & start chatting.";
   }
 
   wgDownloadBtn.addEventListener("click",async function(){
     if(!window.EzerOllama)return;
     var id=wgModelPick.value;
-    wgDownloadBtn.disabled=true;wgDownloadBtn.textContent="Loading…";
+    wgDownloadBtn.disabled=true;wgDownloadBtn.textContent="Downloading…";
     wgProgWrap.classList.remove("hidden");wgProg.value=5;wgProgTxt.textContent="Starting…";
     try{
       await window.EzerOllama.initWebGPU(id,function(p){
@@ -169,43 +170,50 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
       wgProgTxt.textContent="Ready! Works completely offline now.";
       await detect();
     }catch(e){
-      wgProgTxt.textContent="⚠️ "+(e&&e.message?e.message:"Could not load Built-in WebGPU model.");
+      wgProgTxt.textContent="⚠️ "+(e&&e.message?e.message:"Could not download Built-in Ezer v1.");
     }finally{
-      wgDownloadBtn.disabled=false;wgDownloadBtn.textContent="Load / Download Built-in Ezer v1";
+      wgDownloadBtn.disabled=false;wgDownloadBtn.textContent="Download Built-in Ezer v1";
     }
   });
 
   async function send(){
     var q=promptEl.value.trim();if(!q||abortCtrl)return;
-    if(!activeEngine){await detect();if(!activeEngine)return}
+    var pref=enginePick.value;
+    var cfg=window.EzerOllama.loadConfig();
+    var useEng=activeEngine||(pref==="ollama"?"ollama":"webgpu");
+    if(useEng==="webgpu"&&!cfg.webgpuReady&&navigator.onLine===false){
+      renderMsg("sam","⚠️ Built-in Offline Ezer v1 hasn't been downloaded on this device yet. Connect to Wi-Fi once, press 'Download Built-in Ezer v1', and then it will work with zero Wi-Fi.");
+      return;
+    }
     promptEl.value="";
     history.push({role:"user",content:q});
     window.EzerOllama.saveOfflineThread(history);
     renderMsg("user",q);
-    var samEl=renderMsg("sam","Thinking locally…");
+    var samEl=renderMsg("sam","Loading local Ezer v1…");
     var bodyEl=samEl.querySelector(".body");
-    var model=modelPick.value;
+    var model=useEng==="webgpu"?(modelPick.classList.contains("hidden")?wgModelPick.value:modelPick.value):modelPick.value;
     abortCtrl=new AbortController();
     sendBtn.disabled=true;stopBtn.classList.remove("hidden");
     try{
       var res=await window.EzerOllama.streamBest({
-        engine:activeEngine,
+        engine:useEng,
         model:model,
         messages:history.map(function(m){return{role:m.role,content:m.content}}),
         signal:abortCtrl.signal,
         onProgress:function(p){
           var pct=Math.round((Number(p.progress)||0)*100);
-          bodyEl.textContent=(p.text||"Loading offline model…")+(pct?" ("+pct+"%)":"");
+          bodyEl.textContent=(p.text||"Loading built-in offline AI…")+(pct?" ("+pct+"%)":"");
         },
         onDelta:function(_,full){bodyEl.textContent=full;chat.scrollTop=chat.scrollHeight}
       });
       bodyEl.textContent=res.text||"(empty reply)";
-      var tag=(res.engine==="webgpu"?"Built-in WebGPU":"Local Ollama")+" · "+res.model+" · 0 credits (offline)";
+      var tag=(res.engine==="webgpu"?"Built-in Offline AI":"Local Ollama")+" · "+res.model+" · 0 credits";
       var meta=document.createElement("div");meta.className="meta";meta.textContent=tag;samEl.appendChild(meta);
       history.push({role:"assistant",content:res.text,model:res.model});
       window.EzerOllama.saveOfflineThread(history);
+      if(res.engine==="webgpu")detect();
     }catch(e){
-      if(e&&e.name==="AbortError"){bodyEl.textContent=(bodyEl.textContent==="Thinking locally…"?"Stopped.":bodyEl.textContent+" [stopped]");}
+      if(e&&e.name==="AbortError"){bodyEl.textContent=(bodyEl.textContent==="Loading local Ezer v1…"?"Stopped.":bodyEl.textContent+" [stopped]");}
       else{bodyEl.textContent="⚠️ "+(e&&e.message?e.message:"Offline Ezer v1 error.");}
     }finally{
       abortCtrl=null;sendBtn.disabled=false;stopBtn.classList.add("hidden");promptEl.focus();
@@ -213,6 +221,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
   }
 
   enginePick.addEventListener("change",function(){if(window.EzerOllama)window.EzerOllama.saveConfig({engine:enginePick.value});detect()});
+  wgModelPick.addEventListener("change",function(){if(window.EzerOllama)window.EzerOllama.saveConfig({webgpuModel:wgModelPick.value})});
   modelPick.addEventListener("change",function(){
     if(!window.EzerOllama)return;
     if(activeEngine==="webgpu")window.EzerOllama.saveConfig({webgpuModel:modelPick.value});
