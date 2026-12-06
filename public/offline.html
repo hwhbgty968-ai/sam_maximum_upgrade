@@ -82,7 +82,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
   </div>
 </header>
 <div class="online-bar" id="onlineBar">
-  <span>You're back online! Return to full Ezer or carry your offline chat straight into Sam.</span>
+  <span>You're back online.</span>
   <div class="row">
     <button type="button" class="btn" id="syncOnlineBtn">Continue chat in Ezer</button>
     <button type="button" class="btn primary" id="backOnlineBtn">Open Ezer</button>
@@ -103,8 +103,8 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
     </aside>
     <main id="chat">
       <div class="setup" id="setupBox">
-        <h2>Offline Ezer v1 — Built-in Browser AI (Works Without Wi-Fi)</h2>
-        <p id="setupMsg" style="margin:0 0 8px">Download Ezer's built-in offline AI once while on Wi-Fi (~95–350 MB). Works in Safari, Chrome, Firefox, and phones with zero install — and your Offline Notes, Flashcards, Calculator &amp; Study Timer above work right now with 0 MB download.</p>
+        <h2>Offline AI</h2>
+        <p id="setupMsg" style="margin:0 0 8px">Download once while online.</p>
         <div id="webgpuRow" class="row" style="margin:10px 0">
           <select id="wgModelPick" aria-label="Built-in offline model"></select>
           <button type="button" class="btn primary" id="wgDownloadBtn">Download Built-in Ezer v1</button>
@@ -113,16 +113,12 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
           <progress id="wgProg" max="100" value="0"></progress>
           <div id="wgProgTxt" style="font-size:12px;color:#94a3b8;margin-top:4px"></div>
         </div>
-        <ul>
-          <li><strong>Built-in Browser AI (recommended):</strong> Click <strong>Download Built-in Ezer v1</strong> once while online — it caches inside your browser and works with <strong>zero Wi-Fi</strong>.</li>
-          <li><strong>Optional Local Ollama:</strong> Run <code>ollama pull llama3.2</code> and start with <code>OLLAMA_ORIGINS=https://ezer.uk ollama serve</code> (zero setup in Ezer Desktop).</li>
-        </ul>
       </div>
     </main>
   </div>
   <footer>
     <div class="compose">
-      <textarea id="prompt" rows="1" placeholder="Ask Sam anything offline (0 credits, runs locally on your device)…"></textarea>
+      <textarea id="prompt" rows="1" placeholder="Ask Sam…"></textarea>
       <button type="button" class="btn" id="micBtn" title="Voice input">Mic</button>
       <button type="button" class="btn" id="exportChatBtn" title="Download this chat as Markdown">Export .md</button>
       <button type="button" class="btn" id="clearBtn">Clear</button>
@@ -136,7 +132,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
   <main>
     <div class="card" style="display:flex;flex-direction:column;gap:10px;flex:1">
       <div class="row" style="justify-content:space-between">
-        <h2 style="margin:0">Offline Scratchpad &amp; Study Notes</h2>
+        <h2 style="margin:0">Notes</h2>
         <div class="row">
           <span id="notesStats" class="pill">0 words</span>
           <button type="button" class="btn" id="notesSumBtn">Summarize with Sam</button>
@@ -145,7 +141,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
           <button type="button" class="btn primary" id="notesDlBtn">Download .md</button>
         </div>
       </div>
-      <textarea id="notesEd" class="notes-ed" placeholder="Draft essays, revision notes, or code offline — auto-saved to this device on every keystroke…"></textarea>
+      <textarea id="notesEd" class="notes-ed" placeholder="Write notes…"></textarea>
     </div>
   </main>
 </section>
@@ -154,7 +150,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
   <main>
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">Offline Flashcards</h2>
+        <h2 style="margin:0">Flashcards</h2>
         <span id="fcCount" class="pill">0 cards</span>
       </div>
       <div id="fcStage" class="fc-stage" tabindex="0" role="button" aria-label="Flip flashcard">Add a flashcard below to start revising offline.<small>Tap card to flip</small></div>
@@ -189,8 +185,8 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
   <main>
     <div class="tool-grid">
       <div class="card">
-        <h2>Instant Offline Calculator &amp; Units</h2>
-        <p style="margin:0 0 10px">Type sums (<code>(12 + 8) * 3.5</code>, <code>sqrt(144)</code>, <code>ln(e^2)</code>) or conversions (<code>10 km to mi</code>, <code>70 kg to lb</code>, <code>22 c to f</code>, <code>60 mph to kmh</code>, <code>2 l to pt</code>, <code>5 gb to mb</code>).</p>
+        <h2>Calculator</h2>
+        
         <div class="row">
           <input id="calcIn" type="text" placeholder="e.g. 15% of 240 or 10 km to mi" style="flex:1">
           <button type="button" class="btn primary" id="calcGo">=</button>
@@ -199,7 +195,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
         <div id="calcHist" class="calc-h" aria-label="Recent results"></div>
       </div>
       <div class="card">
-        <h2>Offline Study Timer (Pomodoro)</h2>
+        <h2>Timer</h2>
         <div id="tmRead" class="big-num">25:00</div>
         <div class="row" style="margin-bottom:10px">
           <button type="button" class="btn" data-mins="5">5m</button>
@@ -381,9 +377,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
     modelPick.classList.add("hidden");setupBox.classList.remove("hidden");
     statusPill.className="pill warn";
     statusPill.textContent=pref==="ollama"?"Ollama not detected":"Click Download once for offline AI";
-    setupMsg.textContent=pref==="ollama"
-      ?"Local Ollama isn't running on this device. Switch to Built-in AI (no install) or start Ollama."
-      :"Press 'Download Built-in Ezer v1' once while on Wi-Fi — your Offline Notes, Flashcards, Calculator & Timer work right now with zero download.";
+    setupMsg.textContent=pref==="ollama"?"Ollama isn't running on this device.":"Download once while online.";
   }
 
   wgDownloadBtn.addEventListener("click",async function(){
@@ -415,7 +409,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
     var pref=enginePick.value,cfg=window.EzerOllama?window.EzerOllama.loadConfig():{};
     var useEng=activeEngine||(pref==="ollama"?"ollama":"webgpu");
     if(useEng==="webgpu"&&!cfg.webgpuReady&&navigator.onLine===false){
-      renderMsg("sam","Built-in Offline Ezer v1 hasn't been downloaded on this device yet. Connect to Wi-Fi once and press **Download Built-in Ezer v1** — in the meantime, your **Offline Notes**, **Flashcards**, **Calculator**, and **Study Timer** above all work right now!");
+      renderMsg("sam","Offline AI isn't downloaded on this device yet. Connect to Wi-Fi and press **Download** to use it.");
       return;
     }
     var th=curThread();
