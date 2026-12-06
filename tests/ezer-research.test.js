@@ -52,6 +52,10 @@ const wikiReply = { query: { pages: {
     assert.ok(g && /WEB/.test(g.text) && !/WIKIPEDIA/.test(g.text));
     assert.equal(await R.gather("What is the latest on X?", { fetchImpl: async () => ({ ok: false, status: 500, json: async () => ({}) }), webSearch: boom }), null);
   });
+  await t("current-affairs questions (who is the current X, prices, standings, newest...) trigger a live search; timeless ones don't", () => {
+    for (const q of ["who is the current prime minister of the UK", "what is the newest iphone", "how much does a ps5 cost", "is twitter still available", "what is the exchange rate gbp to usd", "premier league standings", "who is the president of france"]) assert.ok(R.wantsFresh(q), q);
+    for (const q of ["what is photosynthesis", "explain how a bridge works", "who wrote hamlet", "what is the capital of france"]) assert.ok(!R.wantsFresh(q), q);
+  });
   await t("server wires it in for every model, only when Search is on", () => {
     const src = require("fs").readFileSync(repo + "/server.js", "utf8");
     assert.match(src, /!webContext && searchOn && ezerResearch\.wantsKnowledge\(asked\)/); assert.match(src, /ezerResearch\.wantsKnowledge\(asked\)/);
