@@ -7,8 +7,8 @@
   var CFG_KEY = "ezer.ollama.v1";
   var CHAT_KEY = "ezer.offlineChat.v1";
   var DEFAULT_URL = "http://localhost:11434";
-  var WORKER_URL = "/offline-worker.js?v=7";
-  var OFFLINE_VERSION = 7;
+  var WORKER_URL = "/offline-worker.js?v=8";
+  var OFFLINE_VERSION = 8;
   var SYSTEM_PROMPT = [
     "You are Sam, Ezer's helpful AI assistant running offline on Ezer v1.",
     "Give clear, accurate, direct answers with no filler or made-up facts.",
@@ -22,7 +22,15 @@
     { id: "HuggingFaceTB/SmolLM2-360M-Instruct", label: "Ezer v1 Mini (360M · ~230 MB · lighter)" },
     { id: "HuggingFaceTB/SmolLM2-135M-Instruct", label: "Ezer v1 Nano (135M · ~95 MB · ultra-fast)" }
   ];
-  var DEFAULT_MODEL_ID = WEBGPU_MODELS[0].id;
+  var IS_SAFARI = typeof navigator !== "undefined" && /^((?!chrome|android).)*safari/i.test(navigator.userAgent || "");
+  var HAS_NATIVE_WEBGPU = typeof navigator !== "undefined" && !!navigator.gpu;
+  var DEFAULT_MODEL_ID = (IS_SAFARI && !HAS_NATIVE_WEBGPU) ? "HuggingFaceTB/SmolLM2-360M-Instruct" : WEBGPU_MODELS[0].id;
+  var FALLBACK_ORDER = [
+    "onnx-community/Qwen2.5-1.5B-Instruct",
+    "onnx-community/Qwen2.5-0.5B-Instruct",
+    "HuggingFaceTB/SmolLM2-360M-Instruct",
+    "HuggingFaceTB/SmolLM2-135M-Instruct"
+  ];
 
   var worker = null;
   var workerBroken = false;
@@ -364,26 +372,54 @@
     }
   }
 
+  function resetWorker() {
+    if (worker) { try { worker.terminate(); } catch (e) {} worker = null; }
+    workerPending.clear();
+  }
+
+  function isWasmMemoryErr(err) {
+    return /Aborted\(|Out of memory|OOM|WebAssembly\.Memory|allocation failed|sASSERTIONS/i.test(String((err && err.message) || err || ""));
+  }
+
   async function initWebGPU(modelId, onProgress) {
     if (!hasBuiltinAI()) throw new Error("This browser does not support WebAssembly.");
-    var target = validBuiltinId(modelId || loadConfig().webgpuModel);
-    var w = getWorker();
-    if (!w) throw new Error("Web Workers are unavailable in this browser.");
-    var id = "w_" + (++reqSeq);
-    if (onProgress) onProgress({ progress: 0.03, text: "Preparing offline AI in background…" });
-    try {
-      var res = await new Promise(function (resolve, reject) {
-        workerPending.set(id, { mode: "load", onProgress: onProgress, resolve: resolve, reject: reject });
-        w.postMessage({ type: "load", id: id, model: target });
-      });
-      saveConfig({ webgpuModel: target, webgpuReady: true, bundleVersion: OFFLINE_VERSION });
-      return res;
-    } catch (e) {
-      if (navigator.onLine === false) {
-        throw new Error("Download Offline Ezer once while online (Settings → Offline Ezer), then it works with zero Wi-Fi.");
+    var startId = validBuiltinId(modelId || loadConfig().webgpuModel);
+    var startIdx = FALLBACK_ORDER.indexOf(startId);
+    var candidates = startIdx >= 0 ? FALLBACK_ORDER.slice(startIdx) : [startId, "HuggingFaceTB/SmolLM2-360M-Instruct", "HuggingFaceTB/SmolLM2-135M-Instruct"];
+    var lastErr = null;
+
+    for (var i = 0; i < candidates.length; i++) {
+      var target = candidates[i];
+      var w = getWorker();
+      if (!w) throw new Error("Web Workers are unavailable in this browser.");
+      var id = "w_" + (++reqSeq);
+      if (onProgress) {
+        onProgress({
+          progress: 0.03,
+          text: i === 0 ? "Preparing offline AI in background…" : ("Switching to a lighter Safari-safe model (" + target.split("/").pop() + ")…")
+        });
       }
-      throw e;
+      try {
+        var res = await new Promise(function (resolve, reject) {
+          workerPending.set(id, { mode: "load", onProgress: onProgress, resolve: resolve, reject: reject });
+          w.postMessage({ type: "load", id: id, model: target });
+        });
+        saveConfig({ webgpuModel: target, webgpuReady: true, bundleVersion: OFFLINE_VERSION });
+        return res;
+      } catch (e) {
+        lastErr = e;
+        if (isWasmMemoryErr(e)) {
+          // Free the aborted WASM heap and step down to a smaller model automatically.
+          resetWorker();
+          continue;
+        }
+        if (navigator.onLine === false) {
+          throw new Error("Download Offline Ezer once while online (Settings → Offline Ezer), then it works with zero Wi-Fi.");
+        }
+        throw e;
+      }
     }
+    throw new Error("Your browser ran out of memory for the offline model. Try selecting Ezer v1 Nano (135M) under Advanced, or use Local Ollama.");
   }
 
   // Silently warm the cached model in the background worker so first reply is instant.
@@ -449,19 +485,34 @@
     }
 
     try {
-      var res = await new Promise(function (resolve, reject) {
-        workerPending.set(id, {
-          mode: "chat",
-          onProgress: opts.onProgress,
-          onDelta: function (piece) {
-            var clean = stripper.push(piece);
-            if (clean) { full += clean; if (opts.onDelta) opts.onDelta(clean, full); }
-          },
-          resolve: resolve,
-          reject: reject
+      var res;
+      try {
+        res = await new Promise(function (resolve, reject) {
+          workerPending.set(id, {
+            mode: "chat",
+            onProgress: opts.onProgress,
+            onDelta: function (piece) {
+              var clean = stripper.push(piece);
+              if (clean) { full += clean; if (opts.onDelta) opts.onDelta(clean, full); }
+            },
+            resolve: resolve,
+            reject: reject
+          });
+          w.postMessage({ type: "chat", id: id, model: target, messages: fullMessages });
         });
-        w.postMessage({ type: "chat", id: id, model: target, messages: fullMessages });
-      });
+      } catch (e) {
+        if (isWasmMemoryErr(e)) {
+          resetWorker();
+          var nextIdx = FALLBACK_ORDER.indexOf(target) + 1;
+          if (nextIdx > 0 && nextIdx < FALLBACK_ORDER.length) {
+            var smaller = FALLBACK_ORDER[nextIdx];
+            saveConfig({ webgpuModel: smaller });
+            return streamWebGPU(Object.assign({}, opts, { model: smaller }));
+          }
+          throw new Error("This browser ran out of memory for that model. Switch to Ezer v1 Nano (135M) in Settings → Offline Ezer → Advanced.");
+        }
+        throw e;
+      }
       var tail = stripper.flush();
       if (tail) { full += tail; if (opts.onDelta) opts.onDelta(tail, full); }
       if (!full && res.text) { full = res.text; if (opts.onDelta) opts.onDelta(full, full); }
