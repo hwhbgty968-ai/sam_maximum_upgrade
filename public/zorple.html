@@ -136,22 +136,35 @@
   body:not(.searched):not(.paged) .dock{order:-1;position: static;padding-top:22px;background:none}
   body:not(.searched):not(.paged) .dock footer{display:none}
   /* Home is just the search box and quick links. Everything else opens from the sidebar, one at a time. */
-  body:not([data-pane]) #account,body:not([data-pane]) #weather,body:not([data-pane]) #saved,body:not([data-pane]) #privacy,body:not([data-pane]) #recent,body:not([data-pane]) #settings,body:not([data-pane]) #updates{display:none}
+  body:not([data-pane]) #account,body:not([data-pane]) #weather,body:not([data-pane]) #saved,body:not([data-pane]) #privacy,body:not([data-pane]) #recent,body:not([data-pane]) #updates{display:none}
   body[data-pane] #home>section,body[data-pane] .homefoot,body[data-pane] .hello,body[data-pane] .dock{display:none}
-  body[data-pane=account] #home>section#account,body[data-pane=weather] #home>section#weather,body[data-pane=saved] #home>section#saved,body[data-pane=privacy] #home>section#privacy,body[data-pane=recent] #home>section#recent,body[data-pane=settings] #home>section#settings,body[data-pane=updates] #home>section#updates{display:block}
+  body[data-pane=account] #home>section#account,body[data-pane=weather] #home>section#weather,body[data-pane=saved] #home>section#saved,body[data-pane=privacy] #home>section#privacy,body[data-pane=recent] #home>section#recent,body[data-pane=updates] #home>section#updates{display:block}
   #paneBack{margin:0 0 18px}
-  .panel.set{display:block}.set h3{margin:18px 0 8px;font-size:13px;color:var(--muted);font-weight:600}.set h3:first-child{margin-top:0}
-  .set .who{display:flex;align-items:center;gap:12px;margin-bottom:10px}.set .who small{display:block;color:var(--dim)}
-  .set .face.big{width:48px;height:48px}
-  .set .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-  .set .seg button{padding:7px 16px;border:0;background:none;color:var(--muted);font:inherit}
-  .set .seg button[aria-pressed=true]{background:var(--soft);color:var(--text)}
-  .set .swatches{display:flex;gap:10px;margin:12px 0}
-  .set .swatches button{width:28px;height:28px;border-radius:50%;border:2px solid transparent;padding:0}
-  .set .swatches button[aria-pressed=true]{border-color:var(--text);box-shadow:0 0 0 2px var(--bg)}
-  .set .links{display:flex;gap:10px;flex-wrap:wrap}.set .links a{padding:8px 14px;border:1px solid var(--line);border-radius:10px;color:var(--text);text-decoration:none}
-  .set label{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:auto}.set label input{width:auto;flex:none;margin:0}
-  body[data-pane] #paneBack{display:inline-flex}
+  .setgrid{display:grid;gap:14px}
+  .card{padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--strip)}
+  .card h3{margin:0 0 6px;font:700 11px var(--display);letter-spacing:2px;text-transform:uppercase;color:var(--cyan)}
+  .card h4{margin:16px 0 8px;font-size:13px;color:var(--muted);font-weight:600}
+  .card .row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+  .card h3+.row{border-top:0}
+  .card .row b{display:block;font-size:14.5px;font-weight:600}.card .row small{display:block;margin-top:2px;color:var(--dim);font-size:12.5px}
+  .card .who{display:flex;align-items:center;gap:12px;margin-bottom:12px}.card .who small{display:block;color:var(--dim)}.card .who strong{font-size:16px}
+  .face.big{width:52px;height:52px;font-size:20px}
+  .card .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+  .card .seg button{padding:7px 13px;border:0;background:none;color:var(--muted);font:inherit;font-size:13.5px}
+  .card .seg button[aria-pressed=true]{background:var(--soft);color:var(--text);font-weight:600}
+  .card .swatches{display:flex;gap:9px;flex:none}
+  .card .swatches button{width:26px;height:26px;border-radius:50%;border:2px solid transparent;padding:0}
+  .card .swatches button[aria-pressed=true]{border-color:var(--text);box-shadow:0 0 0 2px var(--bg)}
+  .card .links{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}.card .links a{padding:8px 14px;border:1px solid var(--line);border-radius:10px;color:var(--text);text-decoration:none;font-size:14px}
+  .card select{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--box);color:var(--text);font:inherit;font-size:14px}
+  .card .pill{padding:3px 12px;border-radius:999px;background:var(--soft);color:var(--text);font-size:12.5px;font-weight:600}
+  .card .hint{margin:10px 0 0;color:var(--dim);font-size:12.5px}
+  .switch{position:relative;display:inline-block;width:44px;height:26px;flex:none}
+  .switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+  .switch span{position:absolute;inset:0;border-radius:999px;background:var(--line2,#555);transition:background .2s}
+  .switch span::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+  .switch input:checked+span{background:var(--accent)}.switch input:checked+span::after{transform:translateX(18px)}
+  .switch input:focus-visible+span{outline:2px solid var(--text);outline-offset:2px}
   .homefoot{margin-top:26px;padding-bottom:18px}
   body:not(.searched):not(.paged) #sug{bottom:auto;top:calc(100% + 8px)}
   body:not(.searched):not(.paged) main{padding-top:20px}
@@ -420,7 +433,7 @@
   <button id="install" type="button" aria-expanded="false" aria-controls="installHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M12 8v6M9 11h6"/></svg>Add to Home Screen</button>
     <p id="installHelp" hidden></p>
   </nav>
-  <a id="meSide" href="/zorple" title="Settings" data-out><span class="face" aria-hidden="true"></span><span><strong></strong><small>Profile and appearance</small></span></a>
+  <a id="meSide" href="/zorple" title="Settings" data-out><span class="face" aria-hidden="true"></span><span><strong></strong><small>Profile and settings</small></span></a>
 </aside>
 <button id="shade" type="button" aria-label="Close menu"></button>
 <div class="col">
@@ -450,22 +463,17 @@
       </div>
     </section>
     <section id="account"><div class="head"><h2>Settings</h2></div>
-      <div class="panel set">
-        <h3>Your Ezer profile</h3>
-        <div class="who"><span class="face big" id="acctFace" aria-hidden="true"></span><div><strong id="acctName"></strong><small id="acctUser"></small></div></div>
-        <form id="nameForm" class="line-form"><input id="nameInput" maxlength="40" placeholder="Display name" aria-label="Display name" required><button type="submit">Save name</button></form>
-        <p class="hint" id="acctNote">Your name and picture come from your Ezer account. Change the picture in Ezer.</p>
-        <h3>Appearance</h3>
-        <div class="seg" id="themeSeg" role="group" aria-label="Theme"><button type="button" data-theme="dark">Dark</button><button type="button" data-theme="light">Light</button></div>
-        <div class="swatches" id="accentSeg" role="group" aria-label="Accent colour"></div>
-        <p class="hint">Light mode and accent colours are shared with Ezer. Shop themes from Ezer replace these.</p>
-        <h3>Search</h3>
-        <label><input id="answersDefault" type="checkbox">Ezer answers on every search</label>
-        <h3>Connected to Ezer</h3>
-        <div class="links"><a href="/" data-out>Open Ezer</a><a href="/" data-out>Ezer settings</a></div>
+      <div class="setgrid">
+        <div class="card"><h3>Profile</h3><div class="who"><span class="face big" id="acctFace" aria-hidden="true"></span><div><strong id="acctName"></strong><small id="acctUser"></small></div></div>
+          <form id="nameForm" class="line-form"><input id="nameInput" maxlength="40" placeholder="Display name" aria-label="Display name" required><button type="submit">Save name</button></form>
+          <p class="hint" id="acctNote" role="status">Your name and picture come from your Ezer account.</p>
+          <div class="links"><a href="/" data-out>Change picture in Ezer</a></div></div>
+        <div class="card"><h3>Appearance</h3><div class="row"><div><b>Theme</b><small>Shared with Ezer</small></div><div class="seg" id="themeSeg" role="group" aria-label="Theme"><button type="button" data-theme="dark">Dark</button><button type="button" data-theme="light">Light</button></div></div><div class="row"><div><b>Accent colour</b><small>Shared with Ezer</small></div><div class="swatches" id="accentSeg" role="group" aria-label="Accent colour"></div></div><div class="row"><div><b>Text size</b><small>Just for results on this device</small></div><div class="seg" id="sizeSeg" role="group" aria-label="Text size"><button type="button" data-size="1">Normal</button><button type="button" data-size="1.12">Large</button><button type="button" data-size="1.25">Larger</button></div></div><p class="hint">Themes you buy in the Ezer shop replace these.</p></div>
+        <div class="card"><h3>Search</h3><div class="row"><div><b>Ezer answers</b><small>Write a short answer above web results</small></div><label class="switch"><input id="answersDefault" type="checkbox"><span></span></label></div><div class="row"><div><b>UK results first</b><small>Put UK sites at the top</small></div><label class="switch"><input id="ukFirst" type="checkbox"><span></span></label></div><div class="row"><div><b>Open searches on</b><small>The tab a new search starts on</small></div><select id="kindSel" aria-label="Open searches on"><option value="web">Web</option><option value="news">News</option><option value="images">Images</option><option value="videos">Videos</option><option value="shopping">Shopping</option></select></div><div class="row"><div><b>Safe search</b><small>Always strict, so it can’t be turned off</small></div><span class="pill">On</span></div><h4>Hidden sites</h4><div id="hiddenList"></div><form id="hideForm" class="line-form"><input id="hideSite" maxlength="200" placeholder="Site to hide, e.g. example.com" aria-label="Site to hide" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="submit">Hide</button></form><p class="hint" id="settingsNote" role="status">Hidden sites are left out of web, news, picture, video and shopping results.</p></div>
+        <div class="card"><h3>Privacy</h3><div class="row"><div><b>Recent searches</b><small>Kept in this browser only, never in your account</small></div><button class="small" id="clearRecent" type="button">Clear</button></div><div class="row"><div><b>Weather town</b><small>Used for the weather panel</small></div><button class="small" id="townLink" type="button">Change</button></div></div>
+        <div class="card"><h3>Connected to Ezer</h3><p class="hint">Zorple is part of your Ezer account, so your profile, look and these settings follow you across both.</p><div class="links"><a href="/" data-out>Open Ezer</a><a href="/" data-out>Ezer settings</a></div></div>
       </div>
     </section>
-    <section id="settings" hidden><div class="head"><h2>Search settings</h2><button class="more" id="doneSettings" type="button">Done</button></div><div class="panel"><label><input id="ukFirst" type="checkbox">UK results first</label><h3>Hidden sites</h3><div id="hiddenList"></div><form id="hideForm" class="line-form"><input id="hideSite" maxlength="200" placeholder="Site to hide, e.g. example.com" aria-label="Site to hide" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="submit">Hide</button></form><p class="hint" id="settingsNote" role="status">Saved to your Ezer account. Hidden sites are left out of web, news and picture results.</p></div></section>
     <section id="weather"><div class="head"><h2>Weather</h2><button class="more" id="changeTown" type="button" hidden>Change town</button></div><form id="townForm" class="line-form"><input id="townName" maxlength="60" placeholder="Your town, e.g. Elgin" aria-label="Your town" required><button type="submit">Show</button></form><div id="forecast" hidden></div><p class="hint" id="weatherNote" role="status">Your town is saved to your account and looked up with postcodes.io or Wikipedia, and MET Norway.</p></section>
     <section id="links">
       <div class="head"><h2>Quick links</h2><button class="more" id="editLinks" type="button">Edit</button></div>
@@ -736,7 +744,7 @@
 
   $('f').onsubmit=function(e){
     e.preventDefault();var q=$('q').value.trim();if(!q)return;
-    var t=tab(),same=t.q===q&&!t.web;t.web=false;
+    var t=tab(),same=t.q===q&&!t.web;t.web=false;if(!t.q&&!t.page&&!t.kind&&library.prefs.kind&&library.prefs.kind!=='web')t.kind=library.prefs.kind;
     state.cache=state.cache.filter(function(x){return x.q!==ck(t,q)});
     hideSuggest();if(!t.private)keep([q].concat(without(q)));setQuery(t,q);t.answer=null;t.loading=false;t.error='';address(t,!same);$('q').blur();render();window.scrollTo(0,0);
   };
@@ -1048,7 +1056,7 @@
     b.onclick=function(){if(isSaved(url))change('DELETE','/api/zorple/saved',{url:kept(url)});else change('POST','/api/zorple/saved',{url:url,title:title,k:k||''})};
     return b;
   }
-  function show(d){var p=d.prefs||{};var first=!library.loaded;library={loaded:true,links:d.links||null,saved:d.saved||[],prefs:{uk:!!p.uk,hidden:p.hidden||[],town:p.town||'',answers:p.answers!==false}};if(first){state.auto=library.prefs.answers;drawAuto()}drawAccount();drawLinks();drawSaved();drawSettings();drawWeather()}
+  function show(d){var p=d.prefs||{};var first=!library.loaded;library={loaded:true,links:d.links||null,saved:d.saved||[],prefs:{uk:!!p.uk,hidden:p.hidden||[],town:p.town||'',answers:p.answers!==false,kind:p.kind||'web'}};if(first){state.auto=library.prefs.answers;drawAuto()}drawAccount();drawLinks();drawSaved();drawSettings();drawWeather()}
   function loadLibrary(){if(editing)return;json('/api/zorple/library').then(show,function(){})}
   function change(method,url,body){
     return json(url,{method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(d){show(d);return true},function(e){if(e.status===401)lock();else{$('linkNote').textContent=e.message;alertLine(e.message)}return false});
@@ -1070,10 +1078,10 @@
     menu(false);closePane();var t=tab();
     if(t.q||t.page){if(state.tabs.length<MAX){state.active=newTab().n}else setQuery(t,'');address(tab(),true);render()}
   }
-  function openPane(name){goHome();document.body.dataset.pane=name;$('paneBack').hidden=false;if(name==='settings'||name==='updates')$(name).hidden=false;if(name==='recent')drawRecent();scrollTo(0,0);var m=document.querySelector('main');if(m)m.scrollTop=0}
-  function closePane(){delete document.body.dataset.pane;$('paneBack').hidden=true;$('settings').hidden=true;$('updates').hidden=true}
-  [['meSide','account'],['meTop','account'],['openSettings','settings'],['openWeather','weather'],['openRecent','recent'],['openPrivacy','privacy'],['savedNav','saved'],['updatesLink','updates']].forEach(function(p){$(p[0]).onclick=function(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openPane(p[1])}});
-  $('paneBack').onclick=closePane;$('doneSettings').onclick=closePane;$('doneUpdates').onclick=closePane;
+  function openPane(name){goHome();document.body.dataset.pane=name;$('paneBack').hidden=false;if(name==='updates')$(name).hidden=false;if(name==='recent')drawRecent();scrollTo(0,0);var m=document.querySelector('main');if(m)m.scrollTop=0}
+  function closePane(){delete document.body.dataset.pane;$('paneBack').hidden=true;$('updates').hidden=true}
+  [['meSide','account'],['meTop','account'],['openSettings','account'],['openWeather','weather'],['openRecent','recent'],['openPrivacy','privacy'],['savedNav','saved'],['updatesLink','updates']].forEach(function(p){$(p[0]).onclick=function(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openPane(p[1])}});
+  $('paneBack').onclick=closePane;$('doneUpdates').onclick=closePane;
   $('ukFirst').onchange=function(){putPrefs({uk:this.checked})};
   $('hideForm').onsubmit=function(e){e.preventDefault();var v=$('hideSite').value.trim();if(v)putPrefs({hidden:library.prefs.hidden.concat([v])}).then(function(ok){if(ok)$('hideForm').reset()})};
 
@@ -1185,7 +1193,8 @@
     $('themeSeg').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.theme===(curLook.theme==='light'?'light':'dark')))});
     var box=$('accentSeg');if(!box.children.length)Object.keys(COLS).forEach(function(k){var b=el('button');b.type='button';b.dataset.accent=k;b.title=k;b.setAttribute('aria-label',k+' accent');b.style.background=COLS[k];b.onclick=function(){saveLook({accent:k})};box.append(b)});
     box.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.accent===(curLook.accent||'cyan')))});
-    $('answersDefault').checked=library.prefs.answers!==false;
+    $('answersDefault').checked=library.prefs.answers!==false;$('kindSel').value=library.prefs.kind||'web';
+    var z=zoomNow();$('sizeSeg').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.size===z))});
   }
   function saveLook(patch){
     return json('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)}).then(function(d){
@@ -1193,6 +1202,12 @@
       applyLook(Object.assign({},me&&me.look,curLook));if(me)me.look=Object.assign({},me.look,curLook);try{localStorage.setItem('zorple-look',JSON.stringify(me.look))}catch(e){}drawAccount();
     }).catch(function(e){if(e.status===401)lock();$('acctNote').textContent=e.message});
   }
+  function zoomNow(){var v=+stored('zorple-size');return v===1.12||v===1.25?v:1}
+  function applyZoom(){var m=document.querySelector('main');if(m)m.style.zoom=zoomNow()===1?'':String(zoomNow())}
+  $('sizeSeg').onclick=function(e){var b=e.target.closest('button');if(!b)return;try{localStorage.setItem('zorple-size',b.dataset.size)}catch(x){}applyZoom();drawAccount()};
+  $('kindSel').onchange=function(){putPrefs({kind:this.value})};
+  $('clearRecent').onclick=function(){try{localStorage.removeItem(HIST)}catch(e){}drawRecent();this.textContent='Cleared'};
+  $('townLink').onclick=function(){openPane('weather')};
   $('themeSeg').onclick=function(e){var b=e.target.closest('button');if(b)saveLook({theme:b.dataset.theme})};
   $('nameForm').onsubmit=function(e){e.preventDefault();var v=$('nameInput').value.trim();if(!v)return;
     json('/api/profile/name',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v})}).then(function(){me.name=v;paintMe(me);$('acctNote').textContent='Name saved.'}).catch(function(e2){if(e2.status===401)lock();$('acctNote').textContent=e2.message})};
@@ -1209,7 +1224,7 @@
       var last=stored('zorple-user');
       if(last&&last!==m.username){state={tabs:[],active:0,next:1,cache:[],auto:true};try{localStorage.removeItem('zorple-recent');localStorage.removeItem(PINS);sessionStorage.removeItem(KEY)}catch(e){}if(started){location.replace('/zorple')}else history.replaceState(null,'','/zorple')}
       try{localStorage.setItem('zorple-user',m.username);localStorage.setItem('zorple-look',JSON.stringify(m.look))}catch(e){}
-      curLook=m.look||curLook;applyLook(m.look);paintMe(m);drawAccount();document.body.classList.remove('locked');$('gate').hidden=true;
+      curLook=m.look||curLook;applyLook(m.look);applyZoom();paintMe(m);drawAccount();document.body.classList.remove('locked');$('gate').hidden=true;
       return true;
     },function(e){if(e.status===401){lock();return false}document.body.classList.remove('locked');return true});
   }
