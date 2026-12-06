@@ -52,12 +52,22 @@ async function loadModel(reqId, modelId) {
   }
   const lib = await ensureLib();
   const preferred = await detectDevice();
+  let dlStart = 0;
+  let dlLastLoaded = 0;
   const onProgress = info => {
     if (!info) return;
     const pct = typeof info.progress === "number" ? info.progress / 100 : (info.status === "ready" ? 1 : 0.08);
     const file = info.file ? (" " + String(info.file).split("/").pop()) : "";
+    let speed = "";
+    if (info.status === "progress" && typeof info.loaded === "number" && info.loaded > 0) {
+      if (!dlStart || info.loaded < dlLastLoaded) dlStart = Date.now();
+      dlLastLoaded = info.loaded;
+      const secs = Math.max(0.25, (Date.now() - dlStart) / 1000);
+      const mbps = (info.loaded / (1024 * 1024)) / secs;
+      if (mbps >= 0.1) speed = " · " + mbps.toFixed(1) + " MB/s";
+    }
     const text = info.status === "progress"
-      ? ("Downloading" + file + "…")
+      ? ("Downloading" + file + speed)
       : (info.status === "ready" ? "Ready!" : ("Loading" + file + "…"));
     self.postMessage({ type: "progress", id: reqId, progress: Math.max(0.04, Math.min(1, pct)), text });
   };

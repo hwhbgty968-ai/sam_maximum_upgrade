@@ -7,8 +7,8 @@
   var CFG_KEY = "ezer.ollama.v1";
   var CHAT_KEY = "ezer.offlineChat.v1";
   var DEFAULT_URL = "http://localhost:11434";
-  var WORKER_URL = "/offline-worker.js?v=10";
-  var OFFLINE_VERSION = 10;
+  var WORKER_URL = "/offline-worker.js?v=11";
+  var OFFLINE_VERSION = 11;
   var SYSTEM_PROMPT = [
     "You are Sam, Ezer's helpful AI assistant running offline on Ezer v1.",
     "Give clear, accurate, direct answers with no filler or made-up facts.",
@@ -555,26 +555,41 @@
     }
   }
 
-  // Auto-redownload / auto-update offline app shell + AI model in the background when Ezer ships an upgrade.
+  async function isModelCached(modelId) {
+    if (typeof caches === "undefined") return false;
+    try {
+      var c = await caches.open("transformers-cache");
+      var keys = await c.keys();
+      var needle = String(modelId || "").toLowerCase();
+      return keys.some(function (req) {
+        var u = String(req && req.url || "").toLowerCase();
+        return u.indexOf(needle) >= 0 && u.indexOf(".onnx") >= 0;
+      });
+    } catch (e) { return false; }
+  }
+
+  // Auto-redownload / auto-update offline app shell (parallel, <1s) + AI model only if not already cached.
   async function checkAutoRedownload(onStatus) {
     var cfg = loadConfig();
     if (!cfg.webappOfflineAllowed || !cfg.autoRedownload || navigator.onLine === false) return { updated: false };
-    var needsUpdate = Number(cfg.bundleVersion || 0) < OFFLINE_VERSION || !cfg.webgpuReady;
-    if (!needsUpdate) return { updated: false };
+    var needsShell = Number(cfg.bundleVersion || 0) < OFFLINE_VERSION;
+    var cached = cfg.webgpuReady && await isModelCached(cfg.webgpuModel);
+    if (!needsShell && cached) return { updated: false };
     try {
-      if (onStatus) onStatus("Auto-updating Offline Ezer in the background…");
-      await allowWebAppOffline(true);
-      if (hasBuiltinAI()) {
-        await initWebGPU(cfg.webgpuModel, function (p) {
+      if (onStatus) onStatus(cached ? "Updating Offline Ezer app…" : "Auto-updating Offline Ezer in the background…");
+      var tasks = [allowWebAppOffline(true)];
+      if (hasBuiltinAI() && !cached) {
+        tasks.push(initWebGPU(cfg.webgpuModel, function (p) {
           if (onStatus) {
             var pct = Math.max(1, Math.min(100, Math.round((Number(p.progress) || 0) * 100)));
-            onStatus("Auto-updating Offline Ezer (" + pct + "%)…");
+            onStatus((p.text || "Auto-updating Offline Ezer") + " (" + pct + "%)");
           }
-        });
+        }));
       }
-      saveConfig({ bundleVersion: OFFLINE_VERSION });
+      await Promise.all(tasks);
+      saveConfig({ bundleVersion: OFFLINE_VERSION, webgpuReady: true });
       if (onStatus) onStatus("✓ Offline Ezer auto-updated and ready offline.");
-      return { updated: true, version: OFFLINE_VERSION };
+      return { updated: true, version: OFFLINE_VERSION, modelDownloaded: !cached };
     } catch (e) {
       return { updated: false, error: (e && e.message) || "Auto-update skipped." };
     }
