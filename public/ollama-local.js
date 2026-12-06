@@ -7,8 +7,8 @@
   var CFG_KEY = "ezer.ollama.v1";
   var CHAT_KEY = "ezer.offlineChat.v1";
   var DEFAULT_URL = "http://localhost:11434";
-  var WORKER_URL = "/offline-worker.js?v=14";
-  var OFFLINE_VERSION = 14;
+  var WORKER_URL = "/offline-worker.js?v=15";
+  var OFFLINE_VERSION = 15;
   var SYSTEM_PROMPT = [
     "You are Sam, Ezer's helpful AI assistant running offline on Ezer v1.",
     "Answer exactly the question the user just asked, using the same names, dates and numbers they used. Do not answer a different question.",
@@ -337,6 +337,52 @@
     return null;
   }
 
+
+  // ---- Essay builder: plan -> write each paragraph with a tightly focused prompt -> assemble ----
+  var ESSAY_SYSTEM = "You are an expert academic writer. Write polished, sophisticated British English prose: precise vocabulary, varied sentence length, and logical linking words (moreover, consequently, nevertheless, by contrast). Never invent statistics, quotes, dates, names or sources; stay general where unsure. Output only the requested paragraph as plain prose with no heading, no bullet points and no preamble.";
+  function planEssay(text) {
+    var t = String(text || "").trim();
+    if (t.length > 400) return null;
+    var m = t.match(/\b(?:write|draft|compose|create|give me|make|produce)\b\s*(?:me\s*)?(?:a|an|the|some)?\s*(?:(\d{2,4})[\s-]*words?\s+)?(?:(?:detailed|long|short|good|great|sophisticated|well[- ]written|full|formal|academic|persuasive|argumentative|discursive|analytical|balanced)\s+)*(essay|report|speech|article)\s*(?:of\s+(?:about\s+)?(\d{2,4})\s*words\s+)?(?:on|about|regarding|discussing|explaining|for)\s+(.{3,200})$/i);
+    if (!m) return null;
+    var topic = m[4].replace(/[.?!]+$/, "").replace(/\s+(?:in|of|with)\s+(?:about\s+)?\d{2,4}\s*words?$/i, "").trim();
+    var words = +(m[1] || m[3] || (t.match(/\b(\d{2,4})\s*words?\b/i) || [])[1] || 0) || 450;
+    var kind = m[2].toLowerCase();
+    var arguing = /\b(should|ought|whether|is it|are they|good or bad|for and against|advantages|disadvantages|pros|cons|agree|justified|worth)\b/i.test(topic) || /\b(persuasive|argumentative|discursive|balanced)\b/i.test(t);
+    var body = Math.max(2, Math.min(5, Math.round(words / 130)));
+    var angles = arguing
+      ? ["the strongest argument in favour, with a concrete example", "a second argument in favour that adds a different dimension", "the strongest argument against, treated fairly", "a rebuttal that weighs the opposing view and reaches a balanced judgement", "the wider long-term implications"]
+      : ["the background and the key causes or origins", "the main effects and why they matter", "different perspectives, with a concrete example", "the challenges, limits or counter-arguments", "how the issue is likely to develop"];
+    return { topic: topic, kind: kind, words: words, body: body, angles: angles.slice(0, body), arguing: arguing };
+  }
+  async function streamEssay(opts, plan, target) {
+    var tiny = /135M|360M/i.test(target || "");
+    var perPara = Math.max(110, Math.min(tiny ? 170 : 260, Math.round(plan.words / (plan.body + 2) * 1.55)));
+    var steps = [{ h: "", p: "Write the introduction of a formal " + plan.kind + " on: \"" + plan.topic + "\". Open with a thought-provoking hook, give brief context, and finish with a clear thesis sentence that previews the " + plan.body + " main points. 4 to 5 sentences." }];
+    plan.angles.forEach(function (a, i) {
+      steps.push({ h: "", p: "Write body paragraph " + (i + 1) + " of " + plan.body + " of a formal " + plan.kind + " on: \"" + plan.topic + "\". Focus on " + a + ". Use the structure: clear topic sentence, supporting evidence or example, analysis explaining why it matters, and a sentence linking back to the thesis. 5 to 6 sentences." });
+    });
+    steps.push({ h: "", p: "Write the conclusion of a formal " + plan.kind + " on: \"" + plan.topic + "\". Restate the thesis in fresh words, synthesise the main points without repeating them, and end with a memorable closing thought. 4 sentences." });
+    var title = plan.topic.charAt(0).toUpperCase() + plan.topic.slice(1);
+    var full = "## " + title + "\n\n", model = "", last = "";
+    if (opts.onDelta) opts.onDelta("## " + title + "\n\n", full);
+    for (var i = 0; i < steps.length; i++) {
+      var ctx = last ? "\n\nThe previous paragraph ended: \"" + last.slice(-220) + "\" Continue smoothly from it without repeating it." : "";
+      var piece = "";
+      var r = await streamWebGPU(Object.assign({}, opts, {
+        essayStep: true, rawMessages: true, system: ESSAY_SYSTEM, maxTokens: perPara,
+        messages: [{ role: "user", content: steps[i].p + ctx }],
+        onProgress: opts.onProgress,
+        onDelta: function (d) { piece += d; if (opts.onDelta) opts.onDelta(d, full + piece); }
+      }));
+      piece = String(r.text || piece).trim().replace(/^(?:introduction|conclusion|body paragraph \d+)\s*[:\-]\s*/i, "");
+      full += piece + "\n\n"; last = piece; model = r.model;
+      if (opts.onDelta) opts.onDelta("\n\n", full);
+    }
+    full = full.trim() + "\n\n*Drafted offline by a small on-device model in " + steps.length + " focused sections. Check facts and names before submitting; tap Double-check with Ezer v1 when online for a stronger version.*";
+    return { text: full, model: "Offline Essay Builder · " + model, engine: "webgpu" };
+  }
+
   function taskSystemPrompt(lastText) {
     var t = String(lastText || "");
     if (/```|\b(code|function|javascript|python|html|css|sql|bug|error|script|regex)\b/i.test(t)) {
@@ -364,7 +410,7 @@
 
     if (q.length > 160) return null;
 
-    var fact = factLookup(q);
+    var fact = factLookup(q) || (typeof window !== "undefined" && window.EzerFacts ? window.EzerFacts.lookup(q) : null);
     if (fact) return fact;
 
     // Date & time
@@ -668,6 +714,12 @@
     var history = Array.isArray(opts.messages) ? opts.messages : [];
     var lastUser = history.length ? history[history.length - 1] : null;
 
+    // Essay / report / speech requests: build them section by section so a small model stays focused.
+    if (!opts.essayStep && lastUser && lastUser.role === "user") {
+      var essayPlan = planEssay(lastUser.content);
+      if (essayPlan) return streamEssay(opts, essayPlan, target);
+    }
+
     // Instant exact maths / conversions / date-time (< 1 ms, zero hallucinations!)
     if (lastUser && lastUser.role === "user") {
       var instant = tryInstantOfflineTool(lastUser.content);
@@ -679,10 +731,10 @@
 
     var w = getWorker();
     if (!w) throw new Error("Web Workers are unavailable in this browser.");
-    var compact = trimContext(history).map(function (m) {
-      return { role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 600) };
+    var compact = (opts.rawMessages ? history : trimContext(history)).map(function (m) {
+      return { role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, opts.rawMessages ? 3000 : 600) };
     });
-    var fullMessages = [{ role: "system", content: taskSystemPrompt(lastUser && lastUser.content) }].concat(compact);
+    var fullMessages = [{ role: "system", content: opts.system || taskSystemPrompt(lastUser && lastUser.content) }].concat(compact);
     var stripper = createThinkStripper();
     var full = "";
     var id = "w_" + (++reqSeq);
@@ -707,7 +759,7 @@
             resolve: resolve,
             reject: reject
           });
-          w.postMessage({ type: "chat", id: id, model: target, messages: fullMessages });
+          w.postMessage({ type: "chat", id: id, model: target, messages: fullMessages, maxTokens: opts.maxTokens || 0 });
         });
       } catch (e) {
         if (isWasmMemoryErr(e)) {
@@ -1002,6 +1054,7 @@
     hasWebGPU: hasWebGPU,
     pickBestModel: pickBestModel,
     tryInstantOfflineTool: tryInstantOfflineTool,
+    planEssay: planEssay,
     prewarm: prewarm,
     checkAutoRedownload: checkAutoRedownload,
     initWebGPU: initWebGPU,
