@@ -63,6 +63,7 @@ const jobTracker = require("./lib/job-tracker");
 const zorpleTools = require("./lib/zorple-tools");
 const zorpleConfig = require("./lib/zorple-config");
 const zorpleStats = require("./lib/zorple-stats");
+const zorpleFeed = require("./lib/zorple-feed");
 const lastActive = require("./lib/last-active");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
@@ -1263,6 +1264,16 @@ app.get("/api/app-builder/apps", requireAuth, wrap(async(req,res)=>res.json({app
 app.get("/api/app-builder/apps/:id", requireAuth, wrap(async(req,res)=>{const a=await workspaces.getApp(req.user.id,req.params.id);if(!a)return res.status(404).json({error:"App not found."});res.json({app:a})}));
 app.get("/api/app-builder/apps/:id/versions", requireAuth, wrap(async(req,res)=>{const v=await workspaces.listAppVersions(req.user.id,req.params.id);if(!v)return res.status(404).json({error:"App not found."});res.json({versions:v})}));
 app.post("/api/app-builder/apps/:id/restore/:versionId", requireAuth, wrap(async(req,res)=>{const a=await workspaces.restoreAppVersion(req.user.id,req.params.id,req.params.versionId);if(!a)return res.status(404).json({error:"App version not found."});res.json({app:a,checks:appCheck.audit(a.html)})}));
+app.post("/api/app-builder/apps", requireAuth, api(async(req,res)=>{
+  const html=String(req.body?.html||"").trim();
+  if(html.length<20)return res.status(400).json({error:"App HTML is too short."});
+  if(html.length>200000)return res.status(400).json({error:"App HTML must be under 200 KB."});
+  const title=String(req.body?.title||"My Zorple Creation").trim().slice(0,80)||"My Zorple Creation";
+  const description=String(req.body?.description||"").trim().slice(0,2000);
+  const injected=gameKit.inject(html);
+  const appDoc=await workspaces.createApp(req.user.id,{title,description,html:injected,prompt:"Manual code in Zorple Studio"});
+  res.status(201).json({app:appDoc,checks:appCheck.audit(appDoc.html)});
+}));
 app.put("/api/app-builder/apps/:id/html", requireAuth, api(async(req,res)=>{
   const id=idOf(req.params.id);if(!id)return res.status(404).json({error:"App not found."});
   const existing=await workspaces.getApp(req.user.id,id);if(!existing)return res.status(404).json({error:"App not found."});
@@ -1315,13 +1326,27 @@ app.patch("/api/app-builder/apps/:id/data/:col/:rid", requireAuth, api(async (re
 app.delete("/api/app-builder/apps/:id/data/:col/:rid", requireAuth, api(async (req, res) => { const a = await ownApp(req, res); if (a) res.json(await appdata.remove(a, req.params.col, req.params.rid, { owner: true })); }));
 app.post("/api/app-builder/apps/:id/publish", requireAuth, authLimiter, api(async (req, res) => {
   const appId = idOf(req.params.id);
-  const existing = appId && await db.get("SELECT published FROM workspace_apps WHERE id=? AND user_id=?", appId, req.user.id);
+  const existing = appId && await db.get("SELECT published, title, description, html FROM workspace_apps WHERE id=? AND user_id=?", appId, req.user.id);
   if (existing && !existing.published) {
     const row = await db.get("SELECT COUNT(*) AS c FROM workspace_apps WHERE user_id=? AND published=1", req.user.id);
     const cap = await plans.checkCap(req.user, "published_apps", Number(row?.c || 0));
     if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
   }
   const r = await appdata.publish(req.user.id, appId, { slug: req.body?.slug, publicWrite: req.body?.publicWrite !== false });
+  if (existing) {
+    const cat = zorpleFeed.cleanCategory(req.body?.category, existing.title, req.body?.description ?? existing.description, existing.html);
+    const tags = req.body?.tags !== undefined ? zorpleFeed.cleanTags(req.body.tags) : undefined;
+    const desc = req.body?.description !== undefined ? String(req.body.description || "").trim().slice(0, 2000) : undefined;
+    if (tags !== undefined && desc !== undefined) {
+      await db.run("UPDATE workspace_apps SET category=?, tags=?, description=? WHERE id=? AND user_id=?", cat, tags, desc, appId, req.user.id);
+    } else if (tags !== undefined) {
+      await db.run("UPDATE workspace_apps SET category=?, tags=? WHERE id=? AND user_id=?", cat, tags, appId, req.user.id);
+    } else if (desc !== undefined) {
+      await db.run("UPDATE workspace_apps SET category=?, description=? WHERE id=? AND user_id=?", cat, desc, appId, req.user.id);
+    } else {
+      await db.run("UPDATE workspace_apps SET category=? WHERE id=? AND user_id=?", cat, appId, req.user.id);
+    }
+  }
   res.json({ ...r, url: `${inviteBase(req)}/a/${r.slug}` });
 }));
 app.post("/api/app-builder/apps/:id/unpublish", requireAuth, api(async (req, res) => res.json(await appdata.unpublish(req.user.id, idOf(req.params.id)))));
@@ -1329,7 +1354,7 @@ app.post("/api/app-builder/apps/:id/unpublish", requireAuth, api(async (req, res
 const publicLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { error: "Too many requests: slow down a little." } });
 const visitorOf = req => { const v = String(req.get("x-ezer-visitor") || ""); return /^[a-f0-9]{32}$/.test(v) ? v : null; };
 const pubApp = async (req, res) => { const a = await appdata.bySlug(req.params.slug); if (!a) { res.status(404).json({ error: "This app isn't published." }); return null; } return a; };
-app.get("/api/public-apps/:slug", publicLimiter, wrap(async (req, res) => { const a = await pubApp(req, res); if (a) res.json({ title: a.title, html: a.html, publicWrite: !!a.public_write }); }));
+app.get("/api/public-apps/:slug", publicLimiter, wrap(async (req, res) => { const a = await pubApp(req, res); if (a) { const vk = req.session?.userId ? "u:" + req.session.userId : "ip:" + (req.ip || "anon"); zorpleFeed.recordView(db, a.id, vk, 0).catch(() => {}); res.json({ title: a.title, html: a.html, publicWrite: !!a.public_write }); } }));
 app.get("/api/public-apps/:slug/data/:col", publicLimiter, api(async (req, res) => { const a = await pubApp(req, res); if (a) res.json({ records: await appdata.list(a.id, req.params.col, { visitor: visitorOf(req) }) }); }));
 app.post("/api/public-apps/:slug/data/:col", publicLimiter, api(async (req, res) => { const a = await pubApp(req, res); if (!a) return; if (!a.public_write) return res.status(403).json({ error: "This app is read-only." }); const v = visitorOf(req); if (!v) return res.status(400).json({ error: "Missing visitor ID." }); res.json({ record: await appdata.add(a, req.params.col, req.body?.data, { visitor: v }) }); }));
 app.patch("/api/public-apps/:slug/data/:col/:rid", publicLimiter, api(async (req, res) => { const a = await pubApp(req, res); if (a) res.json({ record: await appdata.update(a, req.params.col, req.params.rid, req.body?.data, { visitor: visitorOf(req) }) }); }));
@@ -2253,8 +2278,8 @@ app.use("/api/zorple", (req, res, next) => {
 // Each link gets a signature, so /api/zorple/page only ever fetches pages Zorple itself listed.
 // Zorple's "Submit your creation": your apps and games, and whether each one is posted to Community Creations (/explore).
 app.get("/api/zorple/creations", requireAuth, zorpleLimiter, api(async (req, res) => {
-  const rows = await db.all("SELECT id, title, slug, published, updated_at FROM workspace_apps WHERE user_id=? ORDER BY updated_at DESC, id DESC LIMIT 100", req.user.id);
-  res.json({ apps: rows.map(r => ({ id: r.id, title: String(r.title || "Untitled"), slug: r.published ? r.slug : null, posted: !!r.published })) });
+  const rows = await db.all("SELECT id, title, description, slug, published, COALESCE(views,0) AS views, COALESCE(likes_count,0) AS likes, COALESCE(remixes_count,0) AS remixes, category, tags, updated_at FROM workspace_apps WHERE user_id=? ORDER BY updated_at DESC, id DESC LIMIT 100", req.user.id);
+  res.json({ apps: rows.map(r => ({ id: r.id, title: String(r.title || "Untitled"), description: String(r.description || ""), slug: r.published ? r.slug : null, posted: !!r.published, views: Number(r.views || 0), likes: Number(r.likes || 0), remixes: Number(r.remixes || 0), category: zorpleFeed.cleanCategory(r.category, r.title, r.description), tags: zorpleFeed.parseTags(r.tags), updatedAt: r.updated_at })) });
 }));
 app.get("/api/zorple/search", requireAuth, zorpleLimiter, (req, res, next) => req.query.type === "research" ? zorpleAnswerLimiter(req, res, next) : next(), api(async (req, res) => {
   const kind = ["news", "images", "videos", "shopping", "research"].includes(req.query.type) ? req.query.type : "web";
@@ -3696,29 +3721,75 @@ app.post("/api/canvas/:id/ai-edit", requireAuth, chatLimiter, api(async (req, re
   res.json({ doc: updated, linesBefore: diff.linesBefore, linesAfter: diff.linesAfter, credits: bill });
 }));
 
-// ---------------- Public App & Game Remix Gallery (/explore) ----------------
-async function listPublicExploreApps(query = "", limit = 48) {
-  const q = String(query || "").trim().toLowerCase();
-  const rows = await db.all(
-    "SELECT a.id, a.user_id, a.title, a.slug, a.description AS prompt, a.updated_at, u.username FROM workspace_apps a LEFT JOIN users u ON u.id=a.user_id WHERE a.published=1 AND COALESCE(u.disabled,0)=0 ORDER BY a.updated_at DESC, a.id DESC LIMIT ?",
-    Math.min(100, Math.max(1, Number(limit) || 48))
-  );
-  const filtered = q ? rows.filter(r => String(r.title || "").toLowerCase().includes(q) || String(r.prompt || "").toLowerCase().includes(q) || String(r.username || "").toLowerCase().includes(q)) : rows;
-  const out = [];
-  for (const r of filtered) {
-    const refCode = r.user_id ? await referrals.getOrCreateCode(r.user_id).catch(() => null) : null;
-    out.push({ id: r.id, title: r.title, slug: r.slug, prompt: r.prompt, username: r.username || null, refCode, updatedAt: r.updated_at });
-  }
-  return out;
+// ---------------- Public App & Game Remix Gallery (/explore) + Zorple FYP Feed ----------------
+async function listPublicExploreApps(query = "", limit = 48, opts = {}) {
+  return zorpleFeed.listFeed(db, {
+    query,
+    sort: opts.sort || "fyp",
+    category: opts.category || "all",
+    userId: opts.userId || null,
+    limit,
+    referrals
+  });
 }
 app.get("/api/explore", publicLimiter, wrap(async (req, res) => {
-  res.json({ apps: await listPublicExploreApps(req.query.q || "", 48) });
+  const apps = await listPublicExploreApps(req.query.q || "", req.query.limit || 48, {
+    sort: req.query.sort || "fyp",
+    category: req.query.category || "all",
+    userId: req.session?.userId || null
+  });
+  res.json({ apps, sort: req.query.sort || "fyp", category: req.query.category || "all" });
+}));
+app.post("/api/explore/:slug/view", publicLimiter, api(async (req, res) => {
+  const src = await appdata.bySlug(req.params.slug);
+  if (!src) return res.status(404).json({ error: "That creation wasn't found." });
+  const viewerKey = req.session?.userId ? "u:" + req.session.userId : "ip:" + (req.ip || "anon");
+  const stats = await zorpleFeed.recordView(db, src.id, viewerKey, req.body?.playSeconds || 0);
+  res.json(stats);
+}));
+app.post("/api/explore/:slug/like", requireAuth, zorpleSaveLimiter, api(async (req, res) => {
+  const src = await appdata.bySlug(req.params.slug);
+  if (!src) return res.status(404).json({ error: "That creation wasn't found." });
+  res.json(await zorpleFeed.toggleLike(db, src.id, req.user.id));
+}));
+app.get("/api/explore/:slug/comments", publicLimiter, api(async (req, res) => {
+  const src = await appdata.bySlug(req.params.slug);
+  if (!src) return res.status(404).json({ error: "That creation wasn't found." });
+  res.json({ comments: await zorpleFeed.listComments(db, src.id, req.query.limit || 40) });
+}));
+app.post("/api/explore/:slug/comments", requireAuth, zorpleSaveLimiter, api(async (req, res) => {
+  const src = await appdata.bySlug(req.params.slug);
+  if (!src) return res.status(404).json({ error: "That creation wasn't found." });
+  res.status(201).json({ comment: await zorpleFeed.addComment(db, src.id, req.user.id, req.body?.body) });
+}));
+app.get("/api/explore/:slug/source", publicLimiter, api(async (req, res) => {
+  const src = await db.get(
+    `SELECT a.id, a.title, a.slug, a.description, a.html, a.category, a.tags,
+            COALESCE(a.views,0) AS views, COALESCE(a.likes_count,0) AS likes, COALESCE(a.remixes_count,0) AS remixes,
+            u.username
+       FROM workspace_apps a LEFT JOIN users u ON u.id=a.user_id
+      WHERE a.slug=? AND a.published=1 AND COALESCE(u.disabled,0)=0`,
+    appdata.cleanSlug(req.params.slug)
+  );
+  if (!src) return res.status(404).json({ error: "That creation wasn't found." });
+  const liked = req.session?.userId ? !!(await db.get("SELECT 1 AS ok FROM app_likes WHERE app_id=? AND user_id=?", src.id, req.session.userId)) : false;
+  res.json({
+    id: src.id, title: src.title, slug: src.slug, description: src.description || "",
+    html: src.html, code: gameKit.collapse(src.html),
+    username: src.username || null,
+    category: zorpleFeed.cleanCategory(src.category, src.title, src.description, src.html),
+    tags: zorpleFeed.parseTags(src.tags),
+    views: Number(src.views || 0), likes: Number(src.likes || 0), remixes: Number(src.remixes || 0),
+    liked
+  });
 }));
 app.post("/api/explore/:slug/remix", requireAuth, api(async (req, res) => {
-  const src = await appdata.bySlug(req.params.slug);
+  const src = await db.get("SELECT id, title, slug, html, category, tags FROM workspace_apps WHERE slug=? AND published=1", appdata.cleanSlug(req.params.slug));
   if (!src) return res.status(404).json({ error: "That published app wasn't found." });
   const title = (String(src.title || "App").slice(0, 90) + " (Remix)").trim();
   const cloned = await workspaces.saveApp(req.user.id, { title, prompt: `Remixed from /a/${src.slug}`, html: src.html });
+  await db.run("UPDATE workspace_apps SET remixed_from=?, category=?, tags=? WHERE id=?", src.id, src.category || "app", src.tags || "", cloned.id).catch(() => {});
+  await db.run("UPDATE workspace_apps SET remixes_count = COALESCE(remixes_count, 0) + 1 WHERE id=?", src.id).catch(() => {});
   res.status(201).json({ app: cloned });
 }));
 app.get("/explore", publicLimiter, wrap(async (req, res) => {

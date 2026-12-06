@@ -136,9 +136,9 @@
   body:not(.searched):not(.paged) .dock{order:-1;position: static;padding-top:22px;background:none}
   body:not(.searched):not(.paged) .dock footer{display:none}
   /* Home is just the search box and quick links. Everything else opens from the sidebar, one at a time. */
-  body:not([data-pane]) #community,body:not([data-pane]) #submit,body:not([data-pane]) #about,body:not([data-pane]) #account,body:not([data-pane]) #weather,body:not([data-pane]) #saved,body:not([data-pane]) #privacy,body:not([data-pane]) #recent,body:not([data-pane]) #updates{display:none}
+  body:not([data-pane]) #studio,body:not([data-pane]) #community,body:not([data-pane]) #submit,body:not([data-pane]) #about,body:not([data-pane]) #account,body:not([data-pane]) #weather,body:not([data-pane]) #saved,body:not([data-pane]) #privacy,body:not([data-pane]) #recent,body:not([data-pane]) #updates{display:none}
   body[data-pane] #home>section,body[data-pane] .homefoot,body[data-pane] .hello,body[data-pane] .dock{display:none}
-  body[data-pane=community] #home>section#community,body[data-pane=submit] #home>section#submit,body[data-pane=about] #home>section#about,body[data-pane=account] #home>section#account,body[data-pane=weather] #home>section#weather,body[data-pane=saved] #home>section#saved,body[data-pane=privacy] #home>section#privacy,body[data-pane=recent] #home>section#recent,body[data-pane=updates] #home>section#updates{display:block}
+  body[data-pane=studio] #home>section#studio,body[data-pane=community] #home>section#community,body[data-pane=submit] #home>section#submit,body[data-pane=about] #home>section#about,body[data-pane=account] #home>section#account,body[data-pane=weather] #home>section#weather,body[data-pane=saved] #home>section#saved,body[data-pane=privacy] #home>section#privacy,body[data-pane=recent] #home>section#recent,body[data-pane=updates] #home>section#updates{display:block}
   #paneBack{margin:0 0 18px}
   .setgrid{display:grid;gap:14px}
   .card{padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--strip)}
@@ -183,12 +183,41 @@
   .tile{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;border:1px solid var(--line2);background:var(--soft);font:700 16px var(--display);color:var(--accent)}
   .tile img{width:26px;height:26px;border-radius:7px}
   .tile.c2,.tile.c5{color:var(--cyan)}
-  .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:14px 0}
-  .ccard{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--strip)}
-  .ccard .ctop{display:flex;flex-direction:column}.ccard b{font-size:15px;overflow-wrap:anywhere}.ccard small{color:var(--dim)}
-  .ccard p{margin:0;color:var(--muted);font-size:13.5px;flex:1;overflow-wrap:anywhere}
-  .ccard .acts{display:flex;gap:8px}.ccard .acts a{text-decoration:none;color:var(--text);padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px}
-  #community .line-form{margin-top:4px}#community .links{margin-top:6px}
+  .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:13px;margin:14px 0}
+  .ccard{display:flex;flex-direction:column;gap:8px;padding:15px 16px;border:1px solid var(--line);border-radius:16px;background:var(--strip);transition:transform .16s ease,border-color .16s ease}
+  .ccard:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .ccard .ctop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.ccard .ctitle{display:flex;flex-direction:column;min-width:0}.ccard b{font-size:15.5px;overflow-wrap:anywhere}.ccard small{color:var(--dim);font-size:12.5px}
+  .cbadge{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--accent);white-space:nowrap;flex:none}
+  .cmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ctag{font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .cstats{display:flex;gap:12px;align-items:center;font-size:12.5px;color:var(--muted);padding-top:4px;border-top:1px solid var(--line)}
+  .ccard p{margin:0;color:var(--muted);font-size:13.5px;flex:1;overflow-wrap:anywhere;line-height:1.45}
+  .ccard .acts{display:flex;gap:7px;flex-wrap:wrap}.ccard .acts a,.ccard .acts button{text-decoration:none;color:var(--text);padding:6px 11px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;background:var(--card);cursor:pointer;font-weight:600}
+  .ccard .acts .playbtn{background:var(--accent);border-color:var(--accent);color:#fff}
+  .likebtn.on{border-color:#f43f5e!important;color:#fb7185!important;background:rgba(244,63,94,.14)!important}
+  .feedbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:8px 0 10px}
+  .feedtabs,.catpills{display:flex;flex-wrap:wrap;gap:6px}
+  .feedtabs button,.catpills button{padding:6px 13px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted);font:600 13px inherit;cursor:pointer}
+  .feedtabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .catpills button.on{background:var(--soft);border-color:var(--cyan);color:var(--text)}
+  .cplayer{border:1px solid var(--line);border-radius:16px;background:var(--strip);padding:14px;margin:12px 0 18px}
+  .cphead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .cphead .cpacts{display:flex;gap:7px;flex-wrap:wrap}
+  .cpframe{width:100%;height:460px;border:1px solid var(--line);border-radius:12px;background:#000;display:block}
+  .cpcode{width:100%;height:460px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--box);color:var(--text);font:500 12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow:auto;white-space:pre;margin:0}
+  .cpcomments{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+  .cpclist{display:grid;gap:8px;margin-top:10px;max-height:220px;overflow:auto}
+  .cpcitem{padding:8px 11px;border-radius:10px;background:var(--box);border:1px solid var(--line);font-size:13px}
+  .cpcitem b{color:var(--cyan);margin-right:6px}.cpcitem small{color:var(--dim);font-size:11.5px;margin-left:6px}
+  .studio-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .studio-bar input,.studio-bar select{padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--box);color:var(--text);font:inherit;font-size:13.5px}
+  .studio-ai{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--strip);margin-bottom:12px}
+  .studio-ai .airow{display:flex;gap:8px;flex-wrap:wrap}
+  .studio-ai input{flex:1;min-width:200px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--box);color:var(--text);font:inherit;font-size:14px}
+  .studio-split{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}
+  @media(max-width:860px){.studio-split{grid-template-columns:1fr}}
+  .studio-ed{width:100%;min-height:440px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--box);color:var(--text);font:500 12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical;tab-size:2}
+  .studio-prev{width:100%;min-height:440px;border:1px solid var(--line);border-radius:12px;background:#000;display:block}
+  #community .line-form{margin-top:4px}#community .links{margin-top:6px;display:flex;gap:8px;flex-wrap:wrap}
   .crow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.cname{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.cname b{font-weight:600;overflow-wrap:anywhere}.cname a{color:var(--muted);font-size:13px}
   #submit .links{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}#submit .links a{padding:8px 14px;border:1px solid var(--line);border-radius:10px;color:var(--text);text-decoration:none;font-size:14px}
   .panel.news,#submit .panel,#about .panel{display:block}.news div+div{margin-top:14px}.news b{display:block;margin-bottom:5px;color:var(--text)}.news ul{margin:0;padding-left:18px;color:var(--muted);line-height:1.55}.news strong{color:var(--text);font-weight:600;margin-right:4px}
@@ -448,7 +477,8 @@
     <a class="home" href="/zorple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
     <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>Ezer AI</a>
     <a id="communityLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3.5 3.5 0 0 1 0 6.5M17.5 14.5c2.1.7 3.5 2.8 3.5 5.5"/></svg>Community Creations</a>
-    <a id="submitLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Submit Your Creation</a>
+    <a id="studioLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Create Studio (Ezer 44)</a>
+    <a id="submitLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>My Creations</a>
     <a id="savedNav" href="#saved" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>Saved pages</a>
     <hr>
     <a id="updatesLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Updates</a>
@@ -489,15 +519,78 @@
         <div><b>Earlier</b><ul><li><strong>Voice search</strong> Tap the mic and say what you want.</li><li><strong>Images tab</strong> Picture results with strict safe search.</li><li><strong>Instant answers</strong> Sums, unit and currency conversions at the top of results.</li><li><strong>Weather</strong> Set your town on the home page.</li><li><strong>Page summaries</strong> Summarise any page you open.</li><li><strong>Tabs</strong> Pin, move and private tabs.</li><li><strong>Search settings</strong> UK results first and hidden sites.</li></ul></div>
       </div>
     </section>
-    <section id="community"><div class="head"><h2>Community Creations</h2></div>
-      <form id="cForm" class="line-form"><input id="cSearch" type="search" maxlength="120" placeholder="Search apps and games" aria-label="Search community creations" autocomplete="off"><button type="submit">Search</button></form>
+    <section id="community">
+      <div class="head"><h2>Zorple Creations · For You</h2><div class="links"><button class="small" id="cCreate" type="button">+ Create with Ezer 44</button><button class="small" id="cSubmit" type="button">My Creations</button></div></div>
+      <div class="feedbar">
+        <div class="feedtabs" id="cSort" role="tablist" aria-label="Feed sort">
+          <button type="button" class="on" data-sort="fyp">🔥 For You</button>
+          <button type="button" data-sort="trending">📈 Trending</button>
+          <button type="button" data-sort="fresh">✨ Fresh</button>
+          <button type="button" data-sort="top">👑 Top</button>
+        </div>
+        <div class="catpills" id="cCat" role="group" aria-label="Category filter">
+          <button type="button" class="on" data-cat="all">All</button>
+          <button type="button" data-cat="game">🎮 Games</button>
+          <button type="button" data-cat="app">⚡ Apps</button>
+          <button type="button" data-cat="tool">🛠️ Tools</button>
+          <button type="button" data-cat="sim">🎨 Sims</button>
+        </div>
+      </div>
+      <form id="cForm" class="line-form"><input id="cSearch" type="search" maxlength="120" placeholder="Search games, apps, tags or @creators" aria-label="Search community creations" autocomplete="off"><button type="submit">Search</button></form>
+      <div id="cPlayer" class="cplayer" hidden>
+        <div class="cphead">
+          <div><b id="cpTitle"></b> <small id="cpMeta"></small></div>
+          <div class="cpacts">
+            <button type="button" class="small" id="cpModeBtn">See Inside (&lt;/&gt;)</button>
+            <button type="button" class="small likebtn" id="cpLikeBtn">♥ 0</button>
+            <button type="button" class="small" id="cpRemixBtn">🔀 Remix in Studio</button>
+            <a class="small" id="cpOpenLink" href="/explore" rel="noopener">↗ Fullscreen</a>
+            <button type="button" class="small" id="cpCloseBtn">✕ Close</button>
+          </div>
+        </div>
+        <iframe id="cpFrame" class="cpframe" title="Creation preview" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+        <pre id="cpCode" class="cpcode" hidden></pre>
+        <div class="cpcomments">
+          <form id="cpCommentForm" class="line-form"><input id="cpCommentIn" maxlength="400" placeholder="Drop a comment or feedback for the creator…" aria-label="Comment"><button type="submit">Comment</button></form>
+          <div id="cpCommentList" class="cpclist"></div>
+        </div>
+      </div>
       <div id="cGrid" class="cgrid"></div><p class="hint" id="cNote" role="status"></p>
-      <div class="links"><button class="small" id="cSubmit" type="button">Submit your creation</button></div>
     </section>
-    <section id="submit"><div class="head"><h2>Submit your creation</h2></div>
-      <div class="panel set"><p>Post an app or game you made in Ezer to Community Creations. Anyone can open it and remix their own copy. You can take it down whenever you like.</p>
+    <section id="studio">
+      <div class="head"><h2>Zorple Studio · Code + Ezer 44</h2><div class="links"><button class="small" id="stBackFeed" type="button">🔥 Back to Feed</button></div></div>
+      <div class="studio-bar">
+        <select id="stPick" aria-label="Load one of your creations"><option value="">+ New Creation</option></select>
+        <input id="stTitle" maxlength="80" placeholder="Project title (e.g. Glacier Peak Ski)">
+        <select id="stCat" aria-label="Category"><option value="game">🎮 Game</option><option value="app">⚡ App</option><option value="tool">🛠️ Tool</option><option value="sim">🎨 Sim / Art</option></select>
+        <input id="stTags" maxlength="100" placeholder="Tags: skiing, 3d, arcade">
+        <button type="button" class="small" id="stRun">▶ Run</button>
+        <button type="button" class="small" id="stSave">💾 Save</button>
+        <button type="button" class="small" id="stPublish">🚀 Post to Zorple</button>
+      </div>
+      <div class="studio-ai">
+        <div class="airow">
+          <input id="stPrompt" maxlength="1500" placeholder="Ask Ezer 44 to build it for you (e.g. 'make me a good skiing game') OR support your code ('add double jump & sound effects')">
+          <button type="button" class="small" id="stBuild">🤖 Build / Update with Ezer 44</button>
+          <button type="button" class="small" id="stAssist">✨ AI Code Helper</button>
+        </div>
+        <div class="chips" id="stTemplates">
+          <button type="button" data-tpl="make me a good skiing game">⛷️ 3D Skiing Game</button>
+          <button type="button" data-tpl="make a neon space shooter with boss waves and power ups">🚀 Space Shooter</button>
+          <button type="button" data-tpl="make an interactive music synthesizer pad with visualizer">🎹 Synth Pad</button>
+          <button type="button" data-tpl="make a particle physics gravity sandbox">🌌 Gravity Sandbox</button>
+        </div>
+        <p class="hint" id="stStatus" role="status">Write HTML/CSS/JS directly below like an advanced Scratch, or let Ezer 44 build and upgrade it with you.</p>
+      </div>
+      <div class="studio-split">
+        <textarea id="stCode" class="studio-ed" spellcheck="false" aria-label="HTML, CSS and JavaScript code"></textarea>
+        <iframe id="stFrame" class="studio-prev" title="Studio live preview" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+      </div>
+    </section>
+    <section id="submit"><div class="head"><h2>My Creations</h2></div>
+      <div class="panel set"><p>Post any app or game you built in Zorple Studio or Ezer to Community Creations. More views, likes, play time and remixes push your creation higher on the For You feed.</p>
         <div id="creations"></div><p class="hint" id="creationsNote" role="status"></p>
-        <div class="links"><a href="/" data-out>Make something in Ezer</a><button class="small" id="seeCommunity" type="button">See Community Creations</button></div></div>
+        <div class="links"><button class="small" id="submitStudio" type="button">+ New in Zorple Studio</button><button class="small" id="seeCommunity" type="button">🔥 Community Creations</button></div></div>
     </section>
     <section id="about"><div class="head"><h2>About Zorple</h2></div>
       <div class="panel set"><p>Zorple is the search engine inside Ezer. It runs on your Ezer account, so your look, your saved pages and your settings are the same here as in Ezer.</p>
@@ -1207,50 +1300,249 @@
     menu(false);closePane();var t=tab();
     if(t.q||t.page){if(state.tabs.length<MAX){state.active=newTab().n}else setQuery(t,'');address(tab(),true);render()}
   }
-  function openPane(name){goHome();document.body.dataset.pane=name;$('paneBack').hidden=false;if(name==='updates')$(name).hidden=false;if(name==='recent')drawRecent();if(name==='submit')loadCreations();if(name==='community')loadCommunity('');scrollTo(0,0);var m=document.querySelector('main');if(m)m.scrollTop=0}
+  function openPane(name){goHome();document.body.dataset.pane=name;$('paneBack').hidden=false;if(name==='updates')$(name).hidden=false;if(name==='recent')drawRecent();if(name==='submit')loadCreations();if(name==='community')loadCommunity(cState.q);if(name==='studio')loadStudioList();scrollTo(0,0);var m=document.querySelector('main');if(m)m.scrollTop=0}
+  // Sandboxed preview renderer (matches /sandbox-frame postMessage handshake, zero allow-same-origin)
+  var sbSeq=0,sbPending={};
+  window.addEventListener('message',function(e){
+    if(!e.data||!e.data.ezerSandboxReady)return;
+    var id=String(e.data.id||''),entry=sbPending[id];
+    if(!entry||!entry.frame||e.source!==entry.frame.contentWindow)return;
+    delete sbPending[id];
+    try{entry.frame.contentWindow.postMessage({ezerSandboxHtml:entry.html,id:id},'*')}catch(_){}
+  });
+  function renderSandbox(frame,html){
+    if(!frame)return;
+    var id='zs-'+(++sbSeq)+'-'+Math.random().toString(36).slice(2,7);
+    sbPending[id]={frame:frame,html:String(html||'')};
+    frame.src='/sandbox-frame?r='+encodeURIComponent(id);
+  }
   function loadCreations(){
     var box=$('creations'),note=$('creationsNote');note.textContent='';box.textContent='Loading…';
     json('/api/zorple/creations').then(function(d){
       box.textContent='';
-      if(!d.apps.length){box.append(el('p','empty','You haven\u2019t made anything in Ezer yet.'));return}
+      if(!d.apps.length){box.append(el('p','empty','You haven\u2019t made anything yet. Open Zorple Studio to build with Ezer 44!'));return}
       d.apps.forEach(function(a){
-        var row=el('div','crow'),name=el('div','cname'),btn=el('button','small',a.posted?'Take down':'Post');btn.type='button';
+        var row=el('div','crow'),name=el('div','cname'),acts=el('div','acts');
+        var edit=el('button','small','Edit in Studio');edit.type='button';
+        edit.onclick=function(){openStudioApp(a.id)};
+        var btn=el('button','small',a.posted?'Take down':'Post');btn.type='button';
         name.append(el('b',null,a.title));
-        if(a.posted){var chip=el('span','chip','Posted');name.append(chip);var v=el('a',null,'View');v.href='/a/'+encodeURIComponent(a.slug);v.rel='noopener';name.append(v)}
+        name.append(el('span','ctag',a.category||'app'));
+        if(a.posted){
+          name.append(el('span','chip','Live'));
+          name.append(el('small',null,'👁 '+(a.views||0)+' · ♥ '+(a.likes||0)+' · 🔀 '+(a.remixes||0)));
+          var v=el('a',null,'Open');v.href='/a/'+encodeURIComponent(a.slug);v.rel='noopener';name.append(v);
+        }
         btn.onclick=function(){
           btn.disabled=true;note.textContent='';
           json('/api/app-builder/apps/'+a.id+(a.posted?'/unpublish':'/publish'),{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
-            .then(function(){note.textContent=a.posted?'Taken down.':'Posted to Community Creations.';loadCreations();note.textContent=a.posted?'Taken down.':'Posted to Community Creations.'})
+            .then(function(){loadCreations();note.textContent=a.posted?'Taken down.':'Posted to Zorple Community Creations!'})
             .catch(function(e){btn.disabled=false;if(e.status===401)lock();note.textContent=e.message})
         };
-        row.append(name,btn);box.append(row);
+        acts.append(edit,btn);row.append(name,acts);box.append(row);
       });
     }).catch(function(e){box.textContent='';if(e.status===401)lock();note.textContent=e.message});
   }
+  var cState={sort:'fyp',cat:'all',q:''},activePlay=null,playTimer=null;
+  function stopPlayTracking(){
+    if(playTimer){clearInterval(playTimer);playTimer=null}
+    if(activePlay&&activePlay.slug&&activePlay.startedAt){
+      var sec=Math.min(180,Math.round((Date.now()-activePlay.startedAt)/1000));
+      if(sec>=3)fetch('/api/explore/'+encodeURIComponent(activePlay.slug)+'/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({playSeconds:sec})}).catch(function(){});
+    }
+    activePlay=null;
+  }
+  function closePlayer(){stopPlayTracking();$('cPlayer').hidden=true;$('cpFrame').src='about:blank';$('cpCode').hidden=true;$('cpFrame').hidden=false}
+  function openPlayer(slug,showCode){
+    stopPlayTracking();
+    var p=$('cPlayer'),note=$('cNote');note.textContent='';
+    p.hidden=false;$('cpTitle').textContent='Loading…';$('cpMeta').textContent='';$('cpCommentList').textContent='';
+    json('/api/explore/'+encodeURIComponent(slug)+'/source').then(function(d){
+      activePlay={slug:d.slug,data:d,codeMode:!!showCode,startedAt:Date.now()};
+      $('cpTitle').textContent=d.title;
+      $('cpMeta').textContent=(d.username?'by @'+d.username+' · ':'')+'👁 '+(d.views+1)+' · ♥ '+d.likes+' · 🔀 '+d.remixes;
+      $('cpOpenLink').href='/a/'+encodeURIComponent(d.slug);
+      $('cpLikeBtn').textContent=(d.liked?'♥ ':'♡ ')+d.likes;
+      $('cpLikeBtn').classList.toggle('on',!!d.liked);
+      $('cpCode').textContent=d.code||d.html||'';
+      $('cpModeBtn').textContent=showCode?'▶ Play Live':'See Inside (</>)';
+      $('cpFrame').hidden=!!showCode;$('cpCode').hidden=!showCode;
+      if(!showCode)renderSandbox($('cpFrame'),d.html);
+      // Record view immediately & heartbeat play-time every 15s for TikTok FYP algorithm
+      fetch('/api/explore/'+encodeURIComponent(d.slug)+'/view',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"playSeconds":2}'}).catch(function(){});
+      playTimer=setInterval(function(){
+        if(!activePlay||activePlay.codeMode)return;
+        fetch('/api/explore/'+encodeURIComponent(d.slug)+'/view',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"playSeconds":15}'}).catch(function(){});
+        activePlay.startedAt=Date.now();
+      },15000);
+      loadComments(d.slug);
+      p.scrollIntoView({behavior:'smooth',block:'nearest'});
+    }).catch(function(e){p.hidden=true;note.textContent=e.message||'Could not open creation.'});
+  }
+  function loadComments(slug){
+    var list=$('cpCommentList');list.textContent='';
+    json('/api/explore/'+encodeURIComponent(slug)+'/comments').then(function(d){
+      list.textContent='';
+      if(!d.comments.length){list.append(el('p','hint','No comments yet — be the first!'));return}
+      d.comments.forEach(function(c){
+        var item=el('div','cpcitem');
+        item.append(el('b',null,'@'+c.username),document.createTextNode(c.body));
+        list.append(item);
+      });
+    }).catch(function(){});
+  }
+  $('cpModeBtn').onclick=function(){
+    if(!activePlay)return;
+    activePlay.codeMode=!activePlay.codeMode;
+    $('cpFrame').hidden=activePlay.codeMode;$('cpCode').hidden=!activePlay.codeMode;
+    $('cpModeBtn').textContent=activePlay.codeMode?'▶ Play Live':'See Inside (</>)';
+    if(!activePlay.codeMode&&$('cpFrame').src==='about:blank')renderSandbox($('cpFrame'),activePlay.data.html);
+  };
+  $('cpLikeBtn').onclick=function(){
+    if(!activePlay)return;
+    json('/api/explore/'+encodeURIComponent(activePlay.slug)+'/like',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      .then(function(r){$('cpLikeBtn').textContent=(r.liked?'♥ ':'♡ ')+r.likes;$('cpLikeBtn').classList.toggle('on',!!r.liked);activePlay.data.likes=r.likes;activePlay.data.liked=r.liked})
+      .catch(function(e){if(e.status===401)lock();$('cNote').textContent=e.message});
+  };
+  $('cpRemixBtn').onclick=function(){
+    if(!activePlay)return;
+    var btn=$('cpRemixBtn');btn.disabled=true;
+    json('/api/explore/'+encodeURIComponent(activePlay.slug)+'/remix',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      .then(function(r){btn.disabled=false;closePlayer();openStudioApp(r.app.id)})
+      .catch(function(e){btn.disabled=false;if(e.status===401)lock();$('cNote').textContent=e.message});
+  };
+  $('cpCloseBtn').onclick=closePlayer;
+  $('cpCommentForm').onsubmit=function(e){
+    e.preventDefault();if(!activePlay)return;
+    var inp=$('cpCommentIn'),body=inp.value.trim();if(!body)return;
+    json('/api/explore/'+encodeURIComponent(activePlay.slug)+'/comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:body})})
+      .then(function(){inp.value='';loadComments(activePlay.slug)})
+      .catch(function(e){if(e.status===401)lock();$('cNote').textContent=e.message});
+  };
   function loadCommunity(q){
-    var grid=$('cGrid'),note=$('cNote');note.textContent='';grid.textContent='Loading…';$('cSearch').value=q||'';
-    json('/api/explore?q='+encodeURIComponent(q||'')).then(function(d){
+    cState.q=q||'';
+    var grid=$('cGrid'),note=$('cNote');note.textContent='';grid.textContent='Loading…';$('cSearch').value=cState.q;
+    var url='/api/explore?sort='+encodeURIComponent(cState.sort)+'&category='+encodeURIComponent(cState.cat)+'&q='+encodeURIComponent(cState.q);
+    json(url).then(function(d){
       grid.textContent='';
-      if(!d.apps.length){grid.append(el('p','empty',q?'Nothing matches that yet.':'Nothing has been posted yet. Be the first.'));return}
+      if(!d.apps.length){grid.append(el('p','empty',cState.q?'Nothing matches that yet.':'Nothing posted in this feed yet — create the first one with Ezer 44!'));return}
       d.apps.forEach(function(a){
-        var card=el('div','ccard'),top=el('div','ctop'),what=/^Remixed from/i.test(a.prompt||'')?'A remix':String(a.prompt||'').slice(0,140);
-        var open=el('a','small','Open');open.href='/a/'+encodeURIComponent(a.slug);open.rel='noopener';
-        var mix=el('button','small','Remix');mix.type='button';
+        var card=el('div','ccard'),top=el('div','ctop'),titleWrap=el('div','ctitle');
+        var what=/^Remixed from/i.test(a.prompt||'')?'A community remix':String(a.prompt||'').slice(0,130)||'Interactive creation made on Ezer.';
+        titleWrap.append(el('b',null,a.title),el('small',null,a.username?'by @'+a.username:''));
+        top.append(titleWrap);
+        if(a.badge)top.append(el('span','cbadge',a.badge));
+        var meta=el('div','cmeta');
+        meta.append(el('span','ctag',a.category||'app'));
+        (a.tags||[]).slice(0,3).forEach(function(t){meta.append(el('span','ctag','#'+t))});
+        var stats=el('div','cstats');
+        var viewsSpan=el('span',null,'👁 '+(a.views||0));
+        var remSpan=el('span',null,'🔀 '+(a.remixes||0));
+        var likeBtn=el('button','likebtn'+(a.liked?' on':''),(a.liked?'♥ ':'♡ ')+(a.likes||0));likeBtn.type='button';
+        likeBtn.onclick=function(){
+          json('/api/explore/'+encodeURIComponent(a.slug)+'/like',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+            .then(function(r){likeBtn.textContent=(r.liked?'♥ ':'♡ ')+r.likes;likeBtn.classList.toggle('on',!!r.liked)})
+            .catch(function(e){if(e.status===401)lock();note.textContent=e.message});
+        };
+        stats.append(viewsSpan,likeBtn,remSpan);
+        var play=el('button','playbtn','▶ Play');play.type='button';
+        play.onclick=function(){openPlayer(a.slug,false)};
+        var see=el('button',null,'</>');see.type='button';see.title='See Inside (Code)';
+        see.onclick=function(){openPlayer(a.slug,true)};
+        var mix=el('button',null,'Remix');mix.type='button';
         mix.onclick=function(){mix.disabled=true;note.textContent='';
           json('/api/explore/'+encodeURIComponent(a.slug)+'/remix',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
-            .then(function(){mix.textContent='Remixed';note.textContent='Saved a copy to your apps in Ezer.'})
+            .then(function(r){mix.textContent='Opening…';openStudioApp(r.app.id)})
             .catch(function(e){mix.disabled=false;if(e.status===401)lock();note.textContent=e.message})};
-        top.append(el('b',null,a.title),el('small',null,a.username?'by @'+a.username:''));
-        var r=el('div','acts');r.append(open,mix);card.append(top,el('p',null,what),r);
+        var r=el('div','acts');r.append(play,see,mix);
+        card.append(top,meta,el('p',null,what),stats,r);
         grid.append(card);
       });
     }).catch(function(e){grid.textContent='';note.textContent=e.message||'Couldn\u2019t load Community Creations.'});
   }
+  $('cSort').onclick=function(e){var b=e.target.closest('button[data-sort]');if(!b)return;cState.sort=b.dataset.sort;$('cSort').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b)});loadCommunity(cState.q)};
+  $('cCat').onclick=function(e){var b=e.target.closest('button[data-cat]');if(!b)return;cState.cat=b.dataset.cat;$('cCat').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b)});loadCommunity(cState.q)};
   $('cForm').onsubmit=function(e){e.preventDefault();loadCommunity($('cSearch').value.trim())};
   $('cSubmit').onclick=function(){openPane('submit')};
+  $('cCreate').onclick=function(){openPane('studio')};
+  $('submitStudio').onclick=function(){openPane('studio')};
   $('seeCommunity').onclick=function(){openPane('community')};
-  function closePane(){delete document.body.dataset.pane;$('paneBack').hidden=true;$('updates').hidden=true}
-  [['communityLink','community'],['submitLink','submit'],['aboutLink','about'],['aboutTile','about'],['meSide','account'],['meTop','account'],['openSettings','account'],['openWeather','weather'],['openRecent','recent'],['openPrivacy','privacy'],['savedNav','saved'],['updatesLink','updates']].forEach(function(p){$(p[0]).onclick=function(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openPane(p[1])}});
+  $('stBackFeed').onclick=function(){openPane('community')};
+
+  // ---- Zorple Studio (Scratch-style live coding + Ezer 44 AI builder & co-pilot) ----
+  var stAppId=null;
+  var STARTER_HTML='<!doctype html>\n<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Zorple Creation</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;color:#fff;font-family:system-ui,sans-serif}button{padding:12px 22px;border-radius:12px;border:0;background:#38bdf8;color:#0b1020;font-weight:800;font-size:16px;cursor:pointer}</style></head><body>\n<div style="text-align:center"><h1>Hello Zorple!</h1><p id="c">Clicks: 0</p><button id="b">Click me</button></div>\n<script>let n=0;document.getElementById("b").onclick=()=>{document.getElementById("c").textContent="Clicks: "+(++n);};</script>\n</body></html>';
+  function setStudioStatus(t){$('stStatus').textContent=t}
+  function loadStudioList(selectId){
+    json('/api/zorple/creations').then(function(d){
+      var sel=$('stPick');sel.textContent='';
+      var opt0=document.createElement('option');opt0.value='';opt0.textContent='+ New Creation';sel.append(opt0);
+      (d.apps||[]).forEach(function(a){
+        var o=document.createElement('option');o.value=String(a.id);o.textContent=a.title+(a.posted?' (Live)':'');sel.append(o);
+      });
+      if(selectId)sel.value=String(selectId);
+      else if(stAppId)sel.value=String(stAppId);
+      if(!$('stCode').value.trim()){$('stCode').value=STARTER_HTML;renderSandbox($('stFrame'),STARTER_HTML)}
+    }).catch(function(e){if(e.status===401)lock()});
+  }
+  function openStudioApp(id){
+    openPane('studio');
+    if(!id){stAppId=null;$('stTitle').value='';$('stTags').value='';$('stCode').value=STARTER_HTML;renderSandbox($('stFrame'),STARTER_HTML);setStudioStatus('Started a new blank creation. Code it yourself or ask Ezer 44 to build it!');return}
+    setStudioStatus('Loading creation…');
+    json('/api/app-builder/apps/'+encodeURIComponent(id)).then(function(d){
+      var a=d.app||d;stAppId=a.id;
+      $('stTitle').value=a.title||'';
+      $('stCode').value=a.html||STARTER_HTML;
+      renderSandbox($('stFrame'),$('stCode').value);
+      loadStudioList(a.id);
+      setStudioStatus('Loaded "'+a.title+'". Edit code directly or ask Ezer 44 to add features!');
+    }).catch(function(e){if(e.status===401)lock();setStudioStatus(e.message||'Could not load app.')});
+  }
+  $('stPick').onchange=function(){openStudioApp($('stPick').value||null)};
+  $('stRun').onclick=function(){renderSandbox($('stFrame'),$('stCode').value);setStudioStatus('Running latest code in sandbox.')};
+  $('stTemplates').onclick=function(e){var b=e.target.closest('button[data-tpl]');if(!b)return;$('stPrompt').value=b.dataset.tpl;$('stPrompt').focus()};
+  function runEzer44(supportMode){
+    var prompt=$('stPrompt').value.trim();
+    if(!prompt){setStudioStatus('Describe what you want Ezer 44 to build or help with first!');return}
+    var btn=$('stBuild'),btn2=$('stAssist');btn.disabled=true;btn2.disabled=true;
+    setStudioStatus(supportMode?'Ezer 44 Co-Pilot is upgrading your code…':'Ezer 44 is building your creation… (this takes ~15–30s)');
+    var fullPrompt=supportMode?'Keep my existing structure and help me with this specific change/support: '+prompt:prompt;
+    var body={prompt:fullPrompt,title:$('stTitle').value.trim()||prompt.slice(0,48),appId:stAppId||undefined,stream:false};
+    json('/api/app-builder/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(d){
+        btn.disabled=false;btn2.disabled=false;
+        var a=d.app;if(!a)throw new Error('No app returned.');
+        stAppId=a.id;$('stTitle').value=a.title||$('stTitle').value;$('stCode').value=a.html||'';
+        renderSandbox($('stFrame'),a.html);loadStudioList(a.id);
+        setStudioStatus('Done! Play your creation on the right, tweak the code on the left, or click 🚀 Post to Zorple!');
+      })
+      .catch(function(e){btn.disabled=false;btn2.disabled=false;if(e.status===401)lock();setStudioStatus(e.message||'Ezer 44 could not build that right now.')});
+  }
+  $('stBuild').onclick=function(){runEzer44(false)};
+  $('stAssist').onclick=function(){runEzer44(true)};
+  function saveStudioApp(){
+    var html=$('stCode').value.trim(),title=$('stTitle').value.trim()||'My Zorple Creation';
+    if(html.length<20)return Promise.reject(new Error('Write a little more HTML first.'));
+    if(stAppId){
+      return json('/api/app-builder/apps/'+stAppId+'/html',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:title,html:html})}).then(function(d){return d.app});
+    }
+    return json('/api/app-builder/apps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:title,html:html,description:'Built in Zorple Studio'})}).then(function(d){stAppId=d.app.id;loadStudioList(stAppId);return d.app});
+  }
+  $('stSave').onclick=function(){
+    setStudioStatus('Saving…');
+    saveStudioApp().then(function(a){renderSandbox($('stFrame'),a.html);setStudioStatus('Saved "'+a.title+'"!')}).catch(function(e){if(e.status===401)lock();setStudioStatus(e.message)});
+  };
+  $('stPublish').onclick=function(){
+    setStudioStatus('Saving and posting to Zorple Community Creations…');
+    saveStudioApp().then(function(a){
+      return json('/api/app-builder/apps/'+a.id+'/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:$('stCat').value,tags:$('stTags').value})});
+    }).then(function(r){
+      loadStudioList(stAppId);
+      setStudioStatus('🚀 Posted live to Zorple For You feed! Link: /a/'+r.slug);
+    }).catch(function(e){if(e.status===401)lock();setStudioStatus(e.message)});
+  };
+  function closePane(){stopPlayTracking();delete document.body.dataset.pane;$('paneBack').hidden=true;$('updates').hidden=true}
+  [['communityLink','community'],['studioLink','studio'],['submitLink','submit'],['aboutLink','about'],['aboutTile','about'],['meSide','account'],['meTop','account'],['openSettings','account'],['openWeather','weather'],['openRecent','recent'],['openPrivacy','privacy'],['savedNav','saved'],['updatesLink','updates']].forEach(function(p){$(p[0]).onclick=function(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openPane(p[1])}});
   $('paneBack').onclick=closePane;$('doneUpdates').onclick=closePane;
   $('ukFirst').onchange=function(){putPrefs({uk:this.checked})};
   $('hideForm').onsubmit=function(e){e.preventDefault();var v=$('hideSite').value.trim();if(v)putPrefs({hidden:library.prefs.hidden.concat([v])}).then(function(ok){if(ok)$('hideForm').reset()})};
