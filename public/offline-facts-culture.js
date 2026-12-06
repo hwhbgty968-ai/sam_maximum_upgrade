@@ -290,7 +290,7 @@
 "how many ml in a pint,pint in ml|A UK pint = **568 ml**; a US pint = 473 ml.",
 "celsius to fahrenheit|°F = °C × 9/5 + 32. Example: 20 °C = 68 °F; 100 °C = 212 °F.",
 "fahrenheit to celsius|°C = (°F − 32) × 5/9. Example: 98.6 °F = 37 °C.",
-"how many days until christmas|Christmas Day is 25 December every year."
+"christmas day date|Christmas Day is 25 December every year."
   ]);
   function calendar(low, pl) {
     var t = clean(low), m;
