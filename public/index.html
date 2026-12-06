@@ -2024,6 +2024,16 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <div class="sb-card"><h3 style="margin:0 0 4px">Customise your sidebar</h3><p class="muted" style="margin:0 0 10px">Choose what shows in the sidebar and in what order. Hidden things still work from ⌘K. Settings always stays.</p><div id="sbList" class="sb-list"></div><div class="st-row" style="margin-top:8px"><button id="sbReset" class="secondary">Reset to default</button><span id="sbMsg" class="muted" style="font-size:12.5px;align-self:center"></span></div></div>
 <div id="installCard" class="tg-card hidden"><div class="tg-l"><div><h3 style="margin:0">Ezer as an app</h3><p class="muted" style="margin:4px 0 0" id="installText">Install Ezer on your phone, tablet or computer: its own icon, full screen, opens like a real app.</p></div></div><div class="tg-r"><button id="installBtn2" class="primary" style="justify-self:start">Install Ezer</button></div></div>
 <div id="pushCard" class="tg-card"><div class="tg-l"><div><h3 style="margin:0">Notifications on this device <span id="pushState" class="muted" style="font-size:13px;font-weight:600;margin-left:6px"></span></h3><div id="pushBody"></div></div></div><div class="tg-r"><div class="row" style="gap:8px;flex-wrap:wrap"><button id="pushOn" class="primary hidden">Turn on notifications</button><button id="pushTest" class="secondary hidden">Send a test</button><button id="pushOff" class="secondary hidden">Turn off on this device</button></div><div id="pushMsg" class="muted" style="font-size:13px;margin-top:6px"></div></div></div>
+<div id="ollamaCard" class="tg-card"><div class="tg-l"><div><h3 style="margin:0">Offline &amp; Local Ezer v1 (Ollama) <span id="ollamaState" class="muted" style="font-size:13px;font-weight:600;margin-left:6px"></span></h3><p class="muted" style="margin:4px 0 8px">Run Ezer v1 directly on your own computer with <b>Ollama</b> — 0 credits, 100% private, and keeps working even with no internet.</p>
+  <label class="check" style="margin-bottom:6px"><input type="checkbox" id="ollamaOn"> Use my local Ollama for Ezer v1 chats</label>
+  <label class="check" style="margin-bottom:8px"><input type="checkbox" id="ollamaAutoOffline" checked> Auto-switch to local Ollama when offline</label>
+  <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+    <input id="ollamaUrl" class="field" value="http://localhost:11434" placeholder="http://localhost:11434" style="max-width:230px" data-no-tr>
+    <select id="ollamaModel" class="pick" style="max-width:220px"><option value="">Auto-detect model</option></select>
+    <button id="ollamaTestBtn" class="secondary" type="button">Detect Ollama</button>
+  </div>
+  <div id="ollamaMsg" class="muted" style="font-size:12.5px;margin-top:6px"></div>
+</div></div></div>
 <div id="shopCard" class="tg-card"><div class="tg-l"><div><h3 style="margin:0">Shop: themes &amp; Sam's look <span id="shopBal" class="muted" style="font-size:13px;font-weight:500;margin-left:6px"></span></h3><p class="muted" style="margin:4px 0 0">Spend Ezer Credits on a new look for Ezer and for Sam. They're yours for good.</p></div></div>
 <h4 style="margin:6px 0 4px">Themes</h4><div id="shopThemes" class="shop-grid"></div><h4 style="margin:10px 0 4px">Sam's look</h4><div id="shopLooks" class="shop-grid looks"></div><div id="shopMsg" class="muted" style="font-size:13px;margin-top:6px"></div></div>
 <div id="discordCard" class="tg-card hidden"><div class="tg-l"><div class="tg-ic">🎮</div><div><h3 style="margin:0">Sam in Discord</h3><p class="muted" style="margin:4px 0 0">Add Sam to your Discord server: <b>/ask</b> him anything, <b>/arcade</b> for the games and <b>/leaderboard</b> for the top scores. Or add him just for yourself and use him anywhere on Discord.</p></div></div><div class="tg-r"><div class="row" style="gap:8px;flex-wrap:wrap"><a id="dcServer" class="primary" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;padding:9px 16px;border-radius:10px">+ Add to a server</a><a id="dcUser" class="secondary" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;padding:9px 14px;border-radius:10px">Add just for me</a></div></div></div>
@@ -3203,8 +3213,12 @@ async function send(q,opts){
       if(r.status===401)throw authExpired(d);
       if(!r.ok){const fallback=r.status===502||r.status===503?'Ezer is updating or momentarily busy — please try sending that again in a few seconds.':'Image analysis failed ('+r.status+').';const err=Error(d.error||fallback);err.code=d.code;throw err}
     }else{
-      const draftAssistant=!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam'?$('assistantPick').value:undefined;
-      d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(draftAssistant?{assistant:draftAssistant}:{}),...(editId?{editMessageId:editId}:{})});
+      const localRes=await tryLocalOllamaChat(sendText);
+      if(localRes){d=localRes}
+      else{
+        const draftAssistant=!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam'?$('assistantPick').value:undefined;
+        d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(draftAssistant?{assistant:draftAssistant}:{}),...(editId?{editMessageId:editId}:{})});
+      }
     }
     if(d.duplicate){if(pendingEditEl)pendingEditEl.remove();if(d.conversationId)currentConversationId=d.conversationId;await loadConversations();return}
     if(d.conversationId){if(lastChatImageFile&&lastChatImageConv==null)lastChatImageConv=d.conversationId;currentConversationId=d.conversationId}if(d.mode)currentMode=d.mode;
@@ -7842,7 +7856,82 @@ if($('installPwaBtn'))$('installPwaBtn').addEventListener('click',async()=>{
   };
   setTimeout(run,900);
 })();
+// ---------------- Offline & Local Ezer v1 (Ollama) ----------------
+async function tryLocalOllamaChat(sendText){
+  if(!window.EzerOllama)return null;
+  const online=navigator.onLine!==false;
+  const pickedModel=$('modelPick')?.value||'auto';
+  if(!window.EzerOllama.shouldUse(pickedModel,online))return null;
+  const cfg=window.EzerOllama.loadConfig();
+  const el=addMsg('','sam');
+  const mdEl=el.querySelector('.md');
+  if(mdEl){mdEl.innerHTML='';mdEl.append(mk('span','status-line',online?'Thinking locally on Ollama…':'Offline mode · Thinking locally on Ollama…'))}
+  const ac=new AbortController();
+  const prevAbort=typeof streamAbort!=='undefined'?streamAbort:null;
+  if(typeof streamAbort!=='undefined')streamAbort=ac;
+  try{
+    const hist=window.EzerOllama.loadOfflineThread();
+    const msgs=[...hist.slice(-16).map(m=>({role:m.role,content:m.content})),{role:'user',content:sendText}];
+    const res=await window.EzerOllama.streamChat({
+      url:cfg.url,
+      model:cfg.model,
+      messages:msgs,
+      signal:ac.signal,
+      onDelta:(_,full)=>{if(mdEl)mdEl.innerHTML=renderMarkdown(full);const ch=$('chat');if(ch)ch.scrollTop=ch.scrollHeight}
+    });
+    const finalText=res.text||'(empty reply)';
+    setSamText(el,finalText);
+    setVia(el,'Local Ollama · '+res.model+' · 0 credits'+(online?' (private)':' (offline)'));
+    window.EzerOllama.saveOfflineThread([...hist,{role:'user',content:sendText},{role:'assistant',content:finalText,model:res.model}]);
+    return {streamed:true,el,answer:finalText,model:'Local Ollama ('+res.model+')'};
+  }catch(e){
+    el.remove();
+    if(e&&e.name==='AbortError')return {streamed:true,el:addMsg('Stopped.','sam'),answer:'Stopped.'};
+    if(!online)throw new Error((e&&e.message?e.message:'Offline and local Ollama is not running.')+' Start Ollama on your device to chat offline.');
+    return null;
+  }finally{
+    if(typeof streamAbort!=='undefined'&&streamAbort===ac)streamAbort=prevAbort;
+  }
+}
+(function initOllamaSettings(){
+  function bind(){
+    if(!window.EzerOllama||!$('ollamaCard'))return;
+    const onEl=$('ollamaOn'),autoEl=$('ollamaAutoOffline'),urlEl=$('ollamaUrl'),modEl=$('ollamaModel'),btn=$('ollamaTestBtn'),st=$('ollamaState'),msg=$('ollamaMsg');
+    const sync=()=>{
+      const c=window.EzerOllama.loadConfig();
+      onEl.checked=!!c.enabled;autoEl.checked=c.autoOffline!==false;urlEl.value=c.url;
+      if(c.model&&![...modEl.options].some(o=>o.value===c.model)){const o=document.createElement('option');o.value=c.model;o.textContent=c.model;modEl.append(o)}
+      modEl.value=c.model||'';
+      st.textContent=c.enabled?(c.model?'On · '+c.model:'On'):'Off (auto when offline'+(c.autoOffline!==false?' on':' off')+')';
+    };
+    const detect=async()=>{
+      btn.disabled=true;btn.textContent='Checking…';msg.textContent='';
+      const r=await window.EzerOllama.listModels(urlEl.value);
+      btn.disabled=false;btn.textContent='Detect Ollama';
+      if(r.ok&&r.models.length){
+        const cur=window.EzerOllama.loadConfig().model;
+        modEl.innerHTML='';
+        r.models.forEach(m=>{const o=document.createElement('option');o.value=m.name;o.textContent=m.name;modEl.append(o)});
+        const picked=window.EzerOllama.pickBestModel(r.models,cur);
+        modEl.value=picked;
+        window.EzerOllama.saveConfig({url:r.base||urlEl.value,model:picked});
+        msg.textContent='Connected ('+r.models.length+' local model'+(r.models.length===1?'':'s')+(r.desktop?' via Desktop bridge':'')+') — ready for offline Ezer v1!';
+        sync();
+      }else{
+        msg.textContent=r.error||'Ollama not detected on '+urlEl.value+'.';
+      }
+    };
+    onEl.addEventListener('change',()=>{window.EzerOllama.saveConfig({enabled:onEl.checked});sync();if(onEl.checked&&!window.EzerOllama.loadConfig().model)detect()});
+    autoEl.addEventListener('change',()=>{window.EzerOllama.saveConfig({autoOffline:autoEl.checked});sync()});
+    urlEl.addEventListener('change',()=>{window.EzerOllama.saveConfig({url:urlEl.value});sync()});
+    modEl.addEventListener('change',()=>{window.EzerOllama.saveConfig({model:modEl.value});sync()});
+    btn.addEventListener('click',detect);
+    sync();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else setTimeout(bind,50);
+})();
 </script>
+<script src="/ollama-local.js" defer></script>
 <script src="/command-centre.js" defer></script>
 <script src="/shortcuts.js" defer></script>
 <script src="/voice-text.js" defer></script>

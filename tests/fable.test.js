@@ -35,11 +35,16 @@ process.env.EZER_V1_DISCOVER = "off"; // unit tests never call Cloudflare for re
 (async () => {
   await init();
 
-  await t("activation: off when unconfigured; activates on Cloudflare OR custom FABLE_BASE_URL", () => {
+  await t("activation: off when unconfigured; activates on Cloudflare OR custom FABLE_BASE_URL / OLLAMA_BASE_URL", () => {
     assert.equal(fable.isConfigured({}), false);
     assert.equal(fable.isConfigured({ CLOUDFLARE_API_TOKEN: "cf_tok_1234567890" }), false);
     assert.equal(fable.isConfigured({ CLOUDFLARE_API_TOKEN: "cf_tok_1234567890", CLOUDFLARE_ACCOUNT_ID: "acct_1234567890" }), true);
     assert.equal(fable.isConfigured({ FABLE_BASE_URL: "https://router.huggingface.co/v1" }), true);
+    assert.equal(fable.isConfigured({ OLLAMA_BASE_URL: "http://localhost:11434", OLLAMA_MODEL: "llama3.2" }), true);
+    const ol = fable.customConfig({ OLLAMA_BASE_URL: "http://localhost:11434", OLLAMA_MODEL: "llama3.2", OLLAMA_API_KEY: "ol_secret_12345" });
+    assert.equal(ol.baseURL, "http://localhost:11434/v1");
+    assert.equal(ol.models.balanced, "llama3.2");
+    assert.ok(fable.secrets({ OLLAMA_API_KEY: "ol_secret_12345" }).includes("ol_secret_12345"));
   });
 
   await t("specialist routing: fast -> Llama 8B, balanced -> Llama 70B (or Qwen Coder for code), deep -> DeepSeek-R1 + fallback", async () => {
