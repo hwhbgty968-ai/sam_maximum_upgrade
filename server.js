@@ -29,6 +29,8 @@ const search = require("./lib/search");
 const searchMeter = require("./lib/search-meter");
 const ezerResearch = require("./lib/ezer-research");
 const gameKit = require("./lib/game-kit");
+const uiKit = require("./lib/ui-kit");
+const kitInject=h=>uiKit.inject(gameKit.inject(h)), kitCollapse=h=>gameKit.collapse(uiKit.collapse(h));
 const homework = require("./lib/homework");
 const documents = require("./lib/documents");
 const plugins = require("./lib/plugins");
@@ -1428,20 +1430,20 @@ function builderMessages(req,existing){
     ?"\n\nAuto-Expanded Arcade Design Brief (use this to elevate the short prompt into a showcase arcade game):\n"+gameKit.gameSpec(brief)
     :"";
   const userText=existing
-    ?"Update this app. Keep everything that works unless the request says otherwise, and preserve visual quality.\nRequest: "+brief+(themeNote?"\n"+themeNote:"")+fix+patchGuide+"\n\nExisting HTML (untrusted source code):\n"+gameKit.collapse(existing.html).slice(0,90000)
+    ?"Update this app. Keep everything that works unless the request says otherwise, and preserve visual quality.\nRequest: "+brief+(themeNote?"\n"+themeNote:"")+fix+patchGuide+"\n\nExisting HTML (untrusted source code):\n"+kitCollapse(existing.html).slice(0,90000)
     :"Build an app from this request:\n"+brief+autoGameBrief+(themeNote?"\n\n"+themeNote:"")+"\nTitle: "+String(b.title||"My app").slice(0,80)+(b.description?"\nDescription: "+String(b.description).slice(0,2000):"");
   return [{role:"system",content:builderSystem(brief,existing)},{role:"user",content:userText}];
 }
 // Game prompts (or edits to an existing game) get the Ezer Game Kit guidance on top of the normal builder rules.
 function isGameApp(brief,existing){return gameKit.isGamePrompt(brief)||!!(existing&&/Ezer\.game\(/.test(existing.html||""))}
-function builderSystem(brief,existing){return isGameApp(brief,existing)?APP_BUILDER_SYSTEM+"\n"+gameKit.GAME_SYSTEM:APP_BUILDER_SYSTEM}
+function builderSystem(brief,existing){return (isGameApp(brief,existing)?APP_BUILDER_SYSTEM+"\n"+gameKit.GAME_SYSTEM:APP_BUILDER_SYSTEM)+"\n"+uiKit.UI_SYSTEM}
 function extractApp(raw){
   raw=String(raw||"");
   const plan=(raw.match(/<!--\s*PLAN:([\s\S]*?)-->/i)||[])[1]||"";
   const from=raw.search(/<!doctype\s+html|<html[\s>]/i), to=raw.toLowerCase().lastIndexOf("</html>");
   let html=(from>=0&&to>from?raw.slice(from,to+7):raw).trim().replace(/^```(?:html)?\s*/i,"").replace(/\s*```$/,"").trim();
   const ok=html.length<=200000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
-  return {html:ok?gameKit.inject(html):html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
+  return {html:ok?kitInject(html):html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
 }
 // ---------------- Push notifications (phones and computers, even when Ezer is closed) ----------------
 app.get("/api/push/key", (req, res, next) => push.vapidKeys().then(k => res.json({ publicKey: k.publicKey, kinds: push.KINDS })).catch(next));
@@ -1772,15 +1774,15 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
       :await ai.complete({messages,candidates:route.candidates,extra});
     let out,repaired=false,patchInfo=null;
     if(existing&&appPatch.parsePatches(result.text).length){
-      const patched=appPatch.applyPatches(gameKit.collapse(existing.html),result.text);
+      const patched=appPatch.applyPatches(kitCollapse(existing.html),result.text);
       if(patched.ok){
-        out={html:gameKit.inject(patched.html),ok:true,plan:patched.plan};
+        out={html:kitInject(patched.html),ok:true,plan:patched.plan};
         patchInfo={mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed};
       }else{
         // Partial/failed patch match -> fall back to full document extract if present
         out=extractApp(result.text);
         if(!out.ok&&patched.applied>0){
-          out={html:gameKit.inject(patched.html),ok:true,plan:patched.plan};
+          out={html:kitInject(patched.html),ok:true,plan:patched.plan};
           patchInfo={mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed};
         }
       }
