@@ -63,7 +63,11 @@
   .side nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:var(--muted);font-weight:500;font-size:14px;text-decoration:none;transition:background .2s,color .2s}
   .side nav a:hover{background:var(--card);color:var(--text)}
   .side nav a.home{background:var(--soft);color:var(--text)}
-  body.searched .side nav a.home,body.paged .side nav a.home{background:none;color:var(--muted)}
+  body.searched .side nav a.home,body.paged .side nav a.home,body[data-pane] .side nav a.home{background:none;color:var(--muted)}
+  body[data-pane=community] #communityLink,body[data-pane=studio] #studioLink,body[data-pane=submit] #submitLink,body[data-pane=saved] #savedNav,body[data-pane=updates] #updatesLink,body[data-pane=about] #aboutLink,body[data-pane=weather] #openWeather,body[data-pane=recent] #openRecent,body[data-pane=privacy] #openPrivacy,body[data-pane=account] #openSettings{background:var(--soft);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+  .nav-sec{font:700 10.5px var(--display);letter-spacing:1.6px;text-transform:uppercase;color:var(--dim);padding:10px 12px 4px;margin-top:4px}
+  .nav-sec:first-child{margin-top:0;padding-top:2px}
+  body[data-pane=community] .addrbar,body[data-pane=studio] .addrbar,body[data-pane=submit] .addrbar{display:none}
   .side nav svg{color:var(--accent)}
   .side hr{width:100%;border:0;border-top:1px solid var(--line);margin:10px 0}
   /* Top row: back, forward, tabs, new tab. */
@@ -205,7 +209,36 @@
   .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin:16px 0}
   .ccard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:18px;background:var(--strip);overflow:hidden;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
   .ccard:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 12px 30px rgba(0,0,0,.22)}
-  .ccover{position:relative;height:112px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(135deg,#2563eb,#7c3aed);cursor:pointer;overflow:hidden}
+  .ccover{position:relative;height:126px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(135deg,#2563eb,#7c3aed);cursor:pointer;overflow:hidden}
+  .ccover img.cthumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;transition:transform .25s ease}
+  .ccard:hover .ccover img.cthumb{transform:scale(1.04)}
+  .ccover.has-thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,12,24,.35),rgba(8,12,24,.08) 50%,rgba(8,12,24,.55));z-index:0;pointer-events:none}
+  .cico{width:14px;height:14px;vertical-align:-2px;display:inline-block;flex:none}
+  .feedtabs button,.catpills button,.viewseg button,.studio-bar button,.st-phead button{display:inline-flex;align-items:center;gap:6px}
+  @keyframes zShim{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .cskel{height:248px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(90deg,var(--strip) 25%,var(--soft) 50%,var(--strip) 75%);background-size:200% 100%;animation:zShim 1.3s ease-in-out infinite}
+  .ztoast{position:fixed;right:20px;bottom:22px;z-index:60;padding:11px 16px;border-radius:12px;border:1px solid var(--line2);background:rgba(13,18,38,.94);color:var(--text);font:600 13.5px inherit;box-shadow:0 14px 36px rgba(0,0,0,.42);backdrop-filter:blur(12px);opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s;max-width:min(360px,90vw)}
+  .ztoast.on{opacity:1;transform:none}
+  .htrend-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  @media(max-width:780px){.htrend-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .htcard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--strip);overflow:hidden;cursor:pointer;text-align:left;padding:0;transition:transform .16s,border-color .16s}
+  .htcard:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .htcov{position:relative;height:74px;background:linear-gradient(135deg,#4f46e5,#0ea5e9);overflow:hidden}
+  .htcov img{width:100%;height:100%;object-fit:cover;display:block}
+  .htbody{padding:9px 11px;display:flex;flex-direction:column;gap:2px}
+  .htbody b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+  .htbody small{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st-edbody{display:flex;flex:1;min-height:500px;background:var(--box);overflow:hidden}
+  .st-gutter{width:44px;flex:none;padding:14px 8px 14px 4px;text-align:right;font:500 12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);background:color-mix(in srgb,var(--side) 75%,var(--box));border-right:1px solid var(--line);user-select:none;overflow:hidden;white-space:pre}
+  .studio-split{display:grid;grid-template-columns:minmax(260px,1fr) 8px minmax(260px,1fr);gap:0;align-items:stretch}
+  .studio-split.mode-code{grid-template-columns:1fr}.studio-split.mode-code .st-prevwrap,.studio-split.mode-code .st-resizer{display:none}
+  .studio-split.mode-prev{grid-template-columns:1fr}.studio-split.mode-prev .st-edwrap,.studio-split.mode-prev .st-resizer{display:none}
+  @media(max-width:900px){.studio-split{grid-template-columns:1fr;gap:12px}.st-resizer{display:none}}
+  .st-resizer{cursor:col-resize;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none}
+  .st-resizer::after{content:"";width:3px;height:42px;border-radius:999px;background:var(--line2);transition:background .15s,height .15s}
+  .st-resizer:hover::after{background:var(--accent);height:64px}
+  .st-errbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:rgba(244,63,94,.14);border-top:1px solid rgba(244,63,94,.45);color:#fda4af;font:600 12.5px ui-monospace,Menlo,Consolas,monospace}
+  .st-errbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ccover.cat-game{background:linear-gradient(135deg,#4f46e5,#0ea5e9)}
   .ccover.cat-app{background:linear-gradient(135deg,#6366f1,#ec4899)}
   .ccover.cat-tool{background:linear-gradient(135deg,#059669,#0891b2)}
@@ -284,15 +317,11 @@
   .studio-ai .airow{display:flex;gap:8px;flex-wrap:wrap}
   .studio-ai input{flex:1;min-width:220px;padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:var(--box);color:var(--text);font:inherit;font-size:14px}
   .st-wsbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:0 2px}
-  .studio-split{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:stretch}
-  .studio-split.mode-code{grid-template-columns:1fr}.studio-split.mode-code .st-prevwrap{display:none}
-  .studio-split.mode-prev{grid-template-columns:1fr}.studio-split.mode-prev .st-edwrap{display:none}
-  @media(max-width:900px){.studio-split{grid-template-columns:1fr}}
+  .studio-ed{width:100%;min-height:500px;flex:1;padding:14px 12px;border:0;background:transparent;color:var(--text);font:500 12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;resize:none;tab-size:2;outline:none;overflow:auto;white-space:pre}
   .st-pane{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;background:var(--strip);overflow:hidden}
   .st-phead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--box);font-size:12px;color:var(--muted)}
   .st-phead b{color:var(--text);font-family:ui-monospace,Menlo,Consolas,monospace}
   .st-phead .st-pacts{display:flex;gap:6px;align-items:center}
-  .studio-ed{width:100%;min-height:500px;flex:1;padding:14px;border:0;background:var(--box);color:var(--text);font:500 13px/1.55 ui-monospace,Menlo,Consolas,monospace;resize:vertical;tab-size:2;outline:none}
   .st-prevstage{flex:1;display:flex;justify-content:center;align-items:stretch;background:#070a12;padding:0;min-height:500px}
   .st-prevstage.mobile{padding:16px}
   .studio-prev{width:100%;min-height:500px;border:0;background:#000;display:block;transition:width .2s ease}
@@ -558,13 +587,15 @@
   <a class="mark" href="/zorple"><svg class="zmark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="zgSide" gradientUnits="userSpaceOnUse" x1="14" y1="14" x2="52" y2="52"><stop class="z1" offset="0"/><stop class="z2" offset="1"/></linearGradient></defs><rect class="zt" x=".75" y=".75" width="62.5" height="62.5" rx="14.5" stroke-width="1.5"/><g fill="none" stroke="url(#zgSide)" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17h30L17 47h14" stroke-width="7"/><circle cx="44" cy="43.5" r="7" stroke-width="5.5"/></g></svg><span><b>ZORPLE</b><small>Powered by Ezer</small></span></a>
   <button id="new" type="button">+&#160; New search</button>
   <nav aria-label="Zorple">
+    <div class="nav-sec">Discover</div>
     <a class="home" href="/zorple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
-    <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>Ezer AI</a>
     <a id="communityLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3.5 3.5 0 0 1 0 6.5M17.5 14.5c2.1.7 3.5 2.8 3.5 5.5"/></svg>Community Creations</a>
+    <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>Ezer AI</a>
+    <div class="nav-sec">Build</div>
     <a id="studioLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Create Studio (Ezer 44)</a>
     <a id="submitLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>My Creations</a>
+    <div class="nav-sec">Tools</div>
     <a id="savedNav" href="#saved" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>Saved pages</a>
-    <hr>
     <a id="updatesLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Updates</a>
     <a id="aboutLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About Us</a>
     <button id="openWeather" class="navbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 8.5a4.75 4.75 0 0 1 0 9.5z"/></svg>Weather</button>
@@ -612,27 +643,27 @@
         </div>
         <div class="chero-r">
           <div class="viewseg" id="cViewMode" role="group" aria-label="View mode">
-            <button type="button" class="on" data-view="grid">🧩 Grid</button>
-            <button type="button" data-view="swipe">📱 TikTok Feed</button>
+            <button type="button" class="on" data-view="grid"><svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Grid</button>
+            <button type="button" data-view="swipe"><svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></svg>Swipe Feed</button>
           </div>
-          <button class="btn-grad" id="cCreate" type="button">✨ Create with Ezer 44</button>
+          <button class="btn-grad" id="cCreate" type="button">Create with Ezer 44</button>
           <button class="small" id="cSubmit" type="button">My Creations</button>
         </div>
       </div>
       <div class="feedbar">
         <div class="feedtabs" id="cSort" role="tablist" aria-label="Feed sort">
-          <button type="button" class="on" data-sort="fyp">🔥 For You</button>
-          <button type="button" data-sort="following">👥 Following</button>
-          <button type="button" data-sort="trending">📈 Trending</button>
-          <button type="button" data-sort="fresh">✨ Fresh</button>
-          <button type="button" data-sort="top">👑 Top</button>
+          <button type="button" class="on" data-sort="fyp"><svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>For You</button>
+          <button type="button" data-sort="following"><svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11h6M19 8v6"/></svg>Following</button>
+          <button type="button" data-sort="trending"><svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>Trending</button>
+          <button type="button" data-sort="fresh"><svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>Fresh</button>
+          <button type="button" data-sort="top"><svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18h18M5 14l2-8 5 4 5-4 2 8z"/></svg>Top</button>
         </div>
         <div class="catpills" id="cCat" role="group" aria-label="Category filter">
           <button type="button" class="on" data-cat="all">All</button>
-          <button type="button" data-cat="game">🎮 Games</button>
-          <button type="button" data-cat="app">⚡ Apps</button>
-          <button type="button" data-cat="tool">🛠️ Tools</button>
-          <button type="button" data-cat="sim">🎨 Sims</button>
+          <button type="button" data-cat="game">Games</button>
+          <button type="button" data-cat="app">Apps</button>
+          <button type="button" data-cat="tool">Tools</button>
+          <button type="button" data-cat="sim">Sims &amp; Art</button>
         </div>
       </div>
       <form id="cForm" class="line-form"><input id="cSearch" type="search" maxlength="120" placeholder="Search games, apps, #tags or @creators" aria-label="Search community creations" autocomplete="off"><button type="submit">Search</button></form>
@@ -749,25 +780,33 @@
           <div class="st-pane st-edwrap">
             <div class="st-phead">
               <b>index.html</b>
-              <div class="st-pacts"><span id="stLines">0 lines</span><button type="button" class="small" id="stUndo" title="Undo">↶</button><button type="button" class="small" id="stRedo" title="Redo">↷</button><button type="button" class="small" id="stCopy">Copy</button><button type="button" class="small" id="stExport">⬇ .html</button></div>
+              <div class="st-pacts"><span id="stLines">0 lines</span><button type="button" class="small" id="stUndo" title="Undo">Undo</button><button type="button" class="small" id="stRedo" title="Redo">Redo</button><button type="button" class="small" id="stCopy">Copy</button><button type="button" class="small" id="stExport">Export .html</button></div>
             </div>
             <div class="st-snips" id="stSnips">
               <span>+ Blocks:</span>
-              <button type="button" data-snip="particles">✨ Particles</button>
-              <button type="button" data-snip="sound">🔊 Web Audio</button>
-              <button type="button" data-snip="controls">🎮 Keys+Touch</button>
-              <button type="button" data-snip="highscore">🏆 Best Score</button>
-              <button type="button" data-snip="autofix">🔧 AI Fix Bugs</button>
+              <button type="button" data-snip="particles">Particles</button>
+              <button type="button" data-snip="sound">Web Audio</button>
+              <button type="button" data-snip="controls">Keys+Touch</button>
+              <button type="button" data-snip="highscore">Best Score</button>
+              <button type="button" data-snip="autofix">AI Fix Bugs</button>
             </div>
-            <textarea id="stCode" class="studio-ed" spellcheck="false" aria-label="HTML, CSS and JavaScript code"></textarea>
+            <div class="st-edbody">
+              <div class="st-gutter" id="stGutter" aria-hidden="true">1</div>
+              <textarea id="stCode" class="studio-ed" spellcheck="false" aria-label="HTML, CSS and JavaScript code"></textarea>
+            </div>
           </div>
+          <div class="st-resizer" id="stDivider" role="separator" aria-orientation="vertical" title="Drag to resize editor and preview"></div>
           <div class="st-pane st-prevwrap">
             <div class="st-phead">
               <b>Live Sandbox</b>
-              <div class="st-pacts"><button type="button" class="small" id="stReload">↻ Reload</button></div>
+              <div class="st-pacts"><button type="button" class="small" id="stReload">Reload</button></div>
             </div>
             <div class="st-prevstage" id="stPrevStage">
               <iframe id="stFrame" class="studio-prev" title="Studio live preview" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+            </div>
+            <div class="st-errbar" id="stErrBar" hidden>
+              <span id="stErrText"></span>
+              <button type="button" class="small" id="stFixErr">Fix with Ezer 44</button>
             </div>
           </div>
         </div>
@@ -813,6 +852,11 @@
       </div>
       <form id="addLink" hidden><input id="linkName" maxlength="40" placeholder="Name" aria-label="Link name"><input id="linkUrl" maxlength="500" placeholder="Web address, e.g. sky.com" aria-label="Web address" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="submit">Add</button><button class="small" id="resetLinks" type="button">Use the standard links</button><p id="linkNote" role="status">Links you type in open in your browser. Standard links and saved results open inside Zorple.</p></form>
     </section>
+    <section id="homeTrending" hidden>
+      <div class="head"><h2>Trending on Zorple Creations</h2><button class="more" id="htSeeAll" type="button">Explore all →</button></div>
+      <div id="htGrid" class="htrend-grid"></div>
+    </section>
+    <div id="zToast" class="ztoast" role="status" aria-live="polite"></div>
     <section id="privacy">
       <h2>Your privacy</h2>
       <div class="panel">
@@ -1488,21 +1532,72 @@
     if(t.q||t.page){if(state.tabs.length<MAX){state.active=newTab().n}else setQuery(t,'');address(tab(),true);render()}
   }
   function openPane(name){goHome();document.body.dataset.pane=name;$('paneBack').hidden=false;if(name==='updates')$(name).hidden=false;if(name==='recent')drawRecent();if(name==='submit')loadCreations();if(name==='community')loadCommunity(cState.q);if(name==='studio')loadStudioList();scrollTo(0,0);var m=document.querySelector('main');if(m)m.scrollTop=0}
+  // Floating glass toast notifications
+  var toastTimer=null;
+  function toast(msg){
+    var t=$('zToast');if(!t)return;
+    t.textContent=String(msg||'');t.classList.add('on');
+    clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('on')},2600);
+  }
   // Sandboxed preview renderer (matches /sandbox-frame postMessage handshake, zero allow-same-origin)
-  var sbSeq=0,sbPending={};
+  var sbSeq=0,sbPending={},stThumbResolve=null,stLastErr='';
+  var STUDIO_BRIDGE='<script>(function(){window.addEventListener("error",function(e){try{parent.postMessage({ezerStudioErr:String(e.message||"Runtime error")},"*")}catch(_){}});window.addEventListener("unhandledrejection",function(e){try{parent.postMessage({ezerStudioErr:String(e.reason&&e.reason.message||e.reason||"Promise error")},"*")}catch(_){}});window.addEventListener("message",function(e){if(!e.data||!e.data.ezerCaptureThumb)return;try{var cvs=Array.from(document.querySelectorAll("canvas")),best=null,area=0;cvs.forEach(function(c){var a=c.width*c.height;if(a>area){area=a;best=c}});if(!best||!area){parent.postMessage({ezerThumb:null},"*");return}var out=document.createElement("canvas");out.width=400;out.height=220;var cx=out.getContext("2d");cx.fillStyle="#0b1020";cx.fillRect(0,0,400,220);cx.drawImage(best,0,0,400,220);parent.postMessage({ezerThumb:out.toDataURL("image/jpeg",0.72)},"*")}catch(_){parent.postMessage({ezerThumb:null},"*")}});})();<\/script>';
   window.addEventListener('message',function(e){
-    if(!e.data||!e.data.ezerSandboxReady)return;
-    var id=String(e.data.id||''),entry=sbPending[id];
-    if(!entry||!entry.frame||e.source!==entry.frame.contentWindow)return;
-    delete sbPending[id];
-    try{entry.frame.contentWindow.postMessage({ezerSandboxHtml:entry.html,id:id},'*')}catch(_){}
+    if(!e.data)return;
+    if(e.data.ezerSandboxReady){
+      var id=String(e.data.id||''),entry=sbPending[id];
+      if(!entry||!entry.frame||e.source!==entry.frame.contentWindow)return;
+      delete sbPending[id];
+      try{entry.frame.contentWindow.postMessage({ezerSandboxHtml:entry.html,id:id},'*')}catch(_){}
+      return;
+    }
+    if(e.data.ezerStudioErr&&$('stFrame')&&e.source===$('stFrame').contentWindow){
+      stLastErr=String(e.data.ezerStudioErr).slice(0,220);
+      $('stErrText').textContent='Error: '+stLastErr;$('stErrBar').hidden=false;
+      return;
+    }
+    if(e.data.ezerThumb!==undefined&&stThumbResolve){
+      var fn=stThumbResolve;stThumbResolve=null;fn(e.data.ezerThumb||null);
+    }
   });
-  function renderSandbox(frame,html){
+  function renderSandbox(frame,html,isStudio){
     if(!frame)return;
+    var s=String(html||'');
+    if(isStudio){
+      stLastErr='';if($('stErrBar'))$('stErrBar').hidden=true;
+      s=/<\/head>/i.test(s)?s.replace(/<\/head>/i,STUDIO_BRIDGE+'</head>'):STUDIO_BRIDGE+s;
+    }
     var id='zs-'+(++sbSeq)+'-'+Math.random().toString(36).slice(2,7);
-    sbPending[id]={frame:frame,html:String(html||'')};
+    sbPending[id]={frame:frame,html:s};
     frame.src='/sandbox-frame?r='+encodeURIComponent(id);
   }
+  function captureStudioThumb(){
+    return new Promise(function(resolve){
+      var fr=$('stFrame');if(!fr||!fr.contentWindow){resolve(null);return}
+      var done=false,t=setTimeout(function(){if(!done){done=true;stThumbResolve=null;resolve(null)}},450);
+      stThumbResolve=function(v){if(!done){done=true;clearTimeout(t);resolve(v)}};
+      try{fr.contentWindow.postMessage({ezerCaptureThumb:1},'*')}catch(_){clearTimeout(t);stThumbResolve=null;resolve(null)}
+    });
+  }
+  // Home page "Trending on Zorple Creations" spotlight strip
+  function loadHomeTrending(){
+    var sec=$('homeTrending'),grid=$('htGrid');if(!sec||!grid)return;
+    json('/api/explore?sort=fyp&limit=4').then(function(d){
+      var list=d.apps||[];if(!list.length){sec.hidden=true;return}
+      sec.hidden=false;grid.textContent='';
+      list.forEach(function(a){
+        var b=el('button','htcard');b.type='button';
+        var cov=el('div','htcov cat-'+(a.category||'app'));
+        if(a.thumb){var im=document.createElement('img');im.src=a.thumb;im.alt='';cov.append(im)}
+        var bd=el('div','htbody');
+        bd.append(el('b',null,a.title),el('small',null,(a.username?'@'+a.username+' · ':'')+'👁 '+(a.views||0)+' · ♥ '+(a.likes||0)));
+        b.onclick=function(){openPane('community');setTimeout(function(){openPlayer(a.slug,false)},120)};
+        b.append(cov,bd);grid.append(b);
+      });
+    }).catch(function(){sec.hidden=true});
+  }
+  $('htSeeAll').onclick=function(){openPane('community')};
+  loadHomeTrending();
   function loadCreations(){
     var box=$('creations'),note=$('creationsNote'),dash=$('myDashStats');note.textContent='';box.textContent='Loading…';dash.textContent='';
     json('/api/zorple/creations').then(function(d){
@@ -1556,8 +1651,8 @@
   function popHeart(btn){if(!btn)return;btn.classList.remove('pop');void btn.offsetWidth;btn.classList.add('pop')}
   function copyShareUrl(slug){
     var url=location.origin+'/a/'+encodeURIComponent(slug);
-    if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){$('cNote').textContent='🔗 Copied share link: '+url}).catch(function(){$('cNote').textContent='Share link: '+url});
-    else $('cNote').textContent='Share link: '+url;
+    if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){toast('Copied share link!')}).catch(function(){toast('Share: '+url)});
+    else toast('Share: '+url);
   }
   function loadLeaderboard(){
     var lb=$('cLeaderboard');if(!lb)return;
@@ -1748,7 +1843,8 @@
   };
   function loadCommunity(q){
     cState.q=q||'';
-    var grid=$('cGrid'),note=$('cNote'),hs=$('cHeroStats');note.textContent='';grid.textContent='Loading…';$('cSearch').value=cState.q;
+    var grid=$('cGrid'),note=$('cNote'),hs=$('cHeroStats');note.textContent='';grid.textContent='';$('cSearch').value=cState.q;
+    for(var sk=0;sk<6;sk++)grid.append(el('div','cskel'));
     if(!cState.creator)loadLeaderboard();
     var url='/api/explore?sort='+encodeURIComponent(cState.sort)+'&category='+encodeURIComponent(cState.cat)+'&q='+encodeURIComponent(cState.q)+(cState.creator?'&creator='+encodeURIComponent(cState.creator):'');
     json(url).then(function(d){
@@ -1766,12 +1862,15 @@
       }
       cState.items.forEach(function(a,idx){
         var card=el('div','ccard'),cat=a.category||'app';
-        var cover=el('div','ccover cat-'+cat),ctop=el('div','ccover-top');
-        ctop.append(el('span','crank',idx<3?['🥇 #1','🥈 #2','🥉 #3'][idx]:(CAT_ICONS[cat]||'⚡')+' '+cat));
+        var cover=el('div','ccover cat-'+cat+(a.thumb?' has-thumb':'')),ctop=el('div','ccover-top');
+        if(a.thumb){var th=document.createElement('img');th.className='cthumb';th.src=a.thumb;th.alt='';cover.append(th)}
+        ctop.append(el('span','crank',idx<3?['#1','#2','#3'][idx]:cat.toUpperCase()));
         if(a.badge)ctop.append(el('span','cbadge',a.badge));
         var cplay=el('button','ccover-play','▶ Play');cplay.type='button';
         cover.onclick=function(){openPlayer(a.slug,false)};
-        cover.append(ctop,el('span','ccover-ico',CAT_ICONS[cat]||'⚡'),cplay);
+        cover.append(ctop);
+        if(!a.thumb)cover.append(el('span','ccover-ico',CAT_ICONS[cat]||'⚡'));
+        cover.append(cplay);
         var body=el('div','cbody'),top=el('div','ctop'),titleWrap=el('div','ctitle');
         var av=el('span','cavatar',(a.username||'Z').slice(0,1).toUpperCase());
         var what=/^Remixed from/i.test(a.prompt||'')?'A community remix':String(a.prompt||'').slice(0,115)||'Interactive creation made on Ezer.';
@@ -1842,7 +1941,31 @@
   };
   function pushUndo(){var cur=$('stCode').value||'';if(stUndoStack[stUndoStack.length-1]!==cur){stUndoStack.push(cur);if(stUndoStack.length>30)stUndoStack.shift();stRedoStack.length=0}}
   function setStudioStatus(t){$('stStatus').textContent=t}
-  function updateLineCount(){var v=$('stCode').value||'';$('stLines').textContent=(v?v.split('\n').length:0)+' lines'}
+  function updateLineCount(){
+    var v=$('stCode').value||'',n=v?v.split('\n').length:1;
+    $('stLines').textContent=n+' lines';
+    var g=$('stGutter');if(g){var out=[];for(var i=1;i<=n;i++)out.push(i);g.textContent=out.join('\n')}
+  }
+  $('stCode').addEventListener('scroll',function(){if($('stGutter'))$('stGutter').scrollTop=this.scrollTop});
+  // Draggable split-pane resizer
+  (function(){
+    var div=$('stDivider'),sp=$('stSplit');if(!div||!sp)return;
+    div.addEventListener('pointerdown',function(e){
+      e.preventDefault();div.setPointerCapture(e.pointerId);
+      var rect=sp.getBoundingClientRect();
+      var onMove=function(ev){
+        var pct=Math.max(25,Math.min(75,((ev.clientX-rect.left)/rect.width)*100));
+        sp.style.gridTemplateColumns=pct.toFixed(1)+'% 8px '+(100-pct).toFixed(1)+'%';
+      };
+      var onUp=function(){window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerup',onUp)};
+      window.addEventListener('pointermove',onMove);window.addEventListener('pointerup',onUp);
+    });
+  })();
+  $('stFixErr').onclick=function(){
+    if(!stLastErr)return;
+    stAiMode='assist';$('stPrompt').value='Fix this runtime JavaScript error in my code: '+stLastErr;
+    runEzer44(true);
+  };
   function loadStudioList(selectId){
     json('/api/zorple/creations').then(function(d){
       var sel=$('stPick');sel.textContent='';
@@ -1852,45 +1975,45 @@
       });
       if(selectId)sel.value=String(selectId);
       else if(stAppId)sel.value=String(stAppId);
-      if(!$('stCode').value.trim()){$('stCode').value=STARTER_HTML;updateLineCount();renderSandbox($('stFrame'),STARTER_HTML)}
+      if(!$('stCode').value.trim()){$('stCode').value=STARTER_HTML;updateLineCount();renderSandbox($('stFrame'),STARTER_HTML,true)}
     }).catch(function(e){if(e.status===401)lock()});
   }
   function openStudioApp(id){
     openPane('studio');stUndoStack.length=0;stRedoStack.length=0;
-    if(!id){stAppId=null;$('stTitle').value='';$('stTags').value='';$('stCode').value=STARTER_HTML;updateLineCount();renderSandbox($('stFrame'),STARTER_HTML);setStudioStatus('Started a new blank creation. Code it yourself or ask Ezer 44 to build it!');return}
+    if(!id){stAppId=null;$('stTitle').value='';$('stTags').value='';$('stCode').value=STARTER_HTML;updateLineCount();renderSandbox($('stFrame'),STARTER_HTML,true);setStudioStatus('Started a new blank creation. Code it yourself or ask Ezer 44 to build it!');return}
     setStudioStatus('Loading creation…');
     json('/api/app-builder/apps/'+encodeURIComponent(id)).then(function(d){
       var a=d.app||d;stAppId=a.id;
       $('stTitle').value=a.title||'';
       $('stCode').value=a.html||STARTER_HTML;
       updateLineCount();
-      renderSandbox($('stFrame'),$('stCode').value);
+      renderSandbox($('stFrame'),$('stCode').value,true);
       loadStudioList(a.id);
       setStudioStatus('Loaded "'+a.title+'". Edit code directly or switch to AI Code Helper to upgrade it!');
     }).catch(function(e){if(e.status===401)lock();setStudioStatus(e.message||'Could not load app.')});
   }
   $('stPick').onchange=function(){openStudioApp($('stPick').value||null)};
-  $('stRun').onclick=function(){renderSandbox($('stFrame'),$('stCode').value);setStudioStatus('Running latest code in sandbox.')};
-  $('stReload').onclick=function(){renderSandbox($('stFrame'),$('stCode').value)};
+  $('stRun').onclick=function(){renderSandbox($('stFrame'),$('stCode').value,true);toast('Running latest code')};
+  $('stReload').onclick=function(){renderSandbox($('stFrame'),$('stCode').value,true)};
   $('stUndo').onclick=function(){
-    if(!stUndoStack.length){setStudioStatus('Nothing to undo.');return}
+    if(!stUndoStack.length){toast('Nothing to undo');return}
     stRedoStack.push($('stCode').value||'');
-    $('stCode').value=stUndoStack.pop();updateLineCount();renderSandbox($('stFrame'),$('stCode').value);setStudioStatus('Undid last change.');
+    $('stCode').value=stUndoStack.pop();updateLineCount();renderSandbox($('stFrame'),$('stCode').value,true);toast('Undid change');
   };
   $('stRedo').onclick=function(){
-    if(!stRedoStack.length){setStudioStatus('Nothing to redo.');return}
+    if(!stRedoStack.length){toast('Nothing to redo');return}
     stUndoStack.push($('stCode').value||'');
-    $('stCode').value=stRedoStack.pop();updateLineCount();renderSandbox($('stFrame'),$('stCode').value);setStudioStatus('Redid change.');
+    $('stCode').value=stRedoStack.pop();updateLineCount();renderSandbox($('stFrame'),$('stCode').value,true);toast('Redid change');
   };
   $('stCopy').onclick=function(){
-    if(navigator.clipboard)navigator.clipboard.writeText($('stCode').value||'').then(function(){setStudioStatus('Copied code to clipboard!')}).catch(function(){});
+    if(navigator.clipboard)navigator.clipboard.writeText($('stCode').value||'').then(function(){toast('Copied code to clipboard')}).catch(function(){});
   };
   $('stExport').onclick=function(){
     var blob=new Blob([$('stCode').value||''],{type:'text/html;charset=utf-8'});
     var a=document.createElement('a');a.href=URL.createObjectURL(blob);
     a.download=(($('stTitle').value||'zorple-creation').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'zorple-creation')+'.html';
     a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1500);
-    setStudioStatus('⬇ Exported standalone .html file!');
+    toast('Exported standalone .html file');
   };
   $('stSnips').onclick=function(e){
     var b=e.target.closest('button[data-snip]');if(!b)return;
@@ -1904,16 +2027,18 @@
     pushUndo();
     var ta=$('stCode'),v=ta.value||'',idx=v.lastIndexOf('<\/script>');
     ta.value=idx>=0?v.slice(0,idx)+snip+v.slice(idx):v+snip;
-    updateLineCount();renderSandbox($('stFrame'),ta.value);
-    setStudioStatus('Inserted '+b.textContent+' helper block!');
+    updateLineCount();renderSandbox($('stFrame'),ta.value,true);
+    toast('Inserted '+b.textContent+' block');
   };
   $('stCode').addEventListener('input',function(){
     updateLineCount();
     if(!$('stAutoRun').checked)return;
     clearTimeout(stAutoTimer);
-    stAutoTimer=setTimeout(function(){pushUndo();renderSandbox($('stFrame'),$('stCode').value)},700);
+    stAutoTimer=setTimeout(function(){pushUndo();renderSandbox($('stFrame'),$('stCode').value,true)},700);
   });
   $('stCode').addEventListener('keydown',function(e){
+    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();$('stSave').click();return}
+    if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();$('stRun').click();return}
     if(e.key!=='Tab')return;e.preventDefault();
     var t=this,s=t.selectionStart,en=t.selectionEnd;
     t.value=t.value.slice(0,s)+'  '+t.value.slice(en);
@@ -1961,8 +2086,9 @@
         btn.disabled=false;
         var a=d.app;if(!a)throw new Error('No app returned.');
         stAppId=a.id;$('stTitle').value=a.title||$('stTitle').value;$('stCode').value=a.html||'';
-        updateLineCount();renderSandbox($('stFrame'),a.html);loadStudioList(a.id);
-        setStudioStatus('Done! Play it on the right, tweak code on the left, or click 🚀 Post to Zorple!');
+        updateLineCount();renderSandbox($('stFrame'),a.html,true);loadStudioList(a.id);
+        setStudioStatus('Done! Play it on the right, tweak code on the left, or click Post to Zorple.');
+        toast('Ezer 44 finished building!');
       })
       .catch(function(e){btn.disabled=false;if(e.status===401)lock();setStudioStatus(e.message||'Ezer 44 could not build that right now.')});
   }
@@ -1971,22 +2097,27 @@
   function saveStudioApp(){
     var html=$('stCode').value.trim(),title=$('stTitle').value.trim()||'My Zorple Creation';
     if(html.length<20)return Promise.reject(new Error('Write a little more HTML first.'));
-    if(stAppId){
-      return json('/api/app-builder/apps/'+stAppId+'/html',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:title,html:html})}).then(function(d){return d.app});
-    }
-    return json('/api/app-builder/apps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:title,html:html,description:'Built in Zorple Studio'})}).then(function(d){stAppId=d.app.id;loadStudioList(stAppId);return d.app});
+    return captureStudioThumb().then(function(thumb){
+      if(stAppId){
+        return json('/api/app-builder/apps/'+stAppId+'/html',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:title,html:html,thumb:thumb||undefined})}).then(function(d){return d.app});
+      }
+      return json('/api/app-builder/apps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:title,html:html,description:'Built in Zorple Studio',thumb:thumb||undefined})}).then(function(d){stAppId=d.app.id;loadStudioList(stAppId);return d.app});
+    });
   }
   $('stSave').onclick=function(){
     setStudioStatus('Saving…');
-    saveStudioApp().then(function(a){renderSandbox($('stFrame'),a.html);setStudioStatus('Saved "'+a.title+'"!')}).catch(function(e){if(e.status===401)lock();setStudioStatus(e.message)});
+    saveStudioApp().then(function(a){renderSandbox($('stFrame'),a.html,true);setStudioStatus('Saved "'+a.title+'"!');toast('Saved "'+a.title+'"')}).catch(function(e){if(e.status===401)lock();setStudioStatus(e.message)});
   };
   $('stPublish').onclick=function(){
-    setStudioStatus('Saving and posting to Zorple Community Creations…');
-    saveStudioApp().then(function(a){
-      return json('/api/app-builder/apps/'+a.id+'/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:$('stCat').value,tags:$('stTags').value})});
+    setStudioStatus('Capturing thumbnail & posting to Zorple…');
+    captureStudioThumb().then(function(thumb){
+      return saveStudioApp().then(function(a){
+        return json('/api/app-builder/apps/'+a.id+'/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:$('stCat').value,tags:$('stTags').value,thumb:thumb||undefined})});
+      });
     }).then(function(r){
-      loadStudioList(stAppId);
-      setStudioStatus('🚀 Posted live to Zorple For You feed! Link: /a/'+r.slug);
+      loadStudioList(stAppId);loadHomeTrending();
+      setStudioStatus('Posted live to Zorple For You feed! Link: /a/'+r.slug);
+      toast('Posted live to Zorple!');
     }).catch(function(e){if(e.status===401)lock();setStudioStatus(e.message)});
   };
   function closePane(){stopPlayTracking();delete document.body.dataset.pane;$('paneBack').hidden=true;$('updates').hidden=true}

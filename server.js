@@ -1276,6 +1276,8 @@ app.post("/api/app-builder/apps", requireAuth, api(async(req,res)=>{
   const description=String(req.body?.description||"").trim().slice(0,2000);
   const injected=gameKit.inject(html);
   const appDoc=await workspaces.createApp(req.user.id,{title,description,html:injected,prompt:"Manual code in Zorple Studio"});
+  const thumb=zorpleFeed.cleanThumb(req.body?.thumb);
+  if(thumb)await db.run("UPDATE workspace_apps SET thumb=? WHERE id=? AND user_id=?",thumb,appDoc.id,req.user.id).catch(()=>{});
   res.status(201).json({app:appDoc,checks:appCheck.audit(appDoc.html)});
 }));
 app.put("/api/app-builder/apps/:id/html", requireAuth, api(async(req,res)=>{
@@ -1287,6 +1289,8 @@ app.put("/api/app-builder/apps/:id/html", requireAuth, api(async(req,res)=>{
   const title=String(req.body?.title||existing.title||"My app").trim().slice(0,80)||existing.title;
   const description=req.body?.description!==undefined?String(req.body.description||"").trim().slice(0,2000):existing.description;
   const appDoc=await workspaces.updateApp(req.user.id,id,{html,prompt:"Manual code edit",title,description});
+  const thumb=zorpleFeed.cleanThumb(req.body?.thumb);
+  if(thumb)await db.run("UPDATE workspace_apps SET thumb=? WHERE id=? AND user_id=?",thumb,id,req.user.id).catch(()=>{});
   res.json({app:appDoc,checks:appCheck.audit(appDoc.html)});
 }));
 app.post("/api/app-builder/apps/:id/duplicate", requireAuth, api(async(req,res)=>{
@@ -1344,6 +1348,7 @@ app.post("/api/app-builder/apps/:id/publish", requireAuth, authLimiter, api(asyn
     const cat = zorpleFeed.cleanCategory(req.body?.category, existing.title, req.body?.description ?? existing.description, existing.html);
     const tags = req.body?.tags !== undefined ? zorpleFeed.cleanTags(req.body.tags) : undefined;
     const desc = req.body?.description !== undefined ? String(req.body.description || "").trim().slice(0, 2000) : undefined;
+    const thumb = zorpleFeed.cleanThumb(req.body?.thumb);
     if (tags !== undefined && desc !== undefined) {
       await db.run("UPDATE workspace_apps SET category=?, tags=?, description=? WHERE id=? AND user_id=?", cat, tags, desc, appId, req.user.id);
     } else if (tags !== undefined) {
@@ -1353,6 +1358,7 @@ app.post("/api/app-builder/apps/:id/publish", requireAuth, authLimiter, api(asyn
     } else {
       await db.run("UPDATE workspace_apps SET category=? WHERE id=? AND user_id=?", cat, appId, req.user.id);
     }
+    if (thumb) await db.run("UPDATE workspace_apps SET thumb=? WHERE id=? AND user_id=?", thumb, appId, req.user.id).catch(() => {});
   }
   res.json({ ...r, url: `${inviteBase(req)}/a/${r.slug}` });
 }));
