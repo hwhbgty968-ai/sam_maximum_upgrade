@@ -2030,6 +2030,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
   <div id="ollamaMsg" class="muted" style="font-size:12.5px;margin-bottom:6px"></div>
   <details style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Advanced (model size &amp; local Ollama)</summary>
     <div style="margin-top:8px;display:grid;gap:8px">
+      <label class="check"><input type="checkbox" id="ollamaAutoRedownload" checked> Auto-redownload offline app &amp; AI model when Ezer updates</label>
       <label class="check"><input type="checkbox" id="ollamaOn"> Use local AI for Ezer v1 even when online</label>
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
         <select id="ollamaEngine" class="pick" style="max-width:260px"><option value="auto">Auto (Ollama if running, else Built-in AI)</option><option value="webgpu">Built-in Browser AI (no Ollama)</option><option value="ollama">Local Ollama</option></select>
@@ -8126,7 +8127,7 @@ async function tryLocalOllamaChat(sendText,forceOffline){
 (function initOllamaSettings(){
   function bind(){
     if(!window.EzerOllama||!$('ollamaCard'))return;
-    const allowEl=$('ollamaAllowWebApp'),onEl=$('ollamaOn'),engEl=$('ollamaEngine'),urlEl=$('ollamaUrl'),modEl=$('ollamaModel'),btn=$('ollamaTestBtn'),st=$('ollamaState'),msg=$('ollamaMsg');
+    const allowEl=$('ollamaAllowWebApp'),autoRdEl=$('ollamaAutoRedownload'),onEl=$('ollamaOn'),engEl=$('ollamaEngine'),urlEl=$('ollamaUrl'),modEl=$('ollamaModel'),btn=$('ollamaTestBtn'),st=$('ollamaState'),msg=$('ollamaMsg');
     const wgSel=$('webgpuModel'),wgBtn=$('webgpuDownloadBtn'),wgProg=$('webgpuProg');
     if(wgSel&&!wgSel.options.length){
       window.EzerOllama.WEBGPU_MODELS.forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.label;wgSel.append(o)});
@@ -8135,6 +8136,7 @@ async function tryLocalOllamaChat(sendText,forceOffline){
       const c=window.EzerOllama.loadConfig();
       const on=!!(c.webappOfflineAllowed||c.webgpuReady);
       if(allowEl)allowEl.checked=on;
+      if(autoRdEl)autoRdEl.checked=c.autoRedownload!==false;
       if(onEl)onEl.checked=!!c.enabled;
       if(engEl)engEl.value=c.engine||'auto';
       if(urlEl)urlEl.value=c.url;
@@ -8212,6 +8214,7 @@ async function tryLocalOllamaChat(sendText,forceOffline){
       try{await allowOffline(true);await downloadModel(wgSel.value)}
       catch(e){msg.textContent='⚠️ '+(e&&e.message?e.message:'Download failed.')}
     });
+    if(autoRdEl)autoRdEl.addEventListener('change',()=>{window.EzerOllama.saveConfig({autoRedownload:autoRdEl.checked});sync()});
     if(onEl)onEl.addEventListener('change',()=>{window.EzerOllama.saveConfig({enabled:onEl.checked});sync()});
     if(engEl)engEl.addEventListener('change',()=>{window.EzerOllama.saveConfig({engine:engEl.value});sync()});
     if(wgSel)wgSel.addEventListener('change',()=>{window.EzerOllama.saveConfig({webgpuModel:wgSel.value});sync()});
@@ -8219,6 +8222,10 @@ async function tryLocalOllamaChat(sendText,forceOffline){
     if(modEl)modEl.addEventListener('change',()=>{window.EzerOllama.saveConfig({model:modEl.value});sync()});
     if(btn)btn.addEventListener('click',detect);
     sync();
+    // Automatically refresh offline app & model in the background when Ezer ships an update.
+    if(typeof window.EzerOllama.checkAutoRedownload==='function'){
+      setTimeout(()=>{window.EzerOllama.checkAutoRedownload(txt=>{if(msg)msg.textContent=txt;sync()})},3500);
+    }
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else setTimeout(bind,50);
 })();
@@ -8229,7 +8236,7 @@ window.addEventListener('keydown',e=>{
   }
 },true);
 </script>
-<script src="/ollama-local.js?v=6" defer></script>
+<script src="/ollama-local.js?v=7" defer></script>
 <script src="/command-centre.js" defer></script>
 <script src="/shortcuts.js" defer></script>
 <script src="/voice-text.js" defer></script>
