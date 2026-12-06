@@ -170,6 +170,19 @@ const Z = require(repo + "/lib/zorple.js");
     assert.equal(w.place, "Elgin"); assert.equal(w.temp, 6); assert.equal(w.words, "light rain showers"); assert.equal(w.wind, 11); assert.equal(w.days[0].day, "2026-12-05");
     assert.equal(T.pageText({ blocks: [{ t: "p", x: "one" }, { t: "img", x: "alt" }, { t: "h", x: "link", href: "https://x" }] }), "one");
   });
+  await t("timer, world clock, dictionary, and live suggest", async () => {
+    const T = require(repo + "/lib/zorple-tools.js");
+    const tm = await T.instant("5 min timer");
+    assert.equal(tm.kind, "Timer"); assert.equal(tm.seconds, 300);
+    const clk = await T.instant("time in tokyo", { now: () => Date.UTC(2026, 11, 6, 10, 30) });
+    assert.equal(clk.kind, "World clock"); assert.match(clk.text, /Tokyo:.*19:30/);
+    const def = await T.instant("define serendipity", {
+      fetchImpl: async () => ({ ok: true, json: async () => [{ word: "serendipity", phonetic: "/ˌsɛrənˈdɪpɪti/", meanings: [{ partOfSpeech: "noun", definitions: [{ definition: "Finding something good by chance." }] }] }] })
+    });
+    assert.equal(def.kind, "Dictionary"); assert.match(def.text, /serendipity.*Finding something good/i);
+    const sug = T.createSuggest({ fetchImpl: async () => ({ ok: true, json: async () => ["pyth", ["Python", "Pythagoras"]] }) });
+    assert.deepEqual(await sug("pyth"), ["Python", "Pythagoras"]);
+  });
   done("zorple");
   process.exit(process.exitCode || 0);
 })();

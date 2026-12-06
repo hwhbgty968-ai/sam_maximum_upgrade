@@ -6,7 +6,7 @@
 <title>Zorple · Powered by Ezer</title>
 <meta name="description" content="Zorple is a web search page powered by Ezer.">
 <link rel="icon" type="image/svg+xml" href="/icons/zorple-mark.svg">
-<link rel="manifest" href="/zorple.webmanifest"><link rel="apple-touch-icon" href="/icons/zorple-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Zorple">
+<link rel="manifest" href="/zorple.webmanifest"><link rel="search" type="application/opensearchdescription+xml" title="Zorple" href="/zorple-opensearch.xml"><link rel="apple-touch-icon" href="/icons/zorple-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Zorple">
 <style>
   @font-face{font-family:"Space Grotesk";src:url(/fonts/space-grotesk.woff2) format("woff2");font-weight:300 700;font-display:swap}
   /* Ezer style: navy panels, blue to violet gradient, sidebar, tabs on top and the search box at the bottom. */
@@ -408,6 +408,12 @@
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
   [hidden]{display:none!important}
 </style>
+<style>
+  .timer-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0 4px}
+  .timer-row button{font:600 13px/1 var(--sans);padding:8px 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);cursor:pointer}
+  .timer-row button.go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .sug-tag{font:600 10.5px/1 var(--sans);color:var(--dim);padding:3px 7px;border-radius:999px;border:1px solid var(--line);margin-left:auto}
+</style>
 </head>
 <body class="locked">
 <div id="gate" hidden>
@@ -654,7 +660,25 @@
     if(d.instant){
       var card=$('instant'),more=el('button','small','Search the web too');more.type='button';card.hidden=false;
       more.onclick=function(){t.web=true;t.loading=false;t.error='';render()};
-      card.append(el('small',null,d.instant.kind),el('p','big',d.instant.text),el('small',null,d.instant.source),more);
+      if(d.instant.kind==='Timer'&&d.instant.seconds){
+        var rem=d.instant.seconds,running=false,iv=null;
+        var fmtT=function(s){var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sc=s%60;return(h?h+':':'')+String(m).padStart(2,'0')+':'+String(sc).padStart(2,'0')};
+        var read=el('p','big',fmtT(rem)),rowT=el('div','timer-row'),goBtn=el('button','go','Start'),rstBtn=el('button',null,'Reset');
+        goBtn.type=rstBtn.type='button';
+        var chime=function(){try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;var ac=new AC(),o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(0.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.6);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+0.65);setTimeout(function(){try{ac.close()}catch(e){}},800)}catch(e){}};
+        var stopT=function(){running=false;if(iv){clearInterval(iv);iv=null}goBtn.textContent=rem?'Start':'Done'};
+        goBtn.onclick=function(){
+          if(!rem){rem=d.instant.seconds;read.textContent=fmtT(rem)}
+          if(running){stopT();return}
+          running=true;goBtn.textContent='Pause';
+          iv=setInterval(function(){if(!document.body.contains(read)){stopT();return}rem=Math.max(0,rem-1);read.textContent=fmtT(rem);if(!rem){stopT();chime()}},1000);
+        };
+        rstBtn.onclick=function(){stopT();rem=d.instant.seconds;read.textContent=fmtT(rem);goBtn.textContent='Start'};
+        rowT.append(goBtn,rstBtn);
+        card.append(el('small',null,d.instant.kind),read,rowT,el('small',null,d.instant.source),more);
+      }else{
+        card.append(el('small',null,d.instant.kind),el('p','big',d.instant.text),el('small',null,d.instant.source),more);
+      }
       $('credit').textContent='Instant answer';return;
     }
     say(d.results.length?d.notice:'No results found.');
@@ -713,15 +737,36 @@
     list.forEach(function(q){var b=el('button');b.type='button';b.title=q;b.append(icon(),el('span',null,q));b.onclick=function(){search(q)};chips.append(b)});
   }
   function hideSuggest(){$('sug').hidden=true;sel=-1}
-  function suggest(){
-    var typed=$('q').value.trim().toLowerCase(),box=$('sug');sel=-1;box.textContent='';
-    picks=recent().filter(function(q){var l=q.toLowerCase();return l!==typed&&l.indexOf(typed)>=0}).slice(0,6);
-    picks.forEach(function(q){
+  var liveSugTimer=null,liveSugList=[],liveSugFor='';
+  function drawSuggest(typed){
+    var box=$('sug');sel=-1;box.textContent='';
+    var hist=recent().filter(function(q){var l=q.toLowerCase();return l!==typed&&l.indexOf(typed)>=0}).slice(0,5);
+    var live=(liveSugFor===typed?liveSugList:[]).filter(function(s){var l=s.toLowerCase();return l!==typed&&!hist.some(function(h){return h.toLowerCase()===l})}).slice(0,5);
+    picks=hist.concat(live);
+    hist.forEach(function(q){
       var row=el('div','opt'),b=el('button','pick'),x=el('button','drop','×');b.type=x.type='button';x.setAttribute('aria-label','Remove from history: '+q);
       b.append(icon(),el('span',null,q));b.onclick=function(){search(q)};x.onclick=function(){keep(without(q));$('q').focus();suggest()};
       row.append(b,x);box.append(row);
     });
+    live.forEach(function(q){
+      var row=el('div','opt'),b=el('button','pick');b.type='button';
+      b.append(icon(),el('span',null,q),el('span','sug-tag','Web'));b.onclick=function(){search(q)};
+      row.append(b);box.append(row);
+    });
     box.hidden=!picks.length;
+  }
+  function suggest(){
+    var typed=$('q').value.trim().toLowerCase();
+    drawSuggest(typed);
+    clearTimeout(liveSugTimer);
+    if(typed.length<2||typed.charAt(0)==='!'||loggedOut){liveSugList=[];liveSugFor='';return}
+    liveSugTimer=setTimeout(function(){
+      json('/api/zorple/suggest?q='+encodeURIComponent(typed)).then(function(d){
+        if($('q').value.trim().toLowerCase()!==typed)return;
+        liveSugFor=typed;liveSugList=Array.isArray(d.suggestions)?d.suggestions:[];
+        if(document.activeElement===$('q'))drawSuggest(typed);
+      },function(){});
+    },180);
   }
   function drawClear(){$('clear').hidden=!$('q').value}
   // Only on a click or typing, so a new tab doesn't drop the list over the buttons.
@@ -748,8 +793,22 @@
     return node;
   }
 
+  var BANGS={
+    w:function(q){return'https://en.wikipedia.org/wiki/Special:Search?search='+encodeURIComponent(q)},
+    yt:function(q){return'https://www.youtube.com/results?search_query='+encodeURIComponent(q)},
+    gh:function(q){return'https://github.com/search?q='+encodeURIComponent(q)},
+    maps:function(q){return'https://www.google.com/maps/search/'+encodeURIComponent(q)},
+    amz:function(q){return'https://www.amazon.co.uk/s?k='+encodeURIComponent(q)},
+    bbc:function(q){return'https://www.bbc.co.uk/search?q='+encodeURIComponent(q)}
+  };
   $('f').onsubmit=function(e){
     e.preventDefault();var q=$('q').value.trim();if(!q)return;
+    var bm=q.match(/^!([a-z]{1,8})\s+(.+)$/i);
+    if(bm){
+      var bk=bm[1].toLowerCase(),bq=bm[2].trim();
+      if(bk==='sam'||bk==='ezer'){location.href='/?q='+encodeURIComponent(bq);return}
+      if(BANGS[bk]){window.open(BANGS[bk](bq),'_blank','noopener,noreferrer');$('q').value='';drawClear();hideSuggest();return}
+    }
     var t=tab(),same=t.q===q&&!t.web;t.web=false;if(!t.q&&!t.page&&!t.kind&&library.prefs.kind&&library.prefs.kind!=='web')t.kind=library.prefs.kind;
     state.cache=state.cache.filter(function(x){return x.q!==ck(t,q)});
     hideSuggest();if(!t.private)keep([q].concat(without(q)));setQuery(t,q);t.answer=null;t.loading=false;t.error='';address(t,!same);$('q').blur();render();window.scrollTo(0,0);
@@ -800,9 +859,10 @@
     var row=el('div','sources');
     (used.length?used.sort(function(x,y){return x-y}):[1,2,3]).forEach(function(n){var r=d.results[n-1];if(!r)return;var host='';try{host=new URL(r.link,location.origin).hostname.replace(/^www\./,'')}catch(e){}
       var link=el('a');link.href=r.link;if(r.k)link.dataset.k=r.k;link.rel='noopener noreferrer';link.title=r.title;link.append(el('i',null,String(n)),el('span',null,host));row.append(link)});
-    var foot=el('div','foot'),copy=el('button','copy','Copy');copy.type='button';
+    var foot=el('div','foot'),copy=el('button','copy','Copy'),cont=el('a','copy','Continue in Ezer');copy.type='button';
     copy.onclick=function(){navigator.clipboard.writeText(a.text.replace(/\*\*|^## /gm,'')).then(function(){copy.textContent='Copied'},function(){copy.textContent='Couldn\u2019t copy'})};
-    foot.append(el('p','fine','AI answers can be wrong. Check the sources.'),copy);
+    cont.href='/';cont.setAttribute('data-out','');cont.title='Open Ezer chat';
+    foot.append(el('p','fine','AI answers can be wrong. Check the sources.'),copy,cont);
     fold(t,box,body);box.append(row,foot);followUps(t,d,box);
     if(typing){var input=box.querySelector('.follow input');if(input&&!input.disabled)input.focus()}
   }
@@ -986,6 +1046,20 @@
         else stuck(body,d.url,'Zorple can’t show this page. Try another result.');
       }
       if(d.framable&&d.blocks.length){var swap=el('button',null,'Reader');swap.type='button';swap.onclick=function(){mode=mode==='site'?'reader':'site';swap.textContent=mode==='site'?'Reader':'Website';show()};nav.insertBefore(swap,nav.querySelector('.save'))}
+      if(d.blocks.length&&'speechSynthesis'in window){
+        var speakBtn=el('button',null,'Listen');speakBtn.type='button';speakBtn.title='Read this article aloud';
+        var speaking=false;
+        speakBtn.onclick=function(){
+          if(speaking){window.speechSynthesis.cancel();speaking=false;speakBtn.textContent='Listen';return}
+          var txt=d.blocks.filter(function(b){return b.t!=='img'&&b.x}).map(function(b){return b.x}).join('. ').slice(0,5000);
+          if(!txt)return;
+          window.speechSynthesis.cancel();speaking=true;speakBtn.textContent='Stop';
+          var u=new SpeechSynthesisUtterance(txt);u.rate=1.04;
+          u.onend=u.onerror=function(){speaking=false;speakBtn.textContent='Listen'};
+          window.speechSynthesis.speak(u);
+        };
+        nav.insertBefore(speakBtn,nav.querySelector('.save'));
+      }
       show();
     }).catch(function(e){body.textContent='';stuck(body,p.url,e.message)});
     return view;

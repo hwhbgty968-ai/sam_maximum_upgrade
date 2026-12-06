@@ -2249,8 +2249,15 @@ app.post("/api/zorple/saved", requireAuth, zorpleSaveLimiter, api(async (req, re
 app.delete("/api/zorple/saved", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.unsave(req.user.id, req.body?.url))));
 app.put("/api/zorple/prefs", requireAuth, zorpleSaveLimiter, api(async (req, res) => res.json(await zorpleLibrary.setPrefs(req.user.id, req.body))));
 const zorpleWeather = zorpleTools.createWeather();
+const zorpleSuggest = zorpleTools.createSuggest();
 const zorpleWeatherLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 60, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "That's a lot of weather checks. Wait a few minutes." } });
 app.get("/api/zorple/weather", requireAuth, zorpleWeatherLimiter, api(async (req, res) => res.json(await zorpleWeather(req.query.place))));
+app.get("/api/zorple/suggest", requireAuth, zorpleWeatherLimiter, api(async (req, res) => res.json({ suggestions: await zorpleSuggest(req.query.q) })));
+app.get("/zorple-opensearch.xml", (req, res) => {
+  const base = `${req.protocol}://${req.get("host")}`;
+  res.set({ "Content-Type": "application/opensearchdescription+xml; charset=utf-8", "Cache-Control": "public, max-age=86400" });
+  res.send(`<?xml version="1.0" encoding="UTF-8"?><OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/"><ShortName>Zorple</ShortName><Description>Zorple Search, powered by Ezer</Description><InputEncoding>UTF-8</InputEncoding><Image width="192" height="192" type="image/png">${base}/icons/zorple-192.png</Image><Url type="text/html" method="get" template="${base}/zorple?q={searchTerms}"/></OpenSearchDescription>`);
+});
 app.get("/api/zorple/page", requireAuth, zorplePageLimiter, api(async (req, res) => res.json(await zorpleOpen(req.query.u, req.query.k))));
 // "Ezer answer": signed-in only, because it uses the same Sam Credits as a web answer in chat.
 // Free for members (no Sam Credits), capped per day, and written out as it arrives. Visitors without a login get 401.
