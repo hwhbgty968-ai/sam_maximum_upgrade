@@ -35,7 +35,7 @@ const search = require(repo + "/lib/search.js");
     }
   });
 
-  await t("Ezer never spends the Brave key: it is reserved for Zorple", async () => {
+  await t("Ezer never spends the Brave key by default: only the opt-in Zorple engine can, with its own cap", async () => {
     process.env.BRAVE_SEARCH_API_KEY = "test_brave_key";
     const origFetch = global.fetch, urls = [];
     global.fetch = async url => { urls.push(String(url)); return { ok: true, text: async () => "<rss></rss>" }; };

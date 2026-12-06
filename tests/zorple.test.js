@@ -136,6 +136,19 @@ const Z = require(repo + "/lib/zorple.js");
     const none = await Z.createZorple({ db, newsSearch: news, fetchImpl: async () => ({ ok: false, status: 500 }) }).search("zzz qq", "research");
     assert.equal(none.id, null);
   });
+  await t("Sam can search through Zorple with its own monthly allowance", async () => {
+    process.env.BRAVE_SEARCH_API_KEY = "test"; delete process.env.ZORPLE_MONTHLY_SEARCHES; process.env.ZORPLE_SAM_MONTHLY = "2";
+    const asked = [];
+    const brave = async url => { asked.push(url); return { ok: true, json: async () => ({ web: { results: [{ title: "One", url: "https://a.example/1", description: "d1" }, { title: "Two", url: "https://b.example/2", description: "d2" }] } }) }; };
+    const Zp = Z.createZorple({ db, newsSearch: news, fetchImpl: brave });
+    const r = await Zp.forSam("sam question " + Date.now());
+    assert.deepEqual(r.map(x => x.title), ["One", "Two"]); assert.deepEqual(Object.keys(r[0]).sort(), ["link", "snippet", "title"]);
+    await Zp.forSam("another one " + Date.now());
+    await assert.rejects(() => Zp.forSam("third " + Date.now()), /allowance for this month is used up/);
+    const S = require(repo + "/lib/search.js"); S.useZorple(q => Zp.forSam(q));
+    assert.ok(S.listProviders().some(p => p.id === "zorple" && p.available));
+    delete process.env.ZORPLE_SAM_MONTHLY;
+  });
   await t("pictures, UK first, hidden sites, settings and the weather", async () => {
     process.env.BRAVE_SEARCH_API_KEY = "test"; delete process.env.ZORPLE_MONTHLY_SEARCHES;
     let asked = "";

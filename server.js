@@ -2140,6 +2140,7 @@ async function zorplePlan(q) {
   return Array.isArray(list) ? list.filter(x => typeof x === "string").slice(0, 2) : [];
 }
 const zorpleEngine = zorple.createZorple({ db, newsSearch: q => search.searchWith("news", q), planQueries: zorplePlan });
+search.useZorple(q => zorpleEngine.forSam(q)); // the opt-in "Zorple (Brave)" engine for Sam
 const zorpleLimiter = rateLimit({ windowMs: 24 * 60 * 60 * 1000, limit: () => zorpleConfig.limit("searchesPerDay"), standardHeaders: true, legacyHeaders: false, message: { error: "That's today's Zorple searches used up from this network. Try again tomorrow." } });
 const zorpleAnswerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, keyGenerator: req => "zorple:" + req.session.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Give Sam a few seconds, then try again." } });
 const zorplePage = require("./lib/zorple-page");
