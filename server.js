@@ -2251,6 +2251,11 @@ app.use("/api/zorple", (req, res, next) => {
   next();
 });
 // Each link gets a signature, so /api/zorple/page only ever fetches pages Zorple itself listed.
+// Zorple's "Submit your creation": your apps and games, and whether each one is posted to Community Creations (/explore).
+app.get("/api/zorple/creations", requireAuth, zorpleLimiter, api(async (req, res) => {
+  const rows = await db.all("SELECT id, title, slug, published, updated_at FROM workspace_apps WHERE user_id=? ORDER BY updated_at DESC, id DESC LIMIT 100", req.user.id);
+  res.json({ apps: rows.map(r => ({ id: r.id, title: String(r.title || "Untitled"), slug: r.published ? r.slug : null, posted: !!r.published })) });
+}));
 app.get("/api/zorple/search", requireAuth, zorpleLimiter, (req, res, next) => req.query.type === "research" ? zorpleAnswerLimiter(req, res, next) : next(), api(async (req, res) => {
   const kind = ["news", "images", "videos", "shopping", "research"].includes(req.query.type) ? req.query.type : "web";
   // Sums and conversions are answered on the spot, without using a paid web search (unless the member asks for one).
