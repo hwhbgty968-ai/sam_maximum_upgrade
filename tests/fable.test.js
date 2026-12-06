@@ -298,6 +298,18 @@ process.env.EZER_V1_DISCOVER = "off"; // unit tests never call Cloudflare for re
     for (const id of ["ezer-v2-fast", "ezer-v2", "ezer-v2-deep"]) assert.equal(credits.quote(cfg2, { feature: "chat", candidates: [{ provider: "fable", model: id, tier: "balanced" }] }), 0);
   });
 
+  await t("Ezer v2 calculator: exact arithmetic is handed to the model; dates, words and v1 are untouched; benchmark file is well-formed", async () => {
+    const q = x => fable.calcNote([{ role: "user", content: x }]);
+    assert.match(q("what is 1234 * 5678"), /= 7006652/); assert.match(q("calculate (12+8)/4 - 3"), /= 2\b/);
+    assert.match(q("what is 15% of 240"), /= 36\b/); assert.match(q("2^10 + 1"), /= 1025/); assert.match(q("12,345 + 678"), /= 13023/);
+    assert.equal(q("hello there"), ""); assert.equal(q("I was born 1990-05-12"), ""); assert.equal(q("7/0"), "");
+    assert.equal(fable.evalArith("process.exit()"), null); assert.equal(fable.evalArith("2**3"), 8);
+    assert.match(fable.injectIdentity([{ role: "user", content: "what is 99 * 99" }], 2)[0].content, /Exact calculator results.*9801/);
+    assert.doesNotMatch(fable.injectIdentity([{ role: "user", content: "what is 99 * 99" }], 1)[0].content, /Exact calculator/);
+    const bench = require("../tools/ezer-bench.js");
+    assert.ok(bench.QUESTIONS.length >= 20 && bench.QUESTIONS.every(x => x.length === 3 && (x[2] instanceof RegExp || typeof x[2] === "function")));
+  });
+
   await t("Ezer v1 hardening: unavailable models are skipped and remembered; plan-gated 403 moves on, a wrong key stops", async () => {
     fable._resetHealth(); fable._resetDiscovery();
     const env = { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), EZER_V1_REFINE: "off" };
