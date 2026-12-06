@@ -3689,7 +3689,35 @@ app.post("/api/flashcards/generate", requireAuth, chatLimiter, api(async (req, r
   res.status(201).json({ deck: await flashcards.getDeck(req.user.id, deckId), added: cards.length, credits: bill });
 }));
 
-// ---------------- Ezer Clips (9:16 Vertical Swipe Feed) ----------------
+// ---------------- Ezer Clips (Connected YouTube, TikTok, X, Instagram + 9:16 Vertical Feed) ----------------
+app.get("/api/clips/accounts", requireAuth, api(async (req, res) => {
+  const all = await connected.list(req.user.id);
+  const social = clips.SOCIAL_PROVIDERS.map(id => {
+    const p = all.find(x => x.id === id);
+    const meta = connected.PROVIDERS[id] || {};
+    return {
+      id,
+      name: meta.name || id,
+      icon: meta.icon || "",
+      connected: !!p?.connected,
+      account: p?.account || null,
+      oauthConfigured: connected.oauthConfigured(id),
+      keyFallback: !!meta.keyFallback
+    };
+  });
+  res.json({ accounts: social });
+}));
+app.post("/api/clips/sync/:provider", requireAuth, authLimiter, api(async (req, res) => {
+  const provider = String(req.params.provider || "").toLowerCase();
+  if (!clips.SOCIAL_PROVIDERS.includes(provider)) return res.status(400).json({ error: "Unsupported social provider." });
+  const fetched = await connected.syncSocialFeed(req.user.id, provider);
+  const imported = await clips.upsertExternalClips(req.user.id, fetched);
+  res.json({ synced: imported.length, clips: imported });
+}));
+app.post("/api/clips/import", requireAuth, authLimiter, api(async (req, res) => {
+  const clip = await clips.importFromUrl(req.user.id, req.body || {});
+  res.status(201).json({ clip });
+}));
 app.get("/api/clips", requireAuth, api(async (req, res) => {
   const category = String(req.query.category || "all");
   const limit = Number(req.query.limit || 24);
