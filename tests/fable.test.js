@@ -258,6 +258,46 @@ process.env.EZER_V1_DISCOVER = "off"; // unit tests never call Cloudflare for re
     r = await c.chat.completions.create({ model: "ezer-v1-deep", messages: hard }); assert.equal(r.choices[0].message.content, "OK");
   });
 
+  await t("Ezer v2: newest models first with v1 as fallback, today's date, self-check on maths, 0 credits, v1 still pickable", async () => {
+    fable._resetHealth(); fable._resetDiscovery();
+    const ids = ["@cf/openai/gpt-oss-120b", "@cf/deepseek-ai/deepseek-v4-pro-0813", "@cf/moonshotai/kimi-k2.7-code", "@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct-fast"];
+    assert.equal(fable.versionOf("ezer-v2-deep"), 2); assert.equal(fable.versionOf("ezer-v1"), 1);
+    assert.equal(fable.poolFor("deep", ids, 2)[0], "@cf/deepseek-ai/deepseek-v4-pro-0813");
+    assert.equal(fable.poolFor("coding", ids, 2)[0], "@cf/moonshotai/kimi-k2.7-code");
+    const bal = fable.poolFor("balanced", ids, 2); assert.equal(bal[0], "@cf/openai/gpt-oss-120b"); assert.ok(bal.includes("@cf/meta/llama-3.3-70b-instruct-fp8-fast"), "v1 pool is the fallback"); assert.ok(bal.length <= 7);
+    assert.deepEqual(fable.poolFor("balanced", [], 2).slice(0, 1), ["@cf/openai/gpt-oss-120b"], "no discovery -> known v2 id, then v1 pool");
+    assert.ok(fable.poolFor("balanced", [], 2).includes("@cf/meta/llama-3.3-70b-instruct-fp8-fast"));
+    // identity + date
+    const sys = fable.injectIdentity([{ role: "user", content: "hi" }], 2, new Date("2026-12-06T10:00:00Z"))[0].content;
+    assert.match(sys, /Ezer v2/); assert.match(sys, /2026-12-06/); assert.doesNotMatch(sys, /Sam on Ezer v1/);
+    assert.match(fable.injectIdentity([{ role: "user", content: "hi" }], 1)[0].content, /Ezer v1/);
+    // requests: v2 balanced maths is drafted + checked, plain chat is not; falls back to a v1 model when the v2 one is missing
+    const env = { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) };
+    const tried = [];
+    const f = mkFakeFactory(async (o, body) => { tried.push(body.model); if (/gpt-oss/.test(body.model)) throw Object.assign(new Error("model not found"), { status: 404 }); return { choices: [{ message: { content: body.messages.some(m => m.role === "assistant") ? "FINAL" : "DRAFT" } }] }; });
+    const c = fable.createClient({ env, makeClient: f, fetchImpl: async () => ({ ok: true, json: async () => ({ result: ids.map(name => ({ name })) }) }) });
+    fable._resetDiscovery();
+    const r = await c.chat.completions.create({ model: "ezer-v2", messages: [{ role: "user", content: "Solve for x: 3x + 4 = 19" }] });
+    assert.ok(tried.length >= 2); assert.ok(!/gpt-oss/.test(tried.at(-1)), "answered by a fallback model"); assert.equal(r.choices[0].message.content, "FINAL");
+    fable._resetHealth(); fable._resetDiscovery();
+    const f2 = mkFakeFactory(async (o, body) => ({ choices: [{ message: { content: body.messages.some(m => m.role === "assistant") ? "FINAL" : "DRAFT" } }] }));
+    const c2 = fable.createClient({ env, makeClient: f2, fetchImpl: async () => ({ ok: true, json: async () => ({ result: ids.map(name => ({ name })) }) }) });
+    const r2 = await c2.chat.completions.create({ model: "ezer-v2", messages: [{ role: "user", content: "Solve for x: 3x + 4 = 19" }] });
+    assert.equal(f2.calls.length, 2); assert.equal(r2.choices[0].message.content, "FINAL");
+    fable._resetHealth(); fable._resetDiscovery();
+    const f3 = mkFakeFactory(async () => ({ choices: [{ message: { content: "DRAFT" } }] }));
+    const c3 = fable.createClient({ env, makeClient: f3, fetchImpl: async () => ({ ok: true, json: async () => ({ result: [] }) }) });
+    await c3.chat.completions.create({ model: "ezer-v2", messages: [{ role: "user", content: "Tell me a fun fact about otters." }] }); assert.equal(f3.calls.length, 1);
+    fable._resetHealth(); fable._resetDiscovery();
+    // picker: v2 tiers are the defaults, v1 stays pickable; both cost 0
+    ai.init(env, mkFakeFactory(async () => ({ choices: [{ message: { content: "x" } }] })));
+    const listed = ai.listModels(false);
+    assert.ok(listed.some(m => m.id === "fable:ezer-v2" && /0 credits/.test(m.label)));
+    assert.ok(listed.some(m => m.id === "fable:ezer-v2-deep") && listed.some(m => m.id === "fable:ezer-v1-deep"));
+    const cfg2 = await credits.config();
+    for (const id of ["ezer-v2-fast", "ezer-v2", "ezer-v2-deep"]) assert.equal(credits.quote(cfg2, { feature: "chat", candidates: [{ provider: "fable", model: id, tier: "balanced" }] }), 0);
+  });
+
   await t("Ezer v1 hardening: unavailable models are skipped and remembered; plan-gated 403 moves on, a wrong key stops", async () => {
     fable._resetHealth(); fable._resetDiscovery();
     const env = { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), EZER_V1_REFINE: "off" };
