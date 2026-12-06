@@ -225,6 +225,28 @@
   .ccard .acts{display:flex;gap:6px;flex-wrap:wrap}.ccard .acts a,.ccard .acts button,.likebtn{text-decoration:none;color:var(--text);padding:5px 11px;border:1px solid var(--line);border-radius:999px;font-size:12px;background:var(--card);cursor:pointer;font-weight:600}
   .ccard .acts .playbtn{background:var(--accent);border-color:var(--accent);color:#fff}
   .likebtn.on{border-color:#f43f5e!important;color:#fb7185!important;background:rgba(244,63,94,.16)!important}
+  @keyframes heartPop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+  .likebtn.pop{animation:heartPop .28s ease}
+  .clb{display:flex;gap:8px;overflow:auto;padding:4px 0 10px;margin:2px 0 8px}
+  .clb-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--strip);color:var(--text);font:600 12.5px inherit;white-space:nowrap;cursor:pointer;flex:none;transition:border-color .15s,transform .15s}
+  .clb-pill:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .clb-pill small{color:var(--muted);font-weight:500}
+  .cprof{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:16px 18px;border:1px solid var(--accent);border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--strip)),var(--strip));margin:10px 0 14px}
+  .cprof-l{display:flex;align-items:center;gap:12px}
+  .cprof-av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--grad);color:#fff;font:800 20px var(--display);flex:none}
+  .cprof-l b{font-size:17px;display:block}.cprof-l small{color:var(--muted);font-size:13px}
+  .cprof-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .followbtn{padding:7px 14px;border:1px solid var(--accent);border-radius:999px;background:var(--accent);color:#fff;font:700 12.5px inherit;cursor:pointer}
+  .followbtn.on{background:var(--card);color:var(--text);border-color:var(--line)}
+  .creator-link{background:none;border:0;padding:0;color:var(--cyan);font:600 12px inherit;cursor:pointer;text-align:left}
+  .creator-link:hover{text-decoration:underline}
+  .ctag-btn{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:var(--box);cursor:pointer}
+  .ctag-btn:hover{border-color:var(--cyan);color:var(--text)}
+  .cremix-src{font-size:11.5px;color:var(--cyan);background:var(--soft);padding:3px 9px;border-radius:8px;border:0;cursor:pointer;align-self:flex-start;text-align:left}
+  .st-snips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--strip) 60%,var(--box))}
+  .st-snips span{font-size:11.5px;color:var(--dim);font-weight:700;margin-right:2px}
+  .st-snips button{padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted);font:600 11.5px inherit;cursor:pointer}
+  .st-snips button:hover{border-color:var(--accent);color:var(--text)}
   /* TikTok Swipe Full-Stage Feed */
   .cswipe{display:grid;grid-template-columns:1fr 78px;gap:12px;align-items:center;max-width:960px;margin:14px auto}
   @media(max-width:720px){.cswipe{grid-template-columns:1fr}}
@@ -600,6 +622,7 @@
       <div class="feedbar">
         <div class="feedtabs" id="cSort" role="tablist" aria-label="Feed sort">
           <button type="button" class="on" data-sort="fyp">🔥 For You</button>
+          <button type="button" data-sort="following">👥 Following</button>
           <button type="button" data-sort="trending">📈 Trending</button>
           <button type="button" data-sort="fresh">✨ Fresh</button>
           <button type="button" data-sort="top">👑 Top</button>
@@ -613,6 +636,11 @@
         </div>
       </div>
       <form id="cForm" class="line-form"><input id="cSearch" type="search" maxlength="120" placeholder="Search games, apps, #tags or @creators" aria-label="Search community creations" autocomplete="off"><button type="submit">Search</button></form>
+      <div id="cLeaderboard" class="clb" aria-label="Top creators" hidden></div>
+      <div id="cCreatorBar" class="cprof" hidden>
+        <div class="cprof-l"><span class="cprof-av" id="cProfAv"></span><div><b id="cProfName"></b><small id="cProfStats"></small></div></div>
+        <div class="cprof-r"><button type="button" class="followbtn" id="cProfFollow">+ Follow</button><button type="button" class="small" id="cProfClose">✕ All Creators</button></div>
+      </div>
       <div id="cSwipeWrap" hidden>
         <div class="cswipe">
           <div class="cswipe-stage">
@@ -625,9 +653,11 @@
           </div>
           <div class="cswipe-rail">
             <button type="button" id="swLike" class="likebtn"><span class="ico">♥</span><span id="swLikeN">0</span></button>
+            <button type="button" id="swFollow" class="small"><span class="ico">👤</span><span id="swFollowTxt">Follow</span></button>
             <button type="button" id="swCommentsBtn"><span class="ico">💬</span><span id="swComN">0</span></button>
             <button type="button" id="swRemix"><span class="ico">🔀</span><span>Remix</span></button>
             <button type="button" id="swCodeBtn"><span class="ico">&lt;/&gt;</span><span>Code</span></button>
+            <button type="button" id="swShare"><span class="ico">🔗</span><span>Share</span></button>
             <a id="swOpen" href="/explore" rel="noopener"><span class="ico">↗</span><span>Open</span></a>
           </div>
         </div>
@@ -639,11 +669,13 @@
       </div>
       <div id="cPlayer" class="cplayer" hidden>
         <div class="cphead">
-          <div><b id="cpTitle"></b> <small id="cpMeta"></small></div>
+          <div><b id="cpTitle"></b> <small id="cpMeta"></small> <button type="button" class="cremix-src" id="cpParent" hidden></button></div>
           <div class="cpacts">
+            <button type="button" class="followbtn" id="cpFollowBtn" hidden>+ Follow</button>
             <button type="button" class="small" id="cpModeBtn">See Inside (&lt;/&gt;)</button>
             <button type="button" class="small likebtn" id="cpLikeBtn">♥ 0</button>
             <button type="button" class="small" id="cpRemixBtn">🔀 Remix in Studio</button>
+            <button type="button" class="small" id="cpShareBtn">🔗 Share</button>
             <a class="small" id="cpOpenLink" href="/explore" rel="noopener">↗ Fullscreen</a>
             <button type="button" class="small" id="cpCloseBtn">✕ Close</button>
           </div>
@@ -717,7 +749,15 @@
           <div class="st-pane st-edwrap">
             <div class="st-phead">
               <b>index.html</b>
-              <div class="st-pacts"><span id="stLines">0 lines</span><button type="button" class="small" id="stCopy">Copy</button></div>
+              <div class="st-pacts"><span id="stLines">0 lines</span><button type="button" class="small" id="stUndo" title="Undo">↶</button><button type="button" class="small" id="stRedo" title="Redo">↷</button><button type="button" class="small" id="stCopy">Copy</button><button type="button" class="small" id="stExport">⬇ .html</button></div>
+            </div>
+            <div class="st-snips" id="stSnips">
+              <span>+ Blocks:</span>
+              <button type="button" data-snip="particles">✨ Particles</button>
+              <button type="button" data-snip="sound">🔊 Web Audio</button>
+              <button type="button" data-snip="controls">🎮 Keys+Touch</button>
+              <button type="button" data-snip="highscore">🏆 Best Score</button>
+              <button type="button" data-snip="autofix">🔧 AI Fix Bugs</button>
             </div>
             <textarea id="stCode" class="studio-ed" spellcheck="false" aria-label="HTML, CSS and JavaScript code"></textarea>
           </div>
@@ -1513,15 +1553,69 @@
       activePlay.startedAt=Date.now();
     },15000);
   }
+  function popHeart(btn){if(!btn)return;btn.classList.remove('pop');void btn.offsetWidth;btn.classList.add('pop')}
+  function copyShareUrl(slug){
+    var url=location.origin+'/a/'+encodeURIComponent(slug);
+    if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){$('cNote').textContent='🔗 Copied share link: '+url}).catch(function(){$('cNote').textContent='Share link: '+url});
+    else $('cNote').textContent='Share link: '+url;
+  }
+  function loadLeaderboard(){
+    var lb=$('cLeaderboard');if(!lb)return;
+    json('/api/explore/leaderboard?limit=8').then(function(d){
+      lb.textContent='';var list=d.creators||[];
+      if(!list.length){lb.hidden=true;return}
+      lb.hidden=false;
+      list.forEach(function(c,i){
+        var b=el('button','clb-pill');b.type='button';
+        var medal=i<3?['🥇','🥈','🥉'][i]:'#'+(i+1);
+        b.append(document.createTextNode(medal+' @'+c.username+' '),el('small',null,'👁 '+c.views+' · ♥ '+c.likes));
+        b.onclick=function(){openCreatorProfile(c.username)};
+        lb.append(b);
+      });
+    }).catch(function(){lb.hidden=true});
+  }
+  var activeCreator=null;
+  function closeCreatorProfile(){activeCreator=null;$('cCreatorBar').hidden=true;cState.creator='';loadCommunity(cState.q)}
+  function openCreatorProfile(username){
+    if(!username)return;
+    json('/api/explore/creators/'+encodeURIComponent(username)).then(function(d){
+      var c=d.creator;activeCreator=c;cState.creator=c.username;
+      $('cCreatorBar').hidden=false;
+      $('cProfAv').textContent=(c.username||'Z').slice(0,1).toUpperCase();
+      $('cProfName').textContent=c.name+' (@'+c.username+')';
+      $('cProfStats').textContent=c.followers+' followers · '+c.creationsCount+' creations · 👁 '+c.totalViews+' plays · ♥ '+c.totalLikes+' likes · 🔀 '+c.totalRemixes+' remixes';
+      var fb=$('cProfFollow');fb.hidden=!!c.isSelf;
+      fb.textContent=c.isFollowing?'✓ Following':'+ Follow';fb.classList.toggle('on',!!c.isFollowing);
+      loadCommunity(cState.q);
+    }).catch(function(e){$('cNote').textContent=e.message||'Could not load creator profile.'});
+  }
+  $('cProfClose').onclick=closeCreatorProfile;
+  $('cProfFollow').onclick=function(){
+    if(!activeCreator)return;
+    json('/api/explore/creators/'+encodeURIComponent(activeCreator.username)+'/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      .then(function(r){
+        activeCreator.isFollowing=r.following;activeCreator.followers=r.followers;
+        $('cProfFollow').textContent=r.following?'✓ Following':'+ Follow';
+        $('cProfFollow').classList.toggle('on',!!r.following);
+        $('cProfStats').textContent=r.followers+' followers · '+activeCreator.creationsCount+' creations · 👁 '+activeCreator.totalViews+' plays · ♥ '+activeCreator.totalLikes+' likes · 🔀 '+activeCreator.totalRemixes+' remixes';
+      }).catch(function(e){if(e.status===401)lock();$('cNote').textContent=e.message});
+  };
   function closePlayer(){stopPlayTracking();$('cPlayer').hidden=true;$('cpFrame').src='about:blank';$('cpCode').hidden=true;$('cpFrame').hidden=false}
   function openPlayer(slug,showCode){
     stopPlayTracking();
     var p=$('cPlayer'),note=$('cNote');note.textContent='';
-    p.hidden=false;$('cpTitle').textContent='Loading…';$('cpMeta').textContent='';$('cpCommentList').textContent='';
+    p.hidden=false;$('cpTitle').textContent='Loading…';$('cpMeta').textContent='';$('cpCommentList').textContent='';$('cpParent').hidden=true;$('cpFollowBtn').hidden=true;
     json('/api/explore/'+encodeURIComponent(slug)+'/source').then(function(d){
       activePlay={slug:d.slug,data:d,codeMode:!!showCode,startedAt:Date.now()};
       $('cpTitle').textContent=d.title;
       $('cpMeta').textContent=(d.username?'by @'+d.username+' · ':'')+'👁 '+(d.views+1)+' · ♥ '+d.likes+' · 🔀 '+d.remixes;
+      if(d.parent&&d.parent.slug){
+        var pb=$('cpParent');pb.hidden=false;pb.textContent='🔀 Remixed from "'+d.parent.title+'"'+(d.parent.username?' by @'+d.parent.username:'');
+        pb.onclick=function(){openPlayer(d.parent.slug,false)};
+      }
+      if(d.username){
+        var fb=$('cpFollowBtn');fb.hidden=false;fb.textContent=d.following?'✓ Following':'+ Follow @'+d.username;fb.classList.toggle('on',!!d.following);
+      }
       $('cpOpenLink').href='/a/'+encodeURIComponent(d.slug);
       $('cpLikeBtn').textContent=(d.liked?'♥ ':'♡ ')+d.likes;
       $('cpLikeBtn').classList.toggle('on',!!d.liked);
@@ -1541,11 +1635,21 @@
       if(!d.comments.length){list.append(el('p','hint','No comments yet — be the first!'));return}
       d.comments.forEach(function(c){
         var item=el('div','cpcitem');
-        item.append(el('b',null,'@'+c.username),document.createTextNode(c.body));
+        var who=el('button','creator-link','@'+c.username);who.type='button';
+        who.onclick=function(){closePlayer();openCreatorProfile(c.username)};
+        item.append(who,document.createTextNode(' '+c.body));
         list.append(item);
       });
     }).catch(function(){});
   }
+  $('cpFollowBtn').onclick=function(){
+    if(!activePlay||!activePlay.data.username)return;
+    var u=activePlay.data.username;
+    json('/api/explore/creators/'+encodeURIComponent(u)+'/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      .then(function(r){activePlay.data.following=r.following;$('cpFollowBtn').textContent=r.following?'✓ Following':'+ Follow @'+u;$('cpFollowBtn').classList.toggle('on',!!r.following)})
+      .catch(function(e){if(e.status===401)lock();$('cNote').textContent=e.message});
+  };
+  $('cpShareBtn').onclick=function(){if(activePlay)copyShareUrl(activePlay.slug)};
   $('cpModeBtn').onclick=function(){
     if(!activePlay)return;
     activePlay.codeMode=!activePlay.codeMode;
@@ -1556,7 +1660,7 @@
   $('cpLikeBtn').onclick=function(){
     if(!activePlay)return;
     json('/api/explore/'+encodeURIComponent(activePlay.slug)+'/like',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
-      .then(function(r){$('cpLikeBtn').textContent=(r.liked?'♥ ':'♡ ')+r.likes;$('cpLikeBtn').classList.toggle('on',!!r.liked);activePlay.data.likes=r.likes;activePlay.data.liked=r.liked})
+      .then(function(r){$('cpLikeBtn').textContent=(r.liked?'♥ ':'♡ ')+r.likes;$('cpLikeBtn').classList.toggle('on',!!r.liked);popHeart($('cpLikeBtn'));activePlay.data.likes=r.likes;activePlay.data.liked=r.liked})
       .catch(function(e){if(e.status===401)lock();$('cNote').textContent=e.message});
   };
   $('cpRemixBtn').onclick=function(){
@@ -1585,6 +1689,7 @@
     $('swTitle').textContent=a.title+(a.badge?' · '+a.badge:'');
     $('swMeta').textContent=(a.username?'@'+a.username+' · ':'')+'👁 '+(a.views||0)+' · 🔀 '+(a.remixes||0);
     $('swLikeN').textContent=String(a.likes||0);$('swLike').classList.toggle('on',!!a.liked);
+    $('swFollow').hidden=!a.username;$('swFollowTxt').textContent=a.following?'Following':'Follow';
     $('swComN').textContent=String(a.comments||0);
     $('swOpen').href='/a/'+encodeURIComponent(a.slug);
     var tg=$('swTags');tg.textContent='';tg.append(el('span','ctag',(CAT_ICONS[a.category]||'⚡')+' '+(a.category||'app')));
@@ -1601,9 +1706,16 @@
   $('swLike').onclick=function(){
     var a=cState.items[cState.swipeIdx];if(!a)return;
     json('/api/explore/'+encodeURIComponent(a.slug)+'/like',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
-      .then(function(r){a.liked=r.liked;a.likes=r.likes;$('swLikeN').textContent=String(r.likes);$('swLike').classList.toggle('on',!!r.liked)})
+      .then(function(r){a.liked=r.liked;a.likes=r.likes;$('swLikeN').textContent=String(r.likes);$('swLike').classList.toggle('on',!!r.liked);popHeart($('swLike'))})
       .catch(function(e){if(e.status===401)lock();$('cNote').textContent=e.message});
   };
+  $('swFollow').onclick=function(){
+    var a=cState.items[cState.swipeIdx];if(!a||!a.username)return;
+    json('/api/explore/creators/'+encodeURIComponent(a.username)+'/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      .then(function(r){a.following=r.following;$('swFollowTxt').textContent=r.following?'Following':'Follow';$('cNote').textContent=r.following?'Now following @'+a.username+'!':'Unfollowed @'+a.username})
+      .catch(function(e){if(e.status===401)lock();$('cNote').textContent=e.message});
+  };
+  $('swShare').onclick=function(){var a=cState.items[cState.swipeIdx];if(a)copyShareUrl(a.slug)};
   $('swCodeBtn').onclick=function(){
     if(!swData)return;swCodeOn=!swCodeOn;
     $('swFrame').hidden=swCodeOn;$('swCode').hidden=!swCodeOn;
@@ -1637,7 +1749,8 @@
   function loadCommunity(q){
     cState.q=q||'';
     var grid=$('cGrid'),note=$('cNote'),hs=$('cHeroStats');note.textContent='';grid.textContent='Loading…';$('cSearch').value=cState.q;
-    var url='/api/explore?sort='+encodeURIComponent(cState.sort)+'&category='+encodeURIComponent(cState.cat)+'&q='+encodeURIComponent(cState.q);
+    if(!cState.creator)loadLeaderboard();
+    var url='/api/explore?sort='+encodeURIComponent(cState.sort)+'&category='+encodeURIComponent(cState.cat)+'&q='+encodeURIComponent(cState.q)+(cState.creator?'&creator='+encodeURIComponent(cState.creator):'');
     json(url).then(function(d){
       grid.textContent='';cState.items=d.apps||[];cState.swipeIdx=0;
       var tv=0,tl=0;cState.items.forEach(function(x){tv+=x.views||0;tl+=x.likes||0});
@@ -1647,7 +1760,8 @@
       });
       if(!cState.items.length){
         $('cSwipeWrap').hidden=true;
-        grid.append(el('p','empty',cState.q?'Nothing matches that yet.':'Nothing posted in this feed yet — create the first one with Ezer 44!'));
+        var msg=cState.sort==='following'?'Follow creators you like to build your Following feed!':(cState.q?'Nothing matches that yet.':'Nothing posted in this feed yet — create the first one with Ezer 44!');
+        grid.append(el('p','empty',msg));
         return;
       }
       cState.items.forEach(function(a,idx){
@@ -1661,16 +1775,25 @@
         var body=el('div','cbody'),top=el('div','ctop'),titleWrap=el('div','ctitle');
         var av=el('span','cavatar',(a.username||'Z').slice(0,1).toUpperCase());
         var what=/^Remixed from/i.test(a.prompt||'')?'A community remix':String(a.prompt||'').slice(0,115)||'Interactive creation made on Ezer.';
-        titleWrap.append(el('b',null,a.title),el('small',null,a.username?'@'+a.username:'Ezer Creator'));
+        titleWrap.append(el('b',null,a.title));
+        if(a.username){
+          var cl=el('button','creator-link','@'+a.username);cl.type='button';
+          cl.onclick=function(){openCreatorProfile(a.username)};
+          titleWrap.append(cl);
+        }else{titleWrap.append(el('small',null,'Ezer Creator'))}
         top.append(av,titleWrap);
         var meta=el('div','cmeta');
-        (a.tags||[]).slice(0,3).forEach(function(t){meta.append(el('span','ctag','#'+t))});
+        (a.tags||[]).slice(0,3).forEach(function(t){
+          var tb=el('button','ctag-btn','#'+t);tb.type='button';
+          tb.onclick=function(){loadCommunity(t)};
+          meta.append(tb);
+        });
         var stats=el('div','cstats'),sl=el('div','cstats-l');
         sl.append(el('span',null,'👁 '+(a.views||0)),el('span',null,'💬 '+(a.comments||0)),el('span',null,'🔀 '+(a.remixes||0)));
         var likeBtn=el('button','likebtn'+(a.liked?' on':''),(a.liked?'♥ ':'♡ ')+(a.likes||0));likeBtn.type='button';
         likeBtn.onclick=function(){
           json('/api/explore/'+encodeURIComponent(a.slug)+'/like',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
-            .then(function(r){a.liked=r.liked;a.likes=r.likes;likeBtn.textContent=(r.liked?'♥ ':'♡ ')+r.likes;likeBtn.classList.toggle('on',!!r.liked)})
+            .then(function(r){a.liked=r.liked;a.likes=r.likes;likeBtn.textContent=(r.liked?'♥ ':'♡ ')+r.likes;likeBtn.classList.toggle('on',!!r.liked);popHeart(likeBtn)})
             .catch(function(e){if(e.status===401)lock();note.textContent=e.message});
         };
         stats.append(sl,likeBtn);
@@ -1683,8 +1806,16 @@
           json('/api/explore/'+encodeURIComponent(a.slug)+'/remix',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
             .then(function(r){mix.textContent='Opening…';openStudioApp(r.app.id)})
             .catch(function(e){mix.disabled=false;if(e.status===401)lock();note.textContent=e.message})};
-        var r=el('div','acts');r.append(play,see,mix);
-        body.append(top);if(meta.childNodes.length)body.append(meta);body.append(el('p',null,what),stats,r);
+        var sh=el('button',null,'🔗');sh.type='button';sh.title='Copy share link';
+        sh.onclick=function(){copyShareUrl(a.slug)};
+        var r=el('div','acts');r.append(play,see,mix,sh);
+        body.append(top);
+        if(a.parent&&a.parent.slug){
+          var rb=el('button','cremix-src','🔀 Remix of "'+a.parent.title+'"');rb.type='button';
+          rb.onclick=function(){openPlayer(a.parent.slug,false)};
+          body.append(rb);
+        }
+        if(meta.childNodes.length)body.append(meta);body.append(el('p',null,what),stats,r);
         card.append(cover,body);
         grid.append(card);
       });
@@ -1701,8 +1832,15 @@
   $('stBackFeed').onclick=function(){openPane('community')};
 
   // ---- Zorple Studio (Pro IDE × Scratch + Ezer 44 AI builder & co-pilot) ----
-  var stAppId=null,stAiMode='build',stAutoTimer=null;
+  var stAppId=null,stAiMode='build',stAutoTimer=null,stUndoStack=[],stRedoStack=[];
   var STARTER_HTML='<!doctype html>\n<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Zorple Creation</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;color:#fff;font-family:system-ui,sans-serif}button{padding:12px 22px;border-radius:12px;border:0;background:#38bdf8;color:#0b1020;font-weight:800;font-size:16px;cursor:pointer}</style></head><body>\n<div style="text-align:center"><h1>Hello Zorple!</h1><p id="c">Clicks: 0</p><button id="b">Click me</button></div>\n<script>let n=0;document.getElementById("b").onclick=()=>{document.getElementById("c").textContent="Clicks: "+(++n);};<\/script>\n</body></html>';
+  var STUDIO_SNIPS={
+    particles:'\n// ✨ Particle burst helper\nfunction spawnParticles(list,x,y,color="#38bdf8",n=18){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=60+Math.random()*180;list.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.6+Math.random()*0.4,color});}}\n',
+    sound:'\n// 🔊 Web Audio synth beep helper\nfunction playBeep(freq=660,dur=0.12,type="triangle"){try{const c=window.__ac||(window.__ac=new (window.AudioContext||window.webkitAudioContext)()),o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(freq,c.currentTime);g.gain.setValueAtTime(0.08,c.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+dur);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+dur);}catch(_){}}\n',
+    controls:'\n// 🎮 Keyboard + Touch input helper\nconst keys={};window.addEventListener("keydown",e=>keys[e.key]=true);window.addEventListener("keyup",e=>keys[e.key]=false);\n',
+    highscore:'\n// 🏆 Safe sandbox High Score helper\nfunction getBest(k="best"){try{return Number(localStorage.getItem(k))||0;}catch(_){return 0;}}\nfunction saveBest(v,k="best"){try{if(v>getBest(k))localStorage.setItem(k,String(v));}catch(_){}}\n'
+  };
+  function pushUndo(){var cur=$('stCode').value||'';if(stUndoStack[stUndoStack.length-1]!==cur){stUndoStack.push(cur);if(stUndoStack.length>30)stUndoStack.shift();stRedoStack.length=0}}
   function setStudioStatus(t){$('stStatus').textContent=t}
   function updateLineCount(){var v=$('stCode').value||'';$('stLines').textContent=(v?v.split('\n').length:0)+' lines'}
   function loadStudioList(selectId){
@@ -1718,7 +1856,7 @@
     }).catch(function(e){if(e.status===401)lock()});
   }
   function openStudioApp(id){
-    openPane('studio');
+    openPane('studio');stUndoStack.length=0;stRedoStack.length=0;
     if(!id){stAppId=null;$('stTitle').value='';$('stTags').value='';$('stCode').value=STARTER_HTML;updateLineCount();renderSandbox($('stFrame'),STARTER_HTML);setStudioStatus('Started a new blank creation. Code it yourself or ask Ezer 44 to build it!');return}
     setStudioStatus('Loading creation…');
     json('/api/app-builder/apps/'+encodeURIComponent(id)).then(function(d){
@@ -1734,14 +1872,46 @@
   $('stPick').onchange=function(){openStudioApp($('stPick').value||null)};
   $('stRun').onclick=function(){renderSandbox($('stFrame'),$('stCode').value);setStudioStatus('Running latest code in sandbox.')};
   $('stReload').onclick=function(){renderSandbox($('stFrame'),$('stCode').value)};
+  $('stUndo').onclick=function(){
+    if(!stUndoStack.length){setStudioStatus('Nothing to undo.');return}
+    stRedoStack.push($('stCode').value||'');
+    $('stCode').value=stUndoStack.pop();updateLineCount();renderSandbox($('stFrame'),$('stCode').value);setStudioStatus('Undid last change.');
+  };
+  $('stRedo').onclick=function(){
+    if(!stRedoStack.length){setStudioStatus('Nothing to redo.');return}
+    stUndoStack.push($('stCode').value||'');
+    $('stCode').value=stRedoStack.pop();updateLineCount();renderSandbox($('stFrame'),$('stCode').value);setStudioStatus('Redid change.');
+  };
   $('stCopy').onclick=function(){
     if(navigator.clipboard)navigator.clipboard.writeText($('stCode').value||'').then(function(){setStudioStatus('Copied code to clipboard!')}).catch(function(){});
+  };
+  $('stExport').onclick=function(){
+    var blob=new Blob([$('stCode').value||''],{type:'text/html;charset=utf-8'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download=(($('stTitle').value||'zorple-creation').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'zorple-creation')+'.html';
+    a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1500);
+    setStudioStatus('⬇ Exported standalone .html file!');
+  };
+  $('stSnips').onclick=function(e){
+    var b=e.target.closest('button[data-snip]');if(!b)return;
+    var k=b.dataset.snip;
+    if(k==='autofix'){
+      stAiMode='assist';
+      $('stPrompt').value='Review my code, fix any bugs or syntax issues, and polish the visuals & controls while keeping my idea.';
+      runEzer44(true);return;
+    }
+    var snip=STUDIO_SNIPS[k];if(!snip)return;
+    pushUndo();
+    var ta=$('stCode'),v=ta.value||'',idx=v.lastIndexOf('<\/script>');
+    ta.value=idx>=0?v.slice(0,idx)+snip+v.slice(idx):v+snip;
+    updateLineCount();renderSandbox($('stFrame'),ta.value);
+    setStudioStatus('Inserted '+b.textContent+' helper block!');
   };
   $('stCode').addEventListener('input',function(){
     updateLineCount();
     if(!$('stAutoRun').checked)return;
     clearTimeout(stAutoTimer);
-    stAutoTimer=setTimeout(function(){renderSandbox($('stFrame'),$('stCode').value)},650);
+    stAutoTimer=setTimeout(function(){pushUndo();renderSandbox($('stFrame'),$('stCode').value)},700);
   });
   $('stCode').addEventListener('keydown',function(e){
     if(e.key!=='Tab')return;e.preventDefault();
@@ -1781,6 +1951,7 @@
   function runEzer44(supportMode){
     var prompt=$('stPrompt').value.trim();
     if(!prompt){setStudioStatus('Describe what you want Ezer 44 to build or help with first!');return}
+    pushUndo();
     var btn=$('stGoAi');btn.disabled=true;
     setStudioStatus(supportMode?'✨ Ezer 44 Co-Pilot is upgrading your code…':'🤖 Ezer 44 is building your creation… (usually ~15–30s)');
     var fullPrompt=supportMode?'Keep my existing structure and help me with this specific change/support: '+prompt:prompt;

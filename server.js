@@ -3727,6 +3727,7 @@ async function listPublicExploreApps(query = "", limit = 48, opts = {}) {
     query,
     sort: opts.sort || "fyp",
     category: opts.category || "all",
+    creator: opts.creator || "",
     userId: opts.userId || null,
     limit,
     referrals
@@ -3736,9 +3737,22 @@ app.get("/api/explore", publicLimiter, wrap(async (req, res) => {
   const apps = await listPublicExploreApps(req.query.q || "", req.query.limit || 48, {
     sort: req.query.sort || "fyp",
     category: req.query.category || "all",
+    creator: req.query.creator || "",
     userId: req.session?.userId || null
   });
   res.json({ apps, sort: req.query.sort || "fyp", category: req.query.category || "all" });
+}));
+app.get("/api/explore/leaderboard", publicLimiter, api(async (req, res) => {
+  res.json({ creators: await zorpleFeed.topCreators(db, req.query.limit || 8) });
+}));
+app.get("/api/explore/creators/:username", publicLimiter, api(async (req, res) => {
+  const prof = await zorpleFeed.creatorProfile(db, req.params.username, req.session?.userId || null);
+  if (!prof) return res.status(404).json({ error: "Creator not found." });
+  const apps = await listPublicExploreApps("", 48, { sort: "top", creator: prof.username, userId: req.session?.userId || null });
+  res.json({ creator: prof, apps });
+}));
+app.post("/api/explore/creators/:username/follow", requireAuth, zorpleSaveLimiter, api(async (req, res) => {
+  res.json(await zorpleFeed.toggleFollow(db, req.user.id, req.params.username));
 }));
 app.post("/api/explore/:slug/view", publicLimiter, api(async (req, res) => {
   const src = await appdata.bySlug(req.params.slug);
@@ -3764,15 +3778,22 @@ app.post("/api/explore/:slug/comments", requireAuth, zorpleSaveLimiter, api(asyn
 }));
 app.get("/api/explore/:slug/source", publicLimiter, api(async (req, res) => {
   const src = await db.get(
-    `SELECT a.id, a.title, a.slug, a.description, a.html, a.category, a.tags,
+    `SELECT a.id, a.user_id, a.title, a.slug, a.description, a.html, a.category, a.tags, a.remixed_from,
             COALESCE(a.views,0) AS views, COALESCE(a.likes_count,0) AS likes, COALESCE(a.remixes_count,0) AS remixes,
-            u.username
-       FROM workspace_apps a LEFT JOIN users u ON u.id=a.user_id
+            u.username,
+            p.title AS parent_title, p.slug AS parent_slug, pu.username AS parent_username
+       FROM workspace_apps a
+       LEFT JOIN users u ON u.id=a.user_id
+       LEFT JOIN workspace_apps p ON p.id=a.remixed_from AND p.published=1
+       LEFT JOIN users pu ON pu.id=p.user_id
       WHERE a.slug=? AND a.published=1 AND COALESCE(u.disabled,0)=0`,
     appdata.cleanSlug(req.params.slug)
   );
   if (!src) return res.status(404).json({ error: "That creation wasn't found." });
-  const liked = req.session?.userId ? !!(await db.get("SELECT 1 AS ok FROM app_likes WHERE app_id=? AND user_id=?", src.id, req.session.userId)) : false;
+  const [likedRow, followRow] = req.session?.userId ? await Promise.all([
+    db.get("SELECT 1 AS ok FROM app_likes WHERE app_id=? AND user_id=?", src.id, req.session.userId),
+    src.user_id ? db.get("SELECT 1 AS ok FROM creator_follows WHERE follower_id=? AND creator_id=?", req.session.userId, src.user_id) : Promise.resolve(null)
+  ]) : [null, null];
   res.json({
     id: src.id, title: src.title, slug: src.slug, description: src.description || "",
     html: src.html, code: gameKit.collapse(src.html),
@@ -3780,7 +3801,9 @@ app.get("/api/explore/:slug/source", publicLimiter, api(async (req, res) => {
     category: zorpleFeed.cleanCategory(src.category, src.title, src.description, src.html),
     tags: zorpleFeed.parseTags(src.tags),
     views: Number(src.views || 0), likes: Number(src.likes || 0), remixes: Number(src.remixes || 0),
-    liked
+    liked: !!likedRow,
+    following: !!followRow,
+    parent: src.parent_slug ? { title: src.parent_title, slug: src.parent_slug, username: src.parent_username || null } : null
   });
 }));
 app.post("/api/explore/:slug/remix", requireAuth, api(async (req, res) => {
