@@ -7,8 +7,8 @@
   var CFG_KEY = "ezer.ollama.v1";
   var CHAT_KEY = "ezer.offlineChat.v1";
   var DEFAULT_URL = "http://localhost:11434";
-  var WORKER_URL = "/offline-worker.js?v=13";
-  var OFFLINE_VERSION = 13;
+  var WORKER_URL = "/offline-worker.js?v=14";
+  var OFFLINE_VERSION = 14;
   var SYSTEM_PROMPT = [
     "You are Sam, Ezer's helpful AI assistant running offline on Ezer v1.",
     "Answer exactly the question the user just asked, using the same names, dates and numbers they used. Do not answer a different question.",
@@ -313,9 +313,18 @@
   // ---- Exact offline facts: instant, zero hallucination (small models are unreliable at trivia) ----
   var WORLD_CUP = { 1930: ["Uruguay", "Uruguay", "Argentina"], 1934: ["Italy", "Italy", "Czechoslovakia"], 1938: ["France", "Italy", "Hungary"], 1950: ["Brazil", "Uruguay", "Brazil"], 1954: ["Switzerland", "West Germany", "Hungary"], 1958: ["Sweden", "Brazil", "Sweden"], 1962: ["Chile", "Brazil", "Czechoslovakia"], 1966: ["England", "England", "West Germany"], 1970: ["Mexico", "Brazil", "Italy"], 1974: ["West Germany", "West Germany", "Netherlands"], 1978: ["Argentina", "Argentina", "Netherlands"], 1982: ["Spain", "Italy", "West Germany"], 1986: ["Mexico", "Argentina", "West Germany"], 1990: ["Italy", "West Germany", "Argentina"], 1994: ["USA", "Brazil", "Italy"], 1998: ["France", "France", "Brazil"], 2002: ["South Korea/Japan", "Brazil", "Germany"], 2006: ["Germany", "Italy", "France"], 2010: ["South Africa", "Spain", "Netherlands"], 2014: ["Brazil", "Germany", "Argentina"], 2018: ["Russia", "France", "Croatia"], 2022: ["Qatar", "Argentina", "France"] };
   var CAPITALS = { "afghanistan": "Kabul", "argentina": "Buenos Aires", "australia": "Canberra", "austria": "Vienna", "belgium": "Brussels", "brazil": "Brasília", "canada": "Ottawa", "chile": "Santiago", "china": "Beijing", "colombia": "Bogotá", "croatia": "Zagreb", "cuba": "Havana", "czech republic": "Prague", "denmark": "Copenhagen", "egypt": "Cairo", "ethiopia": "Addis Ababa", "finland": "Helsinki", "france": "Paris", "germany": "Berlin", "ghana": "Accra", "greece": "Athens", "hungary": "Budapest", "iceland": "Reykjavík", "india": "New Delhi", "indonesia": "Jakarta", "iran": "Tehran", "iraq": "Baghdad", "ireland": "Dublin", "israel": "Jerusalem", "italy": "Rome", "jamaica": "Kingston", "japan": "Tokyo", "kenya": "Nairobi", "malaysia": "Kuala Lumpur", "mexico": "Mexico City", "morocco": "Rabat", "nepal": "Kathmandu", "netherlands": "Amsterdam", "new zealand": "Wellington", "nigeria": "Abuja", "norway": "Oslo", "pakistan": "Islamabad", "peru": "Lima", "philippines": "Manila", "poland": "Warsaw", "portugal": "Lisbon", "romania": "Bucharest", "russia": "Moscow", "saudi arabia": "Riyadh", "scotland": "Edinburgh", "singapore": "Singapore", "south africa": "Pretoria (executive), Cape Town (legislative), Bloemfontein (judicial)", "south korea": "Seoul", "spain": "Madrid", "sweden": "Stockholm", "switzerland": "Bern", "thailand": "Bangkok", "turkey": "Ankara", "ukraine": "Kyiv", "united kingdom": "London", "uk": "London", "england": "London", "wales": "Cardiff", "northern ireland": "Belfast", "united states": "Washington, D.C.", "usa": "Washington, D.C.", "us": "Washington, D.C.", "america": "Washington, D.C.", "venezuela": "Caracas", "vietnam": "Hanoi" };
+  // Six Nations (men's) champions 2000-2025; "*" = Grand Slam.
+  var SIX_NATIONS = { 2000: "England", 2001: "England", 2002: "France*", 2003: "England*", 2004: "France*", 2005: "Wales*", 2006: "France", 2007: "France", 2008: "Wales*", 2009: "Ireland*", 2010: "France*", 2011: "England", 2012: "Wales*", 2013: "Wales", 2014: "Ireland", 2015: "Ireland", 2016: "England*", 2017: "England", 2018: "Ireland*", 2019: "Wales*", 2020: "England", 2021: "Wales", 2022: "France*", 2023: "Ireland*", 2024: "Ireland", 2025: "France" };
   function factLookup(raw) {
     var q = String(raw || "").trim().replace(/[?!.]+$/, "");
     if (!q || q.length > 120) return null;
+    if (/\b(six|6)\s*nations\b/i.test(q) && !/\b(women|womens|women's|u20|under)\b/i.test(q)) {
+      var sy = q.match(/\b(20[0-2]\d)\b/);
+      if (sy && SIX_NATIONS[sy[1]]) {
+        var w = SIX_NATIONS[sy[1]], gs = w.slice(-1) === "*";
+        return { text: "**" + w.replace("*", "") + "** won the " + sy[1] + " Six Nations" + (gs ? " (with a Grand Slam)" : "") + ".", model: "Offline Quick Facts" };
+      }
+    }
     var m = q.match(/\b(?:who\s+(?:won|was\s+the\s+winner\s+of)|winner\s+of|who\s+lifted)\b.*?\b(19[3-9]\d|20[0-2]\d)\b.*?\bworld\s*cup\b|\b(19[3-9]\d|20[0-2]\d)\b.*?\bworld\s*cup\b.*?\b(?:winner|champion|won)/i)
       || q.match(/\bworld\s*cup\b.*?\b(19[3-9]\d|20[0-2]\d)\b.*?\b(?:winner|champion|won)/i);
     if (m && !/\b(rugby|cricket|women|womens|women's|t20|netball|hockey)\b/i.test(q)) {
