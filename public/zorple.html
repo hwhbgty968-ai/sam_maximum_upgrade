@@ -385,7 +385,7 @@
     <a href="https://sites.google.com/view/zorple-hub/submit-your-creation" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Submit Your Creation</a>
     <a id="savedNav" href="#saved" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>Saved pages</a>
     <hr>
-    <a id="updatesLink" href="/zorple#updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Updates</a>
+    <a id="updatesLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Updates</a>
     <a href="https://sites.google.com/view/zorple-hub/about-us" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About Us</a>
     <button id="openSettings" class="navbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Search settings</button>
   <button id="install" type="button" aria-expanded="false" aria-controls="installHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M12 8v6M9 11h6"/></svg>Add to Home Screen</button>
@@ -412,7 +412,7 @@
 <main>
   <div id="home">
     <div class="hello"><h1>Search with <span>Zorple</span></h1><p>Clear results and instant answers, powered by Ezer.</p></div>
-    <section id="updates"><div class="head"><h2>What’s new</h2></div>
+    <section id="updates" hidden><div class="head"><h2>Updates</h2><button class="more" id="doneUpdates" type="button">Done</button></div>
       <div class="panel news">
         <div><b>Today</b><ul><li><strong>Videos tab</strong> Thumbnails with length and channel. Each opens on the site that hosts it.</li><li><strong>Shopping tab</strong> UK shops first, with a price when the result states one.</li><li><strong>Address bar</strong> Shows where you are. Type a search into it and press Enter.</li></ul></div>
         <div><b>Earlier</b><ul><li><strong>Voice search</strong> Tap the mic and say what you want.</li><li><strong>Images tab</strong> Picture results with strict safe search.</li><li><strong>Instant answers</strong> Sums, unit and currency conversions at the top of results.</li><li><strong>Weather</strong> Set your town on the home page.</li><li><strong>Page summaries</strong> Summarise any page you open.</li><li><strong>Tabs</strong> Pin, move and private tabs.</li><li><strong>Search settings</strong> UK results first and hidden sites.</li></ul></div>
@@ -834,12 +834,8 @@
   $('sideClose').onclick=function(){sidebar(false);$('menu').focus()};$('shade').onclick=function(){menu(false)};
   $('side').addEventListener('keydown',function(e){if(e.key==='Escape'&&phone.matches){menu(false);$('menu').focus()}});
 
-  $('updatesLink').onclick=function(e){
-    if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;
-    e.preventDefault();menu(false);var t=tab();if(t.q||t.page){setQuery(t,'');address(t,true);render()}
-    setTimeout(function(){$('updates').scrollIntoView({behavior:'smooth',block:'start'})},50);
-  };
-  if(location.hash==='#updates')setTimeout(function(){$('updates').scrollIntoView()},300);
+  $('updatesLink').onclick=function(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();goHome();$('updates').hidden=false;$('updates').scrollIntoView({behavior:'smooth',block:'start'})};
+  $('doneUpdates').onclick=function(){$('updates').hidden=true};
   document.querySelectorAll('.mark,.side .home').forEach(function(link){link.onclick=function(e){
     if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;
     e.preventDefault();menu(false);var t=tab();if(t.q||t.page){setQuery(t,'');address(t,true);render()}$('q').focus();
