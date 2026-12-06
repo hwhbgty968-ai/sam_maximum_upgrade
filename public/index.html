@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090c26"><link rel="icon" href="/icons/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ezer"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="canonical" href="https://ezer.uk/"><meta property="og:type" content="website"><meta property="og:site_name" content="Ezer"><meta property="og:title" content="Ezer — AI assistant platform with Sam"><meta property="og:description" content="Chat, study, code and build apps with Sam, Ezer's AI assistant. Works with Gemini, Claude, ChatGPT, DeepSeek, Grok and Mistral."><meta property="og:url" content="https://ezer.uk/"><meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#090c26"><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://huggingface.co" crossorigin><link rel="icon" href="/icons/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ezer"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="canonical" href="https://ezer.uk/"><meta property="og:type" content="website"><meta property="og:site_name" content="Ezer"><meta property="og:title" content="Ezer — AI assistant platform with Sam"><meta property="og:description" content="Chat, study, code and build apps with Sam, Ezer's AI assistant. Works with Gemini, Claude, ChatGPT, DeepSeek, Grok and Mistral."><meta property="og:url" content="https://ezer.uk/"><meta name="twitter:card" content="summary">
 <script src="/creator-confirm.js"></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Ezer","alternateName":["Ezer AI","Ezer Sam"],"url":"https://ezer.uk/","applicationCategory":"ProductivityApplication","operatingSystem":"Web","description":"Ezer is an AI platform with a built-in assistant called Sam: chat, research, study help, coding, an app builder and plugins.","offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"}}</script><title>Ezer — One platform. Endless possibilities.</title><meta name="description" content="Ezer: one platform, endless possibilities. Chat with Sam, your built-in AI assistant.">
 <style>
@@ -8211,12 +8211,12 @@ async function tryLocalOllamaChat(sendText,forceOffline){
           msg.textContent='Offline Ezer turned off and app cache cleared.';
         }else{
           window.EzerOllama.saveConfig({autoOffline:true});
-          msg.textContent='Saving Ezer for offline use…';
-          await allowOffline(true);
+          msg.textContent='Downloading Offline Ezer…';
           const cfg=window.EzerOllama.loadConfig();
           if(!cfg.webgpuReady){
-            await downloadModel(wgSel?wgSel.value:cfg.webgpuModel);
+            await Promise.all([allowOffline(true),downloadModel(wgSel?wgSel.value:cfg.webgpuModel)]);
           }else{
+            await allowOffline(true);
             msg.textContent='✓ Offline Ezer is ready on this device.';
           }
         }
@@ -8253,7 +8253,7 @@ window.addEventListener('keydown',e=>{
   }
 },true);
 </script>
-<script src="/ollama-local.js?v=10" defer></script>
+<script src="/ollama-local.js?v=11" defer></script>
 <script src="/command-centre.js" defer></script>
 <script src="/shortcuts.js" defer></script>
 <script src="/voice-text.js" defer></script>

@@ -3,7 +3,7 @@
 // - When a user explicitly clicks "Allow Offline Mode" in Ezer, caches the full Ezer web app shell (/) in
 //   ezer-webapp-v1 so opening ezer.uk with zero Wi-Fi launches the full Ezer web app in Offline Mode.
 // - Pages always come fresh from the network when online (and silently refresh the offline shell if allowed).
-const CACHE = "ezer-shell-v12", APP_CACHE = "ezer-webapp-v7", OFFLINE = "/offline.html";
+const CACHE = "ezer-shell-v13", APP_CACHE = "ezer-webapp-v8", OFFLINE = "/offline.html";
 const ASSETS = [OFFLINE, "/ollama-local.js", "/offline-worker.js", "/icons/icon-192.png", "/icons/icon-512.png"];
 const APP_SHELL = ["/", "/ollama-local.js", "/offline-worker.js", "/command-centre.js", "/shortcuts.js", "/voice-text.js", "/work-tools.js", "/creator-confirm.js", "/manifest.webmanifest", "/fonts/space-grotesk.woff2", "/icons/icon-192.png", "/icons/icon-512.png"];
 const RUNTIME_HOSTS = new Set(["esm.run", "cdn.jsdelivr.net"]);
@@ -24,12 +24,12 @@ self.addEventListener("message", e => {
     e.waitUntil((async () => {
       try {
         const c = await caches.open(APP_CACHE);
-        for (const u of APP_SHELL) {
+        await Promise.all(APP_SHELL.map(async u => {
           try {
             const res = await fetch(u, { credentials: "same-origin", cache: "no-cache" });
             if (res && res.ok) await c.put(u, res.clone());
           } catch {}
-        }
+        }));
         if (e.ports && e.ports[0]) e.ports[0].postMessage({ ok: true });
       } catch (err) {
         if (e.ports && e.ports[0]) e.ports[0].postMessage({ ok: false, error: String(err && err.message || err) });
