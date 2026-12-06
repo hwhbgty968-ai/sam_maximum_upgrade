@@ -2572,7 +2572,9 @@ document.addEventListener('click',async e=>{
   if(e.target&&e.target.id==='saveUsername'){const m=$('unameMsg'),want=$('setNewUsername').value.trim();if(!/^[a-zA-Z0-9_-]{3,24}$/.test(want)){m.textContent='Use 3–24 letters, numbers, _ or -.';return}m.textContent='Changing…';try{applyName(await api('/api/profile/username',{method:'POST',body:JSON.stringify({username:want,password:$('setUnamePw').value})}));$('setUnamePw').value='';m.textContent='Done. People now see @'+want+'.'}catch(x){m.textContent=x.message+(x.suggestions&&x.suggestions.length?' Try: '+x.suggestions.slice(0,3).join(', '):'')}}
 });
 let myUsername='';function showApp(username){try{if(username)localStorage.setItem('ezer.lastUser',String(username))}catch{}if(username!==myUsername)myPicture='';myUsername=username||'';setGreeting();try{loadBilling()}catch{}setTimeout(()=>{try{pushAskMaybe()}catch{}},9000);setTimeout(()=>{try{pushCheckIn()}catch{}},4000);guestMode=false;guestInfo=null;document.body.classList.remove('guest');$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('welcomeUser').textContent=username;$('helloName').textContent=username;$('avatarInitial').textContent=(username[0]||'S').toUpperCase();$('accountName').textContent=username;loadProfile();setTimeout(outboxFlush,2500);loadSettings().then(()=>{applySidebar();setTimeout(guideAfterSettings,600)}).then(loadModels).then(loadCredits);loadAssistants();loadHistory();bellRefresh();loadMyApps();loadAccounts();api('/api/status').then(s=>{$('adminLink').classList.toggle('hidden',!(s.isAdmin||s.isInvestor));$('adminSidebarLink').classList.toggle('hidden',!s.isAdmin);if(s.isInvestor&&!s.isAdmin)$('adminLink').lastChild.textContent='Admin dashboard (view only)';samIsAdmin=!!s.isAdmin;samIsOwner=!!s.isOwner;const isPrivilegedUser = samIsAdmin || samIsOwner;samPlan=s.plan||null;if(samIsAdmin||samIsOwner)testingCheck();ideaCount();if(s.isOwner&&location.hash==='#private')setTimeout(openPrivate,0);if(!s.isOwner&&pvOpen)closePrivate();$('ownerModeToggle').classList.toggle('hidden',!samIsOwner);if(!samIsOwner)ownerModeOn=false;renderOwnerModeButton();$('creatorNav').classList.toggle('hidden',!s.isOwner);$('upgradesNav').classList.toggle('hidden',!s.isOwner);$('appbuilderNav').classList.toggle('hidden',!s.isOwner);if($('homeApp'))$('homeApp').classList.toggle('hidden',!s.isOwner);if(s.isOwner)api('/api/upgrades').then(d=>upBadge(d.upgrades.filter(u=>u.status==='ready').length)).catch(()=>{});$('creatorLink').classList.toggle('hidden',!s.isOwner);$('deleteAccount').classList.toggle('hidden',!!s.isOwner);$('profileSub').textContent=(s.isOwner?'Creator · ':s.isAdmin?'Admin · ':s.isInvestor?'Investor · ':'')+planLine(s.plan);$('claimBox').classList.toggle('hidden',!s.adminSetupOpen)}).catch(()=>{})}
+let offlineAppActive=false;
 function enterOfflineAppMode(){
+  offlineAppActive=true;
   let name='Offline User';try{name=localStorage.getItem('ezer.lastUser')||'Offline User'}catch{}
   myUsername=name;guestMode=false;document.body.classList.remove('guest');
   $('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.add('hidden');
@@ -3281,11 +3283,18 @@ async function send(q,opts){
       if(r.status===401)throw authExpired(d);
       if(!r.ok){const fallback=r.status===502||r.status===503?'Ezer is updating or momentarily busy — please try sending that again in a few seconds.':'Image analysis failed ('+r.status+').';const err=Error(d.error||fallback);err.code=d.code;throw err}
     }else{
-      const localRes=await tryLocalOllamaChat(sendText);
+      const localRes=await tryLocalOllamaChat(sendText,offlineAppActive);
       if(localRes){d=localRes}
       else{
         const draftAssistant=!currentConversationId&&$('assistantPick')?.value&&$('assistantPick').value!=='sam'?$('assistantPick').value:undefined;
-        d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(draftAssistant?{assistant:draftAssistant}:{}),...(editId?{editMessageId:editId}:{})});
+        try{
+          d=await streamChat({message:sendText,conversationId:currentConversationId,mode:messageMode(),council:councilOn(),...(draftAssistant?{assistant:draftAssistant}:{}),...(editId?{editMessageId:editId}:{})});
+        }catch(streamErr){
+          if(streamErr&&streamErr.queued&&window.EzerOllama&&window.EzerOllama.loadConfig().autoOffline){
+            offlineAppActive=true;
+            d=await tryLocalOllamaChat(sendText,true);
+          }else{throw streamErr}
+        }
       }
     }
     if(d.duplicate){if(pendingEditEl)pendingEditEl.remove();if(d.conversationId)currentConversationId=d.conversationId;await loadConversations();return}
@@ -3298,7 +3307,7 @@ async function send(q,opts){
     if(!d.streamed){afterCharge(d.credits);if(d.notice&&samEl)samEl.append(mk('div','msg-note',d.notice))}
     if(d.userMessageId)decorate(userEl,{id:d.userMessageId,role:'user',content:editing?'[Image edit] '+q:creating?'[Image] '+q:file?'[Image] '+(q||''):sendText});
     if(d.assistantMessageId&&samEl)decorate(samEl,{id:d.assistantMessageId,role:'assistant',content:d.answer,meta:d.council});
-    if(!guestMode){refreshRegen();await loadConversations()}
+    if(!guestMode&&!offlineAppActive){refreshRegen();await loadConversations()}
     if(voiceOn&&d.answer&&!d.stopped)speak(d.answer);
   }catch(e){
     if(pendingEditEl)pendingEditEl.remove();
@@ -8072,11 +8081,11 @@ if($('installPwaBtn'))$('installPwaBtn').addEventListener('click',async()=>{
   setTimeout(run,900);
 })();
 // ---------------- Offline & Local Ezer v1 (Built-in WebGPU + Ollama) ----------------
-async function tryLocalOllamaChat(sendText){
+async function tryLocalOllamaChat(sendText,forceOffline){
   if(!window.EzerOllama)return null;
-  const online=navigator.onLine!==false;
+  const online=!forceOffline&&!offlineAppActive&&navigator.onLine!==false;
   const pickedModel=$('modelPick')?.value||'auto';
-  if(!window.EzerOllama.shouldUse(pickedModel,online))return null;
+  if(!forceOffline&&!offlineAppActive&&!window.EzerOllama.shouldUse(pickedModel,online))return null;
   const cfg=window.EzerOllama.loadConfig();
   const el=addMsg('','sam');
   const mdEl=el.querySelector('.md');
@@ -8096,7 +8105,7 @@ async function tryLocalOllamaChat(sendText){
       onDelta:(_,full)=>{if(mdEl)mdEl.innerHTML=renderMarkdown(full);const ch=$('chat');if(ch)ch.scrollTop=ch.scrollHeight}
     });
     const finalText=res.text||'(empty reply)';
-    const engLabel=res.engine==='webgpu'?'Built-in WebGPU':'Local Ollama';
+    const engLabel=res.engine==='webgpu'?'Built-in Offline AI':'Local Ollama';
     setSamText(el,finalText);
     setVia(el,engLabel+' · '+res.model+' · 0 credits'+(online?' (private)':' (offline)'));
     window.EzerOllama.saveOfflineThread([...hist,{role:'user',content:sendText},{role:'assistant',content:finalText,model:res.model}]);
