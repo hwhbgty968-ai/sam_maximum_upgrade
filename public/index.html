@@ -2024,11 +2024,11 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <div class="sb-card"><h3 style="margin:0 0 4px">Customise your sidebar</h3><p class="muted" style="margin:0 0 10px">Choose what shows in the sidebar and in what order. Hidden things still work from ⌘K. Settings always stays.</p><div id="sbList" class="sb-list"></div><div class="st-row" style="margin-top:8px"><button id="sbReset" class="secondary">Reset to default</button><span id="sbMsg" class="muted" style="font-size:12.5px;align-self:center"></span></div></div>
 <div id="installCard" class="tg-card hidden"><div class="tg-l"><div><h3 style="margin:0">Ezer as an app</h3><p class="muted" style="margin:4px 0 0" id="installText">Install Ezer on your phone, tablet or computer: its own icon, full screen, opens like a real app.</p></div></div><div class="tg-r"><button id="installBtn2" class="primary" style="justify-self:start">Install Ezer</button></div></div>
 <div id="pushCard" class="tg-card"><div class="tg-l"><div><h3 style="margin:0">Notifications on this device <span id="pushState" class="muted" style="font-size:13px;font-weight:600;margin-left:6px"></span></h3><div id="pushBody"></div></div></div><div class="tg-r"><div class="row" style="gap:8px;flex-wrap:wrap"><button id="pushOn" class="primary hidden">Turn on notifications</button><button id="pushTest" class="secondary hidden">Send a test</button><button id="pushOff" class="secondary hidden">Turn off on this device</button></div><div id="pushMsg" class="muted" style="font-size:13px;margin-top:6px"></div></div></div>
-<div id="ollamaCard" class="tg-card"><div class="tg-l"><div><h3 style="margin:0">Offline &amp; Local Ezer v1 (Built-in WebGPU + Ollama) <span id="ollamaState" class="muted" style="font-size:13px;font-weight:600;margin-left:6px"></span></h3><p class="muted" style="margin:4px 0 8px">Chat with Ezer v1 offline with <b>no Wi-Fi</b> and <b>0 credits</b> — either using Ezer's built-in browser AI (<b>zero installs</b>) or your local <b>Ollama</b>.</p>
+<div id="ollamaCard" class="tg-card"><div class="tg-l"><div><h3 style="margin:0">Offline &amp; Local Ezer v1 (Built-in Browser AI + Ollama) <span id="ollamaState" class="muted" style="font-size:13px;font-weight:600;margin-left:6px"></span></h3><p class="muted" style="margin:4px 0 8px">Chat with Ezer v1 offline with <b>no Wi-Fi</b> and <b>0 credits</b> — works in Safari, Chrome, Firefox, phones, and Desktop with <b>zero Ollama install</b> (or pair with Ollama for bigger models).</p>
   <label class="check" style="margin-bottom:6px"><input type="checkbox" id="ollamaOn"> Use local / offline AI for Ezer v1 chats even when online</label>
   <label class="check" style="margin-bottom:8px"><input type="checkbox" id="ollamaAutoOffline" checked> Auto-switch to offline AI when Wi-Fi drops</label>
   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-    <select id="ollamaEngine" class="pick" style="max-width:250px"><option value="auto">Auto (Ollama if running, else Built-in WebGPU)</option><option value="webgpu">Built-in WebGPU (no Ollama needed)</option><option value="ollama">Local Ollama</option></select>
+    <select id="ollamaEngine" class="pick" style="max-width:270px"><option value="auto">Auto (Ollama if running, else Built-in AI)</option><option value="webgpu">Built-in Browser AI (no Ollama needed)</option><option value="ollama">Local Ollama</option></select>
   </div>
   <div id="webgpuSetupRow" class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
     <select id="webgpuModel" class="pick" style="max-width:270px"></select>
@@ -8029,10 +8029,10 @@ async function tryLocalOllamaChat(sendText){
       if(c.model&&![...modEl.options].some(o=>o.value===c.model)){const o=document.createElement('option');o.value=c.model;o.textContent=c.model;modEl.append(o)}
       modEl.value=c.model||'';
       if(wgSt){
-        if(!window.EzerOllama.hasWebGPU()){wgSt.textContent='WebGPU not available in this browser (use Chrome/Edge/Safari 18+ or Ollama)';if(wgBtn)wgBtn.disabled=true}
-        else wgSt.textContent=c.webgpuReady?'✓ Downloaded & ready offline':'Not downloaded yet (no Ollama needed)';
+        if(!window.EzerOllama.hasBuiltinAI()){wgSt.textContent='WebAssembly not available in this browser';if(wgBtn)wgBtn.disabled=true}
+        else wgSt.textContent=c.webgpuReady?'✓ Downloaded & ready offline':'Not downloaded yet (no Ollama needed — works in Safari & Chrome)';
       }
-      st.textContent=c.webgpuReady?'Ready offline (WebGPU)':(c.model?'Ready ('+c.model+')':(c.enabled?'On':'Auto when offline'));
+      st.textContent=c.webgpuReady?'Ready offline (Built-in AI)':(c.model?'Ready ('+c.model+')':(c.enabled?'On':'Auto when offline'));
     };
     const detect=async()=>{
       btn.disabled=true;btn.textContent='Checking…';msg.textContent='';
