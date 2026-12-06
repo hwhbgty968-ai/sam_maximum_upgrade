@@ -122,7 +122,7 @@ c*=mix(vec3(.97,.99,1.05),vec3(1.05,1.01,.95),smoothstep(.25,.8,l));vec2 d=v-.5;
 (function(){
 const TAU=Math.PI*2;
 // palettes
-const SKINS={light:[.95,.78,.62],tan:[.82,.62,.46],brown:[.55,.38,.26],dark:[.36,.24,.18],pale:[.98,.88,.8]};
+const SKINS={light:[.95,.78,.62],tan:[.82,.62,.46],brown:[.55,.38,.26],dark:[.36,.24,.18],pale:[.98,.88,.8],white:[1,1,1],whiteface:[1,1,1]};
 const OUTFITS={blue:[.2,.45,.9],red:[.85,.2,.25],green:[.2,.7,.4],purple:[.6,.3,.85],black:[.12,.12,.16],white:[.92,.94,1],cyan:[.18,.85,.8],orange:[.95,.5,.15],pink:[1,.4,.7],gold:[.95,.78,.25]};
 const col=(m,d)=>Array.isArray(m)?m:(m||d);
 
@@ -456,6 +456,10 @@ function buildAvatar(cfg){
  const type=BUILDERS[cfg.type]?cfg.type:'human';
  const out=OUTFITS[cfg.outfit]||OUTFITS.blue;
  const head=BUILDERS[type](g,cfg.skin||'light',out,cfg.anim||null);
+ if(cfg.skin==='white'||cfg.skin==='whiteface'){for(let i=6;i+2<g.a.length;i+=9){g.a[i]=1;g.a[i+1]=1;g.a[i+2]=1}}
+ if(cfg.skin==='whiteface'&&head&&head.headR&&String(BUILDERS[type]).indexOf('SKINS[skin]')>=0){const r=head.headR,k=r/.26,bk=[.02,.02,.03];
+  for(const sx of[-1,1])g.sph([sx*.095*k,head.headY+.03*k,r*.94],.052*k,bk,1);
+  g.box(0,head.headY-.095*k,r*.95,.18*k,.05*k,.045*k,bk)}
  if(cfg.accessory&&cfg.accessory!=='none')accessory(g,cfg.accessory,head);
  return g;
 }
@@ -509,15 +513,19 @@ gl_FragColor=vec4(mix(lit,g,isb),1.);}`));
 }
 
 // ---- the spinning turntable (blue platform) ----
+function platKey(){try{return localStorage.getItem('arcade.platform.v1')||''}catch(e){return''}}
+function platCols(hex){var m=/^#([0-9a-f]{6})$/i.exec(hex||'');if(!m)return[[.15,.45,.95],[.3,.65,1],[.5,.8,1]];var n=parseInt(m[1],16),c=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255],mx=function(k){return c.map(function(v){return v+(1-v)*k})};return[c,mx(.28),mx(.55)]}
 function Turntable(canvas,cfg){
  const R=glInit(canvas);if(!R)return{set(){},stop(){}};
  let avatarMesh=null,plat=null,cur=JSON.stringify(cfg||{}),spin=0,raf=0,cfgNow=cfg||{type:'human',outfit:'blue',skin:'light',accessory:'none'};
+ let platCur=platKey();
+ function buildPlat(){const C=platCols(platCur),pg=new GB();pg.cyl([0,-.08,0],'y',1.05,.16,C[0]);pg.cyl([0,-.02,0],'y',1.12,.06,C[1]);
+   for(let i=0;i<16;i++){const a=i/16*TAU;pg.box(Math.cos(a)*1.05,0,Math.sin(a)*1.05,.08,.1,.08,C[2]);}plat=R.mesh(pg.f32())}
  function rebuild(){if(avatarMesh)R.free&&R.free(avatarMesh);avatarMesh=R.mesh(buildAvatar(cfgNow).f32());
-  if(!plat){const pg=new GB();pg.cyl([0,-.08,0],'y',1.05,.16,[.15,.45,.95]);pg.cyl([0,-.02,0],'y',1.12,.06,[.3,.65,1]);
-   for(let i=0;i<16;i++){const a=i/16*TAU;pg.box(Math.cos(a)*1.05,0,Math.sin(a)*1.05,.08,.1,.08,[.5,.8,1]);}plat=R.mesh(pg.f32());}}
+  if(!plat)buildPlat();}
  rebuild();
  let tAnim=0,lastWave=0,GP=null; // GP: the galaxy painter, made the first time the Galaxy character is shown
-  function frame(){spin+=.009;tAnim+=1/60;const W=canvas.width,H=canvas.height;
+  function frame(){spin+=.009;if(platKey()!==platCur){platCur=platKey();if(plat&&R.free)R.free(plat);plat=null;buildPlat()}tAnim+=1/60;const W=canvas.width,H=canvas.height;
   const V=M4.mul(M4.persp(.8,W/H,.1,50),M4.look([0,1.4,4.4],[0,1.0,0]));
   R.frame({w:W,h:H,V,eye:[0,1.4,4.4],sun:[.4,.9,.5],fog:[.04,.04,.09],fogr:[20,60],amb:.62,lc:[1,.98,.95],sky:{top:[.08,.09,.18],bot:[.16,.1,.26],sunc:[.4,.6,1],sunp:[9,9]}});
   // living idle: breathing bob, gentle sway, and every few seconds a little hop+lean (a Fortnite-ish emote beat)

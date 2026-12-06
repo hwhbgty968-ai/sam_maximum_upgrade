@@ -21,5 +21,32 @@ const T = require(repo + "/lib/translate.js");
     assert.ok(T.LANGS.length >= 40); assert.equal(new Set(T.LANGS.map(x => x[0])).size, T.LANGS.length);
     for (const c of ["cy", "yue", "so", "ur", "pl", "ja", "ko", "hi", "ar", "ru", "de", "fr", "es", "pt", "it", "tr", "nl", "sv"]) assert.ok(T.NAME[c], c);
   });
+  await t("live translate: repeated typed text is answered from memory (no AI call, no charge); audio is never cached", () => {
+    const src = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
+    const route = src.slice(src.indexOf('app.post("/api/translate"'), src.indexOf("// ---------------- 🎨 Shop"));
+    assert.match(route, /const trKey = speech \? null :/);
+    assert.ok(route.indexOf("trCache.has(trKey)") < route.indexOf("planRoute("), "the cache is checked before any charge or AI call");
+    assert.match(route, /if \(trKey && out\.translation\) \{ trCache\.set/);
+    assert.match(route, /trCache\.size > 300/);
+  });
+  await t("Translate button opens a searchable pop-down of every language; the label changes language, ✕ hides it", () => {
+    const html = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "index.html"), "utf8");
+    assert.match(html, /function trPickLang\(anchor,onPick/);
+    assert.match(html, /btn\('Translate'[^\n]*trInline\(el\._raw,el,null,trBtn\)/);
+    assert.match(html, /placeholder='Translate into… \(type to search\)'/);
+    assert.match(html, /body:JSON\.stringify\(\{text:String\(text\|\|''\)\.slice\(0,4000\),to:to\|\|trTarget\(\)\}\)/);
+    assert.match(html, /l\.onclick=\(\)=>trPickLang\(l,/);
+  });
+  await t("Messages: long-press/hover menu is an emoji pill over a labelled menu card (Reply, Copy, Translate, Edit, Report, Delete)", () => {
+    const html = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "index.html"), "utf8");
+    assert.match(html, /\.dm-rx\{display:flex/); assert.match(html, /\.dm-ms\{display:flex;flex-direction:column/);
+    for (const l of ["Reply", "Copy", "Translate", "Edit", "Report", "Delete"]) assert.match(html, new RegExp("item\\('" + l + "'"), l);
+    assert.match(html, /item\('Report','flag'[^\n]*'danger'\)/); assert.match(html, /item\('Delete','trash'/);
+    assert.doesNotMatch(html, /add\('Report','Report this message'/, "old flat bar is gone");
+  });
+  await t("Messages: DM Translate opens the language pop-down and translates into the chosen language", () => {
+    const html = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "index.html"), "utf8");
+    assert.match(html, /item\('Translate','translate',ev=>\{[^\n]*trPickLang\(anchor,async c=>\{[^\n]*trText\(m\.text,c\)/);
+  });
   done("translate");
 })();

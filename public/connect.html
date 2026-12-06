@@ -20,11 +20,11 @@ details.adv{border-top:1px solid #1a2147;padding-top:8px;font-size:13px;color:#9
 .muted{color:#a6aed0;font-size:13px}.err{color:#fca5a5;font-size:14px;min-height:1em}.ok-msg{color:#86efac;font-size:13.5px}.hidden{display:none!important}
 .done{text-align:center;margin:auto 0}.done .big{font-size:56px}.spin{width:34px;height:34px;border:3px solid #2f3a70;border-top-color:#5ad1ee;border-radius:50%;animation:s 1s linear infinite;margin:28px auto 10px}@keyframes s{to{transform:rotate(360deg)}}
 </style></head><body>
-<header><img src="/icons/icon-192.png" alt=""><span>Ezer Secure Sign-In</span><span class="lock" id="host">🔒</span></header>
+<header><img src="/icons/icon-192.png" alt=""><span>Ezer Secure Sign-In</span><span class="lock" id="host"></span></header>
 <main id="main"><div class="spin"></div><p class="muted" style="text-align:center">Loading…</p></main>
 <script>
 (function(){
-  document.getElementById("host").textContent=(location.protocol==="https:"?"🔒 ":"")+location.host;
+  document.getElementById("host").textContent=(location.protocol==="https:"?"":"")+location.host;
   var q=new URLSearchParams(location.search),pluginId=q.get("plugin"),accountId=q.get("account"),mode=q.get("mode")||"",main=document.getElementById("main");
   var popup=!!window.opener&&!q.get("full");
   var pollTimer=null;
@@ -32,7 +32,7 @@ details.adv{border-top:1px solid #1a2147;padding-top:8px;font-size:13px;color:#9
   function api(url,opts){opts=opts||{};return fetch(url,Object.assign({credentials:"same-origin",headers:{"Content-Type":"application/json"}},opts)).then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok){var e=new Error(d.error||("Something went wrong ("+r.status+")"));e.status=r.status;throw e}return d})})}
   function finish(ok,msg,kind){
     if(pollTimer){clearTimeout(pollTimer);pollTimer=null}
-    main.innerHTML='<div class="done"><div class="big">'+(ok?"✅":"⚠️")+'</div><h1>'+esc(msg)+'</h1><p class="muted">'+(ok?"We sent a confirmation alert to your Ezer Notifications &amp; Messages (and Email if verified). ":"")+(popup?"This window closes automatically.":"Taking you back to Ezer…")+'</p></div>';
+    main.innerHTML='<div class="done"><div class="big">'+(ok?"✓":"⚠️")+'</div><h1>'+esc(msg)+'</h1><p class="muted">'+(ok?"We sent a confirmation alert to your Ezer Notifications &amp; Messages (and Email if verified). ":"")+(popup?"This window closes automatically.":"Taking you back to Ezer…")+'</p></div>';
     var d={type:"ezer-connect",ok:ok,msg:msg,kind:kind};try{new BroadcastChannel("ezer-connect").postMessage(d)}catch(e){}
     if(popup){try{window.opener.postMessage(d,location.origin)}catch(e){}setTimeout(function(){window.close()},ok?1200:2600)}
     else setTimeout(function(){location.replace("/?accounts="+encodeURIComponent((ok?"ok:":"error:")+msg))},1400);
@@ -40,7 +40,7 @@ details.adv{border-top:1px solid #1a2147;padding-top:8px;font-size:13px;color:#9
   function cancel(){if(pollTimer){clearTimeout(pollTimer);pollTimer=null}if(popup)window.close();else location.replace("/?tab=market")}
   function header(icon,name,line){return '<div class="pair"><div class="ic">'+esc(icon)+'</div><span class="dots">• • •</span><div class="ic ezer">E</div></div><h1>'+esc(name)+'</h1><p class="sub">'+line+'</p>'}
   function bindShows(){[].forEach.call(document.querySelectorAll(".show"),function(b){b.onclick=function(){var i=document.getElementById(b.getAttribute("data-for"));if(!i)return;i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"Show":"Hide"}})}
-  function fail(e){if(e.status===401){main.innerHTML='<div class="done"><div class="big">🔑</div><h1>Log in to Ezer first</h1><p class="muted">Then press Sign in again.</p><div class="bar"><a class="go" href="/" target="'+(popup?"_blank":"_self")+'">Open Ezer</a></div></div>';return}
+  function fail(e){if(e.status===401){main.innerHTML='<div class="done"><h1>Log in to Ezer first</h1><p class="muted">Then press Sign in again.</p><div class="bar"><a class="go" href="/" target="'+(popup?"_blank":"_self")+'">Open Ezer</a></div></div>';return}
     main.innerHTML='<div class="done"><div class="big">⚠️</div><h1>'+esc(e.message)+'</h1><div class="bar"><button class="no" id="x">Close</button></div></div>';document.getElementById("x").onclick=cancel}
 
   // ---------- Built-in plugins: an "Allow access" screen ----------

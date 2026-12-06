@@ -344,7 +344,9 @@ const MODES={
  chill:{bpm:104,bars:20,gap:[4,3],name:'Chill'},
  pulse:{bpm:126,bars:24,gap:[3,2],name:'Pulse'},
  frenzy:{bpm:148,bars:28,gap:[2,2],name:'Frenzy'},
- daily:{bpm:116,bars:24,gap:[3,2],name:'Daily'}};
+ daily:{bpm:116,bars:24,gap:[3,2],name:'Daily'},
+ expert:{bpm:160,bars:28,gap:[2,2],name:'Expert'},
+ marathon:{bpm:132,bars:48,gap:[3,2],name:'Marathon'}};
 const SCALE=[0,3,5,7,10,12,15,17];
 let g=null,run=null,ctx=null,master=null,fB='',fD='',parts=[],floats=[],tapQ=0;
 const now=()=>performance.now()/1000;
@@ -358,7 +360,7 @@ function newRun(m){const M=MODES[m],seed=m==='daily'?Number(new Date().toISOStri
  let b=lead+4,last=-9;while(b<beats+lead-4){const gap=M.gap[0]+(r()<.5?0:M.gap[1]>2?1:0);const type=r()<.2?'block':r()<.3?'double':'spike';obst.push({beat:b,type,done:false,res:null});b+=Math.max(2,Math.round(gap+(r()<.35?-1:0)+(r()<.2?1:0)))}
  const melody=[];for(let i=0;i<beats*2;i++)melody.push(r()<.62?SCALE[Math.floor(r()*SCALE.length)]:-1);
  const bass=[0,0,-5,-5,-3,-3,-7,-7],prog=[];for(let i=0;i<M.bars;i++)prog.push(bass[Math.floor(r()*bass.length)]);
- run={mode:m,M,spb,beats,lead,obst,melody,prog,t0:0,t:0,ci:0,over:false,started:false,lives:3,score:0,combo:0,maxCombo:0,perfect:0,good:0,miss:0,y:0,vy:0,air:-9,jumpAt:-9,rot:0,flash:0,shake:0,hitCd:0,judge:null,total:obst.length,landT:0};
+ run={mode:m,M,spb,beats,lead,obst,melody,prog,t0:0,t:0,ci:0,over:false,started:false,lives:3,score:0,combo:0,maxCombo:0,perfect:0,good:0,miss:0,y:0,vy:0,air:-9,jumpAt:-9,rot:0,flash:0,shake:0,hitCd:0,judge:null,total:obst.length,landT:0,trail:[]};
  parts=[];floats=[];tapQ=0;startAudio()}
 function startAudio(){try{if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume&&ctx.resume();if(master)try{master.disconnect()}catch(e){}master=ctx.createGain();master.gain.value=Kit.save&&Kit.save.sound===false?0:.5;master.connect(ctx.destination);
   const R=run,spb=R.spb,T0=ctx.currentTime+.35;R.t0=T0+R.lead*spb;R.start=T0;R.started=true;const total=R.beats+R.lead;
@@ -375,6 +377,7 @@ function update(dt){if(!run||!ctx)return;const R=run;if(R.over)return;
  if(Kit.state==='play'&&ctx.state==='suspended')ctx.resume();
  const t=gt();R.t=t;R.y=heightAt(t,R);if(Kit.cheat.auto){for(const o of R.obst){if(!o.done&&Math.abs(t-(o.beat*R.spb-DUR/2))<.02&&R.y<2){jump()}}}
  if(tapQ>0){tapQ=0;jump()}
+ if(t>-1){R.trail.push({t,y:R.y});while(R.trail.length&&t-R.trail[0].t>.45)R.trail.shift()}
  R.flash=Math.max(0,R.flash-dt);R.shake=Math.max(0,R.shake-dt*4);R.hitCd-=dt;R.rot=R.y>1?R.rot+dt*5.6:Math.round(R.rot/(Math.PI/2))*(Math.PI/2);
  for(const o of R.obst){if(o.done)continue;const ot=o.beat*R.spb;
   if(t>=ot){o.done=true;const h=heightAt(ot,R),need=o.type==='block'?46:o.type==='double'?70:34;
@@ -409,6 +412,8 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,Hh=Kit.H,dp=K
   else if(o.type==='block'){g.fillStyle='#ffb020';g.fillRect(x-22,gy-46,44,46);g.fillStyle='#ffe08a';g.fillRect(x-17,gy-41,34,8)}
   else{g.fillStyle='#b24dff';g.beginPath();g.moveTo(x-34,gy);g.lineTo(x-14,gy-34);g.lineTo(x,gy);g.fill();g.beginPath();g.moveTo(x,gy);g.lineTo(x+14,gy-34);g.lineTo(x+34,gy);g.fill();g.fillRect(x-14,gy-70,28,8)}
   g.globalAlpha=1}
+ // trail behind the cube
+ if(R.trail)for(const q of R.trail){const age=t-q.t,x=px-age*spd,tl=1-age/.45;if(tl<=0)continue;const sk2=Kit.skinObj();g.globalAlpha=tl*.35;g.fillStyle=sk2.c;const sz=36*tl;g.fillRect(x-sz/2,gy-q.y-22-sz/2,sz,sz)}g.globalAlpha=1
  // player
  {const sk=Kit.skinObj(),y=gy-R.y-22;g.save();g.translate(px,y);g.fillStyle='rgba(0,0,0,.3)';g.fillRect(-18+R.y*.1,gy-y-2,36-R.y*.2,4);g.rotate(R.rot);g.fillStyle=sk.d;g.fillRect(-22,-22,44,44);g.fillStyle=sk.c;g.fillRect(-18,-18,36,36);g.fillStyle='#fff';g.fillRect(-9,-9,7,12);g.fillRect(4,-9,7,12);g.fillStyle='#111';g.fillRect(-7,-6,4,7);g.fillRect(6,-6,4,7);g.restore();
   for(const p of parts){g.globalAlpha=1-p.t/p.life;g.fillStyle=p.col;g.fillRect(px+p.x-p.s/2,y+p.y,p.s,p.s)}g.globalAlpha=1}
@@ -416,7 +421,7 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,Hh=Kit.H,dp=K
  if(R.judge&&R.judge.t<.6){g.globalAlpha=1-R.judge.t/.6;g.fillStyle=R.judge.col;g.font='800 '+clamp(Math.round(W*.05),24,50)+'px '+fD;g.textAlign='center';g.textBaseline='middle';g.fillText(R.judge.txt,W*.24+60,gy-170-R.judge.t*30);g.globalAlpha=1}
  if(R.combo>=4){g.fillStyle='#ffd23f';g.font='800 '+clamp(Math.round(W*.03),18,30)+'px '+fD;g.textAlign='center';g.fillText('x'+Math.min(8,1+Math.floor(R.combo/4))+' combo '+R.combo,W/2,Hh*.2)}
  // progress
- const pr=clamp(t/((R.beats+R.lead)*R.spb),0,1);g.fillStyle='rgba(255,255,255,.2)';g.fillRect(W*.2,Hh-18,W*.6,6);g.fillStyle='#4cc3e6';g.fillRect(W*.2,Hh-18,W*.6*pr,6);
+ const pr=clamp(t/((R.beats+R.lead)*R.spb),0,1);g.fillStyle='rgba(255,255,255,.2)';g.fillRect(W*.2,Hh-18,W*.6,6);g.fillStyle='#4cc3e6';g.fillRect(W*.2,Hh-18,W*.6*pr,6);g.fillStyle='#fff';g.font='700 14px '+fB;g.textAlign='left';g.textBaseline='middle';g.fillText(Math.round(pr*100)+'%',W*.8+12,Hh-15);
  if(t<0){g.fillStyle='#fff';g.font='800 '+clamp(Math.round(W*.08),40,80)+'px '+fD;g.textAlign='center';g.textBaseline='middle';g.fillText(String(Math.ceil(-t/R.spb)),W/2,Hh*.4);g.font='700 16px '+fB;g.fillText('Jump on the beat: Space, click or tap',W/2,Hh*.4+50)}}
 Kit.setup({id:'beat-dash.v1',title:'Beat Dash',tagline:'Jump to the beat of a track made just for you.',code:'drop',
  skins:SKINS,drawSkin,maxDpr:2,
@@ -424,6 +429,8 @@ Kit.setup({id:'beat-dash.v1',title:'Beat Dash',tagline:'Jump to the beat of a tr
   {id:'chill',label:'Chill',sub:'104 BPM, 20 bars, easy rhythm'},
   {id:'pulse',label:'Pulse',sub:'126 BPM, 24 bars, steady'},
   {id:'frenzy',label:'Frenzy',sub:'148 BPM, 28 bars, fast and dense'},
+  {id:'expert',label:'Expert',sub:'160 BPM, 28 bars, tight gaps'},
+  {id:'marathon',label:'Marathon',sub:'132 BPM, 48 bars, a long haul'},
   {id:'daily',label:'Daily Track',sub:'today’s track, same for everyone'}],
  keys:{Space:'jump',ArrowUp:'jump',KeyW:'jump'},
  help:'<p>Every track is generated for you: a beat, a bassline and a melody. Spikes and blocks arrive exactly on the beat. <b>Jump so you are at the top of your arc as the obstacle passes</b>: the closer to the middle of the jump, the better the rating (<b style="color:#7dffb0">Perfect</b>, <b style="color:#ffd23f">Good</b>, OK).</p><p><b>Jump:</b> Space, Up, W, click or tap. You have 3 lives; a miss costs one and breaks your combo. Combos multiply your score up to x8.</p><p>Tall blocks and purple double spikes need a well-timed jump. Use headphones if you can: the beat is your guide.</p>',

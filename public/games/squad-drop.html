@@ -552,9 +552,10 @@ function drawPlayer(e){if(!e.alive)return;const w=WP[e.wp];g.save();g.translate(
  g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(2,e.r*.8,e.r*1.05,e.r*.6,0,0,TAU);g.fill();
  g.rotate(e.ang);g.fillStyle='#2b2f3a';const gl=w.tier>=3?30:w.tier===2?26:w.pel>1?24:18;g.fillRect(6,-3.5,gl,7);g.fillStyle=w.col;g.fillRect(6+gl-4,-3,5,6);
  if(e.flash>0){g.fillStyle='rgba(255,230,150,.95)';g.beginPath();g.arc(8+gl,0,8+Math.random()*4,0,TAU);g.fill()}
- g.fillStyle=e.hurtT>0?'#fff':e.col;g.beginPath();g.arc(0,0,e.r,0,TAU);g.fill();
+ const AVT=e.human&&window.EzerAvatar&&!window.__ezNoChar;if(!AVT){g.fillStyle=e.hurtT>0?'#fff':e.col;g.beginPath();g.arc(0,0,e.r,0,TAU);g.fill()}else{g.beginPath();g.arc(0,0,e.r,0,TAU)}
  g.strokeStyle=e.human?'#fff':e.team===0?'#7dffb0':'rgba(0,0,0,.45)';g.lineWidth=e.human?3:e.team===0?3:2;g.stroke();
- g.fillStyle='#fff';g.beginPath();g.arc(7,-6,4.2,0,TAU);g.arc(7,6,4.2,0,TAU);g.fill();g.fillStyle='#111';g.beginPath();g.arc(8.5,-6,2,0,TAU);g.arc(8.5,6,2,0,TAU);g.fill();g.restore();
+ if(!AVT){g.fillStyle='#fff';g.beginPath();g.arc(7,-6,4.2,0,TAU);g.arc(7,6,4.2,0,TAU);g.fill();g.fillStyle='#111';g.beginPath();g.arc(8.5,-6,2,0,TAU);g.arc(8.5,6,2,0,TAU);g.fill()}g.restore();
+ if(AVT)EzerAvatar.draw(g,e.x,e.y+e.r*1.15,e.r*3.4,{view:'three',pose:Math.hypot(e.vx||0,e.vy||0)>10?'run':'',t:performance.now()/1000*11,flip:Math.cos(e.ang)<0,shadow:false});
  if(!e.human&&(e.hp<100||e.sh>0||e.team===0)){const bw=34;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(e.x-bw/2,e.y-e.r-12,bw,5);g.fillStyle='#4ade80';g.fillRect(e.x-bw/2,e.y-e.r-12,bw*e.hp/100,5);if(e.sh>0){g.fillStyle='#58a6ff';g.fillRect(e.x-bw/2,e.y-e.r-16,bw*e.sh/100,3)}}
  if(!e.human&&(e.team===0||Math.hypot(e.x-cam.x,e.y-cam.y)<420)){g.fillStyle=e.team===0?'#7dffb0':'rgba(255,255,255,.85)';g.font='700 11px '+fB;g.textAlign='center';g.textBaseline='alphabetic';g.fillText(e.name,e.x,e.y-e.r-20)}}
 function stormOverlay(){const S=W_.S;g.save();g.beginPath();g.rect(-2000,-2000,S+4000,S+4000);g.arc(zone.cx,zone.cy,Math.max(1,zone.r),0,TAU,true);g.fillStyle='rgba(170,30,80,.34)';g.fill('evenodd');g.restore();
