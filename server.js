@@ -3694,8 +3694,8 @@ app.get("/explore", publicLimiter, wrap(async (req, res) => {
   const apps = await listPublicExploreApps(q, 48);
   csp.sendEnforcedHtml(res, publicPages.renderExplorePage({ baseUrl: siteUrl(req), apps, query: q }));
 }));
-app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /features\nAllow: /pricing\nAllow: /study\nAllow: /app-builder\nAllow: /research\nAllow: /explore\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
-app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/features", "/pricing", "/study", "/app-builder", "/research", "/explore", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
+app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /features\nAllow: /pricing\nAllow: /study\nAllow: /app-builder\nAllow: /research\nAllow: /explore\nAllow: /zorple\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
+app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/features", "/pricing", "/study", "/app-builder", "/research", "/explore", "/zorple", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
 app.get(["/connect", "/connect.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "connect.html")));
 app.get(["/download", "/download.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "download.html")));
 app.get(["/invite", "/invite.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "invite.html")));
