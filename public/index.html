@@ -8107,6 +8107,7 @@ if($('installPwaBtn'))$('installPwaBtn').addEventListener('click',async()=>{
 // ---------------- Offline & Local Ezer v1 (Built-in WebGPU + Ollama) ----------------
 async function tryLocalOllamaChat(sendText,forceOffline){
   if(!window.EzerOllama)return null;
+  if(window.__ezerSkipLocal){window.__ezerSkipLocal=false;return null}
   const online=!forceOffline&&!offlineAppActive&&navigator.onLine!==false;
   const pickedModel=$('modelPick')?.value||'auto';
   if(!forceOffline&&!offlineAppActive&&!window.EzerOllama.shouldUse(pickedModel,online))return null;
@@ -8136,6 +8137,16 @@ async function tryLocalOllamaChat(sendText,forceOffline){
     const spd=res.tokPerSec?(' · '+res.tokPerSec+' tok/s'):'';
     setSamText(el,finalText);
     setVia(el,engLabel+' · '+res.model+spd+' · 0 credits'+(online?' (private)':' (offline)'));
+    // Small on-device models can be wrong on facts: offer a one-tap second opinion from cloud Ezer v1 (free, 0 credits).
+    if(!/Quick Facts|Instant Offline/.test(String(res.model||''))){
+      const chk=mk('button','secondary','✨ Double-check with Ezer v1');chk.type='button';chk.style.cssText='margin-top:8px;font-size:12px;padding:4px 10px';
+      chk.onclick=()=>{
+        if(navigator.onLine===false||offlineAppActive){chk.textContent='You\'re offline. Tap again when connected.';return}
+        chk.disabled=true;chk.textContent='Asking Ezer v1…';window.__ezerSkipLocal=true;
+        send(sendText).finally(()=>{window.__ezerSkipLocal=false});
+      };
+      el.append(chk);
+    }
     window.EzerOllama.saveOfflineThread([...hist,{role:'user',content:sendText},{role:'assistant',content:finalText,model:res.model}]);
     return {streamed:true,el,answer:finalText,model:engLabel+' ('+res.model+')'};
   }catch(e){
