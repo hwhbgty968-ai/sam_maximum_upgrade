@@ -135,6 +135,23 @@
   /* On the home page the search box sits under the heading; once you search it drops back to the bottom. */
   body:not(.searched):not(.paged) .dock{order:-1;position: static;padding-top:22px;background:none}
   body:not(.searched):not(.paged) .dock footer{display:none}
+  /* Home is just the search box and quick links. Everything else opens from the sidebar, one at a time. */
+  body:not([data-pane]) #account,body:not([data-pane]) #weather,body:not([data-pane]) #saved,body:not([data-pane]) #privacy,body:not([data-pane]) #recent,body:not([data-pane]) #settings,body:not([data-pane]) #updates{display:none}
+  body[data-pane] #home>section,body[data-pane] .homefoot,body[data-pane] .hello,body[data-pane] .dock{display:none}
+  body[data-pane=account] #home>section#account,body[data-pane=weather] #home>section#weather,body[data-pane=saved] #home>section#saved,body[data-pane=privacy] #home>section#privacy,body[data-pane=recent] #home>section#recent,body[data-pane=settings] #home>section#settings,body[data-pane=updates] #home>section#updates{display:block}
+  #paneBack{margin:0 0 18px}
+  .panel.set{display:block}.set h3{margin:18px 0 8px;font-size:13px;color:var(--muted);font-weight:600}.set h3:first-child{margin-top:0}
+  .set .who{display:flex;align-items:center;gap:12px;margin-bottom:10px}.set .who small{display:block;color:var(--dim)}
+  .set .face.big{width:48px;height:48px}
+  .set .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .set .seg button{padding:7px 16px;border:0;background:none;color:var(--muted);font:inherit}
+  .set .seg button[aria-pressed=true]{background:var(--soft);color:var(--text)}
+  .set .swatches{display:flex;gap:10px;margin:12px 0}
+  .set .swatches button{width:28px;height:28px;border-radius:50%;border:2px solid transparent;padding:0}
+  .set .swatches button[aria-pressed=true]{border-color:var(--text);box-shadow:0 0 0 2px var(--bg)}
+  .set .links{display:flex;gap:10px;flex-wrap:wrap}.set .links a{padding:8px 14px;border:1px solid var(--line);border-radius:10px;color:var(--text);text-decoration:none}
+  .set label{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:auto}.set label input{width:auto;flex:none;margin:0}
+  body[data-pane] #paneBack{display:inline-flex}
   .homefoot{margin-top:26px;padding-bottom:18px}
   body:not(.searched):not(.paged) #sug{bottom:auto;top:calc(100% + 8px)}
   body:not(.searched):not(.paged) main{padding-top:20px}
@@ -291,9 +308,9 @@
   .follow{display:flex;gap:8px;margin-top:14px}
   .follow input{flex-basis:0}
   .follow button:disabled{opacity:.55;cursor:default}
-  #install,#openSettings{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-weight:500;font-size:14px;text-align:left;cursor:pointer}
-  #install:hover,#openSettings:hover{background:var(--card);color:var(--text)}
-  #install svg,#openSettings svg{width:18px;height:18px;color:var(--accent);flex:none}
+  #install,#openSettings,#openWeather,#openRecent,#openPrivacy{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-weight:500;font-size:14px;text-align:left;cursor:pointer}
+  #install:hover,#openSettings:hover,#openWeather:hover,#openRecent:hover,#openPrivacy:hover{background:var(--card);color:var(--text)}
+  #install svg,#openSettings svg,#openWeather svg,#openRecent svg,#openPrivacy svg{width:18px;height:18px;color:var(--accent);flex:none}
   #install[hidden],#installHelp[hidden]{display:none}
   #installHelp{margin:2px 4px 6px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;color:var(--text);font-size:12.5px;line-height:1.5}
   /* Voice, instant answers, pictures, weather, settings, summaries, pinned and private tabs. */
@@ -396,11 +413,14 @@
     <hr>
     <a id="updatesLink" href="/zorple" data-out><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Updates</a>
     <a href="https://sites.google.com/view/zorple-hub/about-us" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About Us</a>
+    <button id="openWeather" class="navbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 8.5a4.75 4.75 0 0 1 0 9.5z"/></svg>Weather</button>
+    <button id="openRecent" class="navbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Recent searches</button>
+    <button id="openPrivacy" class="navbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/></svg>Privacy</button>
     <button id="openSettings" class="navbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Search settings</button>
   <button id="install" type="button" aria-expanded="false" aria-controls="installHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M12 8v6M9 11h6"/></svg>Add to Home Screen</button>
     <p id="installHelp" hidden></p>
   </nav>
-  <a id="meSide" href="/" title="Ezer settings"><span class="face" aria-hidden="true"></span><span><strong></strong><small>Profile and appearance</small></span></a>
+  <a id="meSide" href="/zorple" title="Settings" data-out><span class="face" aria-hidden="true"></span><span><strong></strong><small>Profile and appearance</small></span></a>
 </aside>
 <button id="shade" type="button" aria-label="Close menu"></button>
 <div class="col">
@@ -413,7 +433,7 @@
   <div id="tabs" role="group" aria-label="Search tabs"></div>
   <button id="plus" class="icon" type="button" aria-label="New tab" title="New tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <button id="tabMenu" class="icon" type="button" aria-label="Tab options" title="Tab options" aria-haspopup="true" aria-expanded="false" aria-controls="tabOptions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
-  <a id="meTop" href="/" title="Ezer settings" aria-label="Your profile"><span class="face" aria-hidden="true"></span></a>
+  <a id="meTop" href="/zorple" title="Settings" aria-label="Settings" data-out><span class="face" aria-hidden="true"></span></a>
 </header>
 <div id="tabOptions" hidden><button type="button" data-do="pin">Pin tab</button><button type="button" data-do="left">Move left</button><button type="button" data-do="right">Move right</button><button type="button" data-do="private">New private tab</button><button type="button" data-do="close">Close tab</button></div>
 </div>
@@ -421,6 +441,7 @@
 <div class="hello"><h1>Search with <span>Zorple</span></h1><p>Clear results and instant answers, powered by Ezer.</p></div>
 <main>
   <div id="home">
+    <button id="paneBack" class="more" type="button" hidden>‹ Home</button>
 
     <section id="updates" hidden><div class="head"><h2>Updates</h2><button class="more" id="doneUpdates" type="button">Done</button></div>
       <div class="panel news">
@@ -428,9 +449,25 @@
         <div><b>Earlier</b><ul><li><strong>Voice search</strong> Tap the mic and say what you want.</li><li><strong>Images tab</strong> Picture results with strict safe search.</li><li><strong>Instant answers</strong> Sums, unit and currency conversions at the top of results.</li><li><strong>Weather</strong> Set your town on the home page.</li><li><strong>Page summaries</strong> Summarise any page you open.</li><li><strong>Tabs</strong> Pin, move and private tabs.</li><li><strong>Search settings</strong> UK results first and hidden sites.</li></ul></div>
       </div>
     </section>
+    <section id="account"><div class="head"><h2>Settings</h2></div>
+      <div class="panel set">
+        <h3>Your Ezer profile</h3>
+        <div class="who"><span class="face big" id="acctFace" aria-hidden="true"></span><div><strong id="acctName"></strong><small id="acctUser"></small></div></div>
+        <form id="nameForm" class="line-form"><input id="nameInput" maxlength="40" placeholder="Display name" aria-label="Display name" required><button type="submit">Save name</button></form>
+        <p class="hint" id="acctNote">Your name and picture come from your Ezer account. Change the picture in Ezer.</p>
+        <h3>Appearance</h3>
+        <div class="seg" id="themeSeg" role="group" aria-label="Theme"><button type="button" data-theme="dark">Dark</button><button type="button" data-theme="light">Light</button></div>
+        <div class="swatches" id="accentSeg" role="group" aria-label="Accent colour"></div>
+        <p class="hint">Light mode and accent colours are shared with Ezer. Shop themes from Ezer replace these.</p>
+        <h3>Search</h3>
+        <label><input id="answersDefault" type="checkbox">Ezer answers on every search</label>
+        <h3>Connected to Ezer</h3>
+        <div class="links"><a href="/" data-out>Open Ezer</a><a href="/" data-out>Ezer settings</a></div>
+      </div>
+    </section>
     <section id="settings" hidden><div class="head"><h2>Search settings</h2><button class="more" id="doneSettings" type="button">Done</button></div><div class="panel"><label><input id="ukFirst" type="checkbox">UK results first</label><h3>Hidden sites</h3><div id="hiddenList"></div><form id="hideForm" class="line-form"><input id="hideSite" maxlength="200" placeholder="Site to hide, e.g. example.com" aria-label="Site to hide" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="submit">Hide</button></form><p class="hint" id="settingsNote" role="status">Saved to your Ezer account. Hidden sites are left out of web, news and picture results.</p></div></section>
     <section id="weather"><div class="head"><h2>Weather</h2><button class="more" id="changeTown" type="button" hidden>Change town</button></div><form id="townForm" class="line-form"><input id="townName" maxlength="60" placeholder="Your town, e.g. Elgin" aria-label="Your town" required><button type="submit">Show</button></form><div id="forecast" hidden></div><p class="hint" id="weatherNote" role="status">Your town is saved to your account and looked up with postcodes.io or Wikipedia, and MET Norway.</p></section>
-    <section>
+    <section id="links">
       <div class="head"><h2>Quick links</h2><button class="more" id="editLinks" type="button">Edit</button></div>
       <div class="favs">
         <a href="/"><span class="tile"><img src="/icons/logo-256.png" alt=""></span><span><b>Ezer AI</b><small>Ask Sam</small></span></a>
@@ -444,7 +481,7 @@
       </div>
       <form id="addLink" hidden><input id="linkName" maxlength="40" placeholder="Name" aria-label="Link name"><input id="linkUrl" maxlength="500" placeholder="Web address, e.g. sky.com" aria-label="Web address" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="submit">Add</button><button class="small" id="resetLinks" type="button">Use the standard links</button><p id="linkNote" role="status">Links you type in open in your browser. Standard links and saved results open inside Zorple.</p></form>
     </section>
-    <section>
+    <section id="privacy">
       <h2>Your privacy</h2>
       <div class="panel">
         <div class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/></svg><span><b>Safe search</b><small>Strict filtering is on for web results.</small></span></div>
@@ -453,7 +490,7 @@
       </div>
     </section>
     <section id="saved"><div class="head"><h2>Saved pages</h2></div><p class="empty">Nothing saved yet. Tap Save on a search result or an open page.</p><ul></ul></section>
-    <section id="recent" hidden><div class="head"><h2>Recent searches</h2><button class="more" id="forget" type="button">Clear</button></div><div class="chips"></div></section>
+    <section id="recent"><div class="head"><h2>Recent searches</h2><button class="more" id="forget" type="button">Clear</button></div><div class="chips"></div><p class="empty" id="recentEmpty">No recent searches yet.</p></section>
     <footer class="homefoot"><span>Zorple · Powered by Ezer</span><a href="/">Open Ezer</a><a href="/privacy">Privacy</a><a href="https://www.tiktok.com/@ezer.ai007" rel="noopener">TikTok</a></footer>
   </div>
   <div id="kinds" role="group" aria-label="Type of results" hidden><button type="button" data-kind="web">Web</button><button type="button" data-kind="news">News</button><button type="button" data-kind="images">Images</button><button type="button" data-kind="videos">Videos</button><button type="button" data-kind="shopping">Shopping</button></div>
@@ -592,7 +629,7 @@
     document.body.classList.toggle('paged',!!t.page);
     if(t.page){$('q').value='';drawClear();hideSuggest()}
     if(t.page){document.title=(t.private?'Private tab':t.page.title)+' · Zorple';return}
-    document.body.classList.toggle('searched',!!t.q);$('q').value=t.q;drawClear();hideSuggest();drawRecent();document.title=(t.private?'Private tab':t.q||'Search')+' · Zorple';
+    if(t.q||t.page)closePane();document.body.classList.toggle('searched',!!t.q);$('q').value=t.q;drawClear();hideSuggest();drawRecent();document.title=(t.private?'Private tab':t.q||'Search')+' · Zorple';
     $('privacyNote').hidden=!t.private;$('instant').hidden=true;$('instant').textContent='';
     say('');$('results').textContent='';$('credit').textContent=CREDIT;
     $('kinds').hidden=!t.q;$('modeName').textContent=news?'News':({images:'Images',videos:'Videos',shopping:'Shopping'})[t.kind]||'Web';
@@ -658,7 +695,7 @@
   $('addrBar').addEventListener('submit',function(e){e.preventDefault();var v=$('addr').value.trim();if(!v)return;$('addr').blur();search(v)});
   function search(q){$('q').value=q;$('f').requestSubmit()}
   function drawRecent(){
-    var list=recent().slice(0,8),chips=$('recent').querySelector('.chips');$('recent').hidden=!list.length;chips.textContent='';
+    var list=recent().slice(0,8),chips=$('recent').querySelector('.chips');$('recent').hidden=false;$('recentEmpty').hidden=!!list.length;chips.textContent='';
     list.forEach(function(q){var b=el('button');b.type='button';b.title=q;b.append(icon(),el('span',null,q));b.onclick=function(){search(q)};chips.append(b)});
   }
   function hideSuggest(){$('sug').hidden=true;sel=-1}
@@ -845,8 +882,6 @@
   $('sideClose').onclick=function(){sidebar(false);$('menu').focus()};$('shade').onclick=function(){menu(false)};
   $('side').addEventListener('keydown',function(e){if(e.key==='Escape'&&phone.matches){menu(false);$('menu').focus()}});
 
-  $('updatesLink').onclick=function(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();goHome();$('updates').hidden=false;$('updates').scrollIntoView({behavior:'smooth',block:'start'})};
-  $('doneUpdates').onclick=function(){$('updates').hidden=true};
   document.querySelectorAll('.mark,.side .home').forEach(function(link){link.onclick=function(e){
     if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;
     e.preventDefault();menu(false);var t=tab();if(t.q||t.page){setQuery(t,'');address(t,true);render()}$('q').focus();
@@ -880,7 +915,7 @@
     if(state.tabs.some(function(x){return x.n===from})){state.active=from;address(tab());render()}
   }
   function outside(url,text){var a=el('a',null,text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('data-out','');return a}
-  function stuck(box,url,why){var s=el('div','stuck');s.append(el('p',null,why),outside(url,'Open original site'));box.append(s)}
+  function stuck(box,url,why){var s=el('div','stuck');s.append(el('p',null,why));box.append(s)}
   function frame(url,title,ours){
     var f=document.createElement('iframe');f.title=title;f.setAttribute('allowfullscreen','');
     // Other sites are sandboxed so they can't take over the Zorple window.
@@ -889,7 +924,7 @@
     f.src=url;return f;
   }
   function reader(d){
-    var wrap=el('div','page'),art=el('article','reader');art.append(el('small',null,'Reader view \u00b7 for the exact site, use Open original'),el('h2','top',d.title||new URL(d.url).hostname));
+    var wrap=el('div','page'),art=el('article','reader');art.append(el('small',null,'Reader view'),el('h2','top',d.title||new URL(d.url).hostname));
     d.blocks.forEach(function(b,i){
       if(!i&&b.t==='h'&&b.x===d.title)return;
       if(b.t==='img'){var pic=el('img');pic.alt=b.x||'';pic.loading='lazy';pic.referrerPolicy='no-referrer';pic.onerror=function(){pic.remove()};pic.src=b.src;art.append(pic);return}
@@ -923,7 +958,7 @@
       f.onload=function(){var at='';try{at=f.contentWindow.location.pathname}catch(e){}if(at==='/zorple'&&t.page){setQuery(t,'');address(t);render()}};
       body.append(f);return view;
     }
-    nav.append(summariser(p),saver(p.url,p.title,p.k),outside(p.url,'Open original ↗'));
+    nav.append(summariser(p),saver(p.url,p.title,p.k));
     var wait=el('div','stuck');wait.append(el('p',null,'Opening…'));body.append(wait);
     json('/api/zorple/page?u='+encodeURIComponent(p.url)+'&k='+encodeURIComponent(p.k||'')).then(function(d){
       var mode=d.framable?'site':'reader';
@@ -931,7 +966,7 @@
         body.textContent='';
         if(mode==='site')body.append(frame(d.url,p.title,false));
         else if(d.blocks.length)body.append(reader(d));
-        else stuck(body,d.url,'This site won’t open inside another page, and there’s no text Zorple can show.');
+        else stuck(body,d.url,'Zorple can’t show this page. Try another result.');
       }
       if(d.framable&&d.blocks.length){var swap=el('button',null,'Reader');swap.type='button';swap.onclick=function(){mode=mode==='site'?'reader':'site';swap.textContent=mode==='site'?'Reader':'Website';show()};nav.insertBefore(swap,nav.querySelector('.save'))}
       show();
@@ -1013,7 +1048,7 @@
     b.onclick=function(){if(isSaved(url))change('DELETE','/api/zorple/saved',{url:kept(url)});else change('POST','/api/zorple/saved',{url:url,title:title,k:k||''})};
     return b;
   }
-  function show(d){var p=d.prefs||{};library={links:d.links||null,saved:d.saved||[],prefs:{uk:!!p.uk,hidden:p.hidden||[],town:p.town||''}};drawLinks();drawSaved();drawSettings();drawWeather()}
+  function show(d){var p=d.prefs||{};var first=!library.loaded;library={loaded:true,links:d.links||null,saved:d.saved||[],prefs:{uk:!!p.uk,hidden:p.hidden||[],town:p.town||'',answers:p.answers!==false}};if(first){state.auto=library.prefs.answers;drawAuto()}drawAccount();drawLinks();drawSaved();drawSettings();drawWeather()}
   function loadLibrary(){if(editing)return;json('/api/zorple/library').then(show,function(){})}
   function change(method,url,body){
     return json(url,{method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(d){show(d);return true},function(e){if(e.status===401)lock();else{$('linkNote').textContent=e.message;alertLine(e.message)}return false});
@@ -1032,11 +1067,13 @@
     },function(e){if(e.status===401)lock();$('settingsNote').textContent=e.message;say(tab().q?e.message:'');return false});
   }
   function goHome(){
-    menu(false);var t=tab();
+    menu(false);closePane();var t=tab();
     if(t.q||t.page){if(state.tabs.length<MAX){state.active=newTab().n}else setQuery(t,'');address(tab(),true);render()}
   }
-  $('openSettings').onclick=function(){goHome();$('settings').hidden=false;$('settings').scrollIntoView({behavior:'smooth',block:'start'})};
-  $('doneSettings').onclick=function(){$('settings').hidden=true};
+  function openPane(name){goHome();document.body.dataset.pane=name;$('paneBack').hidden=false;if(name==='settings'||name==='updates')$(name).hidden=false;if(name==='recent')drawRecent();scrollTo(0,0);var m=document.querySelector('main');if(m)m.scrollTop=0}
+  function closePane(){delete document.body.dataset.pane;$('paneBack').hidden=true;$('settings').hidden=true;$('updates').hidden=true}
+  [['meSide','account'],['meTop','account'],['openSettings','settings'],['openWeather','weather'],['openRecent','recent'],['openPrivacy','privacy'],['savedNav','saved'],['updatesLink','updates']].forEach(function(p){$(p[0]).onclick=function(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openPane(p[1])}});
+  $('paneBack').onclick=closePane;$('doneSettings').onclick=closePane;$('doneUpdates').onclick=closePane;
   $('ukFirst').onchange=function(){putPrefs({uk:this.checked})};
   $('hideForm').onsubmit=function(e){e.preventDefault();var v=$('hideSite').value.trim();if(v)putPrefs({hidden:library.prefs.hidden.concat([v])}).then(function(ok){if(ok)$('hideForm').reset()})};
 
@@ -1080,11 +1117,6 @@
     e.preventDefault();var url=$('linkUrl').value.trim();if(!url)return;
     if(!/^[a-z][a-z0-9+.-]*:/i.test(url)&&url.charAt(0)!=='/')url='https://'+url;
     putLinks(links().concat([{url:url,title:$('linkName').value.trim(),k:''}])).then(function(ok){if(ok){$('addLink').reset();$('linkName').focus()}});
-  };
-  $('savedNav').onclick=function(e){
-    e.preventDefault();menu(false);var t=tab();
-    if(t.q||t.page){if(state.tabs.length<MAX){state.active=newTab().n}else setQuery(t,'');address(tab(),true);render()}
-    $('saved').scrollIntoView({behavior:'smooth',block:'start'});
   };
 
   // Add to Home Screen: Zorple then opens like an app, with its own icon.
@@ -1147,7 +1179,25 @@
   function stored(key){try{return localStorage.getItem(key)}catch(e){return null}}
   try{applyLook(JSON.parse(stored('zorple-look')))}catch(e){}
   var shown='';
-  function paintMe(m){
+  var me=null,curLook={theme:'dark',accent:'cyan'},COLS={cyan:'#22d3ee',blue:'#3b82f6',purple:'#a855f7',green:'#22c55e',orange:'#f97316',silver:'#cbd5e1'};
+  function drawAccount(){
+    if(!me)return;$('acctName').textContent=me.name;$('acctUser').textContent='@'+me.username;if(document.activeElement!==$('nameInput'))$('nameInput').value=me.name;
+    $('themeSeg').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.theme===(curLook.theme==='light'?'light':'dark')))});
+    var box=$('accentSeg');if(!box.children.length)Object.keys(COLS).forEach(function(k){var b=el('button');b.type='button';b.dataset.accent=k;b.title=k;b.setAttribute('aria-label',k+' accent');b.style.background=COLS[k];b.onclick=function(){saveLook({accent:k})};box.append(b)});
+    box.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.accent===(curLook.accent||'cyan')))});
+    $('answersDefault').checked=library.prefs.answers!==false;
+  }
+  function saveLook(patch){
+    return json('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)}).then(function(d){
+      var st=d.settings||{};curLook=Object.assign({},curLook,{theme:st.theme||patch.theme||curLook.theme,accent:st.accent||patch.accent||curLook.accent});
+      applyLook(Object.assign({},me&&me.look,curLook));if(me)me.look=Object.assign({},me.look,curLook);try{localStorage.setItem('zorple-look',JSON.stringify(me.look))}catch(e){}drawAccount();
+    }).catch(function(e){if(e.status===401)lock();$('acctNote').textContent=e.message});
+  }
+  $('themeSeg').onclick=function(e){var b=e.target.closest('button');if(b)saveLook({theme:b.dataset.theme})};
+  $('nameForm').onsubmit=function(e){e.preventDefault();var v=$('nameInput').value.trim();if(!v)return;
+    json('/api/profile/name',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v})}).then(function(){me.name=v;paintMe(me);$('acctNote').textContent='Name saved.'}).catch(function(e2){if(e2.status===401)lock();$('acctNote').textContent=e2.message})};
+  $('answersDefault').onchange=function(){var on=this.checked;state.auto=on;drawAuto();save();putPrefs({answers:on})};
+  function paintMe(m){me=m;
     var key=m.avatar+'|'+m.name;if(key===shown)return;shown=key;
     document.querySelectorAll('.face').forEach(function(face){face.textContent='';if(m.avatar){var i=el('img');i.alt='';i.src=m.avatar;i.onerror=function(){face.textContent=m.name.charAt(0)};face.append(i)}else face.textContent=m.name.charAt(0)});
     $('meSide').querySelector('strong').textContent=m.name;
@@ -1159,7 +1209,7 @@
       var last=stored('zorple-user');
       if(last&&last!==m.username){state={tabs:[],active:0,next:1,cache:[],auto:true};try{localStorage.removeItem('zorple-recent');localStorage.removeItem(PINS);sessionStorage.removeItem(KEY)}catch(e){}if(started){location.replace('/zorple')}else history.replaceState(null,'','/zorple')}
       try{localStorage.setItem('zorple-user',m.username);localStorage.setItem('zorple-look',JSON.stringify(m.look))}catch(e){}
-      applyLook(m.look);paintMe(m);document.body.classList.remove('locked');$('gate').hidden=true;
+      curLook=m.look||curLook;applyLook(m.look);paintMe(m);drawAccount();document.body.classList.remove('locked');$('gate').hidden=true;
       return true;
     },function(e){if(e.status===401){lock();return false}document.body.classList.remove('locked');return true});
   }
