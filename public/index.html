@@ -8163,18 +8163,24 @@ async function tryLocalOllamaChat(sendText){
         msg.textContent=r.error||'Ollama not detected on '+urlEl.value+'.';
       }
     };
+    const allowOffline=async on=>{
+      if(typeof window.EzerOllama.allowWebAppOffline==='function')return window.EzerOllama.allowWebAppOffline(on);
+      window.EzerOllama.saveConfig({webappOfflineAllowed:!!on});
+      if(on&&navigator.storage&&typeof navigator.storage.persist==='function'){try{await navigator.storage.persist()}catch{}}
+      return {ok:true,allowed:!!on,swCached:false};
+    };
     if(allowEl)allowEl.addEventListener('change',async()=>{
       const on=allowEl.checked;
       allowEl.disabled=true;
       try{
         if(!on){
           window.EzerOllama.saveConfig({autoOffline:false,enabled:false});
-          await window.EzerOllama.allowWebAppOffline(false);
+          await allowOffline(false);
           msg.textContent='Offline Ezer turned off and app cache cleared.';
         }else{
           window.EzerOllama.saveConfig({autoOffline:true});
           msg.textContent='Saving Ezer for offline use…';
-          await window.EzerOllama.allowWebAppOffline(true);
+          await allowOffline(true);
           const cfg=window.EzerOllama.loadConfig();
           if(!cfg.webgpuReady){
             await downloadModel(wgSel?wgSel.value:cfg.webgpuModel);
@@ -8190,7 +8196,7 @@ async function tryLocalOllamaChat(sendText){
       }
     });
     if(wgBtn)wgBtn.addEventListener('click',async()=>{
-      try{await window.EzerOllama.allowWebAppOffline(true);await downloadModel(wgSel.value)}
+      try{await allowOffline(true);await downloadModel(wgSel.value)}
       catch(e){msg.textContent='⚠️ '+(e&&e.message?e.message:'Download failed.')}
     });
     if(onEl)onEl.addEventListener('change',()=>{window.EzerOllama.saveConfig({enabled:onEl.checked});sync()});
@@ -8204,7 +8210,7 @@ async function tryLocalOllamaChat(sendText){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else setTimeout(bind,50);
 })();
 </script>
-<script src="/ollama-local.js" defer></script>
+<script src="/ollama-local.js?v=5" defer></script>
 <script src="/command-centre.js" defer></script>
 <script src="/shortcuts.js" defer></script>
 <script src="/voice-text.js" defer></script>
