@@ -5023,6 +5023,9 @@ function guideAfterSettings(){if(guestMode||!samSettings)return;if(samSettings.o
 // Deep link: ?chat=<id> opens that chat directly.
 (function(){const q=new URLSearchParams(location.search),chat=q.get('chat');if(!chat)return;history.replaceState(null,'',location.pathname+location.hash);
   const go=()=>{if($('appView').classList.contains('hidden')){setTimeout(go,500);return}if(/^\d+$/.test(chat))openConversation(Number(chat)).catch(()=>{})};setTimeout(go,900)})();
+// Deep link: ?q=<prompt> pre-fills Sam's chat box (used by Zorple !sam and "Continue in Ezer").
+(function(){const p=new URLSearchParams(location.search),ask=(p.get('q')||'').trim().slice(0,1500);if(!ask)return;history.replaceState(null,'',location.pathname+location.hash);
+  const go=()=>{if($('appView').classList.contains('hidden')){setTimeout(go,400);return}try{showSection('chat')}catch{}const box=$('prompt');if(box){box.value=ask;box.dispatchEvent(new Event('input'));box.focus()}};setTimeout(go,500)})();
 
 
 // ---------------- Stocks (Max) ----------------
