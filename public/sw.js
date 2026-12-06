@@ -3,9 +3,9 @@
 // - When a user explicitly clicks "Allow Offline Mode" in Ezer, caches the full Ezer web app shell (/) in
 //   ezer-webapp-v1 so opening ezer.uk with zero Wi-Fi launches the full Ezer web app in Offline Mode.
 // - Pages always come fresh from the network when online (and silently refresh the offline shell if allowed).
-const CACHE = "ezer-shell-v6", APP_CACHE = "ezer-webapp-v2", OFFLINE = "/offline.html";
-const ASSETS = [OFFLINE, "/ollama-local.js", "/icons/icon-192.png", "/icons/icon-512.png"];
-const APP_SHELL = ["/", "/ollama-local.js", "/command-centre.js", "/shortcuts.js", "/voice-text.js", "/work-tools.js", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
+const CACHE = "ezer-shell-v7", APP_CACHE = "ezer-webapp-v3", OFFLINE = "/offline.html";
+const ASSETS = [OFFLINE, "/ollama-local.js", "/offline-worker.js", "/icons/icon-192.png", "/icons/icon-512.png"];
+const APP_SHELL = ["/", "/ollama-local.js", "/offline-worker.js", "/command-centre.js", "/shortcuts.js", "/voice-text.js", "/work-tools.js", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 const RUNTIME_HOSTS = new Set(["esm.run", "cdn.jsdelivr.net"]);
 
 self.addEventListener("install", e => {
@@ -76,7 +76,7 @@ self.addEventListener("fetch", e => {
     e.respondWith(fetch(r).then(res => {
       if (res && res.ok) {
         const cp = res.clone();
-        caches.open(u.pathname === "/ollama-local.js" ? CACHE : APP_CACHE).then(c => c.put(u.pathname, cp)).catch(() => {});
+        caches.open(u.pathname === "/ollama-local.js" || u.pathname === "/offline-worker.js" ? CACHE : APP_CACHE).then(c => c.put(u.pathname, cp)).catch(() => {});
       }
       return res;
     }).catch(() => caches.match(u.pathname).then(m => m || caches.match(r))));
