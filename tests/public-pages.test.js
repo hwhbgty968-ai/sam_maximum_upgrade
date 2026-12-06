@@ -57,8 +57,9 @@ function assertCleanHtml(html, label) {
     assert.ok(htmlOff.includes("2,500 Ezer Credits"));
     assert.ok(htmlOff.includes("£0") && htmlOff.includes("£4.99") && htmlOff.includes("£9.99"));
     assert.ok(htmlOff.includes("Planned pricing"));
+    const pricingText = $("body").text();
     for (const meta of Object.values(limits.TOOLS)) {
-      assert.ok(htmlOff.includes(meta.label), `/pricing comparison table should list ${meta.label}`);
+      assert.ok(pricingText.includes(meta.label), `/pricing comparison table should list ${meta.label}`);
     }
     const ld = JSON.parse($('script[type="application/ld+json"]').text());
     assert.equal(ld.offers.length, 3);
