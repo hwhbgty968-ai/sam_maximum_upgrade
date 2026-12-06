@@ -68,6 +68,11 @@
   .side hr{width:100%;border:0;border-top:1px solid var(--line);margin:10px 0}
   /* Top row: back, forward, tabs, new tab. */
   div.top{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+  .addrbar{display:flex;align-items:center;gap:8px;max-width:640px;margin:8px auto 0;padding:0 14px;height:34px;border:1px solid var(--line);border-radius:999px;background:var(--track);color:var(--muted)}
+  .addrbar:focus-within{border-color:var(--text)}
+  .addrbar svg{width:15px;height:15px;flex:none}
+  .addrbar input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--text);font:inherit;font-size:14px;text-align:center}
+  .addrbar input:focus{text-align:left}
   .toolbar{display:flex;align-items:center;gap:6px;padding:9px 14px}
   .icon{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border:0;border-radius:10px;background:none;color:var(--muted);transition:background .2s,color .2s}
   .icon:hover:not(:disabled){background:var(--soft);color:var(--text)}
@@ -390,6 +395,7 @@
 <button id="shade" type="button" aria-label="Close menu"></button>
 <div class="col">
 <div class="top">
+<form id="addrBar" class="addrbar" autocomplete="off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><input id="addr" type="text" inputmode="search" enterkeyhint="search" placeholder="Search or enter a web address" aria-label="Address" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500"></form>
 <header class="toolbar">
   <button id="menu" class="icon" type="button" aria-label="Open or close the sidebar" title="Open or close the sidebar" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14"/></svg></button>
   <button id="prev" class="icon" type="button" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -556,8 +562,12 @@
     render();
   }
 
+  function shownAddress(t){
+    if(t.page){try{var u=new URL(t.page.url,location.origin);return u.hostname.replace(/^www\./,'')+(u.pathname==='/'?'':u.pathname)}catch(e){return t.page.title||''}}
+    return t.q&&!t.private?'ezer.uk/zorple?q='+t.q:t.q?'Private search':''}
   function render(){
-    var t=tab(),d=t.q&&!t.loading&&!t.error?cached(ck(t)):null,news=t.kind==='news';
+    var t=tab();if(document.activeElement!==$('addr'))$('addr').value=shownAddress(t);
+    var d=t.q&&!t.loading&&!t.error?cached(ck(t)):null,news=t.kind==='news';
     if(t.q&&!d&&!t.loading&&!t.error)load(t);
     drawTabs();save();drawViews();
     if(document.body.classList.contains('paged')&&!t.page)loadMe();
@@ -625,6 +635,9 @@
   function keep(list){try{localStorage.setItem(HIST,JSON.stringify(list.slice(0,20)))}catch(e){}drawRecent()}
   function without(q){return recent().filter(function(x){return x!==q})}
   function icon(){var s=$('f').querySelector('svg').cloneNode(true);return s}
+  $('addr').addEventListener('focus',function(){var a=this;if(a.value==='Private search')a.value='';setTimeout(function(){a.select()},0)});
+  $('addr').addEventListener('blur',function(){this.value=shownAddress(tab())});
+  $('addrBar').addEventListener('submit',function(e){e.preventDefault();var v=$('addr').value.trim();if(!v)return;$('addr').blur();search(v)});
   function search(q){$('q').value=q;$('f').requestSubmit()}
   function drawRecent(){
     var list=recent().slice(0,8),chips=$('recent').querySelector('.chips');$('recent').hidden=!list.length;chips.textContent='';
