@@ -15,7 +15,7 @@ const client = () => { let cookie = ""; return async (m, u, b) => { const r = aw
   const a = client(), b = client(), name = "ci" + Date.now().toString(36);
   let r = await a("GET", "/api/status"); check("status", r.status === 200 && r.data.loggedIn === false, JSON.stringify(r.data));
   r = await a("GET", "/features"); check("logged-out /features loads with SEO title", r.status === 200 && /<title>.*Features.*Ezer/i.test(String(r.data)), r.status);
-  r = await a("GET", "/pricing"); check("logged-out /pricing loads with real plan prices", r.status === 200 && /£5\.99/.test(String(r.data)) && /£11\.99/.test(String(r.data)), r.status);
+  r = await a("GET", "/pricing"); check("logged-out /pricing loads with real plan prices", r.status === 200 && /£4\.99/.test(String(r.data)) && /£9\.99/.test(String(r.data)), r.status);
   for (const [p, re] of [["/study", /Study/i], ["/app-builder", /App Builder/i], ["/research", /Research/i]]) {
     r = await a("GET", p); check(`logged-out ${p} loads with SEO title`, r.status === 200 && re.test(String(r.data)), r.status);
   }
