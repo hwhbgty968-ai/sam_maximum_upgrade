@@ -2587,7 +2587,19 @@ function enterOfflineAppMode(){
     if(typeof window.EzerOllama.prewarm==='function')window.EzerOllama.prewarm();
     const hist=window.EzerOllama.loadOfflineThread();
     if(hist.length){hist.forEach(m=>{const el=addMsg(m.content,m.role==='assistant'?'sam':'user');if(m.role==='assistant'&&m.model)setVia(el,'Offline Ezer v1 · '+m.model+' · 0 credits')})}
-    else{addMsg("You're in **Offline Mode** inside the Ezer web app. Ask me anything — replies run locally on your device for 0 credits.",'sam')}
+    else{addMsg("You're in **Offline Mode** inside Ezer (0 credits, runs locally on your device).\n\nTry asking a question, solving maths (`5 to the power of 5`, `is 97 prime`), converting units (`10 km to miles`, `25 C to F`), generating a password, or flipping a coin.",'sam')}
+  }
+  if(!document.getElementById('offlineQuickBar')){
+    const qb=document.createElement('div');qb.id='offlineQuickBar';
+    qb.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 12px;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:12.5px';
+    qb.append(mk('span','muted','Offline Mode · Local Ezer v1 · 0 credits'));
+    const act=mk('div','row');act.style.gap='6px';
+    const clr=mk('button','secondary','New offline chat');clr.type='button';clr.style.cssText='padding:4px 9px;font-size:12px';
+    clr.onclick=()=>{if(window.EzerOllama)window.EzerOllama.clearOfflineThread();const ch=$('chat');if(ch)ch.innerHTML='';addMsg('Started a fresh offline chat. Ask me anything!','sam')};
+    const setBtn=mk('button','secondary','Offline settings');setBtn.type='button';setBtn.style.cssText='padding:4px 9px;font-size:12px';
+    setBtn.onclick=()=>{try{showSection('settings');setTimeout(()=>$('ollamaCard')?.scrollIntoView({behavior:'smooth'}),150)}catch{}};
+    act.append(clr,setBtn);qb.append(act);
+    const chatBox=$('chat');if(chatBox&&chatBox.parentNode)chatBox.parentNode.insertBefore(qb,chatBox);
   }
   window.addEventListener('online',()=>{
     if(document.getElementById('offlineReconnectBar'))return;
@@ -8111,8 +8123,9 @@ async function tryLocalOllamaChat(sendText,forceOffline){
     if(rafId){cancelAnimationFrame(rafId);rafId=0}
     const finalText=res.text||'(empty reply)';
     const engLabel=res.engine==='webgpu'?'Built-in Offline AI':'Local Ollama';
+    const spd=res.tokPerSec?(' · '+res.tokPerSec+' tok/s'):'';
     setSamText(el,finalText);
-    setVia(el,engLabel+' · '+res.model+' · 0 credits'+(online?' (private)':' (offline)'));
+    setVia(el,engLabel+' · '+res.model+spd+' · 0 credits'+(online?' (private)':' (offline)'));
     window.EzerOllama.saveOfflineThread([...hist,{role:'user',content:sendText},{role:'assistant',content:finalText,model:res.model}]);
     return {streamed:true,el,answer:finalText,model:engLabel+' ('+res.model+')'};
   }catch(e){
@@ -8240,7 +8253,7 @@ window.addEventListener('keydown',e=>{
   }
 },true);
 </script>
-<script src="/ollama-local.js?v=9" defer></script>
+<script src="/ollama-local.js?v=10" defer></script>
 <script src="/command-centre.js" defer></script>
 <script src="/shortcuts.js" defer></script>
 <script src="/voice-text.js" defer></script>

@@ -33,6 +33,13 @@ async function detectDevice() {
   return "wasm";
 }
 
+function cleanArtifacts(text) {
+  return String(text || "")
+    .replace(/<\|(?:im_end|im_start|eot_id|end_of_text|endoftext)\|>/gi, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 async function loadModel(reqId, modelId) {
   if (pipe && loadedId === modelId) {
     self.postMessage({ type: "ready", id: reqId, model: modelId, device: loadedDevice });
@@ -60,7 +67,6 @@ async function loadModel(reqId, modelId) {
     loadedDevice = preferred;
   } catch (err) {
     if (preferred === "webgpu") {
-      // Automatic fallback to universal WASM if WebGPU shader compilation fails on this GPU/driver.
       pipe = await lib.pipeline("text-generation", modelId, { dtype: "q4", device: "wasm", progress_callback: onProgress });
       loadedDevice = "wasm";
     } else {
@@ -78,10 +84,15 @@ async function runChat(reqId, modelId, messages) {
   activeStopper = stopper;
 
   let full = "";
+  let chunks = 0;
+  const startedAt = Date.now();
+  const isTiny = /135M|360M/i.test(modelId);
+
   const genOpts = {
-    max_new_tokens: 384,
+    max_new_tokens: isTiny ? 240 : 384,
     do_sample: false,
-    repetition_penalty: 1.12,
+    repetition_penalty: 1.15,
+    no_repeat_ngram_size: 4,
     ...(stopper ? { stopping_criteria: [stopper] } : {})
   };
 
@@ -91,8 +102,11 @@ async function runChat(reqId, modelId, messages) {
       skip_special_tokens: true,
       callback_function: piece => {
         if (!piece) return;
-        full += piece;
-        self.postMessage({ type: "delta", id: reqId, delta: piece });
+        const cleanPiece = piece.replace(/<\|(?:im_end|im_start|eot_id|end_of_text|endoftext)\|>/gi, "");
+        if (!cleanPiece) return;
+        chunks++;
+        full += cleanPiece;
+        self.postMessage({ type: "delta", id: reqId, delta: cleanPiece });
       }
     });
   }
@@ -107,9 +121,19 @@ async function runChat(reqId, modelId, messages) {
       } else {
         full = String(gt || "");
       }
+      full = cleanArtifacts(full);
       if (full) self.postMessage({ type: "delta", id: reqId, delta: full });
     }
-    self.postMessage({ type: "done", id: reqId, text: full, aborted: !!(stopper && stopper.interrupted), device: loadedDevice });
+    const elapsedSec = Math.max(0.1, (Date.now() - startedAt) / 1000);
+    const tokPerSec = chunks > 1 ? Math.round((chunks / elapsedSec) * 10) / 10 : null;
+    self.postMessage({
+      type: "done",
+      id: reqId,
+      text: cleanArtifacts(full),
+      aborted: !!(stopper && stopper.interrupted),
+      device: loadedDevice,
+      tokPerSec
+    });
   } finally {
     if (activeStopper === stopper) activeStopper = null;
   }
