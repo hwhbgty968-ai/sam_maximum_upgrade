@@ -2033,7 +2033,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
       <label class="check"><input type="checkbox" id="ollamaAutoRedownload" checked> Auto-redownload offline app &amp; AI model when Ezer updates</label>
       <label class="check"><input type="checkbox" id="ollamaOn"> Use local AI for Ezer v1 even when online</label>
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
-        <select id="ollamaEngine" class="pick" style="max-width:260px"><option value="auto">Auto (Ollama if running, else Built-in AI)</option><option value="webgpu">Built-in Browser AI (no Ollama)</option><option value="ollama">Local Ollama</option></select>
+        <select id="ollamaEngine" class="pick" style="max-width:290px"><option value="auto">Auto (Hybrid when both ready)</option><option value="hybrid">Hybrid (WebGPU fast-start + Ollama detailed)</option><option value="webgpu">Built-in Browser AI (no Ollama)</option><option value="ollama">Local Ollama only</option></select>
         <select id="webgpuModel" class="pick" style="max-width:260px"></select>
         <button id="webgpuDownloadBtn" class="secondary" type="button">Switch / re-download</button>
       </div>
@@ -8122,7 +8122,7 @@ async function tryLocalOllamaChat(sendText,forceOffline){
     });
     if(rafId){cancelAnimationFrame(rafId);rafId=0}
     const finalText=res.text||'(empty reply)';
-    const engLabel=res.engine==='webgpu'?'Built-in Offline AI':'Local Ollama';
+    const engLabel=res.engine==='hybrid'?'Hybrid Offline':(res.engine==='webgpu'?'Built-in Offline AI':'Local Ollama');
     const spd=res.tokPerSec?(' · '+res.tokPerSec+' tok/s'):'';
     setSamText(el,finalText);
     setVia(el,engLabel+' · '+res.model+spd+' · 0 credits'+(online?' (private)':' (offline)'));
@@ -8253,7 +8253,7 @@ window.addEventListener('keydown',e=>{
   }
 },true);
 </script>
-<script src="/ollama-local.js?v=11" defer></script>
+<script src="/ollama-local.js?v=12" defer></script>
 <script src="/command-centre.js" defer></script>
 <script src="/shortcuts.js" defer></script>
 <script src="/voice-text.js" defer></script>

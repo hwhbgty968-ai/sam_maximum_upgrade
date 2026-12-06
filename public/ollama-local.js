@@ -7,12 +7,20 @@
   var CFG_KEY = "ezer.ollama.v1";
   var CHAT_KEY = "ezer.offlineChat.v1";
   var DEFAULT_URL = "http://localhost:11434";
-  var WORKER_URL = "/offline-worker.js?v=11";
-  var OFFLINE_VERSION = 11;
+  var WORKER_URL = "/offline-worker.js?v=12";
+  var OFFLINE_VERSION = 12;
   var SYSTEM_PROMPT = [
     "You are Sam, Ezer's helpful AI assistant running offline on Ezer v1.",
     "Give clear, accurate, direct answers with no filler or made-up facts.",
     "Keep answers concise and well-structured. If you are unsure, say so honestly."
+  ].join("\n");
+  var DETAILED_OLLAMA_PROMPT = [
+    "You are Sam, Ezer's flagship offline AI running locally on Ezer v1 via Ollama.",
+    "Give thorough, well-structured, genuinely helpful answers:",
+    "- Start with a clear direct answer, then expand with helpful headings, bullet points, or concrete examples.",
+    "- For coding questions: provide complete, runnable code in fenced code blocks with edge cases handled and a brief explanation.",
+    "- For study, science, and maths: explain step by step clearly and double-check your work.",
+    "- Never invent facts, quotes, or links. If you are unsure, say so honestly."
   ].join("\n");
 
   // Qwen2.5-0.5B is the default: far smarter & more coherent than SmolLM2-360M while still fast offline.
@@ -70,7 +78,7 @@
     try {
       var raw = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
       if (raw && typeof raw === "object") {
-        if (raw.engine === "auto" || raw.engine === "webgpu" || raw.engine === "ollama") base.engine = raw.engine;
+        if (raw.engine === "auto" || raw.engine === "hybrid" || raw.engine === "webgpu" || raw.engine === "ollama") base.engine = raw.engine;
         base.enabled = !!raw.enabled;
         base.autoOffline = raw.autoOffline !== false;
         base.url = safeUrl(raw.url || DEFAULT_URL);
@@ -117,6 +125,22 @@
       if (hit) return hit;
     }
     return names[0];
+  }
+
+  function pickBestOllamaForTask(models, messages, preferred) {
+    var names = (models || []).map(function (m) { return typeof m === "string" ? m : String(m.name || ""); }).filter(Boolean);
+    if (!names.length) return preferred || "";
+    var last = (messages || []).filter(function (m) { return m && m.role === "user"; }).slice(-1)[0];
+    var t = String((last && last.content) || "");
+    if (/```|\b(code|function|javascript|typescript|python|html|css|sql|react|debug|script|regex|algorithm)\b/i.test(t)) {
+      var coder = names.find(function (n) { return /coder|codellama|starcoder|deepseek-coder/i.test(n); });
+      if (coder) return coder;
+    }
+    if (/\b(prove|proof|logic|puzzle|riddle|step by step|derivative|integral|equation|compare|analyse|analyze|essay|in detail)\b/i.test(t)) {
+      var reasoner = names.find(function (n) { return /deepseek-r1|qwq|qwen3|llama3\.3|gemma3/i.test(n); });
+      if (reasoner) return reasoner;
+    }
+    return pickBestModel(names, preferred);
   }
 
   function createThinkStripper() {
@@ -713,9 +737,11 @@
       saveConfig({ model: model });
     }
     var history = Array.isArray(opts.messages) ? opts.messages : [];
-    var fullMessages = [{ role: "system", content: SYSTEM_PROMPT }].concat(history.slice(-20));
+    var fullMessages = [{ role: "system", content: DETAILED_OLLAMA_PROMPT }].concat(history.slice(-20));
     var stripper = createThinkStripper();
     var full = "";
+    var chunks = 0;
+    var startedAt = Date.now();
 
     if (hasDesktopBridge()) {
       var reqId = "ol_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
@@ -723,7 +749,7 @@
         if (!ev || ev.id !== reqId) return;
         if (ev.delta) {
           var clean = stripper.push(ev.delta);
-          if (clean) { full += clean; if (opts.onDelta) opts.onDelta(clean, full); }
+          if (clean) { chunks++; full += clean; if (opts.onDelta) opts.onDelta(clean, full); }
         }
       });
       if (opts.signal) opts.signal.addEventListener("abort", function () { window.ezerDesktop.ollama.abort(reqId); }, { once: true });
@@ -735,7 +761,8 @@
           if (r && r.aborted) { var ae = new Error("Aborted"); ae.name = "AbortError"; throw ae; }
           throw new Error((r && r.error) || "Local Ollama failed to reply.");
         }
-        return { text: full.trim(), model: model, engine: "ollama" };
+        var dt = Math.max(0.1, (Date.now() - startedAt) / 1000);
+        return { text: full.trim(), model: model, engine: "ollama", tokPerSec: chunks > 2 ? Math.round((chunks / dt) * 10) / 10 : null };
       } finally {
         if (unsub) unsub();
       }
@@ -744,7 +771,7 @@
     var resp = await fetch(url + "/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: model, messages: fullMessages, stream: true }),
+      body: JSON.stringify({ model: model, messages: fullMessages, stream: true, options: { num_predict: 1200, temperature: 0.5 } }),
       signal: opts.signal
     });
     if (!resp.ok || !resp.body) throw new Error("Ollama returned HTTP " + resp.status);
@@ -765,14 +792,82 @@
           var delta = j && j.message && j.message.content ? j.message.content : "";
           if (delta) {
             var clean = stripper.push(delta);
-            if (clean) { full += clean; if (opts.onDelta) opts.onDelta(clean, full); }
+            if (clean) { chunks++; full += clean; if (opts.onDelta) opts.onDelta(clean, full); }
           }
         } catch (e) {}
       }
     }
     var rest = stripper.flush();
     if (rest) { full += rest; if (opts.onDelta) opts.onDelta(rest, full); }
-    return { text: full.trim(), model: model, engine: "ollama" };
+    var elapsed = Math.max(0.1, (Date.now() - startedAt) / 1000);
+    return { text: full.trim(), model: model, engine: "ollama", tokPerSec: chunks > 2 ? Math.round((chunks / elapsed) * 10) / 10 : null };
+  }
+
+  // ---- Hybrid Collaborative Mode: Built-in WebGPU fast-start + Ollama deep detailed answer ----
+  async function streamHybrid(opts, olInfo) {
+    var cfg = loadConfig();
+    var history = Array.isArray(opts.messages) ? opts.messages : [];
+    var lastUser = history.length ? history[history.length - 1] : null;
+    if (lastUser && lastUser.role === "user") {
+      var instant = tryInstantOfflineTool(lastUser.content);
+      if (instant) {
+        if (opts.onDelta) opts.onDelta(instant.text, instant.text);
+        return { text: instant.text, model: instant.model, engine: "hybrid" };
+      }
+    }
+    var olModel = pickBestOllamaForTask(olInfo.models, history, cfg.model);
+    var qText = String((lastUser && lastUser.content) || "");
+    var wantFastPreview = cfg.webgpuReady && hasBuiltinAI() && (qText.length >= 30 || /\b(explain|detail|code|write|compare|how|why|summary|guide|plan|help)\b/i.test(qText));
+
+    if (!wantFastPreview) {
+      return streamChat(Object.assign({}, opts, { url: olInfo.base || cfg.url, model: olModel }));
+    }
+
+    var previewAbort = new AbortController();
+    var ollamaStarted = false;
+    var previewText = "";
+    var onOuterAbort = function () { try { previewAbort.abort(); } catch (e) {} };
+    if (opts.signal) opts.signal.addEventListener("abort", onOuterAbort, { once: true });
+
+    // Launch fast Built-in WebGPU preview in parallel so the user gets immediate feedback while Ollama warms up.
+    var previewPromise = streamWebGPU({
+      model: cfg.webgpuModel,
+      messages: history.slice(-4),
+      signal: previewAbort.signal,
+      onDelta: function (_, full) {
+        if (ollamaStarted) return;
+        previewText = full;
+        if (opts.onDelta) opts.onDelta("⚡ *Quick local preview while Ollama writes the detailed answer…*\n\n" + full, "⚡ *Quick local preview while Ollama writes the detailed answer…*\n\n" + full);
+      }
+    }).catch(function () { return null; });
+
+    try {
+      var olRes = await streamChat(Object.assign({}, opts, {
+        url: olInfo.base || cfg.url,
+        model: olModel,
+        onDelta: function (piece, full) {
+          if (!ollamaStarted) {
+            ollamaStarted = true;
+            try { previewAbort.abort(); } catch (e) {}
+          }
+          if (opts.onDelta) opts.onDelta(piece, full);
+        }
+      }));
+      return { text: olRes.text, model: "WebGPU + Ollama " + olRes.model, engine: "hybrid", tokPerSec: olRes.tokPerSec };
+    } catch (e) {
+      if (e && e.name === "AbortError") throw e;
+      // Seamless failover: if Ollama failed/closed mid-way, let Built-in WebGPU finish cleanly!
+      var fallback = await previewPromise;
+      if (fallback && fallback.text) {
+        if (opts.onDelta) opts.onDelta(fallback.text, fallback.text);
+        return fallback;
+      }
+      if (previewText) return { text: previewText, model: "Built-in Offline AI", engine: "webgpu" };
+      throw e;
+    } finally {
+      if (opts.signal) opts.signal.removeEventListener("abort", onOuterAbort);
+      try { previewAbort.abort(); } catch (e) {}
+    }
   }
 
   // ---- Smart zero-lag auto router ----
@@ -783,15 +878,17 @@
     if (pref === "webgpu") return streamWebGPU(opts);
     if (pref === "ollama") return streamChat(opts);
 
-    // If user already downloaded Built-in AI and hasn't configured Ollama, skip the 1.2s localhost timeout!
-    if (cfg.webgpuReady && !cfg.model && !hasDesktopBridge()) {
+    // If user already downloaded Built-in AI and hasn't configured Ollama (and not explicitly Hybrid), skip the localhost probe.
+    if (pref === "auto" && cfg.webgpuReady && !cfg.model && !hasDesktopBridge()) {
       return streamWebGPU(opts);
     }
 
-    // Use cached Ollama probe if recent (within 60s), otherwise quick 600ms check.
     var ol = (Date.now() - ollamaProbeCache.at < 60000) ? ollamaProbeCache : await listModels(cfg.url, 600);
     if (ol.ok && ol.models.length) {
-      var picked = pickBestModel(ol.models, cfg.model);
+      if (pref === "hybrid" || (pref === "auto" && cfg.webgpuReady)) {
+        return streamHybrid(opts, ol);
+      }
+      var picked = pickBestOllamaForTask(ol.models, opts.messages, cfg.model);
       return streamChat(Object.assign({}, opts, { url: ol.base || cfg.url, model: picked }));
     }
     if (hasBuiltinAI() && (cfg.webgpuReady || navigator.onLine !== false)) {
