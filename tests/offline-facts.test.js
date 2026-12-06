@@ -12,4 +12,6 @@ t("2026 not claimed",()=>assert.strictEqual(q("who won the 2026 world cup"),null
 t("rugby ignored",()=>assert.strictEqual(q("who won the 1995 rugby world cup"),null));
 t("capital",()=>assert(/Paris/.test(q("what is the capital of France?"))));
 t("maths still works",()=>assert(/3,125/.test(q("5^5"))));
+{const h=require("fs").readFileSync(__dirname+"/../public/index.html","utf8");
+if(!/Double-check with Ezer v1/.test(h)||!/__ezerSkipLocal/.test(h)){console.error("FAIL - double-check button wired");process.exit(1)}console.log("ok - double-check button wired")}
 console.log(n+" passed");process.exit(process.exitCode||0);
