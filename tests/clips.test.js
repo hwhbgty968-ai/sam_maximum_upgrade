@@ -96,6 +96,43 @@ async function mkUser(username, { plan = "free", role = "user" } = {}) {
     assert.ok(fb.scenes.length >= 2);
   });
 
+  await t("social URL parser & importFromUrl support YouTube Shorts, TikTok, X, and Instagram Reels", async () => {
+    const connected = require(repo + "/lib/connected.js");
+    for (const id of ["youtube", "tiktok", "x", "instagram"]) {
+      assert.ok(connected.PROVIDERS[id], `connected.PROVIDERS should include ${id}`);
+    }
+
+    const yt = clips.parseSocialUrl("https://www.youtube.com/shorts/dQw4w9WgXcQ");
+    assert.equal(yt.source, "youtube");
+    assert.equal(yt.externalId, "dQw4w9WgXcQ");
+    assert.ok(yt.embedUrl.startsWith("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"));
+
+    const tt = clips.parseSocialUrl("https://www.tiktok.com/@nasa/video/7123456789012345678");
+    assert.equal(tt.source, "tiktok");
+    assert.equal(tt.creatorHandle, "@nasa");
+    assert.equal(tt.embedUrl, "https://www.tiktok.com/embed/v2/7123456789012345678");
+
+    const xp = clips.parseSocialUrl("https://x.com/spacex/status/1899999999999999999");
+    assert.equal(xp.source, "x");
+    assert.equal(xp.creatorHandle, "@spacex");
+    assert.ok(xp.embedUrl.includes("platform.twitter.com/embed/Tweet.html"));
+
+    const ig = clips.parseSocialUrl("https://www.instagram.com/reel/C9xYz123AbC/");
+    assert.equal(ig.source, "instagram");
+    assert.equal(ig.embedUrl, "https://www.instagram.com/reel/C9xYz123AbC/embed/");
+
+    assert.throws(() => clips.parseSocialUrl("https://evil.example.com/video/123"), /Supported links/i);
+
+    const imp1 = await clips.importFromUrl(alice.id, { url: "https://www.youtube.com/shorts/dQw4w9WgXcQ", title: "Space Short" });
+    assert.equal(imp1.kind, "embed");
+    assert.equal(imp1.source, "youtube");
+    const imp2 = await clips.importFromUrl(alice.id, { url: "https://youtu.be/dQw4w9WgXcQ" });
+    assert.equal(imp2.id, imp1.id, "same video should deduplicate per user");
+
+    const { clips: ytOnly } = await clips.listFeed(alice.id, { category: "youtube" });
+    assert.ok(ytOnly.length >= 1 && ytOnly.every(c => c.source === "youtube"));
+  });
+
   await t("subscription grading enforces clips_created caps across Free, Premium, and Max", async () => {
     const freeOk = await plans.checkCap(alice, "clips_created", 2);
     assert.equal(freeOk.ok, true);
