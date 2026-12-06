@@ -4,8 +4,8 @@
 //   ezer-webapp-v1 so opening ezer.uk with zero Wi-Fi launches the full Ezer web app in Offline Mode.
 // - Pages always come fresh from the network when online (and silently refresh the offline shell if allowed).
 const CACHE = "ezer-shell-v14", APP_CACHE = "ezer-webapp-v9", OFFLINE = "/offline.html";
-const ASSETS = [OFFLINE, "/ollama-local.js", "/offline-worker.js", "/icons/icon-192.png", "/icons/icon-512.png"];
-const APP_SHELL = ["/", "/ollama-local.js", "/offline-worker.js", "/command-centre.js", "/shortcuts.js", "/voice-text.js", "/work-tools.js", "/creator-confirm.js", "/manifest.webmanifest", "/fonts/space-grotesk.woff2", "/icons/icon-192.png", "/icons/icon-512.png"];
+const ASSETS = [OFFLINE, "/ollama-local.js", "/offline-worker.js", "/offline-code.js", "/icons/icon-192.png", "/icons/icon-512.png"];
+const APP_SHELL = ["/", "/ollama-local.js", "/offline-worker.js", "/offline-code.js", "/command-centre.js", "/shortcuts.js", "/voice-text.js", "/work-tools.js", "/creator-confirm.js", "/manifest.webmanifest", "/fonts/space-grotesk.woff2", "/icons/icon-192.png", "/icons/icon-512.png"];
 const RUNTIME_HOSTS = new Set(["esm.run", "cdn.jsdelivr.net", "esm.sh"]);
 
 self.addEventListener("install", e => {
@@ -46,7 +46,7 @@ self.addEventListener("fetch", e => {
   const r = e.request; if (r.method !== "GET") return;
   const u = new URL(r.url);
   // Cache the Transformers.js + ONNX WASM runtime once loaded so Built-in Offline AI boots with zero Wi-Fi.
-  if (RUNTIME_HOSTS.has(u.hostname) && /(transformers|onnxruntime|web-llm|web-txt2img)/i.test(u.pathname)) {
+  if (RUNTIME_HOSTS.has(u.hostname) && /(transformers|onnxruntime|web-llm|web-txt2img|pyodide)/i.test(u.pathname)) {
     e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => {
       if (res && (res.ok || res.type === "opaque")) {
         const cp = res.clone();
@@ -76,7 +76,7 @@ self.addEventListener("fetch", e => {
     e.respondWith(fetch(r).then(res => {
       if (res && res.ok) {
         const cp = res.clone();
-        caches.open(u.pathname === "/ollama-local.js" || u.pathname === "/offline-worker.js" ? CACHE : APP_CACHE).then(c => c.put(u.pathname, cp)).catch(() => {});
+        caches.open(u.pathname === "/ollama-local.js" || u.pathname === "/offline-worker.js" || u.pathname === "/offline-code.js" ? CACHE : APP_CACHE).then(c => c.put(u.pathname, cp)).catch(() => {});
       }
       return res;
     }).catch(() => caches.match(u.pathname).then(m => m || caches.match(r))));
