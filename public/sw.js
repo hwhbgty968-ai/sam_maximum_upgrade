@@ -6,7 +6,7 @@
 const CACHE = "ezer-shell-v14", APP_CACHE = "ezer-webapp-v9", OFFLINE = "/offline.html";
 const ASSETS = [OFFLINE, "/ollama-local.js", "/offline-worker.js", "/icons/icon-192.png", "/icons/icon-512.png"];
 const APP_SHELL = ["/", "/ollama-local.js", "/offline-worker.js", "/command-centre.js", "/shortcuts.js", "/voice-text.js", "/work-tools.js", "/creator-confirm.js", "/manifest.webmanifest", "/fonts/space-grotesk.woff2", "/icons/icon-192.png", "/icons/icon-512.png"];
-const RUNTIME_HOSTS = new Set(["esm.run", "cdn.jsdelivr.net"]);
+const RUNTIME_HOSTS = new Set(["esm.run", "cdn.jsdelivr.net", "esm.sh"]);
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -46,7 +46,7 @@ self.addEventListener("fetch", e => {
   const r = e.request; if (r.method !== "GET") return;
   const u = new URL(r.url);
   // Cache the Transformers.js + ONNX WASM runtime once loaded so Built-in Offline AI boots with zero Wi-Fi.
-  if (RUNTIME_HOSTS.has(u.hostname) && /(transformers|onnxruntime|web-llm)/i.test(u.pathname)) {
+  if (RUNTIME_HOSTS.has(u.hostname) && /(transformers|onnxruntime|web-llm|web-txt2img)/i.test(u.pathname)) {
     e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => {
       if (res && (res.ok || res.type === "opaque")) {
         const cp = res.clone();
