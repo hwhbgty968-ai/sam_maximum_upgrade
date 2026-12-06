@@ -188,6 +188,9 @@
   .ccard .ctop{display:flex;flex-direction:column}.ccard b{font-size:15px;overflow-wrap:anywhere}.ccard small{color:var(--dim)}
   .ccard p{margin:0;color:var(--muted);font-size:13.5px;flex:1;overflow-wrap:anywhere}
   .ccard .acts{display:flex;gap:8px}.ccard .acts a{text-decoration:none;color:var(--text);padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px}
+  .sorts{display:flex;gap:6px;margin:12px 0 0;flex-wrap:wrap}.sorts button{padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer}
+  .sorts button.on{background:var(--strip);color:var(--text);border-color:var(--line2)}
+  .ccard .like.on{color:#ff6b8b;border-color:#ff6b8b}
   #community .line-form{margin-top:4px}#community .links{margin-top:6px}
   .crow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.cname{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.cname b{font-weight:600;overflow-wrap:anywhere}.cname a{color:var(--muted);font-size:13px}
   #submit .links{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}#submit .links a{padding:8px 14px;border:1px solid var(--line);border-radius:10px;color:var(--text);text-decoration:none;font-size:14px}
@@ -491,6 +494,7 @@
     </section>
     <section id="community"><div class="head"><h2>Community Creations</h2></div>
       <form id="cForm" class="line-form"><input id="cSearch" type="search" maxlength="120" placeholder="Search apps and games" aria-label="Search community creations" autocomplete="off"><button type="submit">Search</button></form>
+      <div class="sorts" id="cSorts" role="tablist"><button type="button" data-sort="for-you" class="on">For you</button><button type="button" data-sort="trending">Trending</button><button type="button" data-sort="new">New</button><button type="button" data-sort="top">Top</button></div>
       <div id="cGrid" class="cgrid"></div><p class="hint" id="cNote" role="status"></p>
       <div class="links"><button class="small" id="cSubmit" type="button">Submit your creation</button></div>
     </section>
@@ -1227,9 +1231,10 @@
       });
     }).catch(function(e){box.textContent='';if(e.status===401)lock();note.textContent=e.message});
   }
+  var cSort='for-you';
   function loadCommunity(q){
     var grid=$('cGrid'),note=$('cNote');note.textContent='';grid.textContent='Loading…';$('cSearch').value=q||'';
-    json('/api/explore?q='+encodeURIComponent(q||'')).then(function(d){
+    json('/api/explore?sort='+cSort+'&q='+encodeURIComponent(q||'')).then(function(d){
       grid.textContent='';
       if(!d.apps.length){grid.append(el('p','empty',q?'Nothing matches that yet.':'Nothing has been posted yet. Be the first.'));return}
       d.apps.forEach(function(a){
@@ -1240,13 +1245,19 @@
           json('/api/explore/'+encodeURIComponent(a.slug)+'/remix',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
             .then(function(){mix.textContent='Remixed';note.textContent='Saved a copy to your apps in Ezer.'})
             .catch(function(e){mix.disabled=false;if(e.status===401)lock();note.textContent=e.message})};
-        top.append(el('b',null,a.title),el('small',null,a.username?'by @'+a.username:''));
-        var r=el('div','acts');r.append(open,mix);card.append(top,el('p',null,what),r);
+        top.append(el('b',null,a.title),el('small',null,(a.username?'by @'+a.username+' · ':'')+a.views+' view'+(a.views===1?'':'s')));
+        var heart=el('button','small like'+(a.liked?' on':''),(a.liked?'♥ ':'♡ ')+a.likes);heart.type='button';heart.setAttribute('aria-label','Like');
+        heart.onclick=function(){heart.disabled=true;json('/api/explore/'+encodeURIComponent(a.slug)+'/like',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+          .then(function(r){heart.disabled=false;heart.className='small like'+(r.liked?' on':'');heart.textContent=(r.liked?'♥ ':'♡ ')+r.likes})
+          .catch(function(e){heart.disabled=false;if(e.status===401)lock();note.textContent=e.message})};
+        var r=el('div','acts');r.append(open,heart,mix);card.append(top,el('p',null,what),r);
         grid.append(card);
       });
     }).catch(function(e){grid.textContent='';note.textContent=e.message||'Couldn\u2019t load Community Creations.'});
   }
   $('cForm').onsubmit=function(e){e.preventDefault();loadCommunity($('cSearch').value.trim())};
+  $('cSorts').onclick=function(e){var b=e.target.closest('button[data-sort]');if(!b)return;cSort=b.dataset.sort;
+    [].forEach.call($('cSorts').children,function(x){x.classList.toggle('on',x===b)});loadCommunity($('cSearch').value.trim())};
   $('cSubmit').onclick=function(){openPane('submit')};
   $('seeCommunity').onclick=function(){openPane('community')};
   function closePane(){delete document.body.dataset.pane;$('paneBack').hidden=true;$('updates').hidden=true}

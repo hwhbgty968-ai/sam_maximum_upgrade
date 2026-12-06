@@ -82,6 +82,7 @@ const connectNotice = require("./lib/connect-notice");
 const community = require("./lib/community");
 const funnel = require("./lib/funnel");
 const referrals = require("./lib/referrals");
+const appRank = require("./lib/app-rank").createAppRank({ db, visitorHash: funnel.visitorHash });
 const plans = require("./lib/plans");
 const publicPages = require("./lib/public-pages");
 const arcadeScores = require("./lib/arcade-scores");
@@ -1359,6 +1360,7 @@ function renderAppHostHtml(req, appRow, ownerUsername, refCode) {
 app.get("/a/:slug", publicLimiter, wrap(async (req, res) => {
   const a = await appdata.bySlug(req.params.slug);
   let ownerUsername = null, refCode = null;
+  if (a && !funnel.isBot(req.headers["user-agent"]) && req.method === "GET") pageUser(req).catch(() => null).then(u => appRank.recordView(a, req, u?.id || null)).catch(() => {});
   if (a) {
     const u = await db.get("SELECT username, disabled FROM users WHERE id=?", a.user_id).catch(() => null);
     if (u && !u.disabled) {
@@ -3697,34 +3699,36 @@ app.post("/api/canvas/:id/ai-edit", requireAuth, chatLimiter, api(async (req, re
 }));
 
 // ---------------- Public App & Game Remix Gallery (/explore) ----------------
-async function listPublicExploreApps(query = "", limit = 48) {
-  const q = String(query || "").trim().toLowerCase();
-  const rows = await db.all(
-    "SELECT a.id, a.user_id, a.title, a.slug, a.description AS prompt, a.updated_at, u.username FROM workspace_apps a LEFT JOIN users u ON u.id=a.user_id WHERE a.published=1 AND COALESCE(u.disabled,0)=0 ORDER BY a.updated_at DESC, a.id DESC LIMIT ?",
-    Math.min(100, Math.max(1, Number(limit) || 48))
-  );
-  const filtered = q ? rows.filter(r => String(r.title || "").toLowerCase().includes(q) || String(r.prompt || "").toLowerCase().includes(q) || String(r.username || "").toLowerCase().includes(q)) : rows;
+async function listPublicExploreApps(query = "", limit = 48, sort = "for-you", userId = null) {
+  const apps = await appRank.list({ q: query, sort, userId, limit });
   const out = [];
-  for (const r of filtered) {
-    const refCode = r.user_id ? await referrals.getOrCreateCode(r.user_id).catch(() => null) : null;
-    out.push({ id: r.id, title: r.title, slug: r.slug, prompt: r.prompt, username: r.username || null, refCode, updatedAt: r.updated_at });
+  for (const r of apps) {
+    const refCode = r.userId ? await referrals.getOrCreateCode(r.userId).catch(() => null) : null;
+    out.push({ id: r.id, title: r.title, slug: r.slug, prompt: r.prompt, username: r.username, refCode, updatedAt: r.updatedAt, views: r.views, likes: r.likes, liked: r.liked });
   }
   return out;
 }
 app.get("/api/explore", publicLimiter, wrap(async (req, res) => {
-  res.json({ apps: await listPublicExploreApps(req.query.q || "", 48) });
+  const me = await pageUser(req).catch(() => null);
+  res.json({ apps: await listPublicExploreApps(req.query.q || "", 48, String(req.query.sort || "for-you"), me?.id || null) });
+}));
+app.post("/api/explore/:slug/like", requireAuth, authLimiter, api(async (req, res) => {
+  const src = await appdata.bySlug(req.params.slug);
+  if (!src) return res.status(404).json({ error: "That published app wasn't found." });
+  res.json(await appRank.toggleLike(src, req.user.id));
 }));
 app.post("/api/explore/:slug/remix", requireAuth, api(async (req, res) => {
   const src = await appdata.bySlug(req.params.slug);
   if (!src) return res.status(404).json({ error: "That published app wasn't found." });
   const title = (String(src.title || "App").slice(0, 90) + " (Remix)").trim();
   const cloned = await workspaces.saveApp(req.user.id, { title, prompt: `Remixed from /a/${src.slug}`, html: src.html });
+  appRank.recordRemix(src, req.user.id).catch(() => {});
   res.status(201).json({ app: cloned });
 }));
 app.get("/explore", publicLimiter, wrap(async (req, res) => {
   funnel.recordVisit(req, "/explore").catch(() => {});
   const q = String(req.query.q || "").trim().slice(0, 120);
-  const apps = await listPublicExploreApps(q, 48);
+  const apps = await listPublicExploreApps(q, 48, "for-you", (await pageUser(req).catch(() => null))?.id || null);
   csp.sendEnforcedHtml(res, publicPages.renderExplorePage({ baseUrl: siteUrl(req), apps, query: q }));
 }));
 app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /features\nAllow: /pricing\nAllow: /study\nAllow: /app-builder\nAllow: /research\nAllow: /explore\nAllow: /zorple\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
