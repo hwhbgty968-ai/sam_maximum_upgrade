@@ -44,9 +44,21 @@ const offsite = require(repo + "/lib/offsite-backup.js");
     assert.ok(seen.every(a => /^AWS4-HMAC-SHA256 Credential=k\//.test(a)));
     srv.close();
   });
+  await t("runIfStale: skips when a recent copy exists, backs up when missing or old", async () => {
+    const cfg = S3.config({ NEON_STORAGE_ENDPOINT: "http://x", NEON_STORAGE_BUCKET: "b", NEON_STORAGE_KEY: "k", NEON_STORAGE_SECRET: "s" }), put = [];
+    const mk = files => ({ list: async () => files, put: async k => put.push(k), del: async () => {} });
+    const now = Date.parse("2026-12-06T12:00:00Z");
+    assert.match((await offsite.runIfStale({ cfg, now, s3: mk([{ key: "backups/sam-a", modified: "2026-12-06T08:00:00Z" }]) })).skipped, /recent/);
+    assert.equal(put.length, 0);
+    assert.ok((await offsite.runIfStale({ cfg, now, s3: mk([{ key: "backups/sam-a", modified: "2026-12-05T08:00:00Z" }]) })).key); assert.equal(put.length, 1);
+    assert.ok((await offsite.runIfStale({ cfg, now, s3: mk([]) })).key); assert.equal(put.length, 2);
+  });
+  await t("the daily job also starts on Postgres when storage is configured", () => {
+    assert.match(require("fs").readFileSync(repo + "/server.js", "utf8"), /if \(\(engine === "sqlite" \|\| require\("\.\/lib\/object-storage"\)\.config\(\)\.enabled\) && process\.env\.AUTO_BACKUP !== "0"\)/);
+  });
   await t("wiring: daily job prefers off-site when configured; admin routes exist and are admin-only", () => {
     const src = require("fs").readFileSync(repo + "/server.js", "utf8");
-    assert.match(src, /config\(\)\.enabled \? require\("\.\/lib\/offsite-backup"\)\.run\(\) : admin\.runBackup\(\)/);
+    assert.match(src, /offsiteOn\(\) \? require\("\.\/lib\/offsite-backup"\)\.runIfStale\(\) : admin\.runBackup\(\)/);
     assert.match(src, /app\.get\("\/api\/admin\/offsite-backups", adminOnly/); assert.match(src, /app\.post\("\/api\/admin\/offsite-backups", adminOnly/);
   });
   await t("admin page has the off-site backup button and list", () => {

@@ -3673,9 +3673,11 @@ process.on("unhandledRejection", err => logError({ route: "unhandledRejection", 
 
 // Automatic daily SQLite backup file (set AUTO_BACKUP=0 to turn off). First one runs an hour after startup.
 // On Postgres the provider keeps restore history, and admins can download full backups.
-if (engine === "sqlite" && process.env.AUTO_BACKUP !== "0") {
-  const autoBackup = () => (require("./lib/object-storage").config().enabled ? require("./lib/offsite-backup").run() : admin.runBackup()).then(r => log("info", "auto backup", r)).catch(e => logError({ route: "auto-backup", error: e }));
-  setTimeout(() => { autoBackup(); setInterval(autoBackup, 24 * 60 * 60 * 1000).unref(); }, 60 * 60 * 1000).unref();
+if ((engine === "sqlite" || require("./lib/object-storage").config().enabled) && process.env.AUTO_BACKUP !== "0") {
+  const offsiteOn = () => require("./lib/object-storage").config().enabled;
+  const autoBackup = () => (offsiteOn() ? require("./lib/offsite-backup").runIfStale() : admin.runBackup()).then(r => log("info", "auto backup", r)).catch(e => logError({ route: "auto-backup", error: e }));
+  if (offsiteOn()) { setTimeout(() => { autoBackup(); setInterval(autoBackup, 3 * 60 * 60 * 1000).unref(); }, 2 * 60 * 1000).unref(); }
+  else setTimeout(() => { autoBackup(); setInterval(autoBackup, 24 * 60 * 60 * 1000).unref(); }, 60 * 60 * 1000).unref();
 }
 
 // Start-up: prepare the database (a sleeping Neon database can take a few seconds to wake), then listen.
