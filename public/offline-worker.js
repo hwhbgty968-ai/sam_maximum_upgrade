@@ -15,8 +15,9 @@ async function ensureLib() {
     T.env.allowLocalModels = false;
     T.env.useBrowserCache = true;
     if (T.env.backends && T.env.backends.onnx && T.env.backends.onnx.wasm) {
-      // Single-threaded WASM works reliably in Safari Web Apps without COOP/COEP headers.
+      // Single-threaded WASM without nested proxy workers keeps Safari Web App memory usage low and stable.
       T.env.backends.onnx.wasm.numThreads = 1;
+      T.env.backends.onnx.wasm.proxy = false;
     }
   }
   return T;
@@ -36,6 +37,11 @@ async function loadModel(reqId, modelId) {
   if (pipe && loadedId === modelId) {
     self.postMessage({ type: "ready", id: reqId, model: modelId, device: loadedDevice });
     return;
+  }
+  if (pipe) {
+    try { if (typeof pipe.dispose === "function") await pipe.dispose(); } catch {}
+    pipe = null;
+    loadedId = "";
   }
   const lib = await ensureLib();
   const preferred = await detectDevice();
