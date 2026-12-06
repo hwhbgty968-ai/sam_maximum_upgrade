@@ -1432,5 +1432,19 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){var m=docum
 var g0=document.getElementById('grid');if(g0)new MutationObserver(function(){decorate();filter()}).observe(g0,{childList:true});
 decorate();var n=0,iv=setInterval(function(){n++;decorate();if(bar()||n>80)clearInterval(iv)},250);
 })();</script>
+<button id="hmMu" type="button" aria-label="Toggle home music" title="Music on/off">🎸</button>
+<style>#hmMu{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));z-index:60;width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(20,16,44,.88);color:#fff;font-size:21px;line-height:1;padding:0;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 14px rgba(0,0,0,.35)}#hmMu.off{opacity:.6}#hmMu.off::after{content:"";position:absolute;left:9px;right:9px;top:50%;height:3px;background:#ff5a6a;transform:rotate(-40deg);border-radius:2px}</style>
+<script>
+(function(){
+ var btn=document.getElementById("hmMu"),on=true,a=null;
+ try{on=localStorage.getItem("arcade.home.music")!=="off"}catch(e){}
+ function au(){if(!a){a=new Audio("lobby-theme.mp3");a.loop=true;a.volume=.35;a.preload="auto"}return a}
+ function sync(){btn.classList.toggle("off",!on);if(on&&!document.hidden){var p=au().play();if(p&&p.catch)p.catch(function(){})}else if(a)a.pause()}
+ btn.addEventListener("click",function(e){e.stopPropagation();on=!on;try{localStorage.setItem("arcade.home.music",on?"on":"off")}catch(x){}sync()});
+ ["pointerdown","keydown"].forEach(function(ev){addEventListener(ev,function f(e){if(e.target===btn)return;if(on&&(!a||a.paused))sync();if(a&&!a.paused)removeEventListener(ev,f,true)},true)});
+ document.addEventListener("visibilitychange",sync);addEventListener("pagehide",function(){if(a)a.pause()});
+ sync();
+})();
+</script>
 </body>
 </html>

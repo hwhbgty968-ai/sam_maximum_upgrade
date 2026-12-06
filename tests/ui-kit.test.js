@@ -1,0 +1,13 @@
+const assert=require("assert"),ui=require("../lib/ui-kit"),fs=require("fs");
+let n=0;const t=(name,f)=>{try{f();n++;console.log("ok -",name)}catch(e){console.error("FAIL -",name,e.message);process.exitCode=1}};
+const page='<!doctype html><html><head><script src="ezer-ui.js"></script></head><body><div id="c"></div></body></html>';
+t("inject swaps placeholder for kit",()=>{const o=ui.inject(page);assert(/EZERUI:START/.test(o)&&!/src="ezer-ui\.js"/.test(o))});
+t("inject is idempotent",()=>{const o=ui.inject(page);assert.strictEqual(ui.inject(o),o)});
+t("collapse restores placeholder exactly",()=>{assert.strictEqual(ui.collapse(ui.inject(page)),page)});
+t("no kit injected when unused",()=>{const p="<html><body>hi</body></html>";assert.strictEqual(ui.inject(p),p)});
+t("injects even if model forgot the tag",()=>{const o=ui.inject("<html><head></head><body><script>EzerUI.toast('x')</script></body></html>");assert(/EZERUI:START/.test(o))});
+t("kit source stays small and closes",()=>{const s=ui.kitSource();assert(s.length<40000&&/EZERUI:END/.test(s))});
+t("system doc mentions API",()=>{for(const k of["chart","table","toast","confirm","csv"])assert(ui.UI_SYSTEM.includes(k))});
+t("server wires kit",()=>{const s=fs.readFileSync(__dirname+"/../server.js","utf8");assert(/kitInject/.test(s)&&/kitCollapse/.test(s)&&/uiKit\.UI_SYSTEM/.test(s))});
+t("front-end auto-fix loops max 2",()=>{const s=fs.readFileSync(__dirname+"/../public/index.html","utf8");assert(/function builderAutoRound/.test(s)&&/n>=2/.test(s))});
+console.log(n+" passed");process.exit(process.exitCode||0);

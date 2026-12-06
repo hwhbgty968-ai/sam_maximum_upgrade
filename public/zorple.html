@@ -881,7 +881,8 @@
       var link=el('a');link.href=r.link;if(r.k)link.dataset.k=r.k;link.rel='noopener noreferrer';link.title=r.title;link.append(el('i',null,String(n)),el('span',null,host));row.append(link)});
     var foot=el('div','foot'),copy=el('button','copy','Copy'),cont=el('a','copy','Continue in Ezer');copy.type='button';
     copy.onclick=function(){navigator.clipboard.writeText(a.text.replace(/\*\*|^## /gm,'')).then(function(){copy.textContent='Copied'},function(){copy.textContent='Couldn\u2019t copy'})};
-    cont.href='/';cont.setAttribute('data-out','');cont.title='Open Ezer chat';
+    var handoff=t.q?('Continue helping me with my Zorple search: "'+t.q+'"'+(a.text?'\n\nSummary so far:\n'+a.text.replace(/\*\*|^## /gm,'').slice(0,600):'')):'';
+    cont.href=handoff?'/?q='+encodeURIComponent(handoff):'/';cont.setAttribute('data-out','');cont.title='Continue this topic in Ezer chat';
     foot.append(el('p','fine','AI answers can be wrong. Check the sources.'),copy,cont);
     fold(t,box,body);box.append(row,foot);followUps(t,d,box);
     if(typing){var input=box.querySelector('.follow input');if(input&&!input.disabled)input.focus()}

@@ -5,6 +5,10 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-06 · Ryder's Claude** · HOME PAGE MUSIC (Ryder). index.html: the lobby-theme.mp3 loop also plays on the Arcade home (volume .35) after the first pointer/key event; 🎸 #hmMu button bottom-left toggles it, saved in localStorage arcade.home.music; pauses on hidden tab and pagehide. Block is appended just before </body>. No arcade.json change (index has no entry).
+
+**2026-12-06 · Ryder's Claude** · LOBBY MUSIC (Ryder). Added public/games/lobby-theme.mp3 (Ryder's guitar rock loop, converted from wav to 112k mp3). lobby.html plays it looped at 0.45 volume after the first pointer/key event (autoplay rules), 🎸 #mu button top-right toggles, saved in localStorage arcade.lobby.music; pauses when the tab is hidden or on leave.
+
 **2026-12-06 · Ryder's Claude** · LOBBY LOOKS COOLER (Ryder). lobby.html only: new #bg 2D canvas (candy-sunset sky, stars, aurora, striped sun, ridges, clouds, parallax with camera yaw) behind the WebGL canvas (now cleared transparent); drawScene() draws a floating checker stage with underside tiers, risers, neon pillars/beams/crystals/motes from boxMesh meshes (STAGE cache); #vg vignette, gradient title; default camera pitch .2. Gameplay/networking untouched. Tested with mocked peers (peers show black there because mock type index 0 is a black skin).
 
 **2026-12-05 · Ryder's Claude** · COCK PEAK SHARPER (Ryder). cock-peak.html: scene FBO is supersampled (FX.ss 1.5, 1.25 on dpr>=1.75, 1 on touch/huge screens; FX.w/h = scene size, canvas size = cv.width), composite adds a sharpen pass (uSh) and slight lens fringe; desktop shadow map 4096 over a 40 m box (touch 1024/46 m). fxAdapt drops ss to 1 first, then shadows, then post. Swiftshader tested only.

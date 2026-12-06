@@ -1,14 +1,116 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
-<title>Ezer: offline</title><style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0e16;color:#e5ecf5;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;text-align:center}
-.e{width:72px;height:72px;border-radius:18px;margin:0 auto 18px;background:linear-gradient(135deg,#63c8ef,#a090f9);color:#0b1220;font-weight:800;font-size:40px;display:grid;place-items:center}
-h1{font-size:22px;margin:0 0 6px}p{color:#94a3b8;margin:0 0 20px}button{background:#38bdf8;color:#04121f;border:0;border-radius:10px;padding:10px 20px;font:inherit;font-weight:600;cursor:pointer}small{display:block;margin-top:14px;color:#64748b}
-</style></head><body><main><div class="e">E</div><h1>You're offline</h1><p>Ezer needs the internet. It'll reconnect by itself as soon as you're back online.</p>
-<button id="r">Try again</button><small id="s">Checking again in 10 seconds…</small></main>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://esm.run https://cdn.jsdelivr.net; img-src 'self'; connect-src https: http://localhost:11434 http://127.0.0.1:11434; worker-src 'self' blob: https://esm.run https://cdn.jsdelivr.net">
+<title>Ezer · Offline Ezer v1</title><style>
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:#0a0e16;color:#e5ecf5;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #182235;background:#0d1422;flex-wrap:wrap}
+.e{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#63c8ef,#a090f9);color:#0b1220;font-weight:800;font-size:16px;display:grid;place-items:center}
+.pill{font-size:12px;padding:3px 9px;border-radius:999px;background:#172235;color:#94a3b8}
+.pill.ok{background:#0f2e24;color:#86efac}.pill.warn{background:#2f2411;color:#fde68a}
+.hdr-r{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+select,button,textarea{font:inherit}
+select{background:#111a2b;color:#e5ecf5;border:1px solid #24334d;border-radius:8px;padding:5px 9px;font-size:13px;max-width:210px}
+button{background:#111a2b;color:#e5ecf5;border:1px solid #24334d;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+button.primary{background:#38bdf8;color:#04121f;border:0}
+button:disabled{opacity:.5;cursor:not-allowed}
+main{flex:1;max-width:820px;width:100%;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.card{background:#111a2b;border:1px solid #1e2d47;border-radius:14px;padding:14px 16px;font-size:13.5px;color:#cbd5e1}
+.card h2{margin:0 0 6px;font-size:16px;color:#f1f5f9}.card code{background:#0a0e16;padding:2px 6px;border-radius:5px}
+.msg{max-width:88%;padding:11px 14px;border-radius:14px;white-space:pre-wrap;word-break:break-word}
+.msg.user{align-self:flex-end;background:#1e3a5f}.msg.sam{align-self:flex-start;background:#111a2b;border:1px solid #1e2d47}
+.msg .meta{font-size:11.5px;color:#94a3b8;margin-top:6px}
+footer{border-top:1px solid #182235;background:#0d1422;padding:12px 16px}
+.compose{max-width:820px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
+.compose textarea{flex:1;resize:none;min-height:44px;max-height:140px;background:#111a2b;color:#e5ecf5;border:1px solid #24334d;border-radius:12px;padding:10px 12px}
+.hidden{display:none!important}
+</style></head><body>
+<header>
+  <div class="e">E</div><strong>Ezer · Offline Ezer v1</strong>
+  <span class="pill warn" id="st">Checking offline engines…</span>
+  <div class="hdr-r">
+    <select id="mp" class="hidden" aria-label="Offline model"></select>
+    <button type="button" id="ref">Detect Ollama</button>
+    <button type="button" id="clr">Clear</button>
+    <button type="button" class="primary" id="r">Reconnect</button>
+  </div>
+</header>
+<main id="chat">
+  <div class="card" id="box">
+    <h2>You're offline — use Ezer v1 locally (Ollama or Built-in WebGPU)</h2>
+    <p id="msg" style="margin:0 0 6px">Ezer Desktop connects to <strong>Ollama</strong> automatically with zero setup (run <code>ollama pull llama3.2</code>) — or download <strong>Built-in WebGPU</strong> once in Ezer → Settings → Offline Ezer v1 to chat offline with zero Ollama install.</p>
+    <small id="s" style="color:#64748b">Also checking for internet automatically…</small>
+  </div>
+</main>
+<footer>
+  <div class="compose">
+    <textarea id="p" rows="1" placeholder="Ask Sam offline (runs locally on your computer)…"></textarea>
+    <button type="button" id="stop" class="hidden">Stop</button>
+    <button type="button" class="primary" id="send">Send</button>
+  </div>
+</footer>
 <script>
 const to=new URLSearchParams(location.search).get('to')||'https://ezer.uk/';
 const go=()=>{if(/^https:\/\//.test(to))location.href=to};
-document.getElementById('r').onclick=go;addEventListener('online',go);
-let n=10;setInterval(()=>{n--;if(n<=0){n=10;if(navigator.onLine)go()}document.getElementById('s').textContent='Checking again in '+n+' second'+(n===1?'':'s')+'…'},1000);
+document.getElementById('r').onclick=go;addEventListener('online',()=>{document.getElementById('s').textContent='Internet is back! Press Reconnect whenever you are ready.';document.getElementById('r').textContent='Back online → Open Ezer'});
+
+const chat=document.getElementById('chat'),st=document.getElementById('st'),mp=document.getElementById('mp'),box=document.getElementById('box'),msg=document.getElementById('msg'),p=document.getElementById('p'),sendBtn=document.getElementById('send'),stopBtn=document.getElementById('stop');
+const bridge=window.ezerDesktop&&window.ezerDesktop.ollama;
+const KEY='ezer.desktopOfflineChat.v1';
+let history=[];try{history=JSON.parse(localStorage.getItem(KEY)||'[]')||[]}catch{}
+let ready=false,activeReq=null;
+
+function saveH(){try{localStorage.setItem(KEY,JSON.stringify(history.slice(-40)))}catch{}}
+function add(role,text,meta){
+  const el=document.createElement('div');el.className='msg '+role;
+  const b=document.createElement('div');b.className='b';b.textContent=text||'';el.appendChild(b);
+  if(meta){const m=document.createElement('div');m.className='meta';m.textContent=meta;el.appendChild(m)}
+  chat.appendChild(el);chat.scrollTop=chat.scrollHeight;return el;
+}
+function redraw(){[...chat.querySelectorAll('.msg')].forEach(n=>n.remove());history.forEach(m=>add(m.role==='assistant'?'sam':'user',m.content,m.model?'Local Ollama · '+m.model+' · 0 credits':''))}
+async function detect(){
+  st.className='pill warn';st.textContent='Checking Ollama…';
+  try{
+    let models=[];
+    if(bridge){const r=await bridge.tags('http://127.0.0.1:11434');if(!r||!r.ok)throw new Error(r&&r.error||'Ollama not running.');models=r.models||[]}
+    else{const r=await fetch('http://127.0.0.1:11434/api/tags',{signal:AbortSignal.timeout(3000)});const d=await r.json();models=(d.models||[]).map(x=>({name:x.name||x.model}))}
+    if(!models.length)throw new Error('Ollama is running, but no models are installed yet. Run: ollama pull llama3.2');
+    ready=true;st.className='pill ok';st.textContent='Local Ollama · '+models.length+' model'+(models.length===1?'':'s');
+    mp.innerHTML='';models.forEach(m=>{const o=document.createElement('option');o.value=m.name;o.textContent=m.name;mp.appendChild(o)});
+    mp.classList.remove('hidden');box.classList.add('hidden');
+  }catch(e){
+    ready=false;st.className='pill warn';st.textContent='Ollama not detected';mp.classList.add('hidden');box.classList.remove('hidden');
+    msg.textContent=e.message||'Start Ollama on your computer and press Detect Ollama.';
+  }
+}
+async function send(){
+  const q=p.value.trim();if(!q||activeReq)return;
+  if(!ready){await detect();if(!ready)return}
+  p.value='';history.push({role:'user',content:q});saveH();add('user',q);
+  const el=add('sam','Thinking locally…'),b=el.querySelector('.b'),model=mp.value;
+  const msgs=[{role:'system',content:'You are Sam running offline on Ezer v1 (local Ollama). Be crisp, direct, and helpful.'},...history.slice(-20).map(m=>({role:m.role,content:m.content}))];
+  sendBtn.disabled=true;stopBtn.classList.remove('hidden');
+  let full='';
+  try{
+    if(bridge){
+      const id='do_'+Date.now();activeReq=()=>bridge.abort(id);
+      const off=bridge.onChunk(ev=>{if(ev&&ev.id===id&&ev.delta){full+=ev.delta;b.textContent=full.replace(/<think>[\s\S]*?<\/think>\s*/g,'');chat.scrollTop=chat.scrollHeight}});
+      try{const r=await bridge.chat({id,url:'http://127.0.0.1:11434',model,messages:msgs});if(!r||!r.ok){if(!r||!r.aborted)throw new Error(r&&r.error||'Ollama failed.')}}finally{off()}
+    }else{
+      const ac=new AbortController();activeReq=()=>ac.abort();
+      const r=await fetch('http://127.0.0.1:11434/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,messages:msgs,stream:true}),signal:ac.signal});
+      const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+      while(true){const x=await rd.read();if(x.done)break;buf+=dec.decode(x.value,{stream:true});let nl;while((nl=buf.indexOf('\n'))>=0){const ln=buf.slice(0,nl).trim();buf=buf.slice(nl+1);if(!ln)continue;try{const j=JSON.parse(ln);if(j.message&&j.message.content){full+=j.message.content;b.textContent=full.replace(/<think>[\s\S]*?<\/think>\s*/g,'');chat.scrollTop=chat.scrollHeight}}catch{}}}
+    }
+    const clean=full.replace(/<think>[\s\S]*?<\/think>\s*/g,'').trim();
+    b.textContent=clean||'(empty reply)';
+    const m=document.createElement('div');m.className='meta';m.textContent='Local Ollama · '+model+' · 0 credits (offline)';el.appendChild(m);
+    history.push({role:'assistant',content:clean,model});saveH();
+  }catch(e){b.textContent='⚠️ '+(e.message||'Stopped.')}
+  finally{activeReq=null;sendBtn.disabled=false;stopBtn.classList.add('hidden');p.focus()}
+}
+document.getElementById('ref').onclick=detect;
+document.getElementById('clr').onclick=()=>{history=[];saveH();redraw()};
+sendBtn.onclick=send;stopBtn.onclick=()=>{if(activeReq)activeReq()};
+p.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+redraw();detect();
 </script></body></html>

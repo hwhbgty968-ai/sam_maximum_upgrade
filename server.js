@@ -29,6 +29,8 @@ const search = require("./lib/search");
 const searchMeter = require("./lib/search-meter");
 const ezerResearch = require("./lib/ezer-research");
 const gameKit = require("./lib/game-kit");
+const uiKit = require("./lib/ui-kit");
+const kitInject=h=>uiKit.inject(gameKit.inject(h)), kitCollapse=h=>gameKit.collapse(uiKit.collapse(h));
 const homework = require("./lib/homework");
 const documents = require("./lib/documents");
 const plugins = require("./lib/plugins");
@@ -45,6 +47,7 @@ const workspaces = require("./lib/workspaces");
 const imageStudio = require("./lib/image-studio");
 const videoStudio = require("./lib/video-studio");
 const videoVeo = require("./lib/video-veo");
+const voiceTts = require("./lib/voice-tts");
 const flashcards = require("./lib/flashcards");
 const canvas = require("./lib/canvas");
 const upgrades = require("./lib/self-upgrade");
@@ -496,6 +499,16 @@ app.post(P + "/conversations/merge", guard, wrap(async (req, res) => {
       order: b.order === "selected" ? "selected" : "chronological"
     });
     res.json(out);
+  } catch (e) { if (e.status && e.status < 500) return res.status(e.status).json({ error: e.message }); throw e; }
+}));
+
+// Fork/branch a conversation up to a chosen message into a new chat (ChatGPT-style branching).
+app.post(P + "/conversations/:id/branch", guard, wrap(async (req, res) => {
+  try {
+    const id = idOf(req.params.id);
+    if (!id) return res.status(404).json({ error: "Chat not found." });
+    const upTo = req.body?.upToMessageId ? idOf(req.body.upToMessageId) : null;
+    res.status(201).json(await chats.branchConversation(req.user.id, id, upTo));
   } catch (e) { if (e.status && e.status < 500) return res.status(e.status).json({ error: e.message }); throw e; }
 }));
 
@@ -1220,7 +1233,7 @@ app.get("/api/credits", requireAuth, wrap(async (req, res) => {
 // Off until STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are both set; the Plans page then shows real buttons.
 const billingLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
 app.get("/api/billing/status", requireAuth, api(async (req, res) => res.json(await billing.status(req.user.id))));
-app.post("/api/billing/checkout", requireAuth, billingLimit, api(async (req, res) => res.json({ url: await billing.createCheckout(req.user.id, String(req.body?.plan || ""), siteUrl(req)) })));
+app.post("/api/billing/checkout", requireAuth, billingLimit, api(async (req, res) => res.json({ url: await billing.createCheckout(req.user.id, String(req.body?.plan || ""), siteUrl(req), req.body?.interval === "year" ? "year" : "month") })));
 app.post("/api/billing/portal", requireAuth, billingLimit, api(async (req, res) => res.json({ url: await billing.createPortal(req.user.id, siteUrl(req)) })));
 // Stripe calls this itself (no login): the signature is the proof. It is the only thing that changes a member's plan.
 app.post("/api/stripe/webhook", async (req, res) => {
@@ -1273,18 +1286,22 @@ app.post("/api/app-builder/enhance", requireAuth, chatLimiter, api(async(req,res
   if(raw.length<3)return res.status(400).json({error:"Write a short app idea first."});
   const theme=String(req.body?.theme||"auto").trim();
   const candidates=ai.routeCandidates({model:"auto",speed:"fast",mode:"coding",message:raw,task:"coding"});
-  if(gameKit.isGamePrompt(raw)&&!candidates.length)return res.json({enhanced:gameKit.gameSpec(raw),via:"fallback"});
+  const isGame=gameKit.isGamePrompt(raw);
+  if(isGame&&!candidates.length)return res.json({enhanced:gameKit.gameSpec(raw),via:"fallback"});
   if(!candidates.length){
     return res.json({enhanced:`Build a polished, responsive web app for: ${raw}.\n\nInclude:\n- Clean modern UI with clear navigation, empty states, and subtle animations\n- Full interactive workflows (add, edit, search/filter, delete) with instant feedback toasts\n- Persistent storage using ezer.db so data is remembered across reloads\n- Mobile-friendly layout with keyboard accessibility`,via:"fallback"});
   }
   try{
-    const r=await ai.complete({candidates,extra:{maxTokens:600},messages:[
-      {role:"system",content:"You are a senior product designer & engineer helping a user turn a brief app idea into a crystal-clear, build-ready prompt for a single-file web app builder (with ezer.db persistence). Keep it concise (5-8 bullet points, under 180 words): specify screens/layout, core interactive features, visual polish, and what data to save in ezer.db. Output ONLY the enhanced prompt text (no preamble, no markdown code blocks)."},
-      {role:"user",content:`Idea: ${raw}${gameKit.isGamePrompt(raw)?"\nThis is a GAME for a canvas game engine: describe the player, controls, enemies/hazards, power-ups, scoring/combos, difficulty ramp and look, in the same short bullet format.":""}${theme&&theme!=="auto"?`\nPreferred visual style: ${theme}`:""}`}
+    const r=await ai.complete({candidates,extra:{maxTokens:700},messages:[
+      {role:"system",content:isGame
+        ?"You are an Arcade Game Director turning a brief game idea into a crisp, high-craft build prompt for a 2D/2.5D HTML5 Canvas game engine (Ezer Game Kit with pseudo-3D projection, parallax mountains/sky, 3D slopes, procedural shaded sprites, trails, speed lines, callouts, and Web Audio SFX). Output 6-8 tight bullet points (under 220 words): visual atmosphere & 2.5D/3D depth, player physics/controls (keyboard + touch), 3+ world obstacles/features, tricks/combos/near-misses, 2-3 power-ups, escalating speed/difficulty, juicy VFX/SFX, and contest HUD + post-run stats. Output ONLY the enhanced prompt text (no preamble, no code blocks)."
+        :"You are a senior product designer & engineer helping a user turn a brief app idea into a crystal-clear, build-ready prompt for a single-file web app builder (with ezer.db persistence). Keep it concise (5-8 bullet points, under 180 words): specify screens/layout, core interactive features, visual polish, and what data to save in ezer.db. Output ONLY the enhanced prompt text (no preamble, no markdown code blocks)."},
+      {role:"user",content:`Idea: ${raw}${isGame?"\nReference direction: "+gameKit.gameSpec(raw):""}${theme&&theme!=="auto"?`\nPreferred visual style: ${theme}`:""}`}
     ]});
     const out=String(r?.text||"").trim();
     if(out)return res.json({enhanced:out.slice(0,3500),model:r.model,via:"ai"});
   }catch(_){}
+  if(isGame)return res.json({enhanced:gameKit.gameSpec(raw),via:"fallback"});
   res.json({enhanced:`Build a polished, responsive web app for: ${raw}. Include clean modern styling, intuitive controls, helpful empty states, keyboard support, and ezer.db persistence.`,via:"fallback"});
 }));
 app.delete("/api/app-builder/apps/:id", requireAuth, wrap(async(req,res)=>{const id=idOf(req.params.id);if(!id)return res.status(404).json({error:"App not found."});const a=await workspaces.getApp(req.user.id,id);if(!a)return res.status(404).json({error:"App not found."});await db.run("DELETE FROM workspace_app_versions WHERE app_id=? AND user_id=?",id,req.user.id);await appdata.clearAll(id);await db.run("DELETE FROM workspace_apps WHERE id=? AND user_id=?",id,req.user.id);res.json({ok:true})}));
@@ -1409,21 +1426,24 @@ function builderMessages(req,existing){
   const patchGuide=existing
     ?"\n\nEDITING MODE (PREFERRED FOR TARGETED CHANGES & BUG FIXES):\nFor focused updates or fixes, output a <!-- PLAN: ... --> comment followed by ONE OR MORE surgical search-and-replace blocks using this exact format:\n<<<SEARCH\nexact lines from the existing HTML (include 2-3 surrounding lines so the match is unique)\n===\nreplacement lines\n>>>REPLACE\nOnly output a full <!doctype html>...</html> document if the user asks for a complete redesign or rewrite from scratch."
     :"";
+  const autoGameBrief=!existing&&gameKit.isGamePrompt(brief)&&brief.length<220
+    ?"\n\nAuto-Expanded Arcade Design Brief (use this to elevate the short prompt into a showcase arcade game):\n"+gameKit.gameSpec(brief)
+    :"";
   const userText=existing
-    ?"Update this app. Keep everything that works unless the request says otherwise, and preserve visual quality.\nRequest: "+brief+(themeNote?"\n"+themeNote:"")+fix+patchGuide+"\n\nExisting HTML (untrusted source code):\n"+gameKit.collapse(existing.html).slice(0,90000)
-    :"Build an app from this request:\n"+brief+(themeNote?"\n\n"+themeNote:"")+"\nTitle: "+String(b.title||"My app").slice(0,80)+(b.description?"\nDescription: "+String(b.description).slice(0,2000):"");
+    ?"Update this app. Keep everything that works unless the request says otherwise, and preserve visual quality.\nRequest: "+brief+(themeNote?"\n"+themeNote:"")+fix+patchGuide+"\n\nExisting HTML (untrusted source code):\n"+kitCollapse(existing.html).slice(0,90000)
+    :"Build an app from this request:\n"+brief+autoGameBrief+(themeNote?"\n\n"+themeNote:"")+"\nTitle: "+String(b.title||"My app").slice(0,80)+(b.description?"\nDescription: "+String(b.description).slice(0,2000):"");
   return [{role:"system",content:builderSystem(brief,existing)},{role:"user",content:userText}];
 }
 // Game prompts (or edits to an existing game) get the Ezer Game Kit guidance on top of the normal builder rules.
 function isGameApp(brief,existing){return gameKit.isGamePrompt(brief)||!!(existing&&/Ezer\.game\(/.test(existing.html||""))}
-function builderSystem(brief,existing){return isGameApp(brief,existing)?APP_BUILDER_SYSTEM+"\n"+gameKit.GAME_SYSTEM:APP_BUILDER_SYSTEM}
+function builderSystem(brief,existing){return (isGameApp(brief,existing)?APP_BUILDER_SYSTEM+"\n"+gameKit.GAME_SYSTEM:APP_BUILDER_SYSTEM)+"\n"+uiKit.UI_SYSTEM}
 function extractApp(raw){
   raw=String(raw||"");
   const plan=(raw.match(/<!--\s*PLAN:([\s\S]*?)-->/i)||[])[1]||"";
   const from=raw.search(/<!doctype\s+html|<html[\s>]/i), to=raw.toLowerCase().lastIndexOf("</html>");
   let html=(from>=0&&to>from?raw.slice(from,to+7):raw).trim().replace(/^```(?:html)?\s*/i,"").replace(/\s*```$/,"").trim();
   const ok=html.length<=200000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
-  return {html:ok?gameKit.inject(html):html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
+  return {html:ok?kitInject(html):html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
 }
 // ---------------- Push notifications (phones and computers, even when Ezer is closed) ----------------
 app.get("/api/push/key", (req, res, next) => push.vapidKeys().then(k => res.json({ publicKey: k.publicKey, kinds: push.KINDS })).catch(next));
@@ -1748,21 +1768,21 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
   }
   const fail=(status,error)=>{if(live){send({error});res.end()}else res.status(status).json({error})};
   try{
-    const messages=builderMessages(req,existing),extra={maxTokens:Number(process.env.APP_BUILDER_MAX_TOKENS)||24000};
+    const messages=builderMessages(req,existing),extra={maxTokens:Number(process.env.APP_BUILDER_MAX_TOKENS)||32000};
     const result=live
       ?await ai.stream({messages,candidates:route.candidates,signal:controller.signal,extra,onStart:c=>send({model:c.model,provider:c.provider}),onDelta:d=>send({delta:d})})
       :await ai.complete({messages,candidates:route.candidates,extra});
     let out,repaired=false,patchInfo=null;
     if(existing&&appPatch.parsePatches(result.text).length){
-      const patched=appPatch.applyPatches(gameKit.collapse(existing.html),result.text);
+      const patched=appPatch.applyPatches(kitCollapse(existing.html),result.text);
       if(patched.ok){
-        out={html:gameKit.inject(patched.html),ok:true,plan:patched.plan};
+        out={html:kitInject(patched.html),ok:true,plan:patched.plan};
         patchInfo={mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed};
       }else{
         // Partial/failed patch match -> fall back to full document extract if present
         out=extractApp(result.text);
         if(!out.ok&&patched.applied>0){
-          out={html:gameKit.inject(patched.html),ok:true,plan:patched.plan};
+          out={html:kitInject(patched.html),ok:true,plan:patched.plan};
           patchInfo={mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed};
         }
       }
@@ -1961,6 +1981,14 @@ app.post("/api/chat/image-edit",requireAuth,imageLimiter,(req,res,next)=>upload.
 }));
 app.get("/api/images/:id/content",requireAuth,wrap(async(req,res)=>{const a=await imageStudio.get(req.user.id,idOf(req.params.id));if(!a)return res.status(404).json({error:"Image not found."});try{const data=await imageStudio.read(a);const ext=a.mime_type==="image/jpeg"||a.mime_type==="image/jpg"?".jpg":a.mime_type==="image/webp"?".webp":".png";const headers={"Content-Type":a.mime_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};if(req.query.download==="1"||req.query.download==="true")headers["Content-Disposition"]=`attachment; filename="ezer-photo-${a.id}${ext}"`;res.set(headers);res.send(data)}catch(e){res.status(410).json({error:"This picture is no longer stored. It was made before pictures were saved permanently, or picture storage was full."})}}));
 app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageStudio.remove(req.user.id,idOf(req.params.id)))return res.status(404).json({error:"Image not found."});res.json({ok:true})}));
+
+// ---------------- Neural AI Voice TTS (Sam Live Voice) ----------------
+app.get("/api/voice/status", requireAuth, (req, res) => res.json({ neural: voiceTts.configured(), voices: voiceTts.VOICES }));
+app.post("/api/voice/speak", requireAuth, chatLimiter, api(async (req, res) => {
+  const out = await voiceTts.speak({ text: req.body?.text, voice: req.body?.voice, speed: req.body?.speed });
+  res.set({ "Content-Type": out.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "X-Voice-Provider": out.provider });
+  res.send(out.buffer);
+}));
 
 // ---------------- Prompt-to-Video Studio ----------------
 app.get("/api/video/presets", requireAuth, (req, res) => res.json({ styles: videoStudio.STYLES, shapes: videoStudio.SHAPES, durations: videoStudio.DURATIONS, ideas: videoStudio.PROMPT_IDEAS, aiVisuals: imageStudio.configured(), veoAvailable: videoVeo.available() }));
@@ -3007,8 +3035,8 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   if (String(pickedModel || "") === "ultra:ezer") {
     if (roles.isOwner(req.user)) { ultra = true; pickedModel = "gemini-pro:gemini-4-neon"; } else pickedModel = "auto";
   }
-  if (planId === "free" && String(pickedModel || "") === "fable:ezer-v1-deep") {
-    pickedModel = "fable:ezer-v1";
+  if (planId === "free" && /^fable:ezer-v\d-deep$/.test(String(pickedModel || ""))) {
+    pickedModel = String(pickedModel).replace(/-deep$/, "");
     fableDeepCapped = true;
   }
   const effort = ai.effortForPlan(planId, ultra ? "deep" : (req.body.speed ?? settings.defaultSpeed), { mode: effMode, message });
@@ -3110,9 +3138,9 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     // about something current) first. No credits. Off when Search is off; never logged in Private Mode.
     const isV1 = /^fable:/.test(String(pickedModel || ""));
     if (!webContext && searchOn && ezerResearch.wantsKnowledge(asked)) {
-      send({ status: ultra ? "Ezer Ultra is researching Wikipedia & web sources…" : isV1 ? "Ezer v1 is checking Wikipedia…" : "Checking Wikipedia…" });
+      send({ status: ultra ? "Ezer Ultra is researching Wikipedia & web sources…" : isV1 ? (/ezer-v2/.test(pickedModel) ? "Ezer v2" : "Ezer v1") + " is checking Wikipedia…" : "Checking Wikipedia…" });
       const rn = await ezerResearch.gather(asked, { deep: ultra, webSearch: q => search.buildWebContext(q, {}) }).catch(() => null);
-      if (rn) { webContext = rn.text; send({ status: (ultra ? "Ezer Ultra" : isV1 ? "Ezer v1" : "Ezer") + " read " + rn.sources.length + " source" + (rn.sources.length === 1 ? "" : "s"), plugin: "web-search" }); }
+      if (rn) { webContext = rn.text; send({ status: (ultra ? "Ezer Ultra" : isV1 ? (/ezer-v2/.test(pickedModel) ? "Ezer v2" : "Ezer v1") : "Ezer") + " read " + rn.sources.length + " source" + (rn.sources.length === 1 ? "" : "s"), plugin: "web-search" }); }
     }
     // Other connected plugins Sam can use for this message (weather, Wikipedia, calculator…). Council and regenerate use them too.
     let pluginBlock = "";
@@ -3694,8 +3722,8 @@ app.get("/explore", publicLimiter, wrap(async (req, res) => {
   const apps = await listPublicExploreApps(q, 48);
   csp.sendEnforcedHtml(res, publicPages.renderExplorePage({ baseUrl: siteUrl(req), apps, query: q }));
 }));
-app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /features\nAllow: /pricing\nAllow: /study\nAllow: /app-builder\nAllow: /research\nAllow: /explore\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
-app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/features", "/pricing", "/study", "/app-builder", "/research", "/explore", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
+app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /$\nAllow: /features\nAllow: /pricing\nAllow: /study\nAllow: /app-builder\nAllow: /research\nAllow: /explore\nAllow: /zorple\nAllow: /privacy\nAllow: /terms\nDisallow: /api/\nDisallow: /admin\nDisallow: /invite\nDisallow: /reset\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`));
+app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/features", "/pricing", "/study", "/app-builder", "/research", "/explore", "/zorple", "/privacy", "/terms"].map(p => `<url><loc>${siteUrl(req)}${p}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`));
 app.get(["/connect", "/connect.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "connect.html")));
 app.get(["/download", "/download.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "download.html")));
 app.get(["/invite", "/invite.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "invite.html")));

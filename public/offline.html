@@ -1,3 +1,760 @@
-<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline · Ezer</title><meta name="theme-color" content="#0a0e1f">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0e1f;color:#f2f4ff;font-family:Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;text-align:center;padding:20px}img{width:84px;height:84px;border-radius:20px}h1{font-size:22px;margin:16px 0 6px}p{color:#a6aed0;max-width:320px}button{margin-top:12px;border:0;border-radius:999px;padding:10px 18px;font:inherit;font-weight:600;background:linear-gradient(135deg,#5ad1ee,#a78bfa);color:#0b1220;cursor:pointer}</style></head>
-<body><div><img src="/icons/icon-192.png" alt=""><h1>You're offline</h1><p>Ezer needs the internet to talk to Sam. Check your Wi-Fi or data, then try again.</p><button id="retryBtn" type="button">Try again</button></div><script>document.getElementById("retryBtn").addEventListener("click",function(){location.reload();});</script></body></html>
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offline Ezer · Ezer</title><meta name="theme-color" content="#0a0e1f"><link rel="icon" href="/icons/icon-192.png">
+<style>
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:#0a0e1f;color:#f2f4ff;font:15px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #1a2147;background:#0d132b;flex-wrap:wrap}
+header img{width:28px;height:28px;border-radius:8px}
+.brand{font-weight:700;font-size:15px}.pill{font-size:12px;padding:3px 9px;border-radius:999px;background:#1a2147;color:#a6aed0}
+.pill.ok{background:#0f2e24;color:#86efac}.pill.warn{background:#2f2411;color:#fde68a}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+select,button,input,textarea{font:inherit}
+select,input{background:#121833;color:#f2f4ff;border:1px solid #2f3a70;border-radius:8px;padding:6px 10px;font-size:13px}
+select{max-width:220px}
+.btn{border:1px solid #2f3a70;background:#121833;color:#f2f4ff;border-radius:8px;padding:6px 11px;font-size:13px;font-weight:600;cursor:pointer}
+.btn:hover{border-color:#5ad1ee}
+.btn.primary{border:0;background:linear-gradient(135deg,#38bdf8,#818cf8);color:#091124}
+.btn.on{background:#1d4ed8;border-color:#60a5fa;color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.online-bar{display:none;background:#0f2e24;color:#bbf7d0;padding:8px 16px;font-size:13.5px;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #166534;flex-wrap:wrap}
+.online-bar.show{display:flex}
+.tabs{display:flex;gap:6px;padding:8px 16px;border-bottom:1px solid #1a2147;background:#0b1024;overflow-x:auto}
+.tabs button{border:1px solid #232d5b;background:#121833;color:#cbd5e1;border-radius:999px;padding:6px 13px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:linear-gradient(135deg,#38bdf8,#818cf8);border-color:transparent;color:#091124}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.pane.hidden{display:none!important}
+.sub{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.sub button{padding:6px 12px;border-radius:999px;border:1px solid #2f3a70;background:#0d132b;color:#cbd5e1;font-size:13px;cursor:pointer}.sub button.on{background:#172046;border-color:#38bdf8;color:#fff;font-weight:600}
+.code-ed{width:100%;min-height:200px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#070b1d;color:#e2e8f0;border:1px solid #2f3a70;border-radius:10px;padding:10px;resize:vertical;box-sizing:border-box;tab-size:2}
+.code-out{background:#050816;border:1px solid #1e2a55;border-radius:10px;padding:10px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;min-height:60px;max-height:260px;overflow:auto;margin-top:10px}
+.cd-dim{color:#64748b}.cd-err{color:#fca5a5}.cd-warn{color:#fcd34d}
+.sn-card{border:1px solid #1e2a55;border-radius:10px;padding:10px;margin-bottom:8px;background:#0b1125}.sn-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}.sn-code{margin:0 0 8px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;color:#cbd5e1;max-height:120px;overflow:hidden}
+.ch-line{padding:5px 8px;border-bottom:1px solid #141c3d;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#dbe4f5}
+.tool-box{display:flex;flex-direction:column;gap:8px}.tool-box textarea{min-height:90px}
+.msg pre{position:relative}.msg pre .cbar{display:flex;gap:6px;position:absolute;top:6px;right:6px}.msg pre .cbar button{font-size:11px;padding:2px 8px;border-radius:6px;border:1px solid #2f3a70;background:#0d132b;color:#cbd5e1;cursor:pointer}
+.qrow{display:flex;gap:6px;flex-wrap:wrap;padding:6px 12px 0}.qrow button{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid #2f3a70;background:#0d132b;color:#cbd5e1;cursor:pointer}.qrow button:hover{border-color:#5ad1ee;color:#fff}
+.chat-wrap{flex:1;min-height:0;display:flex}
+.threads{width:220px;border-right:1px solid #1a2147;background:#0b1024;padding:10px;display:flex;flex-direction:column;gap:6px;overflow-y:auto}
+.threads button.th{text-align:left;padding:8px 10px;border-radius:9px;border:1px solid transparent;background:transparent;color:#cbd5e1;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.threads button.th:hover{background:#121833}
+.threads button.th.on{background:#172046;border-color:#38bdf8;color:#fff;font-weight:600}
+@media(max-width:740px){.threads{display:none}}
+main{flex:1;max-width:860px;width:100%;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.msg{max-width:90%;padding:12px 15px;border-radius:14px;word-break:break-word}
+.msg.user{align-self:flex-end;background:#1e3a5f;border:1px solid #2b5080;white-space:pre-wrap}
+.msg.sam{align-self:flex-start;background:#121833;border:1px solid #1f2952}
+.msg .body p{margin:0 0 8px}.msg .body p:last-child{margin-bottom:0}
+.msg .body ul,.msg .body ol{margin:4px 0 8px;padding-left:20px}
+.msg .body pre{background:#060916;border:1px solid #232d5b;border-radius:10px;padding:10px 12px;overflow-x:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;margin:6px 0}
+.msg .body code{background:#0a0e1f;border:1px solid #232d5b;border-radius:5px;padding:1px 5px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.msg .body pre code{border:0;background:none;padding:0}
+.msg .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.msg .acts button{font-size:11.5px;padding:3px 8px;border-radius:6px;border:1px solid #2f3a70;background:#0d132b;color:#cbd5e1;cursor:pointer}
+.th-row{display:flex;gap:4px;align-items:stretch}.th-row .th{flex:1;min-width:0}.th-x{width:28px;border-radius:8px;border:1px solid transparent;background:transparent;color:#64748b;cursor:pointer}.th-x:hover{color:#f87171;border-color:#3a2030}.fc-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}.calc-h{font-size:12.5px;color:#94a3b8;margin-top:8px;display:flex;flex-direction:column;gap:3px}.msg .acts button:hover{border-color:#5ad1ee;color:#fff}
+.msg .meta{font-size:11.5px;color:#94a3b8;margin-top:6px}
+.setup,.card{background:#121833;border:1px solid #232d5b;border-radius:14px;padding:15px 17px;font-size:13.5px;color:#cbd5e1}
+.setup h2,.card h2{margin:0 0 6px;font-size:16px;color:#f2f4ff}
+.setup code,.card code{background:#0a0e1f;border:1px solid #232d5b;padding:2px 6px;border-radius:6px;font-size:12.5px}
+.setup ul{margin:8px 0 0;padding-left:20px}.setup li{margin:5px 0}
+.prog-wrap{margin-top:8px}
+progress{width:100%;height:8px;border-radius:99px}
+footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
+.compose{max-width:860px;margin:0 auto;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.compose textarea{flex:1;min-width:200px;resize:none;min-height:44px;max-height:140px;background:#121833;color:#f2f4ff;border:1px solid #2f3a70;border-radius:12px;padding:10px 12px}
+.compose textarea:focus{outline:none;border-color:#5ad1ee}
+.notes-ed{width:100%;flex:1;min-height:360px;resize:vertical;background:#0d132b;color:#f2f4ff;border:1px solid #2f3a70;border-radius:12px;padding:14px;font:14px/1.65 ui-monospace,Menlo,Consolas,monospace}
+.fc-stage{min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;border-radius:14px;background:linear-gradient(145deg,#172046,#0f1633);border:1px solid #32407c;cursor:pointer;font-size:18px;font-weight:600;color:#fff}
+.fc-stage small{display:block;margin-top:10px;font-size:12px;font-weight:400;color:#94a3b8}
+.tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.big-num{font-size:38px;font-weight:800;letter-spacing:.03em;color:#38bdf8;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hidden{display:none!important}
+</style></head><body>
+<header>
+  <img src="/icons/icon-192.png" alt="">
+  <span class="brand">Ezer · Offline Mode</span>
+  <span class="pill warn" id="statusPill">Checking offline engines…</span>
+  <div class="hdr-right">
+    <select id="personaPick" aria-label="Offline Sam style">
+      <option value="general">Sam · General</option>
+      <option value="tutor">Sam · Study Tutor</option>
+      <option value="coding">Sam · Coding Helper</option>
+      <option value="concise">Sam · Concise</option>
+    </select>
+    <select id="enginePick" aria-label="Offline AI engine">
+      <option value="auto">Auto (Built-in AI or Ollama)</option>
+      <option value="webgpu">Built-in AI (no install)</option>
+      <option value="ollama">Local Ollama</option>
+    </select>
+    <select id="modelPick" aria-label="Offline model" class="hidden"></select>
+    <button type="button" class="btn" id="refreshBtn">Detect</button>
+    <button type="button" class="btn primary" id="retryBtn">Retry online</button>
+  </div>
+</header>
+<div class="online-bar" id="onlineBar">
+  <span>You're back online.</span>
+  <div class="row">
+    <button type="button" class="btn" id="syncOnlineBtn">Continue chat in Ezer</button>
+    <button type="button" class="btn primary" id="backOnlineBtn">Open Ezer</button>
+  </div>
+</div>
+<nav class="tabs" aria-label="Offline tools">
+  <button type="button" class="on" data-pane="chatPane">Offline AI Chat</button>
+  <button type="button" data-pane="notesPane">Offline Notes</button>
+  <button type="button" data-pane="cardsPane">Offline Flashcards</button>
+  <button type="button" data-pane="codePane">Code</button>
+  <button type="button" data-pane="photoPane">Photos</button>
+  <button type="button" data-pane="toolsPane">Calculator &amp; Timer</button>
+</nav>
+
+<section id="chatPane" class="pane">
+  <div class="chat-wrap">
+    <aside class="threads" aria-label="Offline chats">
+      <button type="button" class="btn primary" id="newThreadBtn">+ New offline chat</button>
+      <div id="threadList" style="display:flex;flex-direction:column;gap:4px"></div>
+    </aside>
+    <main id="chat">
+      <div class="setup" id="setupBox">
+        <h2>Offline AI</h2>
+        <p id="setupMsg" style="margin:0 0 8px">Download once while online.</p>
+        <div id="webgpuRow" class="row" style="margin:10px 0">
+          <select id="wgModelPick" aria-label="Built-in offline model"></select>
+          <button type="button" class="btn primary" id="wgDownloadBtn">Download Built-in Ezer v1</button>
+        </div>
+        <div id="wgProgWrap" class="prog-wrap hidden">
+          <progress id="wgProg" max="100" value="0"></progress>
+          <div id="wgProgTxt" style="font-size:12px;color:#94a3b8;margin-top:4px"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <footer>
+    <div class="qrow" id="codeQuick"><button type="button" data-q="Explain this code step by step:">Explain code</button><button type="button" data-q="Find the bug in this code and show the fix:">Find the bug</button><button type="button" data-q="Add short helpful comments to this code:">Add comments</button><button type="button" data-q="Write simple tests for this code:">Write tests</button></div>
+    <div class="compose">
+      <textarea id="prompt" rows="1" placeholder="Ask Sam…"></textarea>
+      <button type="button" class="btn" id="micBtn" title="Voice input">Mic</button>
+      <button type="button" class="btn" id="exportChatBtn" title="Download this chat as Markdown">Export .md</button>
+      <button type="button" class="btn" id="clearBtn">Clear</button>
+      <button type="button" class="btn hidden" id="stopBtn">Stop</button>
+      <button type="button" class="btn primary" id="sendBtn">Send</button>
+    </div>
+  </footer>
+</section>
+
+<section id="notesPane" class="pane hidden">
+  <main>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;flex:1">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Notes</h2>
+        <div class="row">
+          <span id="notesStats" class="pill">0 words</span>
+          <button type="button" class="btn" id="notesSumBtn">Summarize with Sam</button>
+          <button type="button" class="btn" id="notesCardsBtn">Quiz me on this</button>
+          <button type="button" class="btn" id="notesCopyBtn">Copy</button>
+          <button type="button" class="btn primary" id="notesDlBtn">Download .md</button>
+        </div>
+      </div>
+      <textarea id="notesEd" class="notes-ed" placeholder="Write notes…"></textarea>
+    </div>
+  </main>
+</section>
+
+<section id="cardsPane" class="pane hidden">
+  <main>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0">Flashcards</h2>
+        <span id="fcCount" class="pill">0 cards</span>
+      </div>
+      <div id="fcStage" class="fc-stage" tabindex="0" role="button" aria-label="Flip flashcard">Add a flashcard below to start revising offline.<small>Tap card to flip</small></div>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        <button type="button" class="btn" id="fcPrev">← Prev</button>
+        <button type="button" class="btn primary" id="fcFlip">Flip</button>
+        <button type="button" class="btn" id="fcNext">Next →</button>
+        <button type="button" class="btn" id="fcDel">Delete card</button>
+      </div>
+      <div class="fc-row">
+        <button type="button" class="btn" id="fcAgain">✗ Again</button>
+        <button type="button" class="btn primary" id="fcKnow">✓ Know it</button>
+        <button type="button" class="btn" id="fcShuffle">Shuffle</button>
+        <button type="button" class="btn" id="fcExport">Export</button>
+        <button type="button" class="btn" id="fcImport">Import</button>
+        <input type="file" id="fcImportFile" accept="application/json,.json" class="hidden">
+      </div>
+      <p id="fcStats" style="text-align:center;margin:8px 0 0;font-size:12.5px;color:#94a3b8"></p>
+    </div>
+    <div class="card">
+      <h2>Add a flashcard</h2>
+      <div class="row" style="margin-top:8px">
+        <input id="fcFront" type="text" placeholder="Question / Front" style="flex:1;min-width:180px">
+        <input id="fcBack" type="text" placeholder="Answer / Back" style="flex:1;min-width:180px">
+        <button type="button" class="btn primary" id="fcAdd">Add</button>
+      </div>
+    </div>
+  </main>
+</section>
+
+<section id="codePane" class="pane hidden">
+  <main>
+    <div class="sub">
+      <button type="button" class="on" data-sub="cdRunPane">Run code</button>
+      <button type="button" data-sub="tbPane">Toolbox</button>
+      <button type="button" data-sub="snPane">Snippets</button>
+      <button type="button" data-sub="chPane">Cheat sheets</button>
+    </div>
+    <div id="cdRunPane" class="sp card">
+      <div class="row" style="margin-bottom:8px">
+        <select id="cdLang" aria-label="Language"><option value="js">JavaScript</option><option value="py">Python (experimental)</option></select>
+        <button type="button" class="btn primary" id="cdRun">Run</button>
+        <button type="button" class="btn hidden" id="cdStop">Stop</button>
+        <button type="button" class="btn" id="cdSave">Save snippet</button>
+      </div>
+      <textarea id="cdSrc" class="code-ed" spellcheck="false" aria-label="Code"></textarea>
+      <div id="cdOut" class="code-out" aria-live="polite"></div>
+    </div>
+    <div id="tbPane" class="sp card hidden">
+      <div class="tool-box">
+        <div class="row"><select id="tbTool" aria-label="Tool"></select><button type="button" class="btn primary" id="tbGo">Run</button><button type="button" class="btn" id="tbCopy">Copy result</button></div>
+        <textarea id="tbIn" class="code-ed" style="min-height:90px" spellcheck="false" placeholder="Input"></textarea>
+        <div id="tbOut" class="code-out"></div>
+      </div>
+      <h2 style="margin:16px 0 8px">Regex tester</h2>
+      <div class="row"><input id="rePat" type="text" placeholder="Pattern, e.g. (\\d+)-(\\d+)" style="flex:1;min-width:160px"><input id="reFlags" type="text" value="g" style="width:60px" aria-label="Flags"></div>
+      <textarea id="reText" class="code-ed" style="min-height:70px;margin-top:8px" spellcheck="false" placeholder="Text to test"></textarea>
+      <div id="reOut" class="code-out" style="min-height:40px"></div>
+      <h2 style="margin:16px 0 8px">Compare text</h2>
+      <div class="row" style="align-items:stretch"><textarea id="dfA" class="code-ed" style="min-height:90px;flex:1" spellcheck="false" placeholder="Before"></textarea><textarea id="dfB" class="code-ed" style="min-height:90px;flex:1" spellcheck="false" placeholder="After"></textarea></div>
+      <div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="dfGo">Compare</button></div>
+      <div id="dfOut" class="code-out" style="min-height:40px"></div>
+    </div>
+    <div id="snPane" class="sp card hidden">
+      <div class="row" style="margin-bottom:10px"><input id="snQ" type="text" placeholder="Search snippets" style="flex:1;min-width:160px"><span id="snCount" class="pill">0 saved</span><button type="button" class="btn" id="snExport">Export</button><button type="button" class="btn" id="snImport">Import</button><input type="file" id="snFile" accept="application/json,.json" class="hidden"></div>
+      <div id="snList"></div>
+    </div>
+    <div id="chPane" class="sp card hidden">
+      <div class="row" style="margin-bottom:10px"><select id="chSheet" aria-label="Sheet"></select><input id="chQ" type="text" placeholder="Search" style="flex:1;min-width:140px"></div>
+      <div id="chList"></div>
+    </div>
+  </main>
+</section>
+
+<section id="photoPane" class="pane hidden">
+  <main>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0">Photos <span class="pill warn" style="font-size:11px">Experimental</span></h2>
+        <span id="phStatus" class="pill">Not downloaded</span>
+      </div>
+      <p id="phNote" style="margin:0 0 10px;font-size:12.5px;color:#94a3b8">Needs WebGPU (recent Chrome or Edge on a computer). About 2.3 GB, downloaded once.</p>
+      <div class="row" style="margin-bottom:10px">
+        <button type="button" class="btn primary" id="phLoad">Download photo model</button>
+      </div>
+      <div class="row">
+        <input id="phPrompt" type="text" placeholder="Describe a photo…" style="flex:1;min-width:200px" disabled>
+        <button type="button" class="btn primary" id="phGo" disabled>Create</button>
+      </div>
+      <div id="phErr" style="color:#fca5a5;font-size:12.5px;margin-top:8px;min-height:16px"></div>
+      <div id="phOut" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start">
+        <img id="phImg" alt="" class="hidden" style="max-width:100%;width:512px;border-radius:12px;border:1px solid #2f3a70">
+        <button type="button" class="btn hidden" id="phSave">Save image</button>
+      </div>
+    </div>
+  </main>
+</section>
+
+<section id="toolsPane" class="pane hidden">
+  <main>
+    <div class="tool-grid">
+      <div class="card">
+        <h2>Calculator</h2>
+        
+        <div class="row">
+          <input id="calcIn" type="text" placeholder="e.g. 15% of 240 or 10 km to mi" style="flex:1">
+          <button type="button" class="btn primary" id="calcGo">=</button>
+        </div>
+        <div id="calcOut" class="big-num" style="font-size:24px;min-height:36px"></div>
+        <div id="calcHist" class="calc-h" aria-label="Recent results"></div>
+      </div>
+      <div class="card">
+        <h2>Timer</h2>
+        <div id="tmRead" class="big-num">25:00</div>
+        <div class="row" style="margin-bottom:10px">
+          <button type="button" class="btn" data-mins="5">5m</button>
+          <button type="button" class="btn" data-mins="15">15m</button>
+          <button type="button" class="btn on" data-mins="25">25m</button>
+          <button type="button" class="btn" data-mins="45">45m</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn primary" id="tmStart">Start</button>
+          <button type="button" class="btn" id="tmReset">Reset</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<script src="/offline-facts.js?v=1"></script>
+<script src="/offline-facts-everyday.js?v=1"></script>
+<script src="/offline-facts-culture.js?v=1"></script>
+<script src="/offline-facts-science.js?v=1"></script>
+<script src="/offline-facts-history.js?v=1"></script>
+<script src="/offline-facts-geo.js?v=1"></script>
+<script src="/ollama-local.js?v=16"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var chat=$("chat"),statusPill=$("statusPill"),enginePick=$("enginePick"),modelPick=$("modelPick"),personaPick=$("personaPick");
+  var setupBox=$("setupBox"),setupMsg=$("setupMsg"),promptEl=$("prompt"),sendBtn=$("sendBtn"),stopBtn=$("stopBtn"),onlineBar=$("onlineBar");
+  var wgModelPick=$("wgModelPick"),wgDownloadBtn=$("wgDownloadBtn"),wgProgWrap=$("wgProgWrap"),wgProg=$("wgProg"),wgProgTxt=$("wgProgTxt");
+  var abortCtrl=null,activeEngine="",ollamaModels=[];
+
+  // ---- Tabs ----
+  document.querySelectorAll(".tabs button").forEach(function(b){
+    b.addEventListener("click",function(){
+      document.querySelectorAll(".tabs button").forEach(function(x){x.classList.toggle("on",x===b)});
+      document.querySelectorAll(".pane").forEach(function(p){p.classList.toggle("hidden",p.id!==b.dataset.pane)});
+    });
+  });
+
+  // ---- Multi-thread local storage ----
+  var TH_KEY="ezer_offline_threads_v1";
+  var threads=[],activeTid="";
+  function loadThreads(){
+    try{var raw=JSON.parse(localStorage.getItem(TH_KEY)||"[]");if(Array.isArray(raw)&&raw.length)threads=raw}catch{}
+    if(!threads.length){
+      var legacy=window.EzerOllama?window.EzerOllama.loadOfflineThread():[];
+      threads=[{id:"t"+Date.now(),title:legacy[0]?legacy[0].content.slice(0,32):"Offline chat",messages:legacy}];
+    }
+    activeTid=threads[0].id;
+  }
+  function curThread(){return threads.find(function(t){return t.id===activeTid})||threads[0]}
+  function saveThreads(){
+    try{localStorage.setItem(TH_KEY,JSON.stringify(threads.slice(0,20)))}catch{}
+    if(window.EzerOllama)window.EzerOllama.saveOfflineThread(curThread().messages);
+    renderThreads();
+  }
+  function renderThreads(){
+    var list=$("threadList");list.textContent="";
+    threads.forEach(function(t){
+      var row=document.createElement("div");row.className="th-row";
+      var b=document.createElement("button");b.type="button";b.className="th"+(t.id===activeTid?" on":"");
+      b.textContent=t.title||"Offline chat";
+      b.addEventListener("click",function(){activeTid=t.id;renderThreads();renderHistory()});
+      var x=document.createElement("button");x.type="button";x.className="th-x";x.textContent="✕";x.title="Delete this chat";x.setAttribute("aria-label","Delete chat "+(t.title||""));
+      x.addEventListener("click",function(){
+        if(t.messages&&t.messages.length&&!confirm("Delete this offline chat?"))return;
+        threads=threads.filter(function(y){return y.id!==t.id});
+        if(!threads.length)threads=[{id:"t"+Date.now(),title:"Offline chat",messages:[]}];
+        if(activeTid===t.id)activeTid=threads[0].id;
+        saveThreads();renderHistory();
+      });
+      row.appendChild(b);row.appendChild(x);list.appendChild(row);
+    });
+  }
+  $("newThreadBtn").addEventListener("click",function(){
+    var nt={id:"t"+Date.now(),title:"New offline chat",messages:[]};
+    threads.unshift(nt);activeTid=nt.id;saveThreads();renderHistory();promptEl.focus();
+  });
+
+  // ---- Safe lightweight Markdown renderer ----
+  function esc(s){return String(s||"").replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  function mdHtml(src){
+    var parts=String(src||"").split(/```/),out="";
+    parts.forEach(function(p,i){
+      if(i%2===1){var nl=p.indexOf("\n"),code=(nl>-1?p.slice(nl+1):p).replace(/\n$/,"");var lang=(nl>-1?p.slice(0,nl):"").trim().toLowerCase().replace(/[^a-z0-9+#]/g,"").slice(0,12);out+="<pre data-lang=\""+lang+"\"><code>"+esc(code)+"</code></pre>";return}
+      var lines=esc(p).split("\n"),list=null;
+      var close=function(){if(list){out+="</"+list+">";list=null}};
+      var inl=function(x){return x.replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g,"$1<em>$2</em>")};
+      lines.forEach(function(l){
+        var m;
+        if((m=l.match(/^\s*[-*•]\s+(.*)/))){if(list!=="ul"){close();out+="<ul>";list="ul"}out+="<li>"+inl(m[1])+"</li>"}
+        else if((m=l.match(/^\s*\d+[.)]\s+(.*)/))){if(list!=="ol"){close();out+="<ol>";list="ol"}out+="<li>"+inl(m[1])+"</li>"}
+        else if(!l.trim()){close()}
+        else{close();out+="<p>"+inl(l)+"</p>"}
+      });
+      close();
+    });
+    return out||"<p></p>";
+  }
+
+  function decorateCode(root){
+    root.querySelectorAll("pre").forEach(function(pre){
+      if(pre.querySelector(".cbar"))return;
+      var code=pre.textContent,lang=pre.dataset.lang||"",bar=document.createElement("div");bar.className="cbar";
+      function add(label,fn){var b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",function(){fn(b)});bar.appendChild(b)}
+      add("Copy",function(b){navigator.clipboard&&navigator.clipboard.writeText(code).then(function(){b.textContent="Copied!";setTimeout(function(){b.textContent="Copy"},1100)})});
+      if(/^(js|javascript|node|ts|typescript|jsx)$/.test(lang)||lang==="")add("Run",function(){if(window.EzerOfflineCode)window.EzerOfflineCode.run("js",code)});
+      if(/^(py|python)$/.test(lang))add("Run",function(){if(window.EzerOfflineCode)window.EzerOfflineCode.run("py",code)});
+      add("Save",function(b){if(window.EzerOfflineCode&&window.EzerOfflineCode.save(lang||"js",code)){b.textContent="Saved ✓";setTimeout(function(){b.textContent="Save"},1200)}});
+      pre.appendChild(bar);
+    });
+  }
+  function renderMsg(role,text,meta){
+    var el=document.createElement("div");el.className="msg "+role;
+    var body=document.createElement("div");body.className="body";
+    if(role==="sam"){body.innerHTML=mdHtml(text||"");decorateCode(body)}else body.textContent=text||"";
+    el.appendChild(body);
+    if(role==="sam"&&text){
+      var acts=document.createElement("div");acts.className="acts";
+      var cp=document.createElement("button");cp.type="button";cp.textContent="Copy";
+      cp.addEventListener("click",function(){navigator.clipboard&&navigator.clipboard.writeText(text).then(function(){cp.textContent="Copied!";setTimeout(function(){cp.textContent="Copy"},1200)})});
+      acts.appendChild(cp);
+      var fcb=document.createElement("button");fcb.type="button";fcb.textContent="Save as flashcard";
+      fcb.addEventListener("click",function(){
+        var msgs=curThread().messages||[],q="";
+        for(var i=msgs.length-1;i>=0;i--){if(msgs[i].role==="assistant"&&msgs[i].content===text){for(var j=i-1;j>=0;j--){if(msgs[j].role==="user"){q=msgs[j].content;break}}break}}
+        if(!q){fcb.textContent="Nothing to save";return}
+        cards.push({front:q.slice(0,300),back:String(text).slice(0,600),box:1});saveCards();drawCard();
+        fcb.textContent="Saved ✓";setTimeout(function(){fcb.textContent="Save as flashcard"},1400);
+      });
+      acts.appendChild(fcb);
+      if("speechSynthesis"in window){
+        var sp=document.createElement("button");sp.type="button";sp.textContent="Listen";
+        var speaking=false;
+        sp.addEventListener("click",function(){
+          if(speaking){window.speechSynthesis.cancel();speaking=false;sp.textContent="Listen";return}
+          window.speechSynthesis.cancel();speaking=true;sp.textContent="Stop";
+          var u=new SpeechSynthesisUtterance(String(text).replace(/```[\s\S]*?```/g," ").replace(/[*#`_]/g," "));
+          u.onend=u.onerror=function(){speaking=false;sp.textContent="Listen"};
+          window.speechSynthesis.speak(u);
+        });
+        acts.appendChild(sp);
+      }
+      el.appendChild(acts);
+    }
+    if(meta){var m=document.createElement("div");m.className="meta";m.textContent=meta;el.appendChild(m)}
+    chat.appendChild(el);chat.scrollTop=chat.scrollHeight;return el;
+  }
+
+  function renderHistory(){
+    [].slice.call(chat.querySelectorAll(".msg")).forEach(function(n){n.remove()});
+    (curThread().messages||[]).forEach(function(m){
+      renderMsg(m.role==="assistant"?"sam":"user",m.content,m.model?("Offline Ezer v1 · "+m.model+" · 0 credits"):"");
+    });
+  }
+
+  function populateBuiltinModels(){
+    if(!window.EzerOllama)return;
+    var cfg=window.EzerOllama.loadConfig();
+    wgModelPick.innerHTML="";
+    window.EzerOllama.WEBGPU_MODELS.forEach(function(m){var o=document.createElement("option");o.value=m.id;o.textContent=m.label;wgModelPick.appendChild(o)});
+    wgModelPick.value=cfg.webgpuModel||window.EzerOllama.WEBGPU_MODELS[1].id;
+  }
+
+  async function detect(){
+    if(!window.EzerOllama){statusPill.textContent="Offline tools ready";return}
+    var cfg=window.EzerOllama.loadConfig();
+    enginePick.value=cfg.engine||"auto";
+    populateBuiltinModels();
+    statusPill.className="pill warn";statusPill.textContent="Checking offline engines…";
+    var pref=enginePick.value;
+    ollamaModels=[];
+    if(pref!=="webgpu"){
+      var ol=await window.EzerOllama.listModels(cfg.url,1500);
+      ollamaModels=ol.ok?(ol.models||[]):[];
+    }
+    if((pref==="ollama"||(pref==="auto"&&ollamaModels.length))&&ollamaModels.length){
+      activeEngine="ollama";
+      statusPill.className="pill ok";statusPill.textContent="Local Ollama · "+ollamaModels.length+" model"+(ollamaModels.length===1?"":"s");
+      modelPick.innerHTML="";
+      ollamaModels.forEach(function(m){var o=document.createElement("option");o.value=m.name;o.textContent=m.name;modelPick.appendChild(o)});
+      var picked=window.EzerOllama.pickBestModel(ollamaModels,cfg.model);
+      modelPick.value=picked;window.EzerOllama.saveConfig({model:picked});
+      modelPick.classList.remove("hidden");setupBox.classList.add("hidden");
+      return;
+    }
+    if((pref==="webgpu"||pref==="auto")&&cfg.webgpuReady){
+      activeEngine="webgpu";
+      statusPill.className="pill ok";statusPill.textContent="Built-in AI · Ready offline";
+      modelPick.innerHTML="";
+      window.EzerOllama.WEBGPU_MODELS.forEach(function(m){var o=document.createElement("option");o.value=m.id;o.textContent=m.label;modelPick.appendChild(o)});
+      modelPick.value=cfg.webgpuModel||window.EzerOllama.WEBGPU_MODELS[1].id;
+      modelPick.classList.remove("hidden");setupBox.classList.add("hidden");
+      return;
+    }
+    activeEngine=pref==="ollama"?"":"webgpu";
+    modelPick.classList.add("hidden");setupBox.classList.remove("hidden");
+    statusPill.className="pill warn";
+    statusPill.textContent=pref==="ollama"?"Ollama not detected":"Click Download once for offline AI";
+    setupMsg.textContent=pref==="ollama"?"Ollama isn't running on this device.":"Download once while online.";
+  }
+
+  wgDownloadBtn.addEventListener("click",async function(){
+    if(!window.EzerOllama)return;
+    var id=wgModelPick.value;
+    wgDownloadBtn.disabled=true;wgDownloadBtn.textContent="Downloading…";
+    wgProgWrap.classList.remove("hidden");wgProg.value=5;wgProgTxt.textContent="Starting…";
+    try{
+      await window.EzerOllama.initWebGPU(id,function(p){
+        var pct=Math.max(1,Math.min(100,Math.round((Number(p.progress)||0)*100)));
+        wgProg.value=pct;wgProgTxt.textContent=(p.text||"Downloading…")+" ("+pct+"%)";
+      });
+      window.EzerOllama.saveConfig({engine:"webgpu",webgpuModel:id,webgpuReady:true});
+      wgProgTxt.textContent="Ready! Works completely offline now.";
+      await detect();
+    }catch(e){wgProgTxt.textContent="⚠️ "+(e&&e.message?e.message:"Could not download Built-in Ezer v1.")}
+    finally{wgDownloadBtn.disabled=false;wgDownloadBtn.textContent="Download Built-in Ezer v1"}
+  });
+
+  var PERSONAS={
+    general:"",
+    tutor:"You are Sam, a patient study tutor. Explain clearly step by step with simple examples.",
+    coding:"You are Sam, a precise coding assistant. Write clean working code in markdown fenced blocks.",
+    concise:"You are Sam. Reply concisely in 2-4 clear sentences."
+  };
+
+  async function send(){
+    var q=promptEl.value.trim();if(!q||abortCtrl)return;
+    var pref=enginePick.value,cfg=window.EzerOllama?window.EzerOllama.loadConfig():{};
+    var useEng=activeEngine||(pref==="ollama"?"ollama":"webgpu");
+    if(useEng==="webgpu"&&!cfg.webgpuReady&&navigator.onLine===false){
+      renderMsg("sam","Offline AI isn't downloaded on this device yet. Connect to Wi-Fi and press **Download** to use it.");
+      return;
+    }
+    var th=curThread();
+    if(!th.messages.length)th.title=q.slice(0,34);
+    promptEl.value="";
+    th.messages.push({role:"user",content:q});
+    saveThreads();
+    renderMsg("user",q);
+    var samEl=renderMsg("sam","Loading local Ezer v1…");
+    var bodyEl=samEl.querySelector(".body");
+    var model=useEng==="webgpu"?(modelPick.classList.contains("hidden")?wgModelPick.value:modelPick.value):modelPick.value;
+    abortCtrl=new AbortController();
+    sendBtn.disabled=true;stopBtn.classList.remove("hidden");
+    try{
+      var sys=PERSONAS[personaPick.value]||"";
+      var recent=th.messages.slice(-8).map(function(m){return{role:m.role,content:String(m.content).slice(0,2000)}}); // small offline models lose the plot with long chats
+      var msgs=(sys?[{role:"system",content:sys}]:[]).concat(recent);
+      var res=await window.EzerOllama.streamBest({
+        engine:useEng,model:model,messages:msgs,signal:abortCtrl.signal,
+        onProgress:function(p){var pct=Math.round((Number(p.progress)||0)*100);bodyEl.textContent=(p.text||"Loading built-in offline AI…")+(pct?" ("+pct+"%)":"")},
+        onDelta:function(_,full){bodyEl.innerHTML=mdHtml(full);chat.scrollTop=chat.scrollHeight}
+      });
+      th.messages.push({role:"assistant",content:res.text||"(empty reply)",model:res.model});
+      saveThreads();renderHistory();
+      if(res.engine==="webgpu")detect();
+    }catch(e){
+      if(e&&e.name==="AbortError"){bodyEl.textContent=(bodyEl.textContent==="Loading local Ezer v1…"?"Stopped.":bodyEl.textContent+" [stopped]")}
+      else{bodyEl.textContent="⚠️ "+(e&&e.message?e.message:"Offline Ezer v1 error.")}
+    }finally{
+      abortCtrl=null;sendBtn.disabled=false;stopBtn.classList.add("hidden");promptEl.focus();
+    }
+  }
+
+  // ---- Voice dictation ----
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)$("micBtn").classList.add("hidden");
+  else $("micBtn").addEventListener("click",function(){
+    var r=new SR();r.lang=navigator.language||"en-GB";
+    r.onresult=function(e){promptEl.value=(promptEl.value?promptEl.value+" ":"")+e.results[0][0].transcript;promptEl.focus()};
+    r.start();
+  });
+
+  // ---- Export offline chat & Sync to Ezer when back online ----
+  $("exportChatBtn").addEventListener("click",function(){
+    var th=curThread();
+    var md="# "+(th.title||"Offline Ezer Chat")+"\n\n"+th.messages.map(function(m){return"**"+(m.role==="user"?"You":"Sam")+":**\n\n"+m.content}).join("\n\n---\n\n");
+    var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([md],{type:"text/markdown"}));a.download="ezer-offline-chat.md";a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},1500);
+  });
+  $("syncOnlineBtn").addEventListener("click",function(){
+    var th=curThread(),last=th.messages.slice(-4).map(function(m){return(m.role==="user"?"Me: ":"Sam (offline): ")+m.content}).join("\n\n");
+    var q=last?("Continue my offline Ezer chat:\n\n"+last).slice(0,1400):"";
+    location.href=q?"/?q="+encodeURIComponent(q):"/";
+  });
+
+  // ---- Offline Notes ----
+  var NOTES_KEY="ezer_offline_notes_v1",notesEd=$("notesEd"),notesStats=$("notesStats");
+  function updateNoteStats(){var t=notesEd.value||"",w=(t.match(/\b[\w'’-]+\b/g)||[]).length;notesStats.textContent=w+" words · "+t.length+" chars"}
+  try{notesEd.value=localStorage.getItem(NOTES_KEY)||""}catch{}
+  updateNoteStats();
+  notesEd.addEventListener("input",function(){try{localStorage.setItem(NOTES_KEY,notesEd.value)}catch{}updateNoteStats()});
+  $("notesCopyBtn").addEventListener("click",function(){navigator.clipboard&&navigator.clipboard.writeText(notesEd.value).then(function(){$("notesCopyBtn").textContent="Copied!";setTimeout(function(){$("notesCopyBtn").textContent="Copy"},1200)})});
+  $("notesDlBtn").addEventListener("click",function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([notesEd.value],{type:"text/markdown"}));a.download="ezer-offline-notes.md";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1500)});
+
+  function askSamAbout(prefix){
+    var t=(notesEd.value||"").trim();
+    if(!t){notesEd.focus();return}
+    document.querySelector('.tabs button[data-pane="chatPane"]')&&document.querySelector('.tabs button[data-pane="chatPane"]').click();
+    promptEl.value=prefix+"\n\n"+t.slice(0,3500);send();
+  }
+  $("notesSumBtn").addEventListener("click",function(){askSamAbout("Summarize these notes in a few short bullet points:")});
+  $("notesCardsBtn").addEventListener("click",function(){askSamAbout("Write 5 short quiz questions, each followed by its answer, based on these notes:")});
+
+  // ---- Offline Flashcards ----
+  var FC_KEY="ezer_offline_cards_v1",cards=[],fcIdx=0,fcFlipped=false;
+  try{var savedCards=JSON.parse(localStorage.getItem(FC_KEY)||"[]");if(Array.isArray(savedCards))cards=savedCards}catch{}
+  function saveCards(){try{localStorage.setItem(FC_KEY,JSON.stringify(cards.slice(0,300)))}catch{}}
+  function fcStats(){var k=cards.filter(function(c){return(c.box||1)>=4}).length;$("fcStats").textContent=cards.length?(k+" of "+cards.length+" learned · box "+((cards[fcIdx]&&cards[fcIdx].box)||1)+" of 5"):""}
+  function fcScore(know){
+    if(!cards.length)return;var c=cards[fcIdx];c.box=know?Math.min(5,(c.box||1)+1):1;saveCards();
+    // next card: prefer the lowest box so weak cards come round more often
+    var best=-1,bv=99;for(var n=1;n<=cards.length;n++){var i=(fcIdx+n)%cards.length;var b=cards[i].box||1;if(cards.length>1&&i===fcIdx)continue;if(b<bv){bv=b;best=i}}
+    fcIdx=best<0?fcIdx:best;fcFlipped=false;drawCard();
+  }
+  function drawCard(){
+    $("fcCount").textContent=cards.length+" card"+(cards.length===1?"":"s");
+    var st=$("fcStage");
+    if(!cards.length){st.innerHTML='Add a flashcard below to start revising offline.<small>Tap card to flip</small>';return}
+    if(fcIdx<0)fcIdx=cards.length-1;if(fcIdx>=cards.length)fcIdx=0;
+    var c=cards[fcIdx];
+    st.textContent=fcFlipped?c.back:c.front;
+    var sm=document.createElement("small");sm.textContent=(fcFlipped?"Answer":"Question")+" · Card "+(fcIdx+1)+" of "+cards.length+" (tap to flip)";
+    st.appendChild(sm);fcStats();
+  }
+  function flipCard(){if(!cards.length)return;fcFlipped=!fcFlipped;drawCard()}
+  $("fcStage").addEventListener("click",flipCard);
+  $("fcFlip").addEventListener("click",flipCard);
+  $("fcPrev").addEventListener("click",function(){fcIdx--;fcFlipped=false;drawCard()});
+  $("fcNext").addEventListener("click",function(){fcIdx++;fcFlipped=false;drawCard()});
+  $("fcDel").addEventListener("click",function(){if(!cards.length)return;cards.splice(fcIdx,1);fcFlipped=false;saveCards();drawCard()});
+  $("fcAdd").addEventListener("click",function(){
+    var f=$("fcFront").value.trim(),b=$("fcBack").value.trim();if(!f||!b)return;
+    cards.push({front:f,back:b});$("fcFront").value="";$("fcBack").value="";fcIdx=cards.length-1;fcFlipped=false;saveCards();drawCard();
+  });
+  $("fcKnow").addEventListener("click",function(){fcScore(true)});
+  $("fcAgain").addEventListener("click",function(){fcScore(false)});
+  $("fcShuffle").addEventListener("click",function(){for(var i=cards.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=cards[i];cards[i]=cards[j];cards[j]=t}fcIdx=0;fcFlipped=false;saveCards();drawCard()});
+  $("fcExport").addEventListener("click",function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(cards,null,1)],{type:"application/json"}));a.download="ezer-flashcards.json";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1500)});
+  $("fcImport").addEventListener("click",function(){$("fcImportFile").click()});
+  $("fcImportFile").addEventListener("change",function(){
+    var f=this.files&&this.files[0];this.value="";if(!f||f.size>2e6)return;
+    f.text().then(function(t){var a=JSON.parse(t);if(!Array.isArray(a))return;
+      a.forEach(function(c){if(c&&typeof c.front==="string"&&typeof c.back==="string")cards.push({front:c.front.slice(0,300),back:c.back.slice(0,600),box:Math.min(5,Math.max(1,Number(c.box)||1))})});
+      saveCards();drawCard()}).catch(function(){});
+  });
+  drawCard();
+
+  // ---- Offline Calculator & Unit Converter (safe recursive-descent parser, zero eval!) ----
+  function evalMath(expr){
+    var s=String(expr||"").replace(/,/g,"").replace(/×/g,"*").replace(/÷/g,"/").replace(/\bpi\b/gi,String(Math.PI)).replace(/\be\b/g,String(Math.E));
+    var i=0;
+    function skip(){while(i<s.length&&/\s/.test(s[i]))i++}
+    function parseExpr(){var v=parseTerm();for(;;){skip();if(s[i]==="+"){i++;v+=parseTerm()}else if(s[i]==="-"){i++;v-=parseTerm()}else break}return v}
+    function parseTerm(){var v=parsePow();for(;;){skip();if(s[i]==="*"){i++;v*=parsePow()}else if(s[i]==="/"){i++;v/=parsePow()}else break}return v}
+    function parsePow(){var v=parseUnary();skip();if(s[i]==="^"){i++;v=Math.pow(v,parsePow())}return v}
+    function parseUnary(){skip();if(s[i]==="-"){i++;return-parseUnary()}if(s[i]==="+"){i++;return parseUnary()}return parsePrimary()}
+    function parsePrimary(){
+      skip();
+      if(s[i]==="("){i++;var v=parseExpr();skip();if(s[i]===")")i++;return v}
+      var fn=s.slice(i).match(/^(sqrt|sin|cos|tan|abs|log|ln|exp|round|floor|ceil)\s*\(/i);
+      if(fn){i+=fn[0].length;var a=parseExpr();skip();if(s[i]===")")i++;var f=fn[1].toLowerCase();return f==="sqrt"?Math.sqrt(a):f==="sin"?Math.sin(a):f==="cos"?Math.cos(a):f==="tan"?Math.tan(a):f==="abs"?Math.abs(a):f==="ln"?Math.log(a):f==="exp"?Math.exp(a):f==="round"?Math.round(a):f==="floor"?Math.floor(a):f==="ceil"?Math.ceil(a):Math.log10(a)}
+      var num=s.slice(i).match(/^\d+(?:\.\d+)?/);
+      if(!num)throw new Error("Invalid expression");
+      i+=num[0].length;return Number(num[0]);
+    }
+    var out=parseExpr();skip();if(i<s.length||!Number.isFinite(out))throw new Error("Invalid expression");return out;
+  }
+  var calcHist=[];
+  function calcLog(q,r){calcHist.unshift(q+" = "+r);calcHist=calcHist.slice(0,5);var h=$("calcHist");if(!h)return;h.textContent="";calcHist.forEach(function(x){var d=document.createElement("div");d.textContent=x;h.appendChild(d)})}
+  function runCalc(){
+    var q=$("calcIn").value.trim(),out=$("calcOut");if(!q){out.textContent="";return}
+    var pct=q.match(/^(-?\d+(?:\.\d+)?)\s*%\s*of\s*(-?\d+(?:\.\d+)?)$/i);
+    if(pct){out.textContent=((Number(pct[1])/100)*Number(pct[2])).toLocaleString("en-GB",{maximumFractionDigits:6});return}
+    var um=q.match(/^(-?\d+(?:\.\d+)?)\s*([a-z]+)\s*(?:to|in)\s*([a-z]+)$/i);
+    if(um){
+      var v=Number(um[1]),a=um[2].toLowerCase(),b=um[3].toLowerCase(),r=null;
+      // each family converts through a base unit (length: m, mass: g, volume: l, speed: m/s, data: byte)
+      var FAM=[{m:1,km:1000,cm:.01,mm:.001,mi:1609.344,miles:1609.344,ft:.3048,in:.0254,yd:.9144},{g:1,kg:1000,mg:.001,lb:453.59237,lbs:453.59237,oz:28.349523,st:6350.2932},{l:1,ml:.001,gal:3.785412,pt:.568261,floz:.0295735,cup:.2365882},{ms:1,mph:.44704,kmh:.277778,kph:.277778,kn:.514444,knots:.514444},{b:1,kb:1e3,mb:1e6,gb:1e9,tb:1e12}];
+      if(a==="c"&&b==="f")r=v*9/5+32;else if(a==="f"&&b==="c")r=(v-32)*5/9;else if(a==="c"&&b==="k")r=v+273.15;else if(a==="k"&&b==="c")r=v-273.15;else if(a==="f"&&b==="k")r=(v-32)*5/9+273.15;else if(a==="k"&&b==="f")r=(v-273.15)*9/5+32;
+      else{for(var fi=0;fi<FAM.length;fi++){var fm=FAM[fi];if(fm[a]&&fm[b]){r=v*fm[a]/fm[b];break}}}
+      if(r!==null){var txt=r.toLocaleString("en-GB",{maximumFractionDigits:4})+" "+b;out.textContent=txt;calcLog(q,txt);return}
+    }
+    try{var res=evalMath(q).toLocaleString("en-GB",{maximumFractionDigits:8});out.textContent=res;calcLog(q,res)}
+    catch{out.textContent="Try a sum or unit conversion"}
+  }
+  $("calcGo").addEventListener("click",runCalc);
+  $("calcIn").addEventListener("keydown",function(e){if(e.key==="Enter")runCalc()});
+
+  // ---- Offline Study Timer (uses an end time, so it stays accurate in background tabs and survives reloads) ----
+  var TM_KEY="ezer_offline_timer_v1",tmTotal=25*60,tmRem=25*60,tmIv=null,tmEnd=0;
+  function fmtTm(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+  function tmSave(){try{if(tmEnd)localStorage.setItem(TM_KEY,JSON.stringify({end:tmEnd,total:tmTotal}));else localStorage.removeItem(TM_KEY)}catch{}}
+  function tmDraw(){$("tmRead").textContent=fmtTm(tmRem);document.title=tmIv?(fmtTm(tmRem)+" · Ezer Offline"):"Ezer · Offline Mode"}
+  function stopTm(keepEnd){if(tmIv){clearInterval(tmIv);tmIv=null}if(!keepEnd){tmEnd=0;tmSave()}$("tmStart").textContent=tmRem?"Start":"Done";tmDraw()}
+  function chime(){try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;var ac=new AC(),o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(0.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.7);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+0.75);setTimeout(function(){try{ac.close()}catch{}},900)}catch{}
+    try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch{}}
+  function tmTick(){tmRem=Math.max(0,Math.round((tmEnd-Date.now())/1000));tmDraw();if(!tmRem){stopTm();chime()}}
+  function tmRun(){tmEnd=tmEnd||Date.now()+tmRem*1000;tmSave();$("tmStart").textContent="Pause";if(tmIv)clearInterval(tmIv);tmIv=setInterval(tmTick,500);tmTick()}
+  document.querySelectorAll("[data-mins]").forEach(function(b){
+    b.addEventListener("click",function(){
+      stopTm();tmTotal=Number(b.dataset.mins)*60;tmRem=tmTotal;tmDraw();
+      document.querySelectorAll("[data-mins]").forEach(function(x){x.classList.toggle("on",x===b)});
+    });
+  });
+  $("tmStart").addEventListener("click",function(){
+    if(tmIv){tmRem=Math.max(0,Math.round((tmEnd-Date.now())/1000));stopTm();$("tmStart").textContent="Resume";return}
+    if(!tmRem)tmRem=tmTotal;
+    tmEnd=0;tmRun();
+  });
+  try{var sv=JSON.parse(localStorage.getItem(TM_KEY)||"null");if(sv&&sv.end>Date.now()){tmTotal=sv.total||tmTotal;tmEnd=sv.end;tmRem=Math.round((tmEnd-Date.now())/1000);tmRun()}else if(sv)localStorage.removeItem(TM_KEY)}catch{}
+  $("tmReset").addEventListener("click",function(){stopTm();tmRem=tmTotal;tmDraw()});
+
+  // ---- Offline Photos (experimental): SD-Turbo running on this device via WebGPU. Nothing loads until the button is pressed. ----
+  var PH_KEY="ezer_offline_photo_ready_v1",phClient=null,phBusy=false;
+  function phSay(t,cls){$("phStatus").textContent=t;$("phStatus").className="pill"+(cls?" "+cls:"")}
+  function phErr(e){$("phErr").textContent=e?("⚠️ "+(e.message||String(e))):""}
+  async function phGet(){
+    if(phClient)return phClient;
+    var mod=await import("https://esm.sh/web-txt2img@0.3.1?bundle&deps=@xenova/transformers@2.17.2,onnxruntime-web@1.20.1");
+    phClient=await mod.Txt2ImgWorkerClient.createDefault();return phClient;
+  }
+  function phEnable(on){$("phPrompt").disabled=!on;$("phGo").disabled=!on}
+  $("phLoad").addEventListener("click",async function(){
+    if(phBusy)return;phBusy=true;phErr(null);$("phLoad").disabled=true;phSay("Downloading… this can take several minutes","warn");
+    try{
+      if(!navigator.gpu)throw new Error("This browser has no WebGPU, so photos can't be made here. Try Chrome or Edge on a computer.");
+      var c=await phGet();var caps=c.detect?await c.detect():{webgpu:true};
+      if(caps&&caps.webgpu===false)throw new Error("WebGPU isn't available on this device.");
+      await c.load("sd-turbo",{backendPreference:["webgpu"]});
+      try{localStorage.setItem(PH_KEY,"1")}catch{}
+      phSay("Ready offline","ok");phEnable(true);$("phLoad").classList.add("hidden");$("phPrompt").focus();
+    }catch(e){phSay("Not downloaded","warn");phErr(e);$("phLoad").disabled=false}
+    finally{phBusy=false}
+  });
+  async function phCreate(){
+    var q=$("phPrompt").value.trim();if(!q||phBusy||!phClient)return;
+    phBusy=true;phErr(null);$("phGo").disabled=true;phSay("Creating…","warn");
+    try{
+      var job=phClient.generate({prompt:q,seed:Math.floor(Math.random()*2147483647)});
+      var r=await (job&&job.promise?job.promise:job);
+      if(!r||r.ok===false||!r.blob)throw new Error((r&&r.reason)||"No image came back.");
+      if($("phImg").dataset.u)URL.revokeObjectURL($("phImg").dataset.u);
+      var u=URL.createObjectURL(r.blob);$("phImg").dataset.u=u;$("phImg").src=u;$("phImg").classList.remove("hidden");$("phSave").classList.remove("hidden");
+      phSay("Ready offline","ok");
+    }catch(e){phErr(e);phSay("Ready offline","ok")}
+    finally{phBusy=false;$("phGo").disabled=false}
+  }
+  $("phGo").addEventListener("click",phCreate);
+  $("phPrompt").addEventListener("keydown",function(e){if(e.key==="Enter")phCreate()});
+  $("phSave").addEventListener("click",function(){var a=document.createElement("a");a.href=$("phImg").src;a.download="ezer-offline-photo.png";a.click()});
+  // already downloaded on this device: reconnect quietly (models are cached by the browser, so this is fast and works offline)
+  try{if(localStorage.getItem(PH_KEY)==="1"&&navigator.gpu){phSay("Starting…","warn");phGet().then(function(c){return c.load("sd-turbo",{backendPreference:["webgpu"]})}).then(function(){phSay("Ready offline","ok");phEnable(true);$("phLoad").classList.add("hidden")}).catch(function(){phSay("Not downloaded","warn")})}}catch{}
+
+  document.querySelectorAll("#codeQuick [data-q]").forEach(function(b){
+    b.addEventListener("click",function(){promptEl.value=b.dataset.q+"\n\n```\n\n```";promptEl.focus();var i=promptEl.value.length-4;promptEl.setSelectionRange(i,i)});
+  });
+
+  // ---- Wiring ----
+  enginePick.addEventListener("change",function(){if(window.EzerOllama)window.EzerOllama.saveConfig({engine:enginePick.value});detect()});
+  wgModelPick.addEventListener("change",function(){if(window.EzerOllama)window.EzerOllama.saveConfig({webgpuModel:wgModelPick.value})});
+  modelPick.addEventListener("change",function(){
+    if(!window.EzerOllama)return;
+    if(activeEngine==="webgpu")window.EzerOllama.saveConfig({webgpuModel:modelPick.value});
+    else window.EzerOllama.saveConfig({model:modelPick.value});
+  });
+  $("refreshBtn").addEventListener("click",detect);
+  $("retryBtn").addEventListener("click",function(){location.replace("/")});
+  $("backOnlineBtn").addEventListener("click",function(){location.replace("/")});
+  $("clearBtn").addEventListener("click",function(){curThread().messages=[];saveThreads();renderHistory()});
+  sendBtn.addEventListener("click",send);
+  stopBtn.addEventListener("click",function(){if(abortCtrl)abortCtrl.abort()});
+  promptEl.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+  window.addEventListener("online",function(){onlineBar.classList.add("show")});
+  window.addEventListener("offline",function(){onlineBar.classList.remove("show")});
+  if(navigator.onLine)onlineBar.classList.add("show");
+
+  loadThreads();renderThreads();renderHistory();detect();
+})();
+</script>
+<script src="/offline-code.js?v=1"></script></body></html>

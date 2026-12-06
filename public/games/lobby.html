@@ -21,6 +21,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#6fb4f
 #ep button{border:0;background:rgba(255,255,255,.08);border-radius:12px;font-size:30px;padding:6px 10px;color:#fff;cursor:pointer;position:relative;touch-action:manipulation}
 #ep button small{position:absolute;right:3px;bottom:1px;font:800 10px system-ui;opacity:.6}
 #lv{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:20;padding:10px 16px;border-radius:999px;border:2px solid rgba(255,255,255,.7);background:rgba(190,40,60,.92);color:#fff;font:800 14px system-ui;cursor:pointer;text-decoration:none;touch-action:manipulation;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+#mu{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:20;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(20,26,52,.85);color:#fff;font-size:20px;line-height:1;padding:0;cursor:pointer;touch-action:manipulation}#mu.off{opacity:.55}#mu.off::after{content:'';position:absolute;left:8px;right:8px;top:50%;height:3px;background:#ff5a6a;transform:rotate(-40deg);border-radius:2px}
 #ctl{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px}
 #ctl button{width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,26,52,.85);color:#fff;font:900 22px system-ui;padding:0;touch-action:manipulation}
 #hint{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);font:600 11px system-ui;opacity:.55;pointer-events:none;white-space:nowrap}
@@ -36,6 +37,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#6fb4f
 <div id="top"><h1>Lobby</h1><p id="sub">Everyone in your party stands on their own board. Send emotes and watch them pop.</p><span id="st">Solo</span></div>
 <a id="lv" href="index.html" aria-label="Leave the lobby">🚪 Leave lobby</a>
 <div id="ctl"><button id="bl" aria-label="Turn left">◀</button><button id="bj" aria-label="Jump">⤒</button><button id="br" aria-label="Turn right">▶</button></div>
+<button id="mu" type="button" aria-label="Toggle music">🎸</button>
 <div id="ep"></div>
 <button id="eb" aria-label="Emotes">😀<small>E</small></button>
 <div id="hint">E emotes · Q quick draw · A / D turn · Space jump · drag to look around</div>
@@ -194,6 +196,17 @@ window.__ezLobby = 1;
   document.getElementById('bj').addEventListener('pointerdown', function (e) { e.preventDefault(); if (qd.phase === 'ready' || qd.phase === 'go') { qdPress(); return } jumpMe() });
 
   var left = false;
+  // ---- lobby music: loops after the first tap/key (browsers block sound before that); 🎸 mutes it
+  var mus = new Audio('lobby-theme.mp3'), muBtn = document.getElementById('mu'), muOn = true;
+  mus.loop = true; mus.volume = .45; mus.preload = 'auto';
+  try { muOn = localStorage.getItem('arcade.lobby.music') !== 'off' } catch (e) {}
+  function muSync() { muBtn.classList.toggle('off', !muOn); if (muOn && !document.hidden && !left) { var p = mus.play(); if (p && p.catch) p.catch(function () {}) } else mus.pause() }
+  function muSave() { try { localStorage.setItem('arcade.lobby.music', muOn ? 'on' : 'off') } catch (e) {} }
+  muBtn.addEventListener('click', function (e) { e.stopPropagation(); muOn = !muOn; muSave(); muSync() });
+  muBtn.addEventListener('pointerdown', function (e) { e.stopPropagation() });
+  ['pointerdown', 'keydown'].forEach(function (ev) { addEventListener(ev, function once() { if (mus.paused) muSync(); if (!mus.paused) removeEventListener(ev, once) }, true) });
+  document.addEventListener('visibilitychange', muSync); addEventListener('pagehide', function () { mus.pause() });
+  muSync();
   function leave() { left = true; location.href = 'index.html' }
   document.getElementById('lv').addEventListener('click', function () { left = true });
   addEventListener('pagehide', function () { left = true });
