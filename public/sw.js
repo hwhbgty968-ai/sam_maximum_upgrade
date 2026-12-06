@@ -1,12 +1,26 @@
-// Ezer's service worker: makes ezer.uk installable and provides an offline-ready Ezer v1 (Ollama) chat page.
+// Ezer's service worker: makes ezer.uk installable and provides an offline-ready Ezer v1 chat page
+// powered by Built-in WebGPU (zero installs) or local Ollama.
 // Pages always come fresh from the network when online (so updates are never stuck); icons, the offline page,
-// and the local Ollama helper are cached so you can still chat with Sam locally via Ollama when offline.
-const CACHE = "ezer-shell-v2", OFFLINE = "/offline.html", ASSETS = [OFFLINE, "/ollama-local.js", "/icons/icon-192.png", "/icons/icon-512.png"];
+// the local AI helper, and the WebLLM browser runtime module are cached so offline chat works with zero Wi-Fi.
+const CACHE = "ezer-shell-v3", OFFLINE = "/offline.html", ASSETS = [OFFLINE, "/ollama-local.js", "/icons/icon-192.png", "/icons/icon-512.png"];
+const WEBLLM_HOSTS = new Set(["esm.run", "cdn.jsdelivr.net"]);
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const r = e.request; if (r.method !== "GET") return;
-  const u = new URL(r.url); if (u.origin !== location.origin || u.pathname.startsWith("/api/")) return;
+  const u = new URL(r.url);
+  // Cache the WebLLM ES runtime once loaded so Built-in WebGPU works completely offline with no Wi-Fi.
+  if (WEBLLM_HOSTS.has(u.hostname) && /web-llm/i.test(u.pathname)) {
+    e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => {
+      if (res && (res.ok || res.type === "opaque")) {
+        const cp = res.clone();
+        caches.open(CACHE).then(c => c.put(r, cp)).catch(() => {});
+      }
+      return res;
+    })));
+    return;
+  }
+  if (u.origin !== location.origin || u.pathname.startsWith("/api/")) return;
   if (r.mode === "navigate") { e.respondWith(fetch(r).catch(() => caches.match(OFFLINE))); return; }
   if (u.pathname === "/ollama-local.js") { e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)).catch(() => {}); } return res; }).catch(() => caches.match(r))); return; }
   if (u.pathname.startsWith("/icons/")) e.respondWith(caches.match(r).then(m => m || fetch(r)));

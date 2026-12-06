@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; connect-src http://localhost:11434 http://127.0.0.1:11434">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://esm.run https://cdn.jsdelivr.net; img-src 'self'; connect-src https: http://localhost:11434 http://127.0.0.1:11434; worker-src 'self' blob: https://esm.run https://cdn.jsdelivr.net">
 <title>Ezer · Offline Ezer v1</title><style>
 *{box-sizing:border-box}html,body{height:100%}
 body{margin:0;background:#0a0e16;color:#e5ecf5;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;display:flex;flex-direction:column}
@@ -9,7 +9,7 @@ header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:
 .pill.ok{background:#0f2e24;color:#86efac}.pill.warn{background:#2f2411;color:#fde68a}
 .hdr-r{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 select,button,textarea{font:inherit}
-select{background:#111a2b;color:#e5ecf5;border:1px solid #24334d;border-radius:8px;padding:5px 9px;font-size:13px;max-width:200px}
+select{background:#111a2b;color:#e5ecf5;border:1px solid #24334d;border-radius:8px;padding:5px 9px;font-size:13px;max-width:210px}
 button{background:#111a2b;color:#e5ecf5;border:1px solid #24334d;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
 button.primary{background:#38bdf8;color:#04121f;border:0}
 button:disabled{opacity:.5;cursor:not-allowed}
@@ -26,9 +26,9 @@ footer{border-top:1px solid #182235;background:#0d1422;padding:12px 16px}
 </style></head><body>
 <header>
   <div class="e">E</div><strong>Ezer · Offline Ezer v1</strong>
-  <span class="pill warn" id="st">Checking Ollama…</span>
+  <span class="pill warn" id="st">Checking offline engines…</span>
   <div class="hdr-r">
-    <select id="mp" class="hidden" aria-label="Ollama model"></select>
+    <select id="mp" class="hidden" aria-label="Offline model"></select>
     <button type="button" id="ref">Detect Ollama</button>
     <button type="button" id="clr">Clear</button>
     <button type="button" class="primary" id="r">Reconnect</button>
@@ -36,14 +36,14 @@ footer{border-top:1px solid #182235;background:#0d1422;padding:12px 16px}
 </header>
 <main id="chat">
   <div class="card" id="box">
-    <h2>You're offline — use Ezer v1 locally with Ollama</h2>
-    <p id="msg" style="margin:0 0 6px">Ezer automatically connects to Ollama on your computer with zero CORS setup. Install Ollama and run <code>ollama pull llama3.2</code> (or <code>qwen2.5-coder</code> / <code>gemma3</code>), then press <strong>Detect Ollama</strong>.</p>
+    <h2>You're offline — use Ezer v1 locally (Ollama or Built-in WebGPU)</h2>
+    <p id="msg" style="margin:0 0 6px">Ezer Desktop connects to <strong>Ollama</strong> automatically with zero setup (run <code>ollama pull llama3.2</code>) — or download <strong>Built-in WebGPU</strong> once in Ezer → Settings → Offline Ezer v1 to chat offline with zero Ollama install.</p>
     <small id="s" style="color:#64748b">Also checking for internet automatically…</small>
   </div>
 </main>
 <footer>
   <div class="compose">
-    <textarea id="p" rows="1" placeholder="Ask Sam offline (runs locally on Ollama)…"></textarea>
+    <textarea id="p" rows="1" placeholder="Ask Sam offline (runs locally on your computer)…"></textarea>
     <button type="button" id="stop" class="hidden">Stop</button>
     <button type="button" class="primary" id="send">Send</button>
   </div>
