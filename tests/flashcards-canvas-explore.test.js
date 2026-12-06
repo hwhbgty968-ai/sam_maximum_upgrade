@@ -77,11 +77,9 @@ const publicPages = require(repo + "/lib/public-pages.js");
   });
 
   await t("Public /explore gallery query only uses columns that exist (regression: a.prompt crashed /explore)", async () => {
-    const src = require("fs").readFileSync(repo + "/server.js", "utf8");
-    const m = src.match(/"(SELECT a\.id, a\.user_id[^"]*FROM workspace_apps a[^"]*)"/);
-    assert.ok(m, "explore query found in server.js");
+    const feed = require(repo + "/lib/zorple-feed.js");
     await db.run("INSERT INTO workspace_apps(user_id,title,description,html,published,slug) VALUES(?,?,?,?,1,?)", u1, "Gallery app", "A tiny game", "<p>x</p>", "gallery-app-fce");
-    const rows = await db.all(m[1], 10);
+    const rows = await feed.listFeed(db, { limit: 100 });
     const row = rows.find(r => r.slug === "gallery-app-fce");
     assert.ok(row, "published app is listed"); assert.equal(row.prompt, "A tiny game");
   });
