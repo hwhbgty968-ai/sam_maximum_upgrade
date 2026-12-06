@@ -7,8 +7,8 @@
   var CFG_KEY = "ezer.ollama.v1";
   var CHAT_KEY = "ezer.offlineChat.v1";
   var DEFAULT_URL = "http://localhost:11434";
-  var WORKER_URL = "/offline-worker.js?v=9";
-  var OFFLINE_VERSION = 9;
+  var WORKER_URL = "/offline-worker.js?v=10";
+  var OFFLINE_VERSION = 10;
   var SYSTEM_PROMPT = [
     "You are Sam, Ezer's helpful AI assistant running offline on Ezer v1.",
     "Give clear, accurate, direct answers with no filler or made-up facts.",
@@ -274,9 +274,32 @@
     }
   }
 
+  function taskSystemPrompt(lastText) {
+    var t = String(lastText || "");
+    if (/```|\b(code|function|javascript|python|html|css|sql|bug|error|script|regex)\b/i.test(t)) {
+      return SYSTEM_PROMPT + "\nGive complete, working code inside a fenced code block and a short explanation.";
+    }
+    if (/\b(explain|study|revise|homework|define|what is|why does|how does)\b/i.test(t)) {
+      return SYSTEM_PROMPT + "\nStart with a clear 1-sentence answer, then give a short example or 3 bullet points.";
+    }
+    return SYSTEM_PROMPT;
+  }
+
   function tryInstantOfflineTool(rawText) {
     var q = String(rawText || "").trim();
-    if (!q || q.length > 140) return null;
+    if (!q) return null;
+
+    // Word & character count
+    var wcM = q.match(/^word\s*count\s*[:\-]\s*([\s\S]+)$/i);
+    if (wcM) {
+      var body = wcM[1].trim();
+      var words = body ? body.split(/\s+/).length : 0;
+      var chars = body.length;
+      var sents = body ? body.split(/[.!?]+/).filter(Boolean).length : 0;
+      return { text: "**" + words.toLocaleString("en-GB") + " words** · " + chars.toLocaleString("en-GB") + " characters · " + sents + " sentence" + (sents === 1 ? "" : "s"), model: "Instant Offline Tool" };
+    }
+
+    if (q.length > 160) return null;
 
     // Date & time
     if (/^(what('?s| is) the )?(current )?(time|date|day)(\s+today|\s+now|\s+is it)?\??$/i.test(q)) {
@@ -287,30 +310,130 @@
       };
     }
 
-    // Percentage: "25% of 480"
+    // Days until YYYY-MM-DD
+    var untilM = q.match(/^days?\s+(?:until|till|to)\s+(\d{4}-\d{2}-\d{2})\??$/i);
+    if (untilM) {
+      var target = new Date(untilM[1] + "T00:00:00");
+      if (!isNaN(target.getTime())) {
+        var today = new Date(); today.setHours(0, 0, 0, 0);
+        var diff = Math.round((target - today) / 86400000);
+        return { text: diff >= 0 ? ("**" + diff + " day" + (diff === 1 ? "" : "s") + "** until " + untilM[1] + ".") : (untilM[1] + " was **" + Math.abs(diff) + " day" + (diff === -1 ? "" : "s") + " ago**."), model: "Instant Offline Tool" };
+      }
+    }
+
+    // Coin flip / dice roll / random number
+    if (/^(flip a coin|coin flip|heads or tails)\??$/i.test(q)) {
+      return { text: "🪙 **" + (Math.random() < 0.5 ? "Heads" : "Tails") + "**", model: "Instant Offline Tool" };
+    }
+    var diceM = q.match(/^roll\s+(\d{1,2})?d(\d{1,4})\??$/i);
+    if (diceM) {
+      var cnt = Math.min(20, Math.max(1, Number(diceM[1] || 1))), sides = Math.max(2, Number(diceM[2]));
+      var rolls = []; for (var ri = 0; ri < cnt; ri++) rolls.push(1 + Math.floor(Math.random() * sides));
+      var sum = rolls.reduce(function (a, b) { return a + b; }, 0);
+      return { text: "🎲 Rolled **" + cnt + "d" + sides + "**: " + (cnt > 1 ? rolls.join(" + ") + " = **" + sum + "**" : "**" + sum + "**"), model: "Instant Offline Tool" };
+    }
+    var randM = q.match(/^(?:pick a |give me a )?random number(?:\s+(?:between|from))?\s+(-?\d+)\s+(?:to|and|-)\s+(-?\d+)\??$/i);
+    if (randM) {
+      var lo = Math.min(Number(randM[1]), Number(randM[2])), hi = Math.max(Number(randM[1]), Number(randM[2]));
+      return { text: "🎲 **" + (lo + Math.floor(Math.random() * (hi - lo + 1))) + "** (between " + lo + " and " + hi + ")", model: "Instant Offline Tool" };
+    }
+
+    // Strong offline password generator
+    var pwM = q.match(/^(?:generate|make|create)?\s*(?:a\s+)?(?:(\d{1,2})\s*(?:char|character)s?\s+)?(?:strong\s+)?password\??$/i);
+    if (pwM) {
+      var len = Math.min(48, Math.max(10, Number(pwM[1] || 16)));
+      var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*?";
+      var bytes = new Uint8Array(len);
+      if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(bytes);
+      else for (var bi = 0; bi < len; bi++) bytes[bi] = Math.floor(Math.random() * 256);
+      var pw = ""; for (var pi = 0; pi < len; pi++) pw += alphabet[bytes[pi] % alphabet.length];
+      return { text: "Generated locally on your device (never sent anywhere):\n\n`" + pw + "`", model: "Instant Offline Tool" };
+    }
+
+    // Binary / Hex conversions
+    var binM = q.match(/^(?:convert\s+)?(\d+)\s+(?:to|in)\s+(binary|hex|hexadecimal)\??$/i);
+    if (binM) {
+      var bv = Number(binM[1]);
+      if (Number.isSafeInteger(bv)) {
+        var isHex = /^hex/i.test(binM[2]);
+        return { text: bv + " in " + (isHex ? "hexadecimal" : "binary") + " = **`" + (isHex ? "0x" + bv.toString(16).toUpperCase() : bv.toString(2)) + "`**", model: "Instant Offline Converter" };
+      }
+    }
+
+    // Prime checker & factors
+    var primeM = q.match(/^is\s+(\d{1,9})\s+(?:a\s+)?prime(?:\s+number)?\??$/i);
+    if (primeM) {
+      var pn = Number(primeM[1]);
+      if (pn < 2) return { text: "**" + pn + "** is not prime.", model: "Instant Offline Maths" };
+      var div = 0; for (var d = 2; d * d <= pn; d++) { if (pn % d === 0) { div = d; break; } }
+      return { text: div ? ("**" + pn + "** is **not prime** (" + div + " × " + (pn / div) + " = " + pn + ").") : ("Yes — **" + pn + "** is a **prime number**."), model: "Instant Offline Maths" };
+    }
+
+    // Factorial: "7!" or "factorial of 7"
+    var facM = q.match(/^(?:what(?:'?s| is)\s+)?(?:factorial\s+of\s+(\d{1,2})|(\d{1,2})!)\??$/i);
+    if (facM) {
+      var fn = Number(facM[1] || facM[2]);
+      if (fn <= 20) {
+        var fRes = 1; for (var fi = 2; fi <= fn; fi++) fRes *= fi;
+        return { text: fn + "! = **" + fmtNum(fRes) + "**", model: "Instant Offline Maths" };
+      }
+    }
+
+    // Percentages: "25% of 480", "increase 200 by 15%", "decrease 200 by 15%"
     var pctM = q.match(/^(?:what(?:'?s| is)\s+)?(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)\??$/i);
     if (pctM) {
       var pVal = (Number(pctM[1]) / 100) * Number(pctM[2]);
       return { text: pctM[1] + "% of " + pctM[2] + " = **" + fmtNum(pVal) + "**", model: "Instant Offline Maths" };
     }
-
-    // Simple unit conversions: km/miles, kg/lbs, cm/in, C/F
-    var uM = q.match(/^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*(km|kilomet(?:er|re)s?|mi|miles?|kg|kilograms?|lb|lbs|pounds?|cm|in|inches?|c|celsius|f|fahrenheit)\s+(?:to|in)\s+(km|kilomet(?:er|re)s?|mi|miles?|kg|kilograms?|lb|lbs|pounds?|cm|in|inches?|c|celsius|f|fahrenheit)\??$/i);
-    if (uM) {
-      var v = Number(uM[1]), from = uM[2].toLowerCase()[0], to = uM[3].toLowerCase()[0];
-      var out = null, unitOut = uM[3];
-      if (/^km|kilomet/.test(uM[2].toLowerCase()) && /^mi/.test(uM[3].toLowerCase())) { out = v * 0.621371; unitOut = "miles"; }
-      else if (/^mi/.test(uM[2].toLowerCase()) && /^km|kilomet/.test(uM[3].toLowerCase())) { out = v * 1.60934; unitOut = "km"; }
-      else if (/^kg|kilog/.test(uM[2].toLowerCase()) && /^lb|pound/.test(uM[3].toLowerCase())) { out = v * 2.20462; unitOut = "lbs"; }
-      else if (/^lb|pound/.test(uM[2].toLowerCase()) && /^kg|kilog/.test(uM[3].toLowerCase())) { out = v * 0.453592; unitOut = "kg"; }
-      else if (uM[2].toLowerCase() === "cm" && /^in/.test(uM[3].toLowerCase())) { out = v / 2.54; unitOut = "inches"; }
-      else if (/^in/.test(uM[2].toLowerCase()) && uM[3].toLowerCase() === "cm") { out = v * 2.54; unitOut = "cm"; }
-      else if ((from === "c" && uM[2].toLowerCase() !== "cm") && from !== to && to === "f") { out = (v * 9) / 5 + 32; unitOut = "°F"; }
-      else if (from === "f" && to === "c" && uM[3].toLowerCase() !== "cm") { out = ((v - 32) * 5) / 9; unitOut = "°C"; }
-      if (out !== null) return { text: fmtNum(v) + " " + uM[2] + " = **" + fmtNum(Math.round(out * 1000) / 1000) + " " + unitOut + "**", model: "Instant Offline Converter" };
+    var incM = q.match(/^(increase|decrease)\s+(\d+(?:\.\d+)?)\s+by\s+(\d+(?:\.\d+)?)\s*%\??$/i);
+    if (incM) {
+      var baseV = Number(incM[2]), pctV = Number(incM[3]), sign = /^inc/i.test(incM[1]) ? 1 : -1;
+      var finalV = baseV * (1 + sign * pctV / 100);
+      return { text: incM[1] + " " + baseV + " by " + pctV + "% = **" + fmtNum(finalV) + "**", model: "Instant Offline Maths" };
     }
 
-    // Natural-language & symbolic maths: "5 to the power of 5", "square root of 144", "what is 12 * 8 + 4"
+    // Expanded unit conversions
+    var uM = q.match(/^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*(mm|cm|m|meters?|metres?|km|kilomet(?:er|re)s?|in|inches?|ft|feet|mi|miles?|g|grams?|kg|kilograms?|oz|lb|lbs|pounds?|ml|l|liters?|litres?|c|celsius|f|fahrenheit|k|kelvin|mph|kmh|kph|mb|gb|tb|kb)\s+(?:to|in)\s+(mm|cm|m|meters?|metres?|km|kilomet(?:er|re)s?|in|inches?|ft|feet|mi|miles?|g|grams?|kg|kilograms?|oz|lb|lbs|pounds?|ml|l|liters?|litres?|c|celsius|f|fahrenheit|k|kelvin|mph|kmh|kph|mb|gb|tb|kb)\??$/i);
+    if (uM) {
+      var v = Number(uM[1]), u1 = uM[2].toLowerCase(), u2 = uM[3].toLowerCase();
+      var norm = function (u) {
+        if (u === "meters" || u === "meter" || u === "metres" || u === "metre") return "m";
+        if (/^kilomet/.test(u)) return "km";
+        if (/^inch/.test(u)) return "in";
+        if (u === "feet") return "ft";
+        if (/^mile/.test(u)) return "mi";
+        if (/^gram/.test(u)) return "g";
+        if (/^kilog/.test(u)) return "kg";
+        if (u === "lbs" || /^pound/.test(u)) return "lb";
+        if (/^lit/.test(u)) return "l";
+        if (u === "celsius") return "c";
+        if (u === "fahrenheit") return "f";
+        if (u === "kelvin") return "k";
+        if (u === "kph") return "kmh";
+        return u;
+      };
+      var a1 = norm(u1), a2 = norm(u2);
+      var LEN = { mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, ft: 0.3048, mi: 1609.344 };
+      var MASS = { g: 1, kg: 1000, oz: 28.349523, lb: 453.59237 };
+      var VOL = { ml: 1, l: 1000 };
+      var DATA = { kb: 1, mb: 1024, gb: 1048576, tb: 1073741824 };
+      var SPD = { mph: 1.609344, kmh: 1 };
+      var out = null;
+      if (LEN[a1] && LEN[a2]) out = (v * LEN[a1]) / LEN[a2];
+      else if (MASS[a1] && MASS[a2]) out = (v * MASS[a1]) / MASS[a2];
+      else if (VOL[a1] && VOL[a2]) out = (v * VOL[a1]) / VOL[a2];
+      else if (DATA[a1] && DATA[a2]) out = (v * DATA[a1]) / DATA[a2];
+      else if (SPD[a1] && SPD[a2]) out = (v * SPD[a1]) / SPD[a2];
+      else if (a1 === "c" && a2 === "f") out = (v * 9) / 5 + 32;
+      else if (a1 === "f" && a2 === "c") out = ((v - 32) * 5) / 9;
+      else if (a1 === "c" && a2 === "k") out = v + 273.15;
+      else if (a1 === "k" && a2 === "c") out = v - 273.15;
+      else if (a1 === "f" && a2 === "k") out = ((v - 32) * 5) / 9 + 273.15;
+      else if (a1 === "k" && a2 === "f") out = ((v - 273.15) * 9) / 5 + 32;
+      if (out !== null) return { text: fmtNum(v) + " " + uM[2] + " = **" + fmtNum(Math.round(out * 10000) / 10000) + " " + uM[3] + "**", model: "Instant Offline Converter" };
+    }
+
+    // Natural-language & symbolic maths: "5 to the power of 5", "cube root of 27", "square root of 144", "what is 12 * 8 + 4"
     var expr = q
       .replace(/^(?:what(?:'?s| is)|calculate|compute|solve|evaluate)\s+/i, "")
       .replace(/\?+$/, "")
@@ -318,6 +441,7 @@
       .replace(/\braised to(?: the power of)?\b/gi, "^")
       .replace(/\bsquared\b/gi, "^2")
       .replace(/\bcubed\b/gi, "^3")
+      .replace(/\bcube root of\s+(\d+(?:\.\d+)?)/gi, "($1^(1/3))")
       .replace(/\bsquare root of\s+/gi, "sqrt ")
       .replace(/\btimes\b|\bmultiplied by\b|×/gi, "*")
       .replace(/\bdivided by\b|\bover\b|÷/gi, "/")
@@ -353,7 +477,7 @@
           if (p.onDelta) p.onDelta(d.delta);
         } else if (d.type === "done") {
           workerPending.delete(d.id);
-          p.resolve({ text: d.text || "", aborted: !!d.aborted, device: d.device });
+          p.resolve({ text: d.text || "", aborted: !!d.aborted, device: d.device, tokPerSec: d.tokPerSec || null });
         } else if (d.type === "error") {
           workerPending.delete(d.id);
           p.reject(new Error(d.error || "Offline AI error."));
@@ -474,7 +598,10 @@
 
     var w = getWorker();
     if (!w) throw new Error("Web Workers are unavailable in this browser.");
-    var fullMessages = [{ role: "system", content: SYSTEM_PROMPT }].concat(history.slice(-8));
+    var compact = history.slice(-6).map(function (m) {
+      return { role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 600) };
+    });
+    var fullMessages = [{ role: "system", content: taskSystemPrompt(lastUser && lastUser.content) }].concat(compact);
     var stripper = createThinkStripper();
     var full = "";
     var id = "w_" + (++reqSeq);
@@ -520,7 +647,7 @@
       if (res.aborted) { var ae = new Error("Aborted"); ae.name = "AbortError"; throw ae; }
       saveConfig({ webgpuModel: target, webgpuReady: true });
       var labelObj = WEBGPU_MODELS.find(function (m) { return m.id === target; });
-      return { text: full.trim(), model: labelObj ? labelObj.label.split(" (")[0] : target, engine: "webgpu" };
+      return { text: full.trim(), model: labelObj ? labelObj.label.split(" (")[0] : target, engine: "webgpu", tokPerSec: res.tokPerSec || null };
     } finally {
       if (opts.signal) opts.signal.removeEventListener("abort", onAbort);
     }
