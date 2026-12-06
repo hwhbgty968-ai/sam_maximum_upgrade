@@ -5,14 +5,14 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#6fb4f0,#bfe3ff);color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#bg,#gl{position:fixed;inset:0;width:100%;height:100%;display:block}#vg{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(40,10,70,.38) 100%),linear-gradient(transparent 70%,rgba(255,140,200,.12))}
 #tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .tag{position:absolute;transform:translate(-50%,-100%);font:800 13px system-ui;color:#7dffb0;text-shadow:0 1px 4px #000,0 0 2px #000;white-space:nowrap;text-align:center}
 .tag.me{color:#ffe27d}
 .tag small{display:block;font:700 10px system-ui;opacity:.75;color:#fff}
 .em{position:absolute;transform:translate(-50%,-50%);pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.5)}
 #top{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);text-align:center;pointer-events:none;width:min(560px,92vw)}
-#top h1{margin:0;font:900 20px system-ui;letter-spacing:.5px;text-shadow:0 1px 5px rgba(20,40,90,.6)}#top p{text-shadow:0 1px 4px rgba(20,40,90,.7)}
+#top h1{margin:0;font:900 24px system-ui;letter-spacing:6px;text-transform:uppercase;background:linear-gradient(90deg,#fff,#ffe27d,#ff8fd8,#7de8ff,#fff);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tt 6s linear infinite;filter:drop-shadow(0 2px 6px rgba(60,10,90,.7))}@keyframes tt{to{background-position:200% 0}}#top p{text-shadow:0 1px 4px rgba(20,40,90,.7)}
 #top p{margin:3px 0 0;font:600 12px system-ui;opacity:.8;line-height:1.35}
 #st{display:inline-block;margin-top:5px;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.45);font:800 11px system-ui}
 #eb{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(20,26,52,.9);color:#fff;font-size:30px;line-height:1;cursor:pointer;padding:0;touch-action:manipulation}
@@ -29,7 +29,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#6fb4f
 @media(pointer:fine){#ctl{display:none}#eb{width:56px;height:56px;font-size:26px}}
 #ezEmo,#ezEmoP,#ezPet,#ezTrail,[aria-label='Your character']{display:none!important}
 </style></head><body>
+<canvas id="bg"></canvas>
 <canvas id="gl"></canvas>
+<div id="vg"></div>
 <div id="tags"></div>
 <div id="top"><h1>Lobby</h1><p id="sub">Everyone in your party stands on their own board. Send emotes and watch them pop.</p><span id="st">Solo</span></div>
 <a id="lv" href="index.html" aria-label="Leave the lobby">🚪 Leave lobby</a>
@@ -108,6 +110,55 @@ window.__ezLobby = 1;
     // row 0 has me at the centre; further rows sit behind and higher like a small stage
     return { x: c * sp + (row % 2 ? sp / 2 : 0), y: row * .45, z: -row * 2.3 };
   }
+
+  // ---- cooler scenery: floating checker stage, neon pillars, crystals, motes, candy-sunrise sky
+  var HUES = ['#ff4fa8', '#ffb23f', '#5affb0', '#4fc8ff', '#a06bff'];
+  function checker() { var parts = [], n = 0; for (var i = -7; i < 7; i++) for (var j = -6; j < 6; j++) { var w = (i + j) & 1; parts.push([i * 1.4 + .7, -.1, -3.5 + j * 1.4 + .7, 1.36, .2, 1.36, w ? '#6a58d6' : '#8d7bf0']) } return boxMesh('chk', parts) }
+  var STAGE = [];
+  function stageMeshes() {
+    if (STAGE.length) return STAGE;
+    STAGE.push(checker());
+    // glowing edge + tapered underside so it reads as a floating island
+    STAGE.push(boxMesh('edge', [[0, -.1, 4.92, 19.8, .22, .1, '#ffffff'], [0, -.1, -11.92, 19.8, .22, .1, '#ffffff'], [9.9, -.1, -3.5, .1, .22, 16.9, '#ffffff'], [-9.9, -.1, -3.5, .1, .22, 16.9, '#ffffff']]));
+    STAGE.push(boxMesh('under', [[0, -.55, -3.5, 19.2, .7, 16.3, '#5a63c8'], [0, -1.3, -3.5, 15.6, .8, 13.2, '#4a4fb0'], [0, -2.1, -3.5, 11.2, .8, 9.6, '#3b3d94'], [0, -2.9, -3.5, 7, .8, 6, '#2e2f78'], [0, -3.7, -3.5, 3.6, .8, 3, '#262760']]));
+    for (var r = 1; r < 4; r++) STAGE.push(boxMesh('ris' + r, [[0, r * .45 / 2 - .02, -r * 2.3 - .2, 17, r * .45, 2.7, '#5b49c0'], [0, r * .45, -r * 2.3 + 1.14, 17, .05, .06, '#7dffe8']]));
+    var pil = []; [[-9, 4.2], [9, 4.2], [-9, -11.2], [9, -11.2]].forEach(function (p) { pil.push([p[0], 1.2, p[1], .5, 2.6, .5, '#4a5ad0'], [p[0], 2.65, p[1], .75, .2, .75, '#ffffff']) });
+    STAGE.push(boxMesh('pil', pil));
+    STAGE.push(HUES.map(function (c, i) { return boxMesh('cap' + i, [[-9, 2.9, 4.2, .4, .5, .4, c], [9, 2.9, 4.2, .4, .5, .4, c], [-9, 2.9, -11.2, .4, .5, .4, c], [9, 2.9, -11.2, .4, .5, .4, c]]) }));
+    // light beams behind the group
+    STAGE.push(HUES.map(function (c, i) { return boxMesh('bm' + i, [[(i - 2) * 3.6, 3.4, -12.6, .16, 7, .16, c], [(i - 2) * 3.6, 7.1, -12.6, .5, .12, .5, c]]) }));
+    STAGE.push(HUES.map(function (c, i) { return boxMesh('cr' + i, [[0, 0, 0, .42, .42, .42, c], [0, .38, 0, .22, .3, .22, '#ffffff']]) }));
+    STAGE.push(boxMesh('mote', [[0, 0, 0, .07, .07, .07, '#ffffff']]));
+    return STAGE;
+  }
+  var MOTES = []; for (var mi = 0; mi < 46; mi++) MOTES.push({ x: (Math.random() - .5) * 20, y: Math.random() * 7, z: -3.5 + (Math.random() - .5) * 17, s: .15 + Math.random() * .5, p: Math.random() * 6.28 });
+  function drawScene(tt) {
+    var S = stageMeshes(), I = M.ID(), hue = ((tt * .35) | 0) % 5;
+    R.draw(S[0], I, .05); R.draw(S[1], I, .9 + Math.sin(tt * 2) * .25); R.draw(S[2], I, 0);
+    R.draw(S[3], I, .05); R.draw(S[4], I, .05); R.draw(S[5], I, .1);
+    R.draw(S[6], I, 0);
+    R.draw(S[7][hue], I, 1.1 + Math.sin(tt * 4) * .3); R.draw(S[7][(hue + 2) % 5], I, 0);
+    for (var b = 0; b < 5; b++) R.draw(S[8][b], I, .55 + .5 * Math.sin(tt * 1.7 + b * 1.3));
+    for (var c = 0; c < 5; c++) { var a = tt * .6 + c * 1.2566, rr = 12.5, m = M.mul(M.T(Math.cos(a) * rr * .8, 3.6 + Math.sin(tt * 1.1 + c) * .5, -3.5 + Math.sin(a) * 6.5 - 2), M.mul(M.RY(tt * 1.2 + c), M.RX(.6 + Math.sin(tt + c) * .2))); R.draw(S[9][c], m, .7) }
+    for (var q = 0; q < MOTES.length; q++) { var o = MOTES[q], y = (o.y + tt * o.s) % 7; R.draw(S[10], M.T(o.x + Math.sin(tt * .7 + o.p) * .4, y, o.z), .9 + Math.sin(tt * 3 + o.p)) }
+  }
+  var bg = document.getElementById('bg'), bx = bg.getContext('2d'), STARS = []; for (var si = 0; si < 90; si++) STARS.push([Math.random(), Math.random() * .55, Math.random() * 6.28, .5 + Math.random() * 1.4]);
+  function drawBg(tt, yaw) {
+    var w = bg.width, h = bg.height, hz = h * .62, off = -yaw * w * .35;
+    var g = bx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3a2a9a'); g.addColorStop(.28, '#7a52d8'); g.addColorStop(.5, '#ff7fc4'); g.addColorStop(.68, '#ffc07a'); g.addColorStop(1, '#ffe9b8');
+    bx.fillStyle = g; bx.fillRect(0, 0, w, h);
+    for (var i = 0; i < STARS.length; i++) { var st = STARS[i], a = .35 + .65 * Math.abs(Math.sin(tt * 1.3 + st[2])); bx.fillStyle = 'rgba(255,255,255,' + (a * (1 - st[1] / .6)).toFixed(2) + ')'; var x = ((st[0] * w + off * .15) % w + w) % w; bx.fillRect(x, st[1] * h, st[3] * h / 600 + .6, st[3] * h / 600 + .6) }
+    // aurora ribbons
+    for (var r = 0; r < 3; r++) { bx.beginPath(); bx.moveTo(0, h * .3); for (var x2 = 0; x2 <= w; x2 += w / 24) bx.lineTo(x2, h * (.17 + r * .06) + Math.sin(x2 / w * 5 + tt * .5 + r * 2 + off / w * 2) * h * .045); bx.lineTo(w, h * .42); bx.lineTo(0, h * .42); bx.closePath(); var ag = bx.createLinearGradient(0, h * .12, 0, h * .42); var col = ['125,255,214', '125,200,255', '255,150,230'][r]; ag.addColorStop(0, 'rgba(' + col + ',.0)'); ag.addColorStop(.5, 'rgba(' + col + ',.22)'); ag.addColorStop(1, 'rgba(' + col + ',0)'); bx.fillStyle = ag; bx.fill() }
+    // sun with stripes
+    var sx = w * .5 + off * .5, sr = Math.min(w, h) * .2, sy = hz - sr * .15, sg = bx.createRadialGradient(sx, sy, sr * .2, sx, sy, sr * 2.4); sg.addColorStop(0, 'rgba(255,240,170,.85)'); sg.addColorStop(.35, 'rgba(255,150,120,.35)'); sg.addColorStop(1, 'rgba(255,120,200,0)'); bx.fillStyle = sg; bx.fillRect(sx - sr * 2.4, sy - sr * 2.4, sr * 4.8, sr * 4.8);
+    bx.save(); bx.beginPath(); bx.arc(sx, sy, sr, 0, 6.2832); bx.clip(); var sg2 = bx.createLinearGradient(0, sy - sr, 0, sy + sr); sg2.addColorStop(0, '#fff6a8'); sg2.addColorStop(.55, '#ffb35a'); sg2.addColorStop(1, '#ff4fa8'); bx.fillStyle = sg2; bx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+    bx.fillStyle = '#ff7fc4'; for (var k = 0; k < 6; k++) { var yy = sy + sr * (.05 + k * .17); bx.globalAlpha = .55; bx.fillRect(sx - sr, yy, sr * 2, sr * (.02 + k * .018)) } bx.restore(); bx.globalAlpha = 1;
+    // far mountains (parallax) and drifting clouds
+    function ridge(base, amp, sp, col, seed) { bx.fillStyle = col; bx.beginPath(); bx.moveTo(0, h); for (var x = 0; x <= w + 20; x += 20) { var u = (x + off * sp) / w * 6 + seed; bx.lineTo(x, base - (Math.abs(Math.sin(u) * .6 + Math.sin(u * 2.3 + seed) * .4)) * amp) } bx.lineTo(w, h); bx.closePath(); bx.fill() }
+    ridge(hz + h * .03, h * .14, .9, '#9b5ccb', 1); ridge(hz + h * .09, h * .1, 1.3, '#6d44b5', 4);
+    for (var c = 0; c < 6; c++) { var cx = (((c * .21 + tt * .004 * (1 + c % 3 * .3)) % 1.3) - .15) * w + off * .3, cy = h * (.2 + (c % 3) * .1); bx.fillStyle = 'rgba(255,225,245,' + (.16 + (c % 2) * .1) + ')'; bx.beginPath(); bx.ellipse(cx, cy, w * .09, h * .022, 0, 0, 6.2832); bx.ellipse(cx + w * .05, cy - h * .01, w * .06, h * .02, 0, 0, 6.2832); bx.fill() }
+  }
   var boardTick = 0;
 
   // ---- particles & emoji floaters
@@ -123,7 +174,7 @@ window.__ezLobby = 1;
   function slotOf(o) { return posOf[o.id] }
 
   // ---- input
-  var keys = {}, drag = null, cam = { yaw: 0, pitch: .32, d: 0 };
+  var keys = {}, drag = null, cam = { yaw: 0, pitch: .2, d: 0 };
   function jumpMe() { if (me.jump <= 0.001) me.jv = 3.4 }
   addEventListener('keydown', function (e) {
     var t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA') return;
@@ -203,7 +254,7 @@ window.__ezLobby = 1;
 
   // ---- loop
   var W = 0, H = 0, last = performance.now(), PL = [], petFr = 0;
-  function size() { var d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d) }
+  function size() { var d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); bg.width = Math.round(W * Math.min(d, 1.25)); bg.height = Math.round(H * Math.min(d, 1.25)) }
   addEventListener('resize', size); size();
 
   function frame(tn) {
@@ -219,13 +270,13 @@ window.__ezLobby = 1;
     var total = Math.max(n, 4), ghosts = total - n;
     posOf = {}; PL.forEach(function (o, i) { var s = slot(i); posOf[o.id] = s });
     var span = wide * 2.35 + 1, depth = (rows - 1) * 2.3, asp = W / H, fov = .75;
-    var dist = Math.max(8, Math.max(span / (2 * Math.tan(fov / 2) * Math.min(1, asp)) * 1.0, depth * 1.7 + 6));
+    var dist = Math.max(8.5, Math.max(span / (2 * Math.tan(fov / 2) * Math.min(1, asp)) * 1.0, depth * 1.7 + 6));
     var cy = cam.yaw, cp = cam.pitch, tx = 0, ty = 1.0 + (rows - 1) * .3, tz = -depth / 2;
     var eye = [tx + Math.sin(cy) * Math.cos(cp) * dist, ty + Math.sin(cp) * dist, tz + Math.cos(cy) * Math.cos(cp) * dist];
     var V = M.look(eye, [tx, ty, tz]), Pm = M.persp(fov, asp, .5, 80), VP = M.mul(Pm, V);
-    R.begin(VP, [.55, .78, .97, 1], cv.width, cv.height);
+    drawBg(tt, cy); R.begin(VP, [0, 0, 0, 0], cv.width, cv.height);
     // floor disc of tiles
-    R.draw(boxMesh('floor', [[0, -.2, -depth / 2, span + 8, .2, depth + 14, '#6f8fd0'], [0, -.09, -depth / 2, span + 4, .02, depth + 10, '#9ab8ee']]), M.ID(), 0);
+    drawScene(tt);
     petFr = ((tn / 90) | 0) % 8;
     var labels = [];
     PL.forEach(function (o, i) {
