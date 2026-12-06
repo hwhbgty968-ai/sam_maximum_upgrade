@@ -64,6 +64,7 @@ const lastActive = require("./lib/last-active");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
 const customConnections = require("./lib/custom-connections");
+const accountConfirmations = require("./lib/account-confirmations");
 const creations = require("./lib/creations");
 const appdata = require("./lib/appdata");
 const dms = require("./lib/messages");
@@ -730,7 +731,9 @@ app.get("/api/accounts", requireAuth, wrap(async (req, res) => res.json({
   accounts: await connected.list(req.user),
   categories: connected.CATEGORIES,
   custom: await customConnections.list(req.user.id),
-  presets: customConnections.PRESETS
+  presets: customConnections.PRESETS,
+  canAdminSetup: ["admin", "owner"].includes(req.user.role),
+  mailConfigured: mailer.configured()
 })));
 // Browser pages (not /api): find the logged-in member from the session, same checks as requireAuth.
 async function pageUser(req) {
@@ -776,44 +779,112 @@ app.get("/oauth/:p/callback", async (req, res) => {
   if (!req.user) return oauthDone(req, res, false, "Please log in to Ezer first, then press Connect again.");
   const cap = await checkConnectedAccountCap(req.user, req.params.p);
   if (!cap.ok) return oauthDone(req, res, false, cap.message);
-  try { const r = await connected.finishLogin(req.user, req.session, req.params.p, req.query, inviteBase(req)); connectNotice.account(req.user.id, { event: "connected", name: connected.PROVIDERS[r.provider].name, label: r.label, base: inviteBase(req) }); oauthDone(req, res, true, connected.PROVIDERS[r.provider].name + " connected as " + r.label); }
+  try {
+    const r = await connected.finishLogin(req.user, req.session, req.params.p, req.query, inviteBase(req));
+    const P = connected.PROVIDERS[r.provider] || { name: r.provider, icon: "🔐" };
+    accountConfirmations.notifyConnected(req.user.id, { providerName: P.name, icon: P.icon, label: r.label, method: "OAuth sign-in" }).catch(() => {});
+    oauthDone(req, res, true, P.name + " connected as " + r.label);
+  }
   catch (e) { if (!e.status) logError({ requestId: req.id, userId: req.user.id, route: "oauth callback " + req.params.p, error: e }); oauthDone(req, res, false, e.message); }
 });
+app.post("/api/accounts/confirm/send", requireAuth, authLimiter, api(async (req, res) => {
+  res.json(await accountConfirmations.requestCode(req.user.id, {
+    purpose: req.body?.purpose || "connect",
+    label: req.body?.label || "account connection",
+    detail: req.body?.detail || ""
+  }));
+}));
+app.post("/api/accounts/confirm/verify", requireAuth, authLimiter, api(async (req, res) => {
+  res.json(await accountConfirmations.verifyCode(req.user.id, req.body?.purpose || "connect", req.body?.code));
+}));
+app.post("/api/accounts/email/start", requireAuth, authLimiter, api(async (req, res) => {
+  const cap = await checkConnectedAccountCap(req.user, "email_login");
+  if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  res.json(await connected.startEmailLogin(req.user, req.body || {}));
+}));
+app.post("/api/accounts/email/verify", requireAuth, authLimiter, api(async (req, res) => {
+  const cap = await checkConnectedAccountCap(req.user, "email_login");
+  if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  const r = await connected.finishEmailLogin(req.user, req.body?.code);
+  const conf = await accountConfirmations.notifyConnected(req.user.id, { providerName: "Email Sign-In", icon: "✉️", label: r.label, method: "verified email sign-in" }).catch(() => ({}));
+  res.json({ ...r, confirmedVia: conf.emailed ? "email+message" : "message" });
+}));
+app.post("/api/accounts/github/device/start", requireAuth, authLimiter, api(async (req, res) => {
+  const cap = await checkConnectedAccountCap(req.user, "github");
+  if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  const r = await connected.startGithubDeviceLogin(req.session);
+  await new Promise(ok => req.session.save(() => ok()));
+  res.json(r);
+}));
+app.post("/api/accounts/github/device/poll", requireAuth, chatLimiter, api(async (req, res) => {
+  const cap = await checkConnectedAccountCap(req.user, "github");
+  if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  const r = await connected.pollGithubDeviceLogin(req.user, req.session);
+  await new Promise(ok => req.session.save(() => ok()));
+  if (!r.pending) {
+    accountConfirmations.notifyConnected(req.user.id, { providerName: "GitHub", icon: "🐙", label: r.label, method: "GitHub sign-in" }).catch(() => {});
+  }
+  res.json(r);
+}));
 app.get("/api/accounts/custom", requireAuth, wrap(async (req, res) => res.json({ connections: await customConnections.list(req.user.id), presets: customConnections.PRESETS })));
 app.post("/api/accounts/custom", requireAuth, authLimiter, api(async (req, res) => {
   const cur = await customConnections.list(req.user.id);
   const cap = await plans.checkCap(req.user, "custom_connections", cur.length);
   if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
-  const made = await customConnections.create(req.user.id, req.body || {});
-  connectNotice.account(req.user.id, { event: "connected", name: String(req.body?.name || "A custom app"), base: inviteBase(req) });
-  res.json(made);
+  if (req.body?.requireConfirm || req.body?.confirmCode) {
+    await accountConfirmations.verifyCode(req.user.id, "custom_connect", req.body?.confirmCode);
+  }
+  const created = await customConnections.create(req.user.id, req.body || {});
+  accountConfirmations.notifyConnected(req.user.id, { providerName: created.name, icon: created.icon || "🔌", label: created.host, method: "custom app setup" }).catch(() => {});
+  res.json(created);
 }));
 app.post("/api/accounts/custom/:id/test", requireAuth, chatLimiter, api(async (req, res) => res.json(await customConnections.test(req.user.id, req.params.id))));
-app.post("/api/accounts/custom/:id/act", requireAuth, chatLimiter, api(async (req, res) => res.json(await customConnections.act(req.user.id, req.params.id, req.body || {}))));
+app.post("/api/accounts/custom/:id/act", requireAuth, chatLimiter, api(async (req, res) => {
+  if (req.body?.requireCode || req.body?.confirmCode) {
+    await accountConfirmations.verifyCode(req.user.id, `custom_act:${req.params.id}`, req.body?.confirmCode);
+  }
+  const r = await customConnections.act(req.user.id, req.params.id, req.body || {});
+  accountConfirmations.notifyAction(req.user.id, { providerName: req.body?.name || "Custom connection", icon: "🔌", summary: r.done }).catch(() => {});
+  res.json({ ...r, receiptSent: true });
+}));
 app.delete("/api/accounts/custom/:id", requireAuth, api(async (req, res) => {
   const had = (await customConnections.list(req.user.id)).find(c => String(c.id) === String(req.params.id));
   const r = await customConnections.remove(req.user.id, req.params.id);
-  if (had) connectNotice.account(req.user.id, { event: "disconnected", name: had.name, base: inviteBase(req) });
+  if (had) accountConfirmations.notifyDisconnected(req.user.id, { providerName: had.name, icon: had.icon || "🔌" }).catch(() => {});
   res.json(r);
 }));
 app.post("/api/accounts/:p/key", requireAuth, authLimiter, api(async (req, res) => {
   const cap = await checkConnectedAccountCap(req.user, req.params.p);
   if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  if (req.body?.requireConfirm || req.body?.confirmCode) {
+    await accountConfirmations.verifyCode(req.user.id, `connect:${req.params.p}`, req.body?.confirmCode);
+  }
   const r = await connected.saveApiKey(req.user, req.params.p, req.body?.key);
-  connectNotice.account(req.user.id, { event: "connected", name: connected.PROVIDERS[r.provider].name, label: r.label, base: inviteBase(req) });
+  const P = connected.PROVIDERS[r.provider] || { name: r.provider, icon: "🔐" };
+  accountConfirmations.notifyConnected(req.user.id, { providerName: P.name, icon: P.icon, label: r.label, method: "verified connection" }).catch(() => {});
   res.json(r);
 }));
 app.delete("/api/accounts/:p", requireAuth, wrap(async (req, res) => {
   const had = await db.get("SELECT label FROM connected_accounts WHERE user_id=? AND provider=?", req.user.id, req.params.p);
+  const P = connected.PROVIDERS[req.params.p] || { name: req.params.p, icon: "🔒" };
   const r = await connected.disconnect(req.user, req.params.p);
-  if (had) connectNotice.account(req.user.id, { event: "disconnected", name: connected.PROVIDERS[req.params.p]?.name || req.params.p, base: inviteBase(req) });
+  if (had) accountConfirmations.notifyDisconnected(req.user.id, { providerName: P.name, icon: P.icon }).catch(() => {});
   res.json(r);
 }));
 // Doing something in a connected account: only from a button the person pressed (and confirmed) on one of Sam's cards.
 app.post("/api/accounts/act", requireAuth, chatLimiter, api(async (req, res) => {
+  if (req.body?.requireCode || req.body?.confirmCode) {
+    await accountConfirmations.verifyCode(req.user.id, `act:${req.body?.provider || ""}`, req.body?.confirmCode);
+  }
   const r = await connected.act(req.user, req.body || {});
-  if (r?.done) notifications.send(req.user.id, { kind: "sam", title: "Done in your connected account", body: String(r.done), data: r.url ? { url: r.url } : null, push: false }).catch(() => {});
-  res.json(r);
+  const P = connected.PROVIDERS[req.body?.provider] || { name: req.body?.provider || "Connected app", icon: "✅" };
+  const conf = await accountConfirmations.notifyAction(req.user.id, {
+    providerName: P.name,
+    icon: P.icon || "✅",
+    summary: r.done,
+    url: r.url || null
+  }).catch(() => ({}));
+  res.json({ ...r, receiptSent: !!(conf.emailed || conf.messaged || conf.notified), emailedReceipt: !!conf.emailed });
 }));
 // For the Creator / admins: what to register with each company, the exact redirect URL, and optional encrypted in-app OAuth setup.
 app.get("/api/admin/accounts-setup", requireAuth, requireAdminView, wrap(async (req, res) => res.json({ providers: connected.setupList(inviteBase(req)) })));

@@ -369,6 +369,7 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .user-pick{position:relative}.user-drop{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--panel,#111826);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.4);z-index:50;max-height:280px;overflow:auto}.user-drop button{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:0;color:inherit;padding:11px 14px;font-size:14px;cursor:pointer}.user-drop button:hover,.user-drop button:focus{background:rgba(127,127,127,.12)}.user-drop .role{font-size:11px;opacity:.6}
 .idea-card{max-width:560px;max-height:86vh;overflow:auto}.idea-item{border:1px solid var(--line2);border-radius:12px;padding:10px;margin-bottom:8px}.idea-item h4{margin:0 0 4px;font-size:14px}.idea-item p{margin:4px 0;font-size:13px;white-space:pre-wrap}.idea-item .meta{font-size:11px;opacity:.65}.idea-item .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .ezer-action{border:1px solid var(--line2);border-radius:14px;padding:12px;margin:.6em 0;background:rgba(127,127,127,.06)}.ezer-action .ea-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}.ezer-action .ea-kind{font-size:11px;font-weight:600;opacity:.65;text-transform:uppercase;letter-spacing:.04em}.ezer-action .ea-prev{font-size:13px;white-space:pre-wrap;max-height:9.5em;overflow:auto;margin:8px 0;opacity:.9}.ezer-action .ea-btns{display:flex;flex-wrap:wrap;gap:6px}.ezer-action .ea-btns button{font-size:13px;padding:6px 11px;border-radius:9px;border:1px solid var(--line2);background:transparent;color:inherit;cursor:pointer}.ezer-action .ea-btns button.main{background:var(--accent,#4cc3e6);color:var(--accent-ink,#06202b);border-color:transparent;font-weight:700}.ezer-action .ea-note{font-size:12px;opacity:.7;margin-top:6px;min-height:1em}
+.acc-adv{margin-top:6px;font-size:12px;opacity:.85}.acc-adv summary{cursor:pointer;color:var(--muted,#8a8a8a)}
 .acc-setup{margin-top:6px;font-size:13px}.acc-setup summary{cursor:pointer;font-weight:600;color:var(--accent,#7ad3f5)}.acc-setup ol{padding-left:18px;margin:8px 0 0;display:grid;gap:8px}.acc-cp{display:flex;gap:6px;align-items:center;margin-top:4px}.acc-cp code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:12px;background:rgba(127,127,127,.12);padding:4px 6px;border-radius:6px}.acc-cp button{padding:4px 10px;font-size:12px}
 .acc-box{border:1px solid var(--line2);border-radius:16px;padding:14px;margin:12px 0 16px;background:rgba(127,127,127,.05)}.acc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.acc-card{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.acc-card .t{display:flex;align-items:center;gap:8px;font-weight:700}.acc-card ul{margin:0;padding-left:18px;font-size:12px;opacity:.8}.acc-card .st{font-size:12px}.acc-card .st.on{color:var(--green,#3ddc97)}.acc-card .row{display:flex;gap:6px;flex-wrap:wrap}.acc-card button{font-size:13px;padding:6px 11px}
 .cs-headrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cs-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:10px}@media(max-width:1100px){.cs-grid{grid-template-columns:minmax(0,1fr)}}
@@ -4191,22 +4192,31 @@ function renderAccounts(){const g=$('accGrid');if(!g)return;g.innerHTML='';
       if(a.connected){
         c.append(mk('div','st on','✓ Connected'+(a.account?' as '+a.account:'')));
         const b=mk('button','secondary','Disconnect');b.type='button';b.onclick=async()=>{if(!confirm('Disconnect '+a.name+'? Ezer deletes your login straight away.'))return;try{await api('/api/accounts/'+a.id,{method:'DELETE'});loadAccounts(true)}catch(e){alert(e.message)}};row.append(b);
-      }else if(a.oauthAvailable){
-        const b=mk('button','primary','Log in with '+a.name.split(' (')[0]);b.type='button';b.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id),$('accMsg'));row.append(b);
-      }else if(!a.apiKey){
-        // A real login exists for this service but hasn't been switched on yet: show it first, tokens only as a fallback.
-        const b=mk('button','primary','Log in with '+a.name.split(' (')[0]);b.type='button';
-        if(S)b.onclick=()=>{const d=c.querySelector('.acc-setup');if(d){d.open=true;d.scrollIntoView({block:'nearest',behavior:'smooth'})}};
-        else b.disabled=true;
-        row.append(b);
-        c.append(mk('div','st muted',S?'Do the one-time setup once and everyone can use this button.':'Login isn\'t switched on for this service yet.'));
-        if(a.keyAvailable){const kb=mk('button','linkish','Advanced: use a token instead');kb.type='button';kb.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id)+'&mode=key',$('accMsg'));row.append(kb)}
-      }else if(a.keyAvailable){
-        const b=mk('button','primary','Connect with API key');b.type='button';b.onclick=()=>connectPopup('/connect?account='+encodeURIComponent(a.id)+'&mode=key',$('accMsg'));
-        c.append(mk('div','st muted',a.name.split(' (')[0]+' has no login option here, so it needs a key (stored encrypted).'));
-        row.append(b);
+      }else{
+        const short=a.name.split(' (')[0];
+        const go=(m)=>connectPopup('/connect?account='+encodeURIComponent(a.id)+(m?'&mode='+m:''),$('accMsg'));
+        const advKey=()=>{if(!a.keyFallback)return;const d=document.createElement('details');d.className='acc-adv';d.append(mk('summary',null,'Advanced: use an access token instead'));const kb=mk('button','secondary','Connect with token');kb.type='button';kb.style.cssText='padding:5px 10px;font-size:12px;margin-top:6px';kb.onclick=()=>go('key');d.append(kb);c.append(d)};
+        if(a.loginMode==='email'){
+          const b=mk('button','primary','Sign in with Email');b.type='button';b.onclick=()=>go('');row.append(b);
+          c.append(mk('div','st muted','Log in with your email + password. We send a 6-digit code to your inbox to confirm it\'s you.'));
+        }else if(a.oauthAvailable||a.deviceAvailable){
+          const b=mk('button','primary','Sign in with '+short);b.type='button';b.onclick=()=>go(a.oauthAvailable?'':'device');row.append(b);
+          c.append(mk('div','st muted','You log in on '+short+'\'s own page. Ezer never sees your password, and we confirm by email & Ezer Messages.'));
+          advKey();
+        }else if(a.apiKey){
+          const b=mk('button','primary','Connect '+short);b.type='button';b.onclick=()=>go('key');row.append(b);
+          c.append(mk('div','st muted',short+' has no public sign-in page, so you link it once and confirm with a 6-digit code sent to your Email / Ezer Messages.'));
+        }else if(samIsAdmin||samIsOwner){
+          const b=mk('button','primary','Turn on Sign in with '+short);b.type='button';b.onclick=()=>go('');row.append(b);
+          c.append(mk('div','st muted','One-time admin step: paste '+short+'\'s Client ID & Secret and everyone gets a real "Sign in with '+short+'" button.'));
+          advKey();
+        }else{
+          const b=mk('button','secondary','Sign in with '+short+' (coming soon)');b.type='button';b.disabled=true;row.append(b);
+          c.append(mk('div','st muted','Sign-in for '+short+' is being switched on by Ezer\'s team.'));
+          advKey();
+        }
       }
-      if(S&&!a.apiKey&&(!a.oauthAvailable||samIsAdmin||samIsOwner))c.append(renderAdminOAuthSetup(a,S));
+      if(S&&!a.apiKey&&a.loginMode!=='email'&&(samIsAdmin||samIsOwner))c.append(renderAdminOAuthSetup(a,S));
       c.append(row);g.append(c);
     });
   }
@@ -4227,7 +4237,7 @@ try{new BroadcastChannel('ezer-connect').onmessage=e=>{if(e.data?.type==='ezer-c
 (function(){const q=new URLSearchParams(location.search).get('accounts');if(!q)return;history.replaceState(null,'',location.pathname+location.hash);
   const [kind,...rest]=q.split(':'),msg=rest.join(':');setTimeout(()=>{try{showSection('market')}catch{}const m=$('accMsg');if(m)m.textContent=(kind==='ok'?'✓ ':'⚠️ ')+msg},1200)})();
 // Card buttons that act in a connected account (after a confirm).
-const ACC_ACTIONS={email:[['google','Send now from Gmail','send-email'],['microsoft','Send now from Outlook','send-email']],event:[['google','Add to my Google Calendar','add-event'],['microsoft','Add to my Outlook calendar','add-event']],
+const ACC_ACTIONS={email:[['email_login','Confirm & send from my email','send-email'],['google','Send now from Gmail','send-email'],['microsoft','Send now from Outlook','send-email']],event:[['google','Add to my Google Calendar','add-event'],['microsoft','Add to my Outlook calendar','add-event']],
   doc:[['notion','Save to my Notion','save-doc'],['gdrive','Save to Google Drive','save-doc'],['onedrive','Save to OneDrive','save-doc']],design:[['canva','Create in my Canva','create-design']],music:[['spotify','Make a Spotify playlist','make-playlist']],issue:[['github','Create GitHub issue','create-issue'],['gitlab','Create GitLab issue','create-issue'],['linear','Create Linear issue','create-issue'],['jira','Create Jira issue','create-issue']],deploy:[['render','Deploy now','deploy']],
   message:[['whatsapp','Send on WhatsApp','send-message'],['telegram','Send on Telegram','send-message'],['discord','Post to Discord','send-message'],['slack','Post to Slack','send-message']],post:[['linkedin','Post on LinkedIn','post']],task:[['todoist','✓ Add to Todoist','add-task'],['asana','Add to Asana','add-task'],['trello','Add to Trello','add-task'],['clickup','Add to ClickUp','add-task'],['monday','Add to Monday.com','add-task']]};
 ACC_ACTIONS.doc.push(['dropbox','Save to my Dropbox','save-doc']);ACC_ACTIONS.event.push(['zoom','Create a Zoom meeting','create-meeting']);
@@ -4244,7 +4254,7 @@ async function accAct(provider,action,a,note,btn){
   if(action==='create-design'){try{await navigator.clipboard.writeText(eaPlain(a))}catch{}}
   btn.disabled=true;note.textContent='Working…';
   try{const r=await api('/api/accounts/act',{method:'POST',body:JSON.stringify({provider,action,data:a,tz:Intl.DateTimeFormat().resolvedOptions().timeZone})});
-    note.textContent='✓ '+r.done;if(r.url){const l=document.createElement('a');l.href=r.url;l.target='_blank';l.rel='noopener noreferrer';l.textContent=' Open →';note.append(l)}btn.textContent='✓ Done'}
+    note.textContent='✓ '+r.done+(r.receiptSent?(r.emailedReceipt?' · Receipt emailed & sent to Ezer Messages':' · Receipt sent to Ezer Messages'):'');if(r.url){const l=document.createElement('a');l.href=r.url;l.target='_blank';l.rel='noopener noreferrer';l.textContent=' Open →';note.append(l)}btn.textContent='✓ Done'}
   catch(e){btn.disabled=false;note.textContent='⚠️ '+e.message}}
 // ---- App plugins: Sam's ```ezer-action``` blocks become cards with a button per connected app ----
 let myApps=[];

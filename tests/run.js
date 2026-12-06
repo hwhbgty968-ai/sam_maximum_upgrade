@@ -42,6 +42,7 @@ const files = [
   "plugins",
   "plugins-extra",
   "connected",
+  "account-login",
   "creations",
   "appdata",
   "messages",
