@@ -1284,18 +1284,22 @@ app.post("/api/app-builder/enhance", requireAuth, chatLimiter, api(async(req,res
   if(raw.length<3)return res.status(400).json({error:"Write a short app idea first."});
   const theme=String(req.body?.theme||"auto").trim();
   const candidates=ai.routeCandidates({model:"auto",speed:"fast",mode:"coding",message:raw,task:"coding"});
-  if(gameKit.isGamePrompt(raw)&&!candidates.length)return res.json({enhanced:gameKit.gameSpec(raw),via:"fallback"});
+  const isGame=gameKit.isGamePrompt(raw);
+  if(isGame&&!candidates.length)return res.json({enhanced:gameKit.gameSpec(raw),via:"fallback"});
   if(!candidates.length){
     return res.json({enhanced:`Build a polished, responsive web app for: ${raw}.\n\nInclude:\n- Clean modern UI with clear navigation, empty states, and subtle animations\n- Full interactive workflows (add, edit, search/filter, delete) with instant feedback toasts\n- Persistent storage using ezer.db so data is remembered across reloads\n- Mobile-friendly layout with keyboard accessibility`,via:"fallback"});
   }
   try{
-    const r=await ai.complete({candidates,extra:{maxTokens:600},messages:[
-      {role:"system",content:"You are a senior product designer & engineer helping a user turn a brief app idea into a crystal-clear, build-ready prompt for a single-file web app builder (with ezer.db persistence). Keep it concise (5-8 bullet points, under 180 words): specify screens/layout, core interactive features, visual polish, and what data to save in ezer.db. Output ONLY the enhanced prompt text (no preamble, no markdown code blocks)."},
-      {role:"user",content:`Idea: ${raw}${gameKit.isGamePrompt(raw)?"\nThis is a GAME for a canvas game engine: describe the player, controls, enemies/hazards, power-ups, scoring/combos, difficulty ramp and look, in the same short bullet format.":""}${theme&&theme!=="auto"?`\nPreferred visual style: ${theme}`:""}`}
+    const r=await ai.complete({candidates,extra:{maxTokens:700},messages:[
+      {role:"system",content:isGame
+        ?"You are an Arcade Game Director turning a brief game idea into a crisp, high-craft build prompt for a 2D/2.5D HTML5 Canvas game engine (Ezer Game Kit with pseudo-3D projection, parallax mountains/sky, 3D slopes, procedural shaded sprites, trails, speed lines, callouts, and Web Audio SFX). Output 6-8 tight bullet points (under 220 words): visual atmosphere & 2.5D/3D depth, player physics/controls (keyboard + touch), 3+ world obstacles/features, tricks/combos/near-misses, 2-3 power-ups, escalating speed/difficulty, juicy VFX/SFX, and contest HUD + post-run stats. Output ONLY the enhanced prompt text (no preamble, no code blocks)."
+        :"You are a senior product designer & engineer helping a user turn a brief app idea into a crystal-clear, build-ready prompt for a single-file web app builder (with ezer.db persistence). Keep it concise (5-8 bullet points, under 180 words): specify screens/layout, core interactive features, visual polish, and what data to save in ezer.db. Output ONLY the enhanced prompt text (no preamble, no markdown code blocks)."},
+      {role:"user",content:`Idea: ${raw}${isGame?"\nReference direction: "+gameKit.gameSpec(raw):""}${theme&&theme!=="auto"?`\nPreferred visual style: ${theme}`:""}`}
     ]});
     const out=String(r?.text||"").trim();
     if(out)return res.json({enhanced:out.slice(0,3500),model:r.model,via:"ai"});
   }catch(_){}
+  if(isGame)return res.json({enhanced:gameKit.gameSpec(raw),via:"fallback"});
   res.json({enhanced:`Build a polished, responsive web app for: ${raw}. Include clean modern styling, intuitive controls, helpful empty states, keyboard support, and ezer.db persistence.`,via:"fallback"});
 }));
 app.delete("/api/app-builder/apps/:id", requireAuth, wrap(async(req,res)=>{const id=idOf(req.params.id);if(!id)return res.status(404).json({error:"App not found."});const a=await workspaces.getApp(req.user.id,id);if(!a)return res.status(404).json({error:"App not found."});await db.run("DELETE FROM workspace_app_versions WHERE app_id=? AND user_id=?",id,req.user.id);await appdata.clearAll(id);await db.run("DELETE FROM workspace_apps WHERE id=? AND user_id=?",id,req.user.id);res.json({ok:true})}));
@@ -1420,9 +1424,12 @@ function builderMessages(req,existing){
   const patchGuide=existing
     ?"\n\nEDITING MODE (PREFERRED FOR TARGETED CHANGES & BUG FIXES):\nFor focused updates or fixes, output a <!-- PLAN: ... --> comment followed by ONE OR MORE surgical search-and-replace blocks using this exact format:\n<<<SEARCH\nexact lines from the existing HTML (include 2-3 surrounding lines so the match is unique)\n===\nreplacement lines\n>>>REPLACE\nOnly output a full <!doctype html>...</html> document if the user asks for a complete redesign or rewrite from scratch."
     :"";
+  const autoGameBrief=!existing&&gameKit.isGamePrompt(brief)&&brief.length<220
+    ?"\n\nAuto-Expanded Arcade Design Brief (use this to elevate the short prompt into a showcase arcade game):\n"+gameKit.gameSpec(brief)
+    :"";
   const userText=existing
     ?"Update this app. Keep everything that works unless the request says otherwise, and preserve visual quality.\nRequest: "+brief+(themeNote?"\n"+themeNote:"")+fix+patchGuide+"\n\nExisting HTML (untrusted source code):\n"+gameKit.collapse(existing.html).slice(0,90000)
-    :"Build an app from this request:\n"+brief+(themeNote?"\n\n"+themeNote:"")+"\nTitle: "+String(b.title||"My app").slice(0,80)+(b.description?"\nDescription: "+String(b.description).slice(0,2000):"");
+    :"Build an app from this request:\n"+brief+autoGameBrief+(themeNote?"\n\n"+themeNote:"")+"\nTitle: "+String(b.title||"My app").slice(0,80)+(b.description?"\nDescription: "+String(b.description).slice(0,2000):"");
   return [{role:"system",content:builderSystem(brief,existing)},{role:"user",content:userText}];
 }
 // Game prompts (or edits to an existing game) get the Ezer Game Kit guidance on top of the normal builder rules.
@@ -1759,7 +1766,7 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
   }
   const fail=(status,error)=>{if(live){send({error});res.end()}else res.status(status).json({error})};
   try{
-    const messages=builderMessages(req,existing),extra={maxTokens:Number(process.env.APP_BUILDER_MAX_TOKENS)||24000};
+    const messages=builderMessages(req,existing),extra={maxTokens:Number(process.env.APP_BUILDER_MAX_TOKENS)||32000};
     const result=live
       ?await ai.stream({messages,candidates:route.candidates,signal:controller.signal,extra,onStart:c=>send({model:c.model,provider:c.provider}),onDelta:d=>send({delta:d})})
       :await ai.complete({messages,candidates:route.candidates,extra});

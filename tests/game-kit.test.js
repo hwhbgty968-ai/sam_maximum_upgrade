@@ -9,8 +9,8 @@ const SAMPLE = `<!doctype html><html><head><meta charset="utf-8"><meta name="vie
 <script src="ezer-kit.js"></script><script>const g=Ezer.game({title:"T"});g.init=()=>{};g.update=()=>{};g.draw=()=>{};g.run();</script></body></html>`;
 
 test("isGamePrompt spots games and ignores non-games", () => {
-  for (const t of ["make a snake game", "space shooter with power ups", "flappy bird clone", "endless runner", "a tower defense"]) assert.ok(kit.isGamePrompt(t), t);
-  for (const t of ["todo list app", "game plan for my business", "invoice generator", "game schedule tracker"]) assert.ok(!kit.isGamePrompt(t), t);
+  for (const t of ["make a snake game", "make me a good skiing game", "downhill snowboard", "space shooter with power ups", "flappy bird clone", "endless runner", "a tower defense"]) assert.ok(kit.isGamePrompt(t), t);
+  for (const t of ["todo list app", "game plan for my business", "invoice generator", "game schedule tracker", "ski trip planner"]) assert.ok(!kit.isGamePrompt(t), t);
 });
 
 test("engine source is valid JS and uses no network", () => {
@@ -42,12 +42,13 @@ test("inject leaves non-games alone; collapse reverses inject", () => {
 
 test("gameSpec builds a full brief from a tiny prompt", () => {
   assert.match(kit.gameSpec("snake"), /Neon Serpent/);
+  assert.match(kit.gameSpec("make me a good skiing game"), /Glacier Peak/);
   assert.match(kit.gameSpec("a game about cats"), /Arcade Rush/);
 });
 
 test("GAME_SYSTEM documents the API the engine really provides", () => {
   const src = kit.kitSource();
-  for (const name of ["burst", "shake", "sound", "addScore", "gameOver", "circleHit", "emoji", "floatText", "tween"]) {
+  for (const name of ["burst", "shake", "sound", "addScore", "gameOver", "circleHit", "emoji", "floatText", "tween", "project", "drawSkyAndMountains", "drawSlope", "trail", "speedLines", "callout", "hitStop", "art"]) {
     assert.ok(kit.GAME_SYSTEM.includes("g." + name), "docs " + name);
     assert.ok(new RegExp("(g\\." + name + "\\s*=|\\b" + name + ":)").test(src), "engine has " + name);
   }
