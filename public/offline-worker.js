@@ -101,8 +101,9 @@ async function runChat(reqId, modelId, messages) {
   const genOpts = {
     max_new_tokens: isTiny ? 240 : 384,
     do_sample: false,
-    repetition_penalty: 1.15,
-    no_repeat_ngram_size: 4,
+    // Gentle penalty only: a strong one (or banning repeated n-grams) stops the model restating the question's own
+    // words ("1966 World Cup"), which is exactly what makes tiny models answer a different question.
+    repetition_penalty: isTiny ? 1.1 : 1.05,
     ...(stopper ? { stopping_criteria: [stopper] } : {})
   };
 
