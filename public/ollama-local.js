@@ -7,12 +7,13 @@
   var CFG_KEY = "ezer.ollama.v1";
   var CHAT_KEY = "ezer.offlineChat.v1";
   var DEFAULT_URL = "http://localhost:11434";
-  var WORKER_URL = "/offline-worker.js?v=12";
-  var OFFLINE_VERSION = 12;
+  var WORKER_URL = "/offline-worker.js?v=13";
+  var OFFLINE_VERSION = 13;
   var SYSTEM_PROMPT = [
     "You are Sam, Ezer's helpful AI assistant running offline on Ezer v1.",
-    "Give clear, accurate, direct answers with no filler or made-up facts.",
-    "Keep answers concise and well-structured. If you are unsure, say so honestly."
+    "Answer exactly the question the user just asked, using the same names, dates and numbers they used. Do not answer a different question.",
+    "Be accurate and direct, with no filler. For facts (who, when, where, how many) give the answer only if you are confident; otherwise reply \"I'm not sure. I'm a small offline model, so please check this once you're online.\" Never guess a name or a date.",
+    "Keep answers concise."
   ].join("\n");
   var DETAILED_OLLAMA_PROMPT = [
     "You are Sam, Ezer's flagship offline AI running locally on Ezer v1 via Ollama.",
@@ -298,6 +299,35 @@
     }
   }
 
+  // Small models get confused by old turns. A self-contained question is sent alone; only follow-ups
+  // ("and why?", "what about him", very short messages) carry the last exchange for context.
+  function trimContext(history) {
+    var h = Array.isArray(history) ? history : [];
+    var last = h[h.length - 1];
+    if (!last) return h;
+    var t = String(last.content || "").trim(), words = t.split(/\s+/).length;
+    var followUp = words < 5 || /^(and|but|so|then|also|why|how come|what about|what else|how about|tell me more|more|explain that|continue|go on|can you (also|explain|expand))\b/i.test(t) || /\b(it|that|this|they|them|he|she|his|her|those|these)\b/i.test(t) && words < 9;
+    return followUp ? h.slice(-4) : [last];
+  }
+
+  // ---- Exact offline facts: instant, zero hallucination (small models are unreliable at trivia) ----
+  var WORLD_CUP = { 1930: ["Uruguay", "Uruguay", "Argentina"], 1934: ["Italy", "Italy", "Czechoslovakia"], 1938: ["France", "Italy", "Hungary"], 1950: ["Brazil", "Uruguay", "Brazil"], 1954: ["Switzerland", "West Germany", "Hungary"], 1958: ["Sweden", "Brazil", "Sweden"], 1962: ["Chile", "Brazil", "Czechoslovakia"], 1966: ["England", "England", "West Germany"], 1970: ["Mexico", "Brazil", "Italy"], 1974: ["West Germany", "West Germany", "Netherlands"], 1978: ["Argentina", "Argentina", "Netherlands"], 1982: ["Spain", "Italy", "West Germany"], 1986: ["Mexico", "Argentina", "West Germany"], 1990: ["Italy", "West Germany", "Argentina"], 1994: ["USA", "Brazil", "Italy"], 1998: ["France", "France", "Brazil"], 2002: ["South Korea/Japan", "Brazil", "Germany"], 2006: ["Germany", "Italy", "France"], 2010: ["South Africa", "Spain", "Netherlands"], 2014: ["Brazil", "Germany", "Argentina"], 2018: ["Russia", "France", "Croatia"], 2022: ["Qatar", "Argentina", "France"] };
+  var CAPITALS = { "afghanistan": "Kabul", "argentina": "Buenos Aires", "australia": "Canberra", "austria": "Vienna", "belgium": "Brussels", "brazil": "Brasília", "canada": "Ottawa", "chile": "Santiago", "china": "Beijing", "colombia": "Bogotá", "croatia": "Zagreb", "cuba": "Havana", "czech republic": "Prague", "denmark": "Copenhagen", "egypt": "Cairo", "ethiopia": "Addis Ababa", "finland": "Helsinki", "france": "Paris", "germany": "Berlin", "ghana": "Accra", "greece": "Athens", "hungary": "Budapest", "iceland": "Reykjavík", "india": "New Delhi", "indonesia": "Jakarta", "iran": "Tehran", "iraq": "Baghdad", "ireland": "Dublin", "israel": "Jerusalem", "italy": "Rome", "jamaica": "Kingston", "japan": "Tokyo", "kenya": "Nairobi", "malaysia": "Kuala Lumpur", "mexico": "Mexico City", "morocco": "Rabat", "nepal": "Kathmandu", "netherlands": "Amsterdam", "new zealand": "Wellington", "nigeria": "Abuja", "norway": "Oslo", "pakistan": "Islamabad", "peru": "Lima", "philippines": "Manila", "poland": "Warsaw", "portugal": "Lisbon", "romania": "Bucharest", "russia": "Moscow", "saudi arabia": "Riyadh", "scotland": "Edinburgh", "singapore": "Singapore", "south africa": "Pretoria (executive), Cape Town (legislative), Bloemfontein (judicial)", "south korea": "Seoul", "spain": "Madrid", "sweden": "Stockholm", "switzerland": "Bern", "thailand": "Bangkok", "turkey": "Ankara", "ukraine": "Kyiv", "united kingdom": "London", "uk": "London", "england": "London", "wales": "Cardiff", "northern ireland": "Belfast", "united states": "Washington, D.C.", "usa": "Washington, D.C.", "us": "Washington, D.C.", "america": "Washington, D.C.", "venezuela": "Caracas", "vietnam": "Hanoi" };
+  function factLookup(raw) {
+    var q = String(raw || "").trim().replace(/[?!.]+$/, "");
+    if (!q || q.length > 120) return null;
+    var m = q.match(/\b(?:who\s+(?:won|was\s+the\s+winner\s+of)|winner\s+of|who\s+lifted)\b.*?\b(19[3-9]\d|20[0-2]\d)\b.*?\bworld\s*cup\b|\b(19[3-9]\d|20[0-2]\d)\b.*?\bworld\s*cup\b.*?\b(?:winner|champion|won)/i)
+      || q.match(/\bworld\s*cup\b.*?\b(19[3-9]\d|20[0-2]\d)\b.*?\b(?:winner|champion|won)/i);
+    if (m && !/\b(rugby|cricket|women|womens|women's|t20|netball|hockey)\b/i.test(q)) {
+      var yr = m[1] || m[2], r = WORLD_CUP[yr];
+      if (r) return { text: "**" + r[1] + "** won the " + yr + " FIFA World Cup (hosted by " + r[0] + "; runners-up or finalist: " + r[2] + ").", model: "Offline Quick Facts" };
+      if (Number(yr) <= 2022) return { text: "There was no men's FIFA World Cup in " + yr + ". Tournaments were held in 1930, 1934, 1938, then every four years from 1950.", model: "Offline Quick Facts" };
+    }
+    var c = q.match(/\bcapital\s+(?:city\s+)?of\s+(?:the\s+)?([a-z .'-]+)$/i) || q.match(/^([a-z .'-]+?)(?:'s)?\s+capital(?:\s+city)?$/i);
+    if (c) { var k = c[1].trim().toLowerCase(); if (CAPITALS[k]) return { text: "The capital of " + c[1].trim().replace(/\b\w/g, function (x) { return x.toUpperCase(); }) + " is **" + CAPITALS[k] + "**.", model: "Offline Quick Facts" }; }
+    return null;
+  }
+
   function taskSystemPrompt(lastText) {
     var t = String(lastText || "");
     if (/```|\b(code|function|javascript|python|html|css|sql|bug|error|script|regex)\b/i.test(t)) {
@@ -324,6 +354,9 @@
     }
 
     if (q.length > 160) return null;
+
+    var fact = factLookup(q);
+    if (fact) return fact;
 
     // Date & time
     if (/^(what('?s| is) the )?(current )?(time|date|day)(\s+today|\s+now|\s+is it)?\??$/i.test(q)) {
@@ -637,7 +670,7 @@
 
     var w = getWorker();
     if (!w) throw new Error("Web Workers are unavailable in this browser.");
-    var compact = history.slice(-6).map(function (m) {
+    var compact = trimContext(history).map(function (m) {
       return { role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 600) };
     });
     var fullMessages = [{ role: "system", content: taskSystemPrompt(lastUser && lastUser.content) }].concat(compact);
