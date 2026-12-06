@@ -920,6 +920,28 @@ body.guest .run-code{display:none}
 *::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.45)}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent2,#7fd4ff);outline-offset:2px}
 .badge,.pill,.chip,.credits-pill{font-variant-numeric:tabular-nums}
+/* Flagship Ezer polish: calm reading column, hover-reveal actions, smooth tab transitions, overflow menu & shortcuts modal */
+@keyframes ezTabIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.section.active{animation:ezTabIn .16s cubic-bezier(.2,.8,.2,1)}
+#messages{max-width:780px;width:100%;margin-left:auto;margin-right:auto}
+.msg .msg-actions{opacity:.22;transition:opacity .16s ease}
+.msg:hover .msg-actions,.msg:focus-within .msg-actions{opacity:1}
+@media(hover:none){.msg .msg-actions{opacity:1}}
+.md pre{border:1px solid var(--line2);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.c-card,.plan-card,.home-act{border-radius:14px;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.home-act:hover{transform:translateY(-2px);border-color:var(--accent)}
+.topmore-wrap{position:relative}
+.topmore-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:210px;padding:6px;border-radius:14px;border:1px solid var(--line2);background:var(--panel);box-shadow:0 18px 46px rgba(0,0,0,.42);z-index:40;display:flex;flex-direction:column;gap:2px}
+.topmore-menu.hidden{display:none!important}
+.topmore-menu button,.topmore-menu a{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:var(--text);font:500 13.5px inherit;text-align:left;text-decoration:none;cursor:pointer}
+.topmore-menu button:hover,.topmore-menu a:hover{background:var(--panel2)}
+.topmore-menu .danger-act:hover{background:rgba(239,68,68,.15);color:#fca5a5}
+.topmore-menu kbd{margin-left:auto;font-size:11px;padding:2px 6px;border-radius:6px;border:1px solid var(--line2);color:var(--muted)}
+.ez-toast{position:fixed;right:20px;bottom:22px;z-index:95;padding:10px 16px;border-radius:12px;border:1px solid var(--line2);background:rgba(13,18,38,.94);color:var(--text);font:600 13.5px inherit;box-shadow:0 14px 36px rgba(0,0,0,.44);backdrop-filter:blur(12px);opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s;max-width:min(360px,90vw)}
+.ez-toast.on{opacity:1;transform:none}
+.keys-grid{display:grid;gap:8px;margin:12px 0 16px}
+.keys-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:10px;background:var(--panel2);font-size:13.5px}
+.keys-row kbd{font:700 12px ui-monospace,Menlo,Consolas,monospace;padding:3px 8px;border-radius:7px;border:1px solid var(--line2);background:var(--panel);color:var(--accent2,#7fd4ff)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style><style id="crown-look">
 /* Ezer crown logo and the matching default look. Skins, chosen accents, light mode and the Arcade entry keep their own colours. */
@@ -1212,19 +1234,39 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <button id="sideShow" class="pill easy-only" type="button"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg>Menu</button><button id="easyNew" class="pill easy-only" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New chat</button>
 <button id="autoPill" class="pill" title="Automatically switch to coding, research, web or tutor help"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Auto-detect</button>
 
-<span id="modeLabel" class="pill mode desk">Normal chat</span>
-<span class="grow"></span><a class="arcade-btn arcade-pill" href="/games/" title="Play the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a><a class="arcade-btn arcade-pill zorple-pill" href="/zorple" title="Search with Zorple"><svg class="zmark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="zgB" gradientUnits="userSpaceOnUse" x1="14" y1="14" x2="52" y2="52"><stop class="z1" offset="0"/><stop class="z2" offset="1"/></linearGradient></defs><rect class="zt" x=".75" y=".75" width="62.5" height="62.5" rx="14.5" stroke-width="1.5"/><g fill="none" stroke="url(#zgB)" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17h30L17 47h14" stroke-width="7"/><circle cx="44" cy="43.5" r="7" stroke-width="5.5"/></g></svg><span>Zorple</span></a><button id="guideBtn" class="guide-btn" title="Take the guided tour of Ezer (you can skip it any time)"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg>Guide</button><span class="grow"></span><div class="mode-wrap"><button id="modeBtn" class="pill mode-btn" type="button" aria-haspopup="true" aria-expanded="false" title="Switch between Easy and Advanced"><span class="mode-k">Mode</span><b id="modeNow">Advanced</b><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button><div id="modeMenu" class="mode-menu hidden" role="menu"><button type="button" role="menuitemradio" data-mode="easy"><span><b>Easy</b><span>Just Sam and the basics</span></span><svg class="ic tick" aria-hidden="true"><use href="#i-check"/></svg></button><button type="button" role="menuitemradio" data-mode="advanced"><span><b>Advanced</b><span>Every tool, model and setting</span></span><svg class="ic tick" aria-hidden="true"><use href="#i-check"/></svg></button></div></div>
+<span id="modeLabel" class="pill mode desk">Sam Chat</span>
+<span class="grow"></span><a class="arcade-btn arcade-pill" href="/games/" title="Play the Arcade"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FFC857"/><rect x="13" y="42" width="38" height="11" rx="5.5" fill="#1B1033"/><rect x="29" y="22" width="6" height="22" rx="3" fill="#1B1033"/><circle cx="32" cy="19" r="9.5" fill="#E63946"/><circle cx="28.8" cy="15.8" r="2.8" fill="#FF8E96"/><circle cx="45" cy="47.5" r="2.6" fill="#E63946"/></svg><span>Arcade</span></a><a class="arcade-btn arcade-pill zorple-pill" href="/zorple" title="Search &amp; Creations on Zorple"><svg class="zmark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="zgB" gradientUnits="userSpaceOnUse" x1="14" y1="14" x2="52" y2="52"><stop class="z1" offset="0"/><stop class="z2" offset="1"/></linearGradient></defs><rect class="zt" x=".75" y=".75" width="62.5" height="62.5" rx="14.5" stroke-width="1.5"/><g fill="none" stroke="url(#zgB)" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17h30L17 47h14" stroke-width="7"/><circle cx="44" cy="43.5" r="7" stroke-width="5.5"/></g></svg><span>Zorple</span></a><span class="grow"></span><div class="mode-wrap"><button id="modeBtn" class="pill mode-btn" type="button" aria-haspopup="true" aria-expanded="false" title="Switch between Easy and Advanced"><span class="mode-k">Mode</span><b id="modeNow">Advanced</b><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button><div id="modeMenu" class="mode-menu hidden" role="menu"><button type="button" role="menuitemradio" data-mode="easy"><span><b>Easy</b><span>Just Sam and the basics</span></span><svg class="ic tick" aria-hidden="true"><use href="#i-check"/></svg></button><button type="button" role="menuitemradio" data-mode="advanced"><span><b>Advanced</b><span>Every tool, model and setting</span></span><svg class="ic tick" aria-hidden="true"><use href="#i-check"/></svg></button></div></div>
 <span id="aiState" class="muted desk" style="display:none;"></span>
 <button id="ezerOverlayToggle" class="ghost-btn" title="Toggle Ezer Chat Overlay (Cmd+Shift+J on macOS, Ctrl+Shift+J on Windows/Linux)" aria-label="Toggle Ezer Chat Overlay" style="display:none;">System Overlay</button>
 <a id="testingBtn" class="ghost-btn hidden" href="/admin#testing" title="Changes waiting on the test site (admins and the Creator only)"><span id="testingN"></span></a><button id="cmdkBtn" class="ghost-btn" title="Jump to anything (Ctrl+K)" aria-label="Open the command palette"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="desk">Jump to…</span><kbd>⌘K</kbd></button><div class="share-wrap"><button id="shareMenuBtn" class="ghost-btn" aria-haspopup="true" aria-expanded="false" title="Share this chat"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span class="desk">Share</span></button><div id="shareMenu" class="share-menu hidden" role="menu"><button id="shareLink" class="sh-item" title="Make a public, read-only link to this chat" aria-label="Share link"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span>Share link</span></button><button id="shareFriend" class="sh-item" title="Send this Sam chat to a friend on Ezer" aria-label="Send this chat to a friend"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Send to friend</span></button><button id="shareAI" class="sh-item" title="Share this chat with ChatGPT, Claude, Gemini, DeepSeek or Grok" aria-label="Share with another AI"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>Share with AI</span></button></div></div>
-<button id="clearChat" data-tool="clear" class="ghost-btn" title="Delete this chat" aria-label="Delete this chat"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
-<button id="ideaBtn" class="ghost-btn bell" title="Suggest an upgrade for Ezer" aria-label="Suggest an upgrade"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg><span id="ideaCount" class="bell-count hidden">0</span></button>
 <button id="bellBtn" class="ghost-btn bell" title="Notifications" aria-label="Notifications" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg><span id="bellCount" class="bell-count hidden">0</span></button>
 <div id="bellPanel" class="bell-panel hidden" role="dialog" aria-label="Notifications"><div class="bell-head"><b>Notifications</b><span style="flex:1"></span><button id="bellClear" class="linkish" type="button" title="Delete the ones you've read">Clear read</button><button id="bellSettings" class="linkish" type="button" title="Notification settings">Settings</button></div>
 <div class="bell-tabs" id="bellTabs"><button data-bc="all" class="on">All</button><button data-bc="social">Social</button><button data-bc="credits">Credits</button><button data-bc="updates">Updates</button><button data-bc="sam">Sam</button></div><div id="bellList"></div></div>
-
-<button id="newConvTop" class="ghost-btn"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="desk">New conversation</span></button><div class="mode-wrap easy-only"><button id="easyColorBtn" class="pill easy-only" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Change the colour" title="Change the colour"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></button><div id="easyColorMenu" class="mode-menu cc-menu hidden"><div class="cc-title">Pick a colour</div><div class="cc-dots" id="ccDots"></div></div></div><div class="mode-wrap easy-only"><button id="easyAcct" class="easy-acct" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Your account"></button><div id="easyAcctMenu" class="mode-menu hidden" role="menu"><button type="button" role="menuitem" id="easyAcctMode">Switch to Advanced mode</button><button type="button" role="menuitem" data-tab="settings">Settings</button><button type="button" role="menuitem" id="easyLogout">Log out</button></div></div>
+<div class="topmore-wrap">
+  <button id="topMoreBtn" class="ghost-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="More options" title="More options">⋯</button>
+  <div id="topMoreMenu" class="topmore-menu hidden" role="menu">
+    <button id="newConvTop" type="button" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New conversation</span><kbd>⌘⇧O</kbd></button>
+    <button id="guideBtn" type="button" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg><span>Guided tour</span></button>
+    <button id="ideaBtn" type="button" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg><span>Suggest an upgrade</span><span id="ideaCount" class="bell-count hidden">0</span></button>
+    <button id="keysBtn" type="button" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg><span>Keyboard shortcuts</span><kbd>?</kbd></button>
+    <button id="clearChat" data-tool="clear" class="danger-act" type="button" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Delete this chat</span></button>
+  </div>
+</div>
+<div class="mode-wrap easy-only"><button id="easyColorBtn" class="pill easy-only" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Change the colour" title="Change the colour"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></button><div id="easyColorMenu" class="mode-menu cc-menu hidden"><div class="cc-title">Pick a colour</div><div class="cc-dots" id="ccDots"></div></div></div><div class="mode-wrap easy-only"><button id="easyAcct" class="easy-acct" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Your account"></button><div id="easyAcctMenu" class="mode-menu hidden" role="menu"><button type="button" role="menuitem" id="easyAcctMode">Switch to Advanced mode</button><button type="button" role="menuitem" data-tab="settings">Settings</button><button type="button" role="menuitem" id="easyLogout">Log out</button></div></div>
 </header>
+<div id="keysModal" class="hidden" style="position:fixed;inset:0;z-index:85;background:rgba(0,0,0,.55);display:grid;place-items:center" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+  <div class="c-card" style="width:min(440px,92vw)">
+    <h3 style="margin-top:0">Keyboard shortcuts</h3>
+    <div class="keys-grid">
+      <div class="keys-row"><span>Jump to anything (Command Palette)</span><kbd>⌘ / Ctrl + K</kbd></div>
+      <div class="keys-row"><span>Start a new chat</span><kbd>⌘ / Ctrl + ⇧ + O</kbd></div>
+      <div class="keys-row"><span>Open keyboard shortcuts</span><kbd>?</kbd></div>
+      <div class="keys-row"><span>Close open menus &amp; modals</span><kbd>Esc</kbd></div>
+    </div>
+    <div style="text-align:right"><button id="keysClose" class="secondary" type="button" style="padding:7px 14px">Done</button></div>
+  </div>
+</div>
+<div id="ezToast" class="ez-toast" role="status" aria-live="polite"></div>
 
 <section id="chatSection" class="section active chat-view">
 <div class="scroll" id="chatScroll">
@@ -1254,7 +1296,8 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <button class="home-act" id="homeChat" type="button"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><b>Chat with Sam</b><span>Ask, plan, write, fix</span></button>
 <button class="home-act" data-tab="images"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg><b>Generate an image</b><span>Image Studio</span></button>
 <button class="home-act" data-tab="docs"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg><b>Create a document</b><span>Docs Studio</span></button>
-<button class="home-act alt hidden" id="homeApp" data-tab="appbuilder"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg><span class="ha-tag">Beta</span><b>Build an app</b><span>Ezer 44</span></button>
+<button class="home-act alt hidden" id="homeApp" data-tab="appbuilder"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg><b>Build an app or game</b><span>Ezer 44 Studio</span></button>
+<a class="home-act alt" href="/zorple" style="text-decoration:none"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><b>Zorple</b><span>Search &amp; Creations</span></a>
 <button class="home-act alt" data-tab="lessons"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><b>Start studying</b><span>Lessons, flashcards, quizzes</span></button>
 <a class="home-act arcade" href="/games/"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg><b>Open Arcade</b><span>Games and leaderboards</span></a>
 <button class="home-act alt" data-tab="work"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><b>Work tools</b><span>Letters, CVs, quotes, meetings</span></button>
@@ -8281,6 +8324,38 @@ window.addEventListener('keydown',e=>{
     location.reload();
   }
 },true);
+(function(){
+  var ezTT=null;
+  window.ezToast=function(msg){
+    var el=document.getElementById('ezToast');if(!el)return;
+    el.textContent=String(msg||'');el.classList.add('on');
+    clearTimeout(ezTT);ezTT=setTimeout(function(){el.classList.remove('on')},2500);
+  };
+  var mb=document.getElementById('topMoreBtn'),mm=document.getElementById('topMoreMenu');
+  var kb=document.getElementById('keysBtn'),km=document.getElementById('keysModal'),kc=document.getElementById('keysClose');
+  function closeMore(){if(mm)mm.classList.add('hidden');if(mb)mb.setAttribute('aria-expanded','false')}
+  if(mb&&mm){
+    mb.addEventListener('click',function(e){e.stopPropagation();var open=mm.classList.toggle('hidden');mb.setAttribute('aria-expanded',String(!open))});
+    mm.addEventListener('click',function(){closeMore()});
+    document.addEventListener('click',function(e){if(!mm.contains(e.target)&&e.target!==mb)closeMore()});
+  }
+  function closeKeys(){if(km)km.classList.add('hidden')}
+  function openKeys(){if(km)km.classList.remove('hidden')}
+  if(kb)kb.addEventListener('click',openKeys);
+  if(kc)kc.addEventListener('click',closeKeys);
+  if(km)km.addEventListener('click',function(e){if(e.target===km)closeKeys()});
+  document.addEventListener('keydown',function(e){
+    var tag=e.target&&e.target.tagName;
+    var typing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(e.target&&e.target.isContentEditable);
+    if(e.key==='Escape'){closeMore();closeKeys();return}
+    if((e.metaKey||e.ctrlKey)&&e.shiftKey&&String(e.key||'').toLowerCase()==='o'){
+      e.preventDefault();var nc=document.getElementById('newChat');if(nc)nc.click();return;
+    }
+    if(((e.metaKey||e.ctrlKey)&&e.key==='/')||(!typing&&e.key==='?')){
+      e.preventDefault();km&&km.classList.contains('hidden')?openKeys():closeKeys();
+    }
+  });
+})();
 </script>
 <script src="/offline-facts.js?v=1" defer></script>
 <script src="/offline-facts-everyday.js?v=1" defer></script>
