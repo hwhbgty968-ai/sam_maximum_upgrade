@@ -87,7 +87,7 @@ async function loadModel(reqId, modelId) {
   self.postMessage({ type: "ready", id: reqId, model: modelId, device: loadedDevice });
 }
 
-async function runChat(reqId, modelId, messages) {
+async function runChat(reqId, modelId, messages, maxTokens) {
   await loadModel(reqId, modelId);
   const lib = await ensureLib();
   const stopper = lib.InterruptableStoppingCriteria ? new lib.InterruptableStoppingCriteria() : null;
@@ -99,7 +99,7 @@ async function runChat(reqId, modelId, messages) {
   const isTiny = /135M|360M/i.test(modelId);
 
   const genOpts = {
-    max_new_tokens: isTiny ? 240 : 384,
+    max_new_tokens: maxTokens > 0 ? Math.min(900, maxTokens) : (isTiny ? 240 : 384),
     do_sample: false,
     // Gentle penalty only: a strong one (or banning repeated n-grams) stops the model restating the question's own
     // words ("1966 World Cup"), which is exactly what makes tiny models answer a different question.
@@ -160,7 +160,7 @@ self.addEventListener("message", async e => {
     if (d.type === "load") {
       await loadModel(d.id, d.model);
     } else if (d.type === "chat") {
-      await runChat(d.id, d.model, d.messages || []);
+      await runChat(d.id, d.model, d.messages || [], d.maxTokens || 0);
     }
   } catch (err) {
     const raw = (typeof err === "number" || /^\s*\d{6,12}\s*$/.test(String(err || "")))
