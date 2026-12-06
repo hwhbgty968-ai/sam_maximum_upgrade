@@ -96,6 +96,7 @@ const arcadeParty = require("./lib/arcade-party");
 const arcadeTrivia = require("./lib/arcade-trivia");
 const arcadeTournament = require("./lib/arcade-tournament");
 const { log, logError } = require("./lib/log");
+const clips = require("./lib/clips");
 
 const app = express();
 const vision = require("./lib/vision");
@@ -3686,6 +3687,77 @@ app.post("/api/flashcards/generate", requireAuth, chatLimiter, api(async (req, r
   }
   for (const c of cards) await flashcards.addCard(req.user.id, deckId, c);
   res.status(201).json({ deck: await flashcards.getDeck(req.user.id, deckId), added: cards.length, credits: bill });
+}));
+
+// ---------------- Ezer Clips (9:16 Vertical Swipe Feed) ----------------
+app.get("/api/clips", requireAuth, api(async (req, res) => {
+  const category = String(req.query.category || "all");
+  const limit = Number(req.query.limit || 24);
+  const offset = Number(req.query.offset || 0);
+  const { clips: items } = await clips.listFeed(req.user.id, { category, limit, offset });
+  const myCount = await clips.countByUser(req.user.id);
+  const cap = await plans.checkCap(req.user, "clips_created", myCount);
+  res.json({
+    clips: items,
+    categories: clips.CATEGORIES,
+    styles: clips.BG_STYLES,
+    myCount,
+    cap: { ok: cap.ok, limit: cap.limit, used: cap.used, requiredPlan: cap.requiredPlan || null }
+  });
+}));
+app.post("/api/clips", requireAuth, authLimiter, api(async (req, res) => {
+  const count = await clips.countByUser(req.user.id);
+  const cap = await plans.checkCap(req.user, "clips_created", count);
+  if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  const clip = await clips.createClip(req.user.id, req.body || {});
+  res.status(201).json({ clip });
+}));
+app.post("/api/clips/generate", requireAuth, chatLimiter, api(async (req, res) => {
+  const topic = String(req.body?.topic || "").trim().slice(0, 300);
+  const category = String(req.body?.category || "study").trim().toLowerCase();
+  if (topic.length < 3) return res.status(400).json({ error: "Enter a topic (at least 3 characters) to generate a clip." });
+  if (!ai.isConfigured()) {
+    return res.json({ draft: clips.parseGeneratedClip("", topic, category), fallback: true });
+  }
+  const settings = await library.getSettings(req.user.id);
+  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: "fast", mode: "chat", message: topic });
+  const route = await planRoute(req.user.id, { feature: "chat", candidates, limit: { tool: "studio" } });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
+  let result;
+  try {
+    result = await ai.complete({
+      candidates: route.candidates,
+      messages: [
+        { role: "system", content: "You create punchy, high-signal 9:16 vertical micro-clips for Ezer Clips. Return ONLY valid JSON with no markdown fences." },
+        { role: "user", content: clips.buildAiPrompt(topic, category) }
+      ]
+    });
+  } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  const draft = clips.parseGeneratedClip(result.text, topic, category);
+  res.json({ draft, credits: bill });
+}));
+app.post("/api/clips/:id/like", requireAuth, api(async (req, res) => {
+  res.json(await clips.toggleLike(req.user.id, idOf(req.params.id)));
+}));
+app.post("/api/clips/:id/save", requireAuth, api(async (req, res) => {
+  res.json(await clips.toggleSave(req.user.id, idOf(req.params.id)));
+}));
+app.post("/api/clips/:id/view", requireAuth, api(async (req, res) => {
+  res.json(await clips.recordView(idOf(req.params.id)));
+}));
+app.get("/api/clips/:id/comments", requireAuth, api(async (req, res) => {
+  res.json({ comments: await clips.listComments(idOf(req.params.id)) });
+}));
+app.post("/api/clips/:id/comments", requireAuth, authLimiter, api(async (req, res) => {
+  const comment = await clips.addComment(req.user.id, idOf(req.params.id), req.body?.body);
+  res.status(201).json({ comment });
+}));
+app.delete("/api/clips/:id/comments/:cid", requireAuth, api(async (req, res) => {
+  res.json(await clips.deleteComment(req.user.id, idOf(req.params.cid), roles.isAdmin(req.user)));
+}));
+app.delete("/api/clips/:id", requireAuth, api(async (req, res) => {
+  res.json(await clips.deleteClip(req.user.id, idOf(req.params.id), roles.isAdmin(req.user)));
 }));
 
 // ---------------- Ezer Canvas (Split-Screen Doc & Code Co-Editor) ----------------
