@@ -1,5 +1,5 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Offline Ezer v1 · Ezer</title><meta name="theme-color" content="#0a0e1f"><link rel="icon" href="/icons/icon-192.png">
+<title>Offline Ezer · Ezer</title><meta name="theme-color" content="#0a0e1f"><link rel="icon" href="/icons/icon-192.png">
 <style>
 *{box-sizing:border-box}html,body{height:100%}
 body{margin:0;background:#0a0e1f;color:#f2f4ff;font:15px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-direction:column}
@@ -9,122 +9,325 @@ header img{width:28px;height:28px;border-radius:8px}
 .pill.ok{background:#0f2e24;color:#86efac}.pill.warn{background:#2f2411;color:#fde68a}
 .hdr-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 select,button,input,textarea{font:inherit}
-select{background:#121833;color:#f2f4ff;border:1px solid #2f3a70;border-radius:8px;padding:6px 10px;font-size:13px;max-width:230px}
+select,input{background:#121833;color:#f2f4ff;border:1px solid #2f3a70;border-radius:8px;padding:6px 10px;font-size:13px}
+select{max-width:220px}
 .btn{border:1px solid #2f3a70;background:#121833;color:#f2f4ff;border-radius:8px;padding:6px 11px;font-size:13px;font-weight:600;cursor:pointer}
+.btn:hover{border-color:#5ad1ee}
 .btn.primary{border:0;background:linear-gradient(135deg,#38bdf8,#818cf8);color:#091124}
+.btn.on{background:#1d4ed8;border-color:#60a5fa;color:#fff}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.online-bar{display:none;background:#0f2e24;color:#bbf7d0;padding:8px 16px;font-size:13.5px;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #166534}
+.online-bar{display:none;background:#0f2e24;color:#bbf7d0;padding:8px 16px;font-size:13.5px;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #166534;flex-wrap:wrap}
 .online-bar.show{display:flex}
-main{flex:1;max-width:820px;width:100%;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
-.msg{max-width:88%;padding:11px 14px;border-radius:14px;white-space:pre-wrap;word-break:break-word}
-.msg.user{align-self:flex-end;background:#1e3a5f;border:1px solid #2b5080}
+.tabs{display:flex;gap:6px;padding:8px 16px;border-bottom:1px solid #1a2147;background:#0b1024;overflow-x:auto}
+.tabs button{border:1px solid #232d5b;background:#121833;color:#cbd5e1;border-radius:999px;padding:6px 13px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:linear-gradient(135deg,#38bdf8,#818cf8);border-color:transparent;color:#091124}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.pane.hidden{display:none!important}
+.chat-wrap{flex:1;min-height:0;display:flex}
+.threads{width:220px;border-right:1px solid #1a2147;background:#0b1024;padding:10px;display:flex;flex-direction:column;gap:6px;overflow-y:auto}
+.threads button.th{text-align:left;padding:8px 10px;border-radius:9px;border:1px solid transparent;background:transparent;color:#cbd5e1;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.threads button.th:hover{background:#121833}
+.threads button.th.on{background:#172046;border-color:#38bdf8;color:#fff;font-weight:600}
+@media(max-width:740px){.threads{display:none}}
+main{flex:1;max-width:860px;width:100%;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.msg{max-width:90%;padding:12px 15px;border-radius:14px;word-break:break-word}
+.msg.user{align-self:flex-end;background:#1e3a5f;border:1px solid #2b5080;white-space:pre-wrap}
 .msg.sam{align-self:flex-start;background:#121833;border:1px solid #1f2952}
+.msg .body p{margin:0 0 8px}.msg .body p:last-child{margin-bottom:0}
+.msg .body ul,.msg .body ol{margin:4px 0 8px;padding-left:20px}
+.msg .body pre{background:#060916;border:1px solid #232d5b;border-radius:10px;padding:10px 12px;overflow-x:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;margin:6px 0}
+.msg .body code{background:#0a0e1f;border:1px solid #232d5b;border-radius:5px;padding:1px 5px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.msg .body pre code{border:0;background:none;padding:0}
+.msg .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.msg .acts button{font-size:11.5px;padding:3px 8px;border-radius:6px;border:1px solid #2f3a70;background:#0d132b;color:#cbd5e1;cursor:pointer}
+.msg .acts button:hover{border-color:#5ad1ee;color:#fff}
 .msg .meta{font-size:11.5px;color:#94a3b8;margin-top:6px}
-.setup{background:#121833;border:1px solid #232d5b;border-radius:14px;padding:14px 16px;font-size:13.5px;color:#cbd5e1}
-.setup h2{margin:0 0 6px;font-size:16px;color:#f2f4ff}
-.setup code{background:#0a0e1f;border:1px solid #232d5b;padding:2px 6px;border-radius:6px;font-size:12.5px}
+.setup,.card{background:#121833;border:1px solid #232d5b;border-radius:14px;padding:15px 17px;font-size:13.5px;color:#cbd5e1}
+.setup h2,.card h2{margin:0 0 6px;font-size:16px;color:#f2f4ff}
+.setup code,.card code{background:#0a0e1f;border:1px solid #232d5b;padding:2px 6px;border-radius:6px;font-size:12.5px}
 .setup ul{margin:8px 0 0;padding-left:20px}.setup li{margin:5px 0}
 .prog-wrap{margin-top:8px}
 progress{width:100%;height:8px;border-radius:99px}
-footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
-.compose{max-width:820px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
-.compose textarea{flex:1;resize:none;min-height:44px;max-height:140px;background:#121833;color:#f2f4ff;border:1px solid #2f3a70;border-radius:12px;padding:10px 12px}
+footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
+.compose{max-width:860px;margin:0 auto;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.compose textarea{flex:1;min-width:200px;resize:none;min-height:44px;max-height:140px;background:#121833;color:#f2f4ff;border:1px solid #2f3a70;border-radius:12px;padding:10px 12px}
 .compose textarea:focus{outline:none;border-color:#5ad1ee}
+.notes-ed{width:100%;flex:1;min-height:360px;resize:vertical;background:#0d132b;color:#f2f4ff;border:1px solid #2f3a70;border-radius:12px;padding:14px;font:14px/1.65 ui-monospace,Menlo,Consolas,monospace}
+.fc-stage{min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;border-radius:14px;background:linear-gradient(145deg,#172046,#0f1633);border:1px solid #32407c;cursor:pointer;font-size:18px;font-weight:600;color:#fff}
+.fc-stage small{display:block;margin-top:10px;font-size:12px;font-weight:400;color:#94a3b8}
+.tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.big-num{font-size:38px;font-weight:800;letter-spacing:.03em;color:#38bdf8;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .hidden{display:none!important}
 </style></head><body>
 <header>
   <img src="/icons/icon-192.png" alt="">
-  <span class="brand">Ezer · Offline Ezer v1</span>
+  <span class="brand">Ezer · Offline Mode</span>
   <span class="pill warn" id="statusPill">Checking offline engines…</span>
   <div class="hdr-right">
+    <select id="personaPick" aria-label="Offline Sam style">
+      <option value="general">Sam · General</option>
+      <option value="tutor">Sam · Study Tutor</option>
+      <option value="coding">Sam · Coding Helper</option>
+      <option value="concise">Sam · Concise</option>
+    </select>
     <select id="enginePick" aria-label="Offline AI engine">
       <option value="auto">Auto (Built-in AI or Ollama)</option>
-      <option value="webgpu">Built-in AI (no install — Safari/Chrome)</option>
+      <option value="webgpu">Built-in AI (no install)</option>
       <option value="ollama">Local Ollama</option>
     </select>
     <select id="modelPick" aria-label="Offline model" class="hidden"></select>
     <button type="button" class="btn" id="refreshBtn">Detect</button>
-    <button type="button" class="btn" id="clearBtn">Clear</button>
     <button type="button" class="btn primary" id="retryBtn">Retry online</button>
   </div>
 </header>
 <div class="online-bar" id="onlineBar">
-  <span>You're back online! Return to full Ezer whenever you're ready.</span>
-  <button type="button" class="btn primary" id="backOnlineBtn">Open Ezer</button>
+  <span>You're back online! Return to full Ezer or carry your offline chat straight into Sam.</span>
+  <div class="row">
+    <button type="button" class="btn" id="syncOnlineBtn">Continue chat in Ezer</button>
+    <button type="button" class="btn primary" id="backOnlineBtn">Open Ezer</button>
+  </div>
 </div>
-<main id="chat">
-  <div class="setup" id="setupBox">
-    <h2>Offline Ezer v1 — Built-in Browser AI (No Ollama Needed)</h2>
-    <p id="setupMsg" style="margin:0 0 8px">Download Ezer's built-in offline AI once while on Wi-Fi (~95–350 MB). Works in Safari, Chrome, Firefox, and phones with zero Ollama install.</p>
-    <div id="webgpuRow" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
-      <select id="wgModelPick" aria-label="Built-in offline model"></select>
-      <button type="button" class="btn primary" id="wgDownloadBtn">Download Built-in Ezer v1</button>
-    </div>
-    <div id="wgProgWrap" class="prog-wrap hidden">
-      <progress id="wgProg" max="100" value="0"></progress>
-      <div id="wgProgTxt" style="font-size:12px;color:#94a3b8;margin-top:4px"></div>
-    </div>
-    <ul>
-      <li><strong>Built-in Browser AI (recommended):</strong> Click <strong>Download Built-in Ezer v1</strong> above (or just type a message while online) — it caches right inside your browser and works with <strong>no Wi-Fi</strong>.</li>
-      <li><strong>Optional Local Ollama:</strong> Run <code>ollama pull llama3.2</code> and start with <code>OLLAMA_ORIGINS=https://ezer.uk ollama serve</code> (zero setup needed in Ezer Desktop).</li>
-    </ul>
+<nav class="tabs" aria-label="Offline tools">
+  <button type="button" class="on" data-pane="chatPane">Offline AI Chat</button>
+  <button type="button" data-pane="notesPane">Offline Notes</button>
+  <button type="button" data-pane="cardsPane">Offline Flashcards</button>
+  <button type="button" data-pane="toolsPane">Calculator &amp; Timer</button>
+</nav>
+
+<section id="chatPane" class="pane">
+  <div class="chat-wrap">
+    <aside class="threads" aria-label="Offline chats">
+      <button type="button" class="btn primary" id="newThreadBtn">+ New offline chat</button>
+      <div id="threadList" style="display:flex;flex-direction:column;gap:4px"></div>
+    </aside>
+    <main id="chat">
+      <div class="setup" id="setupBox">
+        <h2>Offline Ezer v1 — Built-in Browser AI (Works Without Wi-Fi)</h2>
+        <p id="setupMsg" style="margin:0 0 8px">Download Ezer's built-in offline AI once while on Wi-Fi (~95–350 MB). Works in Safari, Chrome, Firefox, and phones with zero install — and your Offline Notes, Flashcards, Calculator &amp; Study Timer above work right now with 0 MB download.</p>
+        <div id="webgpuRow" class="row" style="margin:10px 0">
+          <select id="wgModelPick" aria-label="Built-in offline model"></select>
+          <button type="button" class="btn primary" id="wgDownloadBtn">Download Built-in Ezer v1</button>
+        </div>
+        <div id="wgProgWrap" class="prog-wrap hidden">
+          <progress id="wgProg" max="100" value="0"></progress>
+          <div id="wgProgTxt" style="font-size:12px;color:#94a3b8;margin-top:4px"></div>
+        </div>
+        <ul>
+          <li><strong>Built-in Browser AI (recommended):</strong> Click <strong>Download Built-in Ezer v1</strong> once while online — it caches inside your browser and works with <strong>zero Wi-Fi</strong>.</li>
+          <li><strong>Optional Local Ollama:</strong> Run <code>ollama pull llama3.2</code> and start with <code>OLLAMA_ORIGINS=https://ezer.uk ollama serve</code> (zero setup in Ezer Desktop).</li>
+        </ul>
+      </div>
+    </main>
   </div>
-</main>
-<footer>
-  <div class="compose">
-    <textarea id="prompt" rows="1" placeholder="Ask Sam anything offline (0 credits, runs locally on your device)…"></textarea>
-    <button type="button" class="btn hidden" id="stopBtn">Stop</button>
-    <button type="button" class="btn primary" id="sendBtn">Send</button>
-  </div>
-</footer>
+  <footer>
+    <div class="compose">
+      <textarea id="prompt" rows="1" placeholder="Ask Sam anything offline (0 credits, runs locally on your device)…"></textarea>
+      <button type="button" class="btn" id="micBtn" title="Voice input">Mic</button>
+      <button type="button" class="btn" id="exportChatBtn" title="Download this chat as Markdown">Export .md</button>
+      <button type="button" class="btn" id="clearBtn">Clear</button>
+      <button type="button" class="btn hidden" id="stopBtn">Stop</button>
+      <button type="button" class="btn primary" id="sendBtn">Send</button>
+    </div>
+  </footer>
+</section>
+
+<section id="notesPane" class="pane hidden">
+  <main>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;flex:1">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Offline Scratchpad &amp; Study Notes</h2>
+        <div class="row">
+          <span id="notesStats" class="pill">0 words</span>
+          <button type="button" class="btn" id="notesCopyBtn">Copy</button>
+          <button type="button" class="btn primary" id="notesDlBtn">Download .md</button>
+        </div>
+      </div>
+      <textarea id="notesEd" class="notes-ed" placeholder="Draft essays, revision notes, or code offline — auto-saved to this device on every keystroke…"></textarea>
+    </div>
+  </main>
+</section>
+
+<section id="cardsPane" class="pane hidden">
+  <main>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0">Offline Flashcards</h2>
+        <span id="fcCount" class="pill">0 cards</span>
+      </div>
+      <div id="fcStage" class="fc-stage" tabindex="0" role="button" aria-label="Flip flashcard">Add a flashcard below to start revising offline.<small>Tap card to flip</small></div>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        <button type="button" class="btn" id="fcPrev">← Prev</button>
+        <button type="button" class="btn primary" id="fcFlip">Flip</button>
+        <button type="button" class="btn" id="fcNext">Next →</button>
+        <button type="button" class="btn" id="fcDel">Delete card</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Add a flashcard</h2>
+      <div class="row" style="margin-top:8px">
+        <input id="fcFront" type="text" placeholder="Question / Front" style="flex:1;min-width:180px">
+        <input id="fcBack" type="text" placeholder="Answer / Back" style="flex:1;min-width:180px">
+        <button type="button" class="btn primary" id="fcAdd">Add</button>
+      </div>
+    </div>
+  </main>
+</section>
+
+<section id="toolsPane" class="pane hidden">
+  <main>
+    <div class="tool-grid">
+      <div class="card">
+        <h2>Instant Offline Calculator &amp; Units</h2>
+        <p style="margin:0 0 10px">Type sums (<code>(12 + 8) * 3.5</code>, <code>sqrt(144)</code>) or unit conversions (<code>10 km to mi</code>, <code>70 kg to lb</code>, <code>22 c to f</code>).</p>
+        <div class="row">
+          <input id="calcIn" type="text" placeholder="e.g. 15% of 240 or 10 km to mi" style="flex:1">
+          <button type="button" class="btn primary" id="calcGo">=</button>
+        </div>
+        <div id="calcOut" class="big-num" style="font-size:24px;min-height:36px"></div>
+      </div>
+      <div class="card">
+        <h2>Offline Study Timer (Pomodoro)</h2>
+        <div id="tmRead" class="big-num">25:00</div>
+        <div class="row" style="margin-bottom:10px">
+          <button type="button" class="btn" data-mins="5">5m</button>
+          <button type="button" class="btn" data-mins="15">15m</button>
+          <button type="button" class="btn on" data-mins="25">25m</button>
+          <button type="button" class="btn" data-mins="45">45m</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn primary" id="tmStart">Start</button>
+          <button type="button" class="btn" id="tmReset">Reset</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</section>
+
 <script src="/ollama-local.js?v=9"></script>
 <script>
 (function(){
-  var chat=document.getElementById("chat"),statusPill=document.getElementById("statusPill");
-  var enginePick=document.getElementById("enginePick"),modelPick=document.getElementById("modelPick");
-  var setupBox=document.getElementById("setupBox"),setupMsg=document.getElementById("setupMsg"),promptEl=document.getElementById("prompt");
-  var sendBtn=document.getElementById("sendBtn"),stopBtn=document.getElementById("stopBtn"),onlineBar=document.getElementById("onlineBar");
-  var wgModelPick=document.getElementById("wgModelPick"),wgDownloadBtn=document.getElementById("wgDownloadBtn");
-  var wgProgWrap=document.getElementById("wgProgWrap"),wgProg=document.getElementById("wgProg"),wgProgTxt=document.getElementById("wgProgTxt");
-  var history=window.EzerOllama?window.EzerOllama.loadOfflineThread():[];
+  var $=function(id){return document.getElementById(id)};
+  var chat=$("chat"),statusPill=$("statusPill"),enginePick=$("enginePick"),modelPick=$("modelPick"),personaPick=$("personaPick");
+  var setupBox=$("setupBox"),setupMsg=$("setupMsg"),promptEl=$("prompt"),sendBtn=$("sendBtn"),stopBtn=$("stopBtn"),onlineBar=$("onlineBar");
+  var wgModelPick=$("wgModelPick"),wgDownloadBtn=$("wgDownloadBtn"),wgProgWrap=$("wgProgWrap"),wgProg=$("wgProg"),wgProgTxt=$("wgProgTxt");
   var abortCtrl=null,activeEngine="",ollamaModels=[];
+
+  // ---- Tabs ----
+  document.querySelectorAll(".tabs button").forEach(function(b){
+    b.addEventListener("click",function(){
+      document.querySelectorAll(".tabs button").forEach(function(x){x.classList.toggle("on",x===b)});
+      document.querySelectorAll(".pane").forEach(function(p){p.classList.toggle("hidden",p.id!==b.dataset.pane)});
+    });
+  });
+
+  // ---- Multi-thread local storage ----
+  var TH_KEY="ezer_offline_threads_v1";
+  var threads=[],activeTid="";
+  function loadThreads(){
+    try{var raw=JSON.parse(localStorage.getItem(TH_KEY)||"[]");if(Array.isArray(raw)&&raw.length)threads=raw}catch{}
+    if(!threads.length){
+      var legacy=window.EzerOllama?window.EzerOllama.loadOfflineThread():[];
+      threads=[{id:"t"+Date.now(),title:legacy[0]?legacy[0].content.slice(0,32):"Offline chat",messages:legacy}];
+    }
+    activeTid=threads[0].id;
+  }
+  function curThread(){return threads.find(function(t){return t.id===activeTid})||threads[0]}
+  function saveThreads(){
+    try{localStorage.setItem(TH_KEY,JSON.stringify(threads.slice(0,20)))}catch{}
+    if(window.EzerOllama)window.EzerOllama.saveOfflineThread(curThread().messages);
+    renderThreads();
+  }
+  function renderThreads(){
+    var list=$("threadList");list.textContent="";
+    threads.forEach(function(t){
+      var b=document.createElement("button");b.type="button";b.className="th"+(t.id===activeTid?" on":"");
+      b.textContent=t.title||"Offline chat";
+      b.addEventListener("click",function(){activeTid=t.id;renderThreads();renderHistory()});
+      list.appendChild(b);
+    });
+  }
+  $("newThreadBtn").addEventListener("click",function(){
+    var nt={id:"t"+Date.now(),title:"New offline chat",messages:[]};
+    threads.unshift(nt);activeTid=nt.id;saveThreads();renderHistory();promptEl.focus();
+  });
+
+  // ---- Safe lightweight Markdown renderer ----
+  function esc(s){return String(s||"").replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  function mdHtml(src){
+    var parts=String(src||"").split(/```/),out="";
+    parts.forEach(function(p,i){
+      if(i%2===1){var nl=p.indexOf("\n"),code=(nl>-1?p.slice(nl+1):p).replace(/\n$/,"");out+="<pre><code>"+esc(code)+"</code></pre>";return}
+      var lines=esc(p).split("\n"),list=null;
+      var close=function(){if(list){out+="</"+list+">";list=null}};
+      var inl=function(x){return x.replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g,"$1<em>$2</em>")};
+      lines.forEach(function(l){
+        var m;
+        if((m=l.match(/^\s*[-*•]\s+(.*)/))){if(list!=="ul"){close();out+="<ul>";list="ul"}out+="<li>"+inl(m[1])+"</li>"}
+        else if((m=l.match(/^\s*\d+[.)]\s+(.*)/))){if(list!=="ol"){close();out+="<ol>";list="ol"}out+="<li>"+inl(m[1])+"</li>"}
+        else if(!l.trim()){close()}
+        else{close();out+="<p>"+inl(l)+"</p>"}
+      });
+      close();
+    });
+    return out||"<p></p>";
+  }
 
   function renderMsg(role,text,meta){
     var el=document.createElement("div");el.className="msg "+role;
-    var body=document.createElement("div");body.className="body";body.textContent=text||"";el.appendChild(body);
+    var body=document.createElement("div");body.className="body";
+    if(role==="sam")body.innerHTML=mdHtml(text||"");else body.textContent=text||"";
+    el.appendChild(body);
+    if(role==="sam"&&text){
+      var acts=document.createElement("div");acts.className="acts";
+      var cp=document.createElement("button");cp.type="button";cp.textContent="Copy";
+      cp.addEventListener("click",function(){navigator.clipboard&&navigator.clipboard.writeText(text).then(function(){cp.textContent="Copied!";setTimeout(function(){cp.textContent="Copy"},1200)})});
+      acts.appendChild(cp);
+      if("speechSynthesis"in window){
+        var sp=document.createElement("button");sp.type="button";sp.textContent="Listen";
+        var speaking=false;
+        sp.addEventListener("click",function(){
+          if(speaking){window.speechSynthesis.cancel();speaking=false;sp.textContent="Listen";return}
+          window.speechSynthesis.cancel();speaking=true;sp.textContent="Stop";
+          var u=new SpeechSynthesisUtterance(String(text).replace(/```[\s\S]*?```/g," ").replace(/[*#`_]/g," "));
+          u.onend=u.onerror=function(){speaking=false;sp.textContent="Listen"};
+          window.speechSynthesis.speak(u);
+        });
+        acts.appendChild(sp);
+      }
+      el.appendChild(acts);
+    }
     if(meta){var m=document.createElement("div");m.className="meta";m.textContent=meta;el.appendChild(m)}
     chat.appendChild(el);chat.scrollTop=chat.scrollHeight;return el;
   }
 
   function renderHistory(){
     [].slice.call(chat.querySelectorAll(".msg")).forEach(function(n){n.remove()});
-    history.forEach(function(m){renderMsg(m.role==="assistant"?"sam":"user",m.content,m.model?("Offline Ezer v1 · "+m.model+" · 0 credits"):"")});
+    (curThread().messages||[]).forEach(function(m){
+      renderMsg(m.role==="assistant"?"sam":"user",m.content,m.model?("Offline Ezer v1 · "+m.model+" · 0 credits"):"");
+    });
   }
 
   function populateBuiltinModels(){
     if(!window.EzerOllama)return;
     var cfg=window.EzerOllama.loadConfig();
     wgModelPick.innerHTML="";
-    window.EzerOllama.WEBGPU_MODELS.forEach(function(m){
-      var o=document.createElement("option");o.value=m.id;o.textContent=m.label;wgModelPick.appendChild(o);
-    });
+    window.EzerOllama.WEBGPU_MODELS.forEach(function(m){var o=document.createElement("option");o.value=m.id;o.textContent=m.label;wgModelPick.appendChild(o)});
     wgModelPick.value=cfg.webgpuModel||window.EzerOllama.WEBGPU_MODELS[1].id;
   }
 
   async function detect(){
-    if(!window.EzerOllama){statusPill.textContent="Offline helper unavailable";return}
+    if(!window.EzerOllama){statusPill.textContent="Offline tools ready";return}
     var cfg=window.EzerOllama.loadConfig();
     enginePick.value=cfg.engine||"auto";
     populateBuiltinModels();
     statusPill.className="pill warn";statusPill.textContent="Checking offline engines…";
-
     var pref=enginePick.value;
     ollamaModels=[];
     if(pref!=="webgpu"){
       var ol=await window.EzerOllama.listModels(cfg.url,1500);
       ollamaModels=ol.ok?(ol.models||[]):[];
     }
-
     if((pref==="ollama"||(pref==="auto"&&ollamaModels.length))&&ollamaModels.length){
       activeEngine="ollama";
       statusPill.className="pill ok";statusPill.textContent="Local Ollama · "+ollamaModels.length+" model"+(ollamaModels.length===1?"":"s");
@@ -135,7 +338,6 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
       modelPick.classList.remove("hidden");setupBox.classList.add("hidden");
       return;
     }
-
     if((pref==="webgpu"||pref==="auto")&&cfg.webgpuReady){
       activeEngine="webgpu";
       statusPill.className="pill ok";statusPill.textContent="Built-in AI · Ready offline";
@@ -145,15 +347,13 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
       modelPick.classList.remove("hidden");setupBox.classList.add("hidden");
       return;
     }
-
     activeEngine=pref==="ollama"?"":"webgpu";
-    modelPick.classList.add("hidden");
-    setupBox.classList.remove("hidden");
+    modelPick.classList.add("hidden");setupBox.classList.remove("hidden");
     statusPill.className="pill warn";
-    statusPill.textContent=pref==="ollama"?"Ollama not detected":"Click Download once for offline";
+    statusPill.textContent=pref==="ollama"?"Ollama not detected":"Click Download once for offline AI";
     setupMsg.textContent=pref==="ollama"
       ?"Local Ollama isn't running on this device. Switch to Built-in AI (no install) or start Ollama."
-      :"Press 'Download Built-in Ezer v1' below (once while on Wi-Fi) — or just send a message now while online to download & start chatting.";
+      :"Press 'Download Built-in Ezer v1' once while on Wi-Fi — your Offline Notes, Flashcards, Calculator & Timer work right now with zero download.";
   }
 
   wgDownloadBtn.addEventListener("click",async function(){
@@ -169,25 +369,30 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
       window.EzerOllama.saveConfig({engine:"webgpu",webgpuModel:id,webgpuReady:true});
       wgProgTxt.textContent="Ready! Works completely offline now.";
       await detect();
-    }catch(e){
-      wgProgTxt.textContent="⚠️ "+(e&&e.message?e.message:"Could not download Built-in Ezer v1.");
-    }finally{
-      wgDownloadBtn.disabled=false;wgDownloadBtn.textContent="Download Built-in Ezer v1";
-    }
+    }catch(e){wgProgTxt.textContent="⚠️ "+(e&&e.message?e.message:"Could not download Built-in Ezer v1.")}
+    finally{wgDownloadBtn.disabled=false;wgDownloadBtn.textContent="Download Built-in Ezer v1"}
   });
+
+  var PERSONAS={
+    general:"",
+    tutor:"You are Sam, a patient study tutor. Explain clearly step by step with simple examples.",
+    coding:"You are Sam, a precise coding assistant. Write clean working code in markdown fenced blocks.",
+    concise:"You are Sam. Reply concisely in 2-4 clear sentences."
+  };
 
   async function send(){
     var q=promptEl.value.trim();if(!q||abortCtrl)return;
-    var pref=enginePick.value;
-    var cfg=window.EzerOllama.loadConfig();
+    var pref=enginePick.value,cfg=window.EzerOllama?window.EzerOllama.loadConfig():{};
     var useEng=activeEngine||(pref==="ollama"?"ollama":"webgpu");
     if(useEng==="webgpu"&&!cfg.webgpuReady&&navigator.onLine===false){
-      renderMsg("sam","⚠️ Built-in Offline Ezer v1 hasn't been downloaded on this device yet. Connect to Wi-Fi once, press 'Download Built-in Ezer v1', and then it will work with zero Wi-Fi.");
+      renderMsg("sam","Built-in Offline Ezer v1 hasn't been downloaded on this device yet. Connect to Wi-Fi once and press **Download Built-in Ezer v1** — in the meantime, your **Offline Notes**, **Flashcards**, **Calculator**, and **Study Timer** above all work right now!");
       return;
     }
+    var th=curThread();
+    if(!th.messages.length)th.title=q.slice(0,34);
     promptEl.value="";
-    history.push({role:"user",content:q});
-    window.EzerOllama.saveOfflineThread(history);
+    th.messages.push({role:"user",content:q});
+    saveThreads();
     renderMsg("user",q);
     var samEl=renderMsg("sam","Loading local Ezer v1…");
     var bodyEl=samEl.querySelector(".body");
@@ -195,31 +400,141 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
     abortCtrl=new AbortController();
     sendBtn.disabled=true;stopBtn.classList.remove("hidden");
     try{
+      var sys=PERSONAS[personaPick.value]||"";
+      var msgs=(sys?[{role:"system",content:sys}]:[]).concat(th.messages.map(function(m){return{role:m.role,content:m.content}}));
       var res=await window.EzerOllama.streamBest({
-        engine:useEng,
-        model:model,
-        messages:history.map(function(m){return{role:m.role,content:m.content}}),
-        signal:abortCtrl.signal,
-        onProgress:function(p){
-          var pct=Math.round((Number(p.progress)||0)*100);
-          bodyEl.textContent=(p.text||"Loading built-in offline AI…")+(pct?" ("+pct+"%)":"");
-        },
-        onDelta:function(_,full){bodyEl.textContent=full;chat.scrollTop=chat.scrollHeight}
+        engine:useEng,model:model,messages:msgs,signal:abortCtrl.signal,
+        onProgress:function(p){var pct=Math.round((Number(p.progress)||0)*100);bodyEl.textContent=(p.text||"Loading built-in offline AI…")+(pct?" ("+pct+"%)":"")},
+        onDelta:function(_,full){bodyEl.innerHTML=mdHtml(full);chat.scrollTop=chat.scrollHeight}
       });
-      bodyEl.textContent=res.text||"(empty reply)";
-      var tag=(res.engine==="webgpu"?"Built-in Offline AI":"Local Ollama")+" · "+res.model+" · 0 credits";
-      var meta=document.createElement("div");meta.className="meta";meta.textContent=tag;samEl.appendChild(meta);
-      history.push({role:"assistant",content:res.text,model:res.model});
-      window.EzerOllama.saveOfflineThread(history);
+      th.messages.push({role:"assistant",content:res.text||"(empty reply)",model:res.model});
+      saveThreads();renderHistory();
       if(res.engine==="webgpu")detect();
     }catch(e){
-      if(e&&e.name==="AbortError"){bodyEl.textContent=(bodyEl.textContent==="Loading local Ezer v1…"?"Stopped.":bodyEl.textContent+" [stopped]");}
-      else{bodyEl.textContent="⚠️ "+(e&&e.message?e.message:"Offline Ezer v1 error.");}
+      if(e&&e.name==="AbortError"){bodyEl.textContent=(bodyEl.textContent==="Loading local Ezer v1…"?"Stopped.":bodyEl.textContent+" [stopped]")}
+      else{bodyEl.textContent="⚠️ "+(e&&e.message?e.message:"Offline Ezer v1 error.")}
     }finally{
       abortCtrl=null;sendBtn.disabled=false;stopBtn.classList.add("hidden");promptEl.focus();
     }
   }
 
+  // ---- Voice dictation ----
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)$("micBtn").classList.add("hidden");
+  else $("micBtn").addEventListener("click",function(){
+    var r=new SR();r.lang=navigator.language||"en-GB";
+    r.onresult=function(e){promptEl.value=(promptEl.value?promptEl.value+" ":"")+e.results[0][0].transcript;promptEl.focus()};
+    r.start();
+  });
+
+  // ---- Export offline chat & Sync to Ezer when back online ----
+  $("exportChatBtn").addEventListener("click",function(){
+    var th=curThread();
+    var md="# "+(th.title||"Offline Ezer Chat")+"\n\n"+th.messages.map(function(m){return"**"+(m.role==="user"?"You":"Sam")+":**\n\n"+m.content}).join("\n\n---\n\n");
+    var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([md],{type:"text/markdown"}));a.download="ezer-offline-chat.md";a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},1500);
+  });
+  $("syncOnlineBtn").addEventListener("click",function(){
+    var th=curThread(),last=th.messages.slice(-4).map(function(m){return(m.role==="user"?"Me: ":"Sam (offline): ")+m.content}).join("\n\n");
+    var q=last?("Continue my offline Ezer chat:\n\n"+last).slice(0,1400):"";
+    location.href=q?"/?q="+encodeURIComponent(q):"/";
+  });
+
+  // ---- Offline Notes ----
+  var NOTES_KEY="ezer_offline_notes_v1",notesEd=$("notesEd"),notesStats=$("notesStats");
+  function updateNoteStats(){var t=notesEd.value||"",w=(t.match(/\b[\w'’-]+\b/g)||[]).length;notesStats.textContent=w+" words · "+t.length+" chars"}
+  try{notesEd.value=localStorage.getItem(NOTES_KEY)||""}catch{}
+  updateNoteStats();
+  notesEd.addEventListener("input",function(){try{localStorage.setItem(NOTES_KEY,notesEd.value)}catch{}updateNoteStats()});
+  $("notesCopyBtn").addEventListener("click",function(){navigator.clipboard&&navigator.clipboard.writeText(notesEd.value).then(function(){$("notesCopyBtn").textContent="Copied!";setTimeout(function(){$("notesCopyBtn").textContent="Copy"},1200)})});
+  $("notesDlBtn").addEventListener("click",function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([notesEd.value],{type:"text/markdown"}));a.download="ezer-offline-notes.md";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1500)});
+
+  // ---- Offline Flashcards ----
+  var FC_KEY="ezer_offline_cards_v1",cards=[],fcIdx=0,fcFlipped=false;
+  try{var savedCards=JSON.parse(localStorage.getItem(FC_KEY)||"[]");if(Array.isArray(savedCards))cards=savedCards}catch{}
+  function saveCards(){try{localStorage.setItem(FC_KEY,JSON.stringify(cards.slice(0,200)))}catch{}}
+  function drawCard(){
+    $("fcCount").textContent=cards.length+" card"+(cards.length===1?"":"s");
+    var st=$("fcStage");
+    if(!cards.length){st.innerHTML='Add a flashcard below to start revising offline.<small>Tap card to flip</small>';return}
+    if(fcIdx<0)fcIdx=cards.length-1;if(fcIdx>=cards.length)fcIdx=0;
+    var c=cards[fcIdx];
+    st.textContent=fcFlipped?c.back:c.front;
+    var sm=document.createElement("small");sm.textContent=(fcFlipped?"Answer":"Question")+" · Card "+(fcIdx+1)+" of "+cards.length+" (tap to flip)";
+    st.appendChild(sm);
+  }
+  function flipCard(){if(!cards.length)return;fcFlipped=!fcFlipped;drawCard()}
+  $("fcStage").addEventListener("click",flipCard);
+  $("fcFlip").addEventListener("click",flipCard);
+  $("fcPrev").addEventListener("click",function(){fcIdx--;fcFlipped=false;drawCard()});
+  $("fcNext").addEventListener("click",function(){fcIdx++;fcFlipped=false;drawCard()});
+  $("fcDel").addEventListener("click",function(){if(!cards.length)return;cards.splice(fcIdx,1);fcFlipped=false;saveCards();drawCard()});
+  $("fcAdd").addEventListener("click",function(){
+    var f=$("fcFront").value.trim(),b=$("fcBack").value.trim();if(!f||!b)return;
+    cards.push({front:f,back:b});$("fcFront").value="";$("fcBack").value="";fcIdx=cards.length-1;fcFlipped=false;saveCards();drawCard();
+  });
+  drawCard();
+
+  // ---- Offline Calculator & Unit Converter (safe recursive-descent parser, zero eval!) ----
+  function evalMath(expr){
+    var s=String(expr||"").replace(/,/g,"").replace(/×/g,"*").replace(/÷/g,"/").replace(/\bpi\b/gi,String(Math.PI));
+    var i=0;
+    function skip(){while(i<s.length&&/\s/.test(s[i]))i++}
+    function parseExpr(){var v=parseTerm();for(;;){skip();if(s[i]==="+"){i++;v+=parseTerm()}else if(s[i]==="-"){i++;v-=parseTerm()}else break}return v}
+    function parseTerm(){var v=parsePow();for(;;){skip();if(s[i]==="*"){i++;v*=parsePow()}else if(s[i]==="/"){i++;v/=parsePow()}else break}return v}
+    function parsePow(){var v=parseUnary();skip();if(s[i]==="^"){i++;v=Math.pow(v,parsePow())}return v}
+    function parseUnary(){skip();if(s[i]==="-"){i++;return-parseUnary()}if(s[i]==="+"){i++;return parseUnary()}return parsePrimary()}
+    function parsePrimary(){
+      skip();
+      if(s[i]==="("){i++;var v=parseExpr();skip();if(s[i]===")")i++;return v}
+      var fn=s.slice(i).match(/^(sqrt|sin|cos|tan|abs|log)\s*\(/i);
+      if(fn){i+=fn[0].length;var a=parseExpr();skip();if(s[i]===")")i++;var f=fn[1].toLowerCase();return f==="sqrt"?Math.sqrt(a):f==="sin"?Math.sin(a):f==="cos"?Math.cos(a):f==="tan"?Math.tan(a):f==="abs"?Math.abs(a):Math.log10(a)}
+      var num=s.slice(i).match(/^\d+(?:\.\d+)?/);
+      if(!num)throw new Error("Invalid expression");
+      i+=num[0].length;return Number(num[0]);
+    }
+    var out=parseExpr();skip();if(i<s.length||!Number.isFinite(out))throw new Error("Invalid expression");return out;
+  }
+  function runCalc(){
+    var q=$("calcIn").value.trim(),out=$("calcOut");if(!q){out.textContent="";return}
+    var pct=q.match(/^(-?\d+(?:\.\d+)?)\s*%\s*of\s*(-?\d+(?:\.\d+)?)$/i);
+    if(pct){out.textContent=((Number(pct[1])/100)*Number(pct[2])).toLocaleString("en-GB",{maximumFractionDigits:6});return}
+    var um=q.match(/^(-?\d+(?:\.\d+)?)\s*(km|mi|miles|m|ft|cm|in|kg|lb|lbs|c|f)\s*(?:to|in)\s*(km|mi|miles|m|ft|cm|in|kg|lb|lbs|c|f)$/i);
+    if(um){
+      var v=Number(um[1]),a=um[2].toLowerCase(),b=um[3].toLowerCase(),r=null;
+      if(a==="c"&&b==="f")r=v*9/5+32;else if(a==="f"&&b==="c")r=(v-32)*5/9;
+      else if(a==="km"&&(b==="mi"||b==="miles"))r=v*0.621371;else if((a==="mi"||a==="miles")&&b==="km")r=v*1.60934;
+      else if(a==="kg"&&(b==="lb"||b==="lbs"))r=v*2.20462;else if((a==="lb"||a==="lbs")&&b==="kg")r=v*0.453592;
+      else if(a==="m"&&b==="ft")r=v*3.28084;else if(a==="ft"&&b==="m")r=v*0.3048;
+      else if(a==="cm"&&b==="in")r=v*0.393701;else if(a==="in"&&b==="cm")r=v*2.54;
+      if(r!==null){out.textContent=r.toLocaleString("en-GB",{maximumFractionDigits:4})+" "+b;return}
+    }
+    try{out.textContent=evalMath(q).toLocaleString("en-GB",{maximumFractionDigits:8})}
+    catch{out.textContent="Try a sum or unit conversion"}
+  }
+  $("calcGo").addEventListener("click",runCalc);
+  $("calcIn").addEventListener("keydown",function(e){if(e.key==="Enter")runCalc()});
+
+  // ---- Offline Study Timer ----
+  var tmTotal=25*60,tmRem=25*60,tmIv=null;
+  function fmtTm(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+  function stopTm(){if(tmIv){clearInterval(tmIv);tmIv=null}$("tmStart").textContent=tmRem?"Start":"Done"}
+  function chime(){try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;var ac=new AC(),o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(0.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.7);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+0.75);setTimeout(function(){try{ac.close()}catch{}},900)}catch{}}
+  document.querySelectorAll("[data-mins]").forEach(function(b){
+    b.addEventListener("click",function(){
+      stopTm();tmTotal=Number(b.dataset.mins)*60;tmRem=tmTotal;$("tmRead").textContent=fmtTm(tmRem);
+      document.querySelectorAll("[data-mins]").forEach(function(x){x.classList.toggle("on",x===b)});
+    });
+  });
+  $("tmStart").addEventListener("click",function(){
+    if(tmIv){stopTm();return}
+    if(!tmRem)tmRem=tmTotal;
+    $("tmStart").textContent="Pause";
+    tmIv=setInterval(function(){tmRem=Math.max(0,tmRem-1);$("tmRead").textContent=fmtTm(tmRem);if(!tmRem){stopTm();chime()}},1000);
+  });
+  $("tmReset").addEventListener("click",function(){stopTm();tmRem=tmTotal;$("tmRead").textContent=fmtTm(tmRem)});
+
+  // ---- Wiring ----
   enginePick.addEventListener("change",function(){if(window.EzerOllama)window.EzerOllama.saveConfig({engine:enginePick.value});detect()});
   wgModelPick.addEventListener("change",function(){if(window.EzerOllama)window.EzerOllama.saveConfig({webgpuModel:wgModelPick.value})});
   modelPick.addEventListener("change",function(){
@@ -227,10 +542,10 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
     if(activeEngine==="webgpu")window.EzerOllama.saveConfig({webgpuModel:modelPick.value});
     else window.EzerOllama.saveConfig({model:modelPick.value});
   });
-  document.getElementById("refreshBtn").addEventListener("click",detect);
-  document.getElementById("retryBtn").addEventListener("click",function(){location.replace("/")});
-  document.getElementById("backOnlineBtn").addEventListener("click",function(){location.replace("/")});
-  document.getElementById("clearBtn").addEventListener("click",function(){history=[];if(window.EzerOllama)window.EzerOllama.clearOfflineThread();renderHistory()});
+  $("refreshBtn").addEventListener("click",detect);
+  $("retryBtn").addEventListener("click",function(){location.replace("/")});
+  $("backOnlineBtn").addEventListener("click",function(){location.replace("/")});
+  $("clearBtn").addEventListener("click",function(){curThread().messages=[];saveThreads();renderHistory()});
   sendBtn.addEventListener("click",send);
   stopBtn.addEventListener("click",function(){if(abortCtrl)abortCtrl.abort()});
   promptEl.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
@@ -238,7 +553,6 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:12px 16px}
   window.addEventListener("offline",function(){onlineBar.classList.remove("show")});
   if(navigator.onLine)onlineBar.classList.add("show");
 
-  renderHistory();
-  detect();
+  loadThreads();renderThreads();renderHistory();detect();
 })();
 </script></body></html>
