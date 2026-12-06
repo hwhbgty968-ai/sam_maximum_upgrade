@@ -368,7 +368,7 @@ async function loadOverview() {
     card("Errors (24h)", el("span", { class: o.errors24h ? "warn" : "ok" }, n(o.errors24h))),
     ...(o.credits ? [card("Credits used this month", n(o.credits.creditsUsed), `${n(o.credits.plans.free || 0)} Free · ${n(o.credits.plans.premium || 0)} Premium · ${n(o.credits.plans.max || 0)} Max · ${n(o.credits.includedAnswers)} Max answers included`)] : []),
     ...(o.guests ? [card("Guest messages today", o.guests.enabled ? `${n(o.guests.messagesToday)} of ${n(o.guests.dailyTotal)}` : "off", o.guests.enabled ? `${o.guests.perGuest} per guest, ${o.guests.perNetwork} per network · ${n(o.guests.openChats)} open guest chats` : "GUEST_MODE=0")] : []),
-    ...(o.zorple ? [card("Zorple searches today", n(o.zorple.today.web + o.zorple.today.news), `${n(o.zorple.today.answers)} Ezer answers · ${n(o.zorple.month.used)} of ${n(o.zorple.month.cap)} web searches this month`)] : []),
+    ...(o.zorple ? [card("Zorple searches today", n(o.zorple.today.total), `${n(o.zorple.today.answers)} Ezer answers · ${n(o.zorple.month.used)} of ${n(o.zorple.month.cap)} web searches this month`)] : []),
     card("AI providers", `${provs.filter(p => p.key !== "invalid").length} of ${provs.length} working`, provs.map(p => p.label + (p.key === "invalid" ? " (key rejected)" : "")).join(", ") || "None configured!")
   );
   $("sysline").textContent = `Database: ${o.database?.engine === "postgres" ? "Postgres (permanent)" : "SQLite file"}, ${bytes(o.dbSizeBytes)} · up ${Math.floor(o.uptimeSeconds / 3600)}h ${Math.floor(o.uptimeSeconds % 3600 / 60)}m · Node ${o.node} · Admins: ${o.admins.join(", ")}`;
@@ -663,12 +663,12 @@ function drawZorple(d) {
   $("zNotice").hidden = d.braveReady; $("zNotice").textContent = "Full web results are off: no Brave Search key is set on the server, so Zorple shows news headlines.";
   const c = $("zCards"); c.innerHTML = "";
   c.append(
-    card("Searches today", n(t.web + t.news), `${n(t.web)} web · ${n(t.news)} news · ${n(t.fallback)} shown as headlines instead`),
-    card("Web searches this month", `${n(d.month.used)} of ${n(d.month.cap)}`, d.braveReady ? "Brave" : "Brave key not set"),
+    card("Searches today", n(t.total), `${n(t.web)} web · ${n(t.news)} news · ${n(t.images)} images · ${n(t.videos)} videos · ${n(t.shopping)} shopping · ${n(t.research)} research · ${n(t.fallback)} shown as headlines instead`),
+    card("Brave searches this month", `${n(d.month.used)} of ${n(d.month.cap)}`, d.braveReady ? `Brave · ${n(d.month.sam)} used by Sam` : "Brave key not set"),
     card("Ezer answers today", `${n(t.answers)} of ${n(t.answerCap)}`, `${n(t.membersAsked)} members asked`),
     card("Members' Zorple", n(d.library.members), `${n(d.library.savedPages)} saved pages · ${n(d.library.ownLinks)} changed their quick links`)
   );
-  table("zDays", ["Day", "Web searches", "News searches", "Headlines instead", "Ezer answers"], d.daily.map(x => [x.date, n(x.web), n(x.news), n(x.fallback), n(x.answers)]));
+  table("zDays", ["Day", "Web", "News", "Images", "Videos", "Shopping", "Research", "Headlines instead", "Ezer answers"], d.daily.map(x => [x.date, n(x.web), n(x.news), n(x.images), n(x.videos), n(x.shopping), n(x.research), n(x.fallback), n(x.answers)]));
   const box = $("zLimits"); box.innerHTML = "";
   for (const l of d.config.limits) box.append(el("div", {}, el("label", { for: "z_" + l.name }, l.label), el("input", { id: "z_" + l.name, "data-zlimit": l.name, type: "number", min: l.min, max: l.max, value: l.saved ?? "", placeholder: `${l.fallback} (server setting)` })));
   if (!iAmOwner) for (const x of box.querySelectorAll("input")) x.disabled = true;

@@ -2230,7 +2230,7 @@ app.get("/api/zorple/search", requireAuth, zorpleLimiter, (req, res, next) => re
     const instant = await zorpleTools.instant(req.query.q);
     if (instant) return res.json({ query: zorple.cleanQuery(req.query.q), kind, source: "instant", notice: "", results: [], own: [], id: null, instant });
   }
-  const found = await zorpleEngine.search(req.query.q, kind, { ...(await zorpleLibrary.get(req.user.id)).prefs, filters: { fresh: req.query.fresh, region: req.query.region, lang: req.query.lang } });
+  const found = await zorpleEngine.search(req.query.q, kind, { ...(await zorpleLibrary.get(req.user.id)).prefs, filters: { fresh: req.query.fresh, region: req.query.region, lang: req.query.lang, exact: req.query.exact } });
   for (const r of found.results) r.k = zorplePage.sign(r.link);
   await zorpleStats.countSearch(db, found).catch(e => console.warn("[zorple] count failed:", e.message)); // totals only
   res.json(found);

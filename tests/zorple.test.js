@@ -136,6 +136,15 @@ const Z = require(repo + "/lib/zorple.js");
     const none = await Z.createZorple({ db, newsSearch: news, fetchImpl: async () => ({ ok: false, status: 500 }) }).search("zzz qq", "research");
     assert.equal(none.id, null);
   });
+  await t("a typo is reported and can be searched exactly", async () => {
+    process.env.BRAVE_SEARCH_API_KEY = "test"; delete process.env.ZORPLE_MONTHLY_SEARCHES;
+    const asked = [];
+    const brave = async url => { asked.push(url); return { ok: true, json: async () => ({ query: { original: "recepie", altered: /spellcheck=0/.test(url) ? undefined : "recipe" }, web: { results: [{ title: "Pasta", url: "https://a.example/p", description: "d" }] } }) }; };
+    const Zp = Z.createZorple({ db, newsSearch: news, fetchImpl: brave });
+    const a = await Zp.search("recepie", "web"); assert.equal(a.corrected, "recipe");
+    const b = await Zp.search("recepie", "web", { filters: { exact: "1" } }); assert.equal(b.corrected, ""); assert.match(asked[1], /spellcheck=0/);
+    assert.equal((await Zp.search("recepie", "news")).corrected, "");
+  });
   await t("Sam can search through Zorple with its own monthly allowance", async () => {
     process.env.BRAVE_SEARCH_API_KEY = "test"; delete process.env.ZORPLE_MONTHLY_SEARCHES; process.env.ZORPLE_SAM_MONTHLY = "2";
     const asked = [];

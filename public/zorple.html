@@ -344,6 +344,17 @@
   .grid img{width:100%;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
   .grid span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .grid.vids{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  #stick{position:sticky;top:var(--topH,100px);z-index:4;margin:0 -24px;padding:0 24px;background:var(--bg)}body.searched #stick{padding-top:6px}
+  #stick:empty{display:none}
+  #didyou{margin:0 0 12px;color:var(--muted);font-size:14px}#didyou a{color:var(--text);text-decoration:underline}
+  #rail{display:block}
+  @media (min-width:1100px){
+    body.searched main:has(#rail>:not([hidden])){max-width:1220px;display:grid;grid-template-columns:minmax(0,1fr) 370px;column-gap:30px;align-items:start}
+    body.searched main:has(#rail>:not([hidden])) #stick{grid-column:1/-1}
+    body.searched main:has(#rail>:not([hidden])) #results{grid-column:1;grid-row:2}
+    body.searched main:has(#rail>:not([hidden])) #rail{grid-column:2;grid-row:2;position:sticky;top:calc(var(--topH,100px) + var(--stickH,90px) + 10px);max-height:calc(100vh - var(--topH,100px) - var(--stickH,90px) - 150px);overflow:auto;padding-bottom:6px}
+    body.searched main:has(#rail>:not([hidden])) #home{display:none}
+  }
   #filters{display:flex;flex-wrap:wrap;gap:10px;margin:-4px 0 16px}#filters label{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12.5px}#filters select{padding:5px 8px;border:1px solid var(--line);border-radius:9px;background:var(--box);color:var(--text);font:inherit;font-size:13px}
   .steps{margin:0 0 12px;color:var(--dim);font-size:13px}.steps b{color:var(--muted)}
   .grid.vids .thumb{position:relative}
@@ -466,7 +477,7 @@
 
     <section id="updates" hidden><div class="head"><h2>Updates</h2><button class="more" id="doneUpdates" type="button">Done</button></div>
       <div class="panel news">
-        <div><b>Today</b><ul><li><strong>Research tab</strong> Sam runs up to three searches, then writes a cited summary of what sources agree on, where they differ and what’s missing.</li><li><strong>Filters</strong> Date, region and language on every results page.</li><li><strong>Faster, cheaper repeats</strong> The same search within ten minutes costs no extra search.</li><li><strong>Cleaner results</strong> Duplicate pages and stories are shown once, and pictures show their size.</li><li><strong>Videos tab</strong> Thumbnails with length and channel. Each opens on the site that hosts it.</li><li><strong>Shopping tab</strong> UK shops first, with a price when the result states one.</li><li><strong>Address bar</strong> Shows where you are. Type a search into it and press Enter.</li></ul></div>
+        <div><b>Today</b><ul><li><strong>Side panel</strong> On wide screens the Ezer answer sits beside the results, and the tabs and filters stay put as you scroll.</li><li><strong>Did you mean</strong> Typos are corrected, with a link to search exactly what you typed.</li><li><strong>Research tab</strong> Sam runs up to three searches, then writes a cited summary of what sources agree on, where they differ and what’s missing.</li><li><strong>Filters</strong> Date, region and language on every results page.</li><li><strong>Faster, cheaper repeats</strong> The same search within ten minutes costs no extra search.</li><li><strong>Cleaner results</strong> Duplicate pages and stories are shown once, and pictures show their size.</li><li><strong>Videos tab</strong> Thumbnails with length and channel. Each opens on the site that hosts it.</li><li><strong>Shopping tab</strong> UK shops first, with a price when the result states one.</li><li><strong>Address bar</strong> Shows where you are. Type a search into it and press Enter.</li></ul></div>
         <div><b>Earlier</b><ul><li><strong>Voice search</strong> Tap the mic and say what you want.</li><li><strong>Images tab</strong> Picture results with strict safe search.</li><li><strong>Instant answers</strong> Sums, unit and currency conversions at the top of results.</li><li><strong>Weather</strong> Set your town on the home page.</li><li><strong>Page summaries</strong> Summarise any page you open.</li><li><strong>Tabs</strong> Pin, move and private tabs.</li><li><strong>Search settings</strong> UK results first and hidden sites.</li></ul></div>
       </div>
     </section>
@@ -509,15 +520,20 @@
     <section id="recent"><div class="head"><h2>Recent searches</h2><button class="more" id="forget" type="button">Clear</button></div><div class="chips"></div><p class="empty" id="recentEmpty">No recent searches yet.</p></section>
     <footer class="homefoot"><span>Zorple · Powered by Ezer</span><a href="/">Open Ezer</a><a href="/privacy">Privacy</a><a href="https://www.tiktok.com/@ezer.ai007" rel="noopener">TikTok</a></footer>
   </div>
+  <div id="stick">
   <div id="kinds" role="group" aria-label="Type of results" hidden><button type="button" data-kind="web">Web</button><button type="button" data-kind="news">News</button><button type="button" data-kind="images">Images</button><button type="button" data-kind="videos">Videos</button><button type="button" data-kind="shopping">Shopping</button><button type="button" data-kind="research">Research</button></div>
   <div id="filters" hidden><label>Date<select id="fFresh"><option value="">Any time</option><option value="day">Past day</option><option value="week">Past week</option><option value="month">Past month</option><option value="year">Past year</option></select></label><label>Region<select id="fRegion"><option value="">Default</option><option value="uk">United Kingdom</option><option value="us">United States</option><option value="world">Anywhere</option></select></label><label>Language<select id="fLang"><option value="">Any</option><option value="en">English</option><option value="fr">French</option><option value="de">German</option><option value="es">Spanish</option></select></label></div>
   <p id="privacyNote" hidden><b>Private tab.</b> Searches here aren’t kept on this device. Brave, Ezer’s servers, your network and websites you open can still see what you do.</p>
   <p id="notice" role="status" hidden></p>
+  <p id="didyou" hidden></p>
+  </div>
+  <div id="rail">
   <div id="instant" class="card" aria-live="polite" hidden></div>
   <div id="tools" hidden>
     <button id="ask" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>Ezer answer</button>
   </div>
   <div id="answer" aria-live="polite" hidden></div>
+  </div>
   <div id="results"></div>
 </main>
 <div class="dock">
@@ -564,8 +580,8 @@
   function newTab(q){var t={n:state.next++,q:q||''};state.tabs.push(t);return t}
   function tab(){return state.tabs.find(function(t){return t.n===state.active})||state.tabs[0]}
   function cached(q){var c=state.cache.find(function(x){return x.q===q});return c&&c.d}
-  function ck(t,q){return(t.private?'\u0001'+t.n+'\n':'')+(t.kind?t.kind+'\n':'')+(t.fresh||t.region||t.lang?'f:'+[t.fresh,t.region,t.lang].join(',')+'\n':'')+(t.web?'web\n':'')+(q===undefined?t.q:q)}
-  function searchUrl(q,kind,web,t){return'/api/zorple/search?q='+encodeURIComponent(q)+(kind?'&type='+kind:'')+(web?'&web=1':'')+(t&&t.fresh?'&fresh='+t.fresh:'')+(t&&t.region?'&region='+t.region:'')+(t&&t.lang?'&lang='+t.lang:'')}
+  function ck(t,q){return(t.private?'\u0001'+t.n+'\n':'')+(t.exact?'x\n':'')+(t.kind?t.kind+'\n':'')+(t.fresh||t.region||t.lang?'f:'+[t.fresh,t.region,t.lang].join(',')+'\n':'')+(t.web?'web\n':'')+(q===undefined?t.q:q)}
+  function searchUrl(q,kind,web,t){return'/api/zorple/search?q='+encodeURIComponent(q)+(kind?'&type='+kind:'')+(web?'&web=1':'')+(t&&t.fresh?'&fresh='+t.fresh:'')+(t&&t.region?'&region='+t.region:'')+(t&&t.lang?'&lang='+t.lang:'')+(t&&t.exact?'&exact=1':'')}
   function remember(q,d){state.cache=state.cache.filter(function(x){return x.q!==q});state.cache.push({q:q,d:d});state.cache=state.cache.slice(-KEEP)}
   function address(t,push){history[push?'pushState':'replaceState']({tab:t.n},'',t.q&&!t.private?'/zorple?q='+encodeURIComponent(t.q)+(t.kind?'&t='+t.kind:''):'/zorple')}
   function setQuery(t,q){if(t.page){t.page=null;t.q=null}if(t.q!==q){t.q=q;t.web=false;t.answer=null;t.error='';t.loading=false}}
@@ -637,6 +653,8 @@
   function shownAddress(t){
     if(t.page){try{var u=new URL(t.page.url,location.origin);return u.hostname.replace(/^www\./,'')+(u.pathname==='/'?'':u.pathname)}catch(e){return t.page.title||''}}
     return t.q&&!t.private?'ezer.uk/zorple?q='+t.q:t.q?'Private search':''}
+  function measure(){var tp=document.querySelector('div.top'),sk=$('stick');if(tp)document.documentElement.style.setProperty('--topH',tp.offsetHeight+'px');if(sk)document.documentElement.style.setProperty('--stickH',sk.offsetHeight+'px')}
+  addEventListener('resize',measure);if(window.ResizeObserver){var ro=new ResizeObserver(measure);ro.observe(document.querySelector('div.top'));ro.observe($('stick'))}
   function render(){
     var t=tab();if(document.activeElement!==$('addr'))$('addr').value=shownAddress(t);
     var d=t.q&&!t.loading&&!t.error?cached(ck(t)):null,news=t.kind==='news';
@@ -682,6 +700,8 @@
       $('credit').textContent='Instant answer';return;
     }
     say(d.results.length?d.notice:'No results found.');
+    var dy=$('didyou');dy.hidden=!d.corrected;dy.textContent='';
+    if(d.corrected){var orig=el('a',null,t.q);orig.href='#';orig.onclick=function(e){e.preventDefault();t.exact='1';t.answer=null;t.loading=false;t.error='';render()};dy.append('Showing results for ',el('b',null,d.corrected),'. Search instead for ',orig,'.')}
     $('credit').textContent=d.source==='brave'?(news?'News':'Results')+' from Brave Search, filtered by Ezer, safe search on':'News headlines from Google News';
     if(t.kind==='research'&&d.steps&&d.steps.length){var st=el('p','steps');st.append(el('b',null,'Searched: '),document.createTextNode(d.steps.join('  \u00b7  ')));$('results').append(st)}
     var own=(d.own||[]).map(function(x){return Object.assign({label:'From Zorple and Ezer'},x)});
@@ -809,7 +829,7 @@
       if(bk==='sam'||bk==='ezer'){location.href='/?q='+encodeURIComponent(bq);return}
       if(BANGS[bk]){window.open(BANGS[bk](bq),'_blank','noopener,noreferrer');$('q').value='';drawClear();hideSuggest();return}
     }
-    var t=tab(),same=t.q===q&&!t.web;t.web=false;if(!t.q&&!t.page&&!t.kind&&library.prefs.kind&&library.prefs.kind!=='web')t.kind=library.prefs.kind;
+    var t=tab(),same=t.q===q&&!t.web;t.web=false;t.exact=undefined;if(!t.q&&!t.page&&!t.kind&&library.prefs.kind&&library.prefs.kind!=='web')t.kind=library.prefs.kind;
     state.cache=state.cache.filter(function(x){return x.q!==ck(t,q)});
     hideSuggest();if(!t.private)keep([q].concat(without(q)));setQuery(t,q);t.answer=null;t.loading=false;t.error='';address(t,!same);$('q').blur();render();window.scrollTo(0,0);
   };
