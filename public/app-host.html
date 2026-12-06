@@ -4,13 +4,44 @@
 <meta property="og:type" content="website"><meta property="og:site_name" content="Ezer"><meta property="og:url" content="{{CANONICAL}}"><meta property="og:title" content="{{TITLE}} · Made with Ezer"><meta property="og:description" content="{{DESC}}"><meta property="og:image" content="{{OG_IMAGE}}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{{TITLE}} · Made with Ezer"><meta name="twitter:description" content="{{DESC}}"><meta name="twitter:image" content="{{OG_IMAGE}}">
 <meta name="theme-color" content="#0a0e1f"><link rel="icon" href="/icons/icon-192.png">
-<style>html,body{margin:0;height:100%;background:#0a0e1f;font-family:Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}iframe{border:0;width:100%;height:calc(100% - 30px);display:block;background:#fff}
-.bar{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;color:#a6aed0;font-size:12px;background:#0a0e1f}.bar a{color:#7ad3f5;text-decoration:none;font-weight:600}
-.msg{color:#f2f4ff;display:grid;place-items:center;height:100%;text-align:center;padding:20px}</style></head>
-<body><div class="bar"><span id="t">Loading…</span><a id="ezerCta" href="{{REF_URL}}" target="_blank" rel="noopener">{{CTA_TEXT}}</a></div><div id="box" style="height:calc(100% - 30px)"></div>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#070b14;color:#e8edf5;font-family:Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.bar{height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px;background:rgba(10,14,26,.92);border-bottom:1px solid rgba(255,255,255,.08);backdrop-filter:blur(12px)}
+.bar-l{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#38bdf8,#818cf8);display:grid;place-items:center;font-weight:900;font-size:13px;color:#fff;flex:none;text-decoration:none}
+#t{font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f8fafc}
+#meta{font-size:12px;color:#94a3b8;white-space:nowrap}
+.bar-r{display:flex;align-items:center;gap:7px;flex:none}
+.pillbtn{height:28px;padding:0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#e2e8f0;font:600 12px inherit;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-decoration:none;transition:border-color .15s,background .15s}
+.pillbtn:hover{border-color:#38bdf8;background:rgba(56,189,248,.14)}
+.pillbtn.on{border-color:#f43f5e;color:#fb7185;background:rgba(244,63,94,.16)}
+.cta{height:28px;padding:0 12px;border-radius:999px;background:linear-gradient(135deg,#38bdf8,#7c6ae6);color:#fff;font:700 12px inherit;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;box-shadow:0 2px 12px rgba(56,189,248,.28)}
+.cta:hover{filter:brightness(1.08)}
+#box{height:calc(100% - 44px);position:relative;background:#000}
+iframe{border:0;width:100%;height:100%;display:block;background:#fff}
+.msg{color:#e2e8f0;display:grid;place-items:center;height:100%;text-align:center;padding:24px;font-size:14px}
+.spin{width:28px;height:28px;border:3px solid rgba(56,189,248,.25);border-top-color:#38bdf8;border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:600px){#meta,.hide-sm{display:none}}
+</style></head>
+<body>
+<div class="bar">
+  <div class="bar-l">
+    <a class="mark" href="/explore" title="Explore Ezer Creations">E</a>
+    <span id="t">Loading…</span>
+    <span id="meta"></span>
+  </div>
+  <div class="bar-r">
+    <button type="button" class="pillbtn" id="likeBtn" title="Like this creation">♡ <span id="likeN">0</span></button>
+    <button type="button" class="pillbtn hide-sm" id="shareBtn" title="Copy share link">🔗 Share</button>
+    <button type="button" class="pillbtn hide-sm" id="fsBtn" title="Fullscreen">⛶</button>
+    <a class="cta" id="ezerCta" href="{{REF_URL}}" target="_blank" rel="noopener">{{CTA_TEXT}}</a>
+  </div>
+</div>
+<div id="box"><div class="msg" id="loader"><div><div class="spin"></div>Loading creation…</div></div></div>
 <script>
-// Ezer 44 public host: this page is Ezer's own code. The app itself runs in a sandbox (its own blank origin, no access
-// to Ezer or cookies) and can only ask this page for its database through window.ezer.db, which goes to the public API.
+// Ezer 44 public host: runs published apps inside a strict sandbox (/sandbox-frame) with window.ezer.db bridge.
 (function(){
   var slug = location.pathname.split("/")[2] || "", vis;
   try { vis = localStorage.getItem("ezer.visitor"); if (!/^[a-f0-9]{32}$/.test(vis || "")) { vis = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return b.toString(16).padStart(2, "0"); }).join(""); localStorage.setItem("ezer.visitor", vis); } }
@@ -18,6 +49,7 @@
   var CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">';
   var SDK = '<script>(function(){var n=0,w={};window.addEventListener("message",function(e){var d=e.data;if(d&&d.ezerReply&&w[d.id]){var p=w[d.id];delete w[d.id];d.error?p[1](new Error(d.error)):p[0](d.result)}});function call(op,a){return new Promise(function(res,rej){var id=++n;w[id]=[res,rej];parent.postMessage({ezerCall:1,id:id,op:op,args:a},"*");setTimeout(function(){if(w[id]){delete w[id];rej(new Error("Ezer didn\'t answer"))}},15000)})}window.ezer={db:{list:function(c){return call("list",[c])},add:function(c,d){return call("add",[c,d])},update:function(c,i,p){return call("update",[c,i,p])},remove:function(c,i){return call("remove",[c,i])}}}})()<\/script>';
   var box = document.getElementById("box"), frame = null, pendingHtml = null, frameId = "1";
+  var likeBtn = document.getElementById("likeBtn"), shareBtn = document.getElementById("shareBtn"), fsBtn = document.getElementById("fsBtn");
   function apiCall(op, a) {
     var col = encodeURIComponent(String(a[0] || "")), base = "/api/public-apps/" + encodeURIComponent(slug) + "/data/" + col, h = { "Content-Type": "application/json", "X-Ezer-Visitor": vis };
     var req = op === "list" ? fetch(base, { headers: h }) : op === "add" ? fetch(base, { method: "POST", headers: h, body: JSON.stringify({ data: a[1] }) })
@@ -37,11 +69,33 @@
       .then(function (r) { frame.contentWindow.postMessage({ ezerReply: 1, id: d.id, result: r }, "*"); })
       .catch(function (err) { frame.contentWindow.postMessage({ ezerReply: 1, id: d.id, error: String(err.message || err) }, "*"); });
   });
+  shareBtn.onclick = function () {
+    if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { shareBtn.textContent = "✓ Copied"; setTimeout(function () { shareBtn.textContent = "🔗 Share"; }, 1800); }).catch(function () {});
+  };
+  fsBtn.onclick = function () {
+    if (!document.fullscreenElement) (box.requestFullscreen ? box.requestFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen());
+    else if (document.exitFullscreen) document.exitFullscreen();
+  };
+  likeBtn.onclick = function () {
+    fetch("/api/explore/" + encodeURIComponent(slug) + "/like", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+      .then(function (r) { if (r.status === 401) { location.href = "/?source=app"; return null; } return r.json(); })
+      .then(function (d) { if (!d) return; likeBtn.classList.toggle("on", !!d.liked); likeBtn.firstChild.textContent = d.liked ? "♥ " : "♡ "; document.getElementById("likeN").textContent = String(d.likes || 0); })
+      .catch(function () {});
+  };
+  fetch("/api/explore/" + encodeURIComponent(slug) + "/source").then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+    if (!s) return;
+    document.getElementById("meta").textContent = (s.username ? "by @" + s.username + " · " : "") + "👁 " + ((s.views || 0) + 1);
+    likeBtn.classList.toggle("on", !!s.liked);
+    likeBtn.firstChild.textContent = s.liked ? "♥ " : "♡ ";
+    document.getElementById("likeN").textContent = String(s.likes || 0);
+  }).catch(function () {});
   fetch("/api/public-apps/" + encodeURIComponent(slug)).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Not found"); return d; }); }).then(function (d) {
     document.title = d.title + " · Ezer"; document.getElementById("t").textContent = d.title;
     var html = String(d.html || ""); html = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, "<head$1>" + CSP + SDK) : CSP + SDK + html;
+    box.textContent = "";
     frame = document.createElement("iframe"); frame.title = d.title; frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups"); frame.setAttribute("referrerpolicy", "no-referrer");
-    frame.style.height = "100%"; pendingHtml = html; box.append(frame); frame.src = "/sandbox-frame?r=" + frameId;
-  }).catch(function (e) { box.innerHTML = ""; var m = document.createElement("div"); m.className = "msg"; m.textContent = "This app isn't available (" + e.message + ")."; box.append(m); document.getElementById("t").textContent = "Ezer"; });
+    pendingHtml = html; box.append(frame); frame.src = "/sandbox-frame?r=" + frameId;
+    setInterval(function () { fetch("/api/explore/" + encodeURIComponent(slug) + "/view", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"playSeconds":20}' }).catch(function () {}); }, 20000);
+  }).catch(function (e) { box.textContent = ""; var m = document.createElement("div"); m.className = "msg"; m.textContent = "This creation isn't available (" + e.message + ")."; box.append(m); document.getElementById("t").textContent = "Ezer"; });
 })();
 </script></body></html>
