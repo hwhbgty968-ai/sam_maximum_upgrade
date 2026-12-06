@@ -3676,7 +3676,7 @@ process.on("unhandledRejection", err => logError({ route: "unhandledRejection", 
 if ((engine === "sqlite" || require("./lib/object-storage").config().enabled) && process.env.AUTO_BACKUP !== "0") {
   const offsiteOn = () => require("./lib/object-storage").config().enabled;
   const autoBackup = () => (offsiteOn() ? require("./lib/offsite-backup").runIfStale() : admin.runBackup()).then(r => log("info", "auto backup", r)).catch(e => logError({ route: "auto-backup", error: e }));
-  if (offsiteOn()) { setTimeout(() => { autoBackup(); setInterval(autoBackup, 3 * 60 * 60 * 1000).unref(); }, 2 * 60 * 1000).unref(); }
+  if (offsiteOn()) { setTimeout(() => { autoBackup(); setInterval(autoBackup, 3 * 60 * 60 * 1000).unref(); }, 30 * 1000).unref(); } // short on purpose: deploys restart the server every few minutes
   else setTimeout(() => { autoBackup(); setInterval(autoBackup, 24 * 60 * 60 * 1000).unref(); }, 60 * 60 * 1000).unref();
 }
 
