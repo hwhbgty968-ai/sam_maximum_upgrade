@@ -2583,6 +2583,7 @@ function enterOfflineAppMode(){
   if($('chipOnline')){$('chipOnline').textContent='Offline · Local Ezer v1';$('chipOnline').classList.add('on')}
   try{showSection('chat')}catch{}
   if(window.EzerOllama){
+    if(typeof window.EzerOllama.prewarm==='function')window.EzerOllama.prewarm();
     const hist=window.EzerOllama.loadOfflineThread();
     if(hist.length){hist.forEach(m=>{const el=addMsg(m.content,m.role==='assistant'?'sam':'user');if(m.role==='assistant'&&m.model)setVia(el,'Offline Ezer v1 · '+m.model+' · 0 credits')})}
     else{addMsg("You're in **Offline Mode** inside the Ezer web app. Ask me anything — replies run locally on your device for 0 credits.",'sam')}
@@ -8093,6 +8094,8 @@ async function tryLocalOllamaChat(sendText,forceOffline){
   const ac=new AbortController();
   const prevAbort=typeof streamAbort!=='undefined'?streamAbort:null;
   if(typeof streamAbort!=='undefined')streamAbort=ac;
+  let rafId=0,pendingFull='';
+  const flushDelta=()=>{rafId=0;if(mdEl&&pendingFull){mdEl.innerHTML=renderMarkdown(pendingFull);const ch=$('chat');if(ch)ch.scrollTop=ch.scrollHeight}};
   try{
     const hist=window.EzerOllama.loadOfflineThread();
     const msgs=[...hist.slice(-16).map(m=>({role:m.role,content:m.content})),{role:'user',content:sendText}];
@@ -8102,8 +8105,9 @@ async function tryLocalOllamaChat(sendText,forceOffline){
       messages:msgs,
       signal:ac.signal,
       onProgress:p=>{if(mdEl){const pct=Math.round((Number(p.progress)||0)*100);mdEl.innerHTML='';mdEl.append(mk('span','status-line',(p.text||'Loading offline model…')+(pct?' ('+pct+'%)':'')))}},
-      onDelta:(_,full)=>{if(mdEl)mdEl.innerHTML=renderMarkdown(full);const ch=$('chat');if(ch)ch.scrollTop=ch.scrollHeight}
+      onDelta:(_,full)=>{pendingFull=full;if(!rafId)rafId=requestAnimationFrame(flushDelta)}
     });
+    if(rafId){cancelAnimationFrame(rafId);rafId=0}
     const finalText=res.text||'(empty reply)';
     const engLabel=res.engine==='webgpu'?'Built-in Offline AI':'Local Ollama';
     setSamText(el,finalText);
@@ -8225,7 +8229,7 @@ window.addEventListener('keydown',e=>{
   }
 },true);
 </script>
-<script src="/ollama-local.js?v=5" defer></script>
+<script src="/ollama-local.js?v=6" defer></script>
 <script src="/command-centre.js" defer></script>
 <script src="/shortcuts.js" defer></script>
 <script src="/voice-text.js" defer></script>

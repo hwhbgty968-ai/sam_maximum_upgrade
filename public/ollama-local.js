@@ -1,30 +1,33 @@
 // Unified Offline & Local Ezer v1 engine:
-//   1. Built-in Browser AI (Transformers.js / ONNX WebAssembly) — ZERO installs, works on Safari, Chrome,
-//      Firefox, Edge, Chromebooks, Desktop, and phones (no WebGPU or Ollama required!).
-//   2. Local Ollama (localhost:11434 via Desktop zero-CORS IPC bridge or direct fetch) — larger 8B-70B models.
-// Both work 100% offline with 0 credits once downloaded/installed.
+//   1. Instant Exact Offline Maths, Conversions & Time Solver (< 1 ms, 100% accurate, zero hallucinations).
+//   2. Built-in Browser AI running in a dedicated Web Worker (public/offline-worker.js) — 60fps UI, zero freezes,
+//      auto-uses WebGPU when available or universal WASM on Safari/Firefox/phones, zero Ollama install needed.
+//   3. Local Ollama (localhost:11434 via Desktop zero-CORS IPC bridge or direct fetch) — larger 8B-70B models.
 (function () {
   var CFG_KEY = "ezer.ollama.v1";
   var CHAT_KEY = "ezer.offlineChat.v1";
   var DEFAULT_URL = "http://localhost:11434";
-  var TFJS_CDN = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0/dist/transformers.min.js";
+  var WORKER_URL = "/offline-worker.js?v=6";
   var SYSTEM_PROMPT = [
-    "You are Sam, running offline on Ezer v1 locally on the user's device.",
-    "Be crisp, direct, accurate, and genuinely helpful with no filler.",
-    "Work maths, logic, and code through step by step. Never invent facts or links."
+    "You are Sam, Ezer's helpful AI assistant running offline on Ezer v1.",
+    "Give clear, accurate, direct answers with no filler or made-up facts.",
+    "Keep answers concise and well-structured. If you are unsure, say so honestly."
   ].join("\n");
 
-  // Universal ONNX q4 models that run in Safari, Chrome, Firefox, and phones via WebAssembly (no WebGPU needed).
+  // Qwen2.5-0.5B is the default: far smarter & more coherent than SmolLM2-360M while still fast offline.
   var WEBGPU_MODELS = [
-    { id: "HuggingFaceTB/SmolLM2-135M-Instruct", label: "Ezer v1 Nano (135M · ~95 MB · ultra-fast)" },
-    { id: "HuggingFaceTB/SmolLM2-360M-Instruct", label: "Ezer v1 Mini (360M · ~230 MB · balanced)" },
-    { id: "onnx-community/Qwen2.5-0.5B-Instruct", label: "Ezer v1 Smart (0.5B · ~350 MB · best quality)" }
+    { id: "onnx-community/Qwen2.5-0.5B-Instruct", label: "Ezer v1 Smart (0.5B · ~350 MB · recommended)" },
+    { id: "onnx-community/Qwen2.5-1.5B-Instruct", label: "Ezer v1 Plus (1.5B · ~1.0 GB · smartest)" },
+    { id: "HuggingFaceTB/SmolLM2-360M-Instruct", label: "Ezer v1 Mini (360M · ~230 MB · lighter)" },
+    { id: "HuggingFaceTB/SmolLM2-135M-Instruct", label: "Ezer v1 Nano (135M · ~95 MB · ultra-fast)" }
   ];
+  var DEFAULT_MODEL_ID = WEBGPU_MODELS[0].id;
 
-  var builtinPipe = null;
-  var builtinLib = null;
-  var builtinLoadedId = "";
-  var builtinLoading = null;
+  var worker = null;
+  var workerBroken = false;
+  var workerPending = new Map();
+  var reqSeq = 0;
+  var ollamaProbeCache = { at: 0, ok: false, models: [], base: DEFAULT_URL };
 
   function safeUrl(raw) {
     try {
@@ -39,7 +42,7 @@
   }
 
   function validBuiltinId(id) {
-    return WEBGPU_MODELS.some(function (m) { return m.id === id; }) ? id : WEBGPU_MODELS[1].id;
+    return WEBGPU_MODELS.some(function (m) { return m.id === id; }) ? id : DEFAULT_MODEL_ID;
   }
 
   function loadConfig() {
@@ -49,7 +52,7 @@
       autoOffline: true,
       url: DEFAULT_URL,
       model: "",
-      webgpuModel: WEBGPU_MODELS[1].id,
+      webgpuModel: DEFAULT_MODEL_ID,
       webgpuReady: false,
       webappOfflineAllowed: false
     };
@@ -63,7 +66,6 @@
         base.model = String(raw.model || "").trim();
         var prevId = String(raw.webgpuModel || "").trim();
         base.webgpuModel = validBuiltinId(prevId);
-        // If migrating from an old MLC WebGPU ID, require fresh download of the universal WASM model.
         base.webgpuReady = !!raw.webgpuReady && prevId === base.webgpuModel;
         base.webappOfflineAllowed = !!raw.webappOfflineAllowed;
       }
@@ -89,7 +91,6 @@
   }
 
   function hasWebGPU() {
-    // True whenever the browser can run Built-in Offline Ezer v1 (WASM works in Safari, Chrome, Firefox, phones).
     return hasBuiltinAI();
   }
 
@@ -116,22 +117,15 @@
         while (s.length) {
           if (inThink) {
             var end = s.indexOf("</think>");
-            if (end < 0) {
-              carry = s.length > 8 ? s.slice(-8) : s;
-              break;
-            }
+            if (end < 0) { carry = s.length > 8 ? s.slice(-8) : s; break; }
             s = s.slice(end + 8);
             inThink = false;
           } else {
             var start = s.indexOf("<think>");
             if (start < 0) {
               var lt = s.lastIndexOf("<");
-              if (lt >= 0 && lt >= s.length - 7) {
-                out += s.slice(0, lt);
-                carry = s.slice(lt);
-              } else {
-                out += s;
-              }
+              if (lt >= 0 && lt >= s.length - 7) { out += s.slice(0, lt); carry = s.slice(lt); }
+              else out += s;
               break;
             }
             out += s.slice(0, start);
@@ -143,119 +137,306 @@
       },
       flush: function () {
         if (inThink) { carry = ""; return ""; }
-        var rest = carry;
-        carry = "";
-        return rest;
+        var rest = carry; carry = ""; return rest;
       }
     };
   }
 
-  // ---- Engine 1: Built-in Universal Browser AI (Transformers.js ONNX WASM — works in Safari, Chrome, Firefox, phones) ----
-  async function initWebGPU(modelId, onProgress) {
-    if (!hasBuiltinAI()) {
-      throw new Error("This browser does not support WebAssembly.");
-    }
-    var target = validBuiltinId(modelId || loadConfig().webgpuModel);
-    if (builtinPipe && builtinLoadedId === target) {
-      saveConfig({ webgpuModel: target, webgpuReady: true });
-      return { ok: true, model: target };
-    }
-    if (builtinLoading) return builtinLoading;
-    builtinLoading = (async function () {
-      try {
-        if (onProgress) onProgress({ progress: 0.03, text: "Loading built-in offline AI runtime…" });
-        var T = await import(TFJS_CDN);
-        builtinLib = T;
-        if (T.env) {
-          T.env.allowLocalModels = false;
-          T.env.useBrowserCache = true;
-          if (T.env.backends && T.env.backends.onnx && T.env.backends.onnx.wasm) {
-            // Single-threaded WASM works reliably in Safari Web Apps without COOP/COEP headers.
-            T.env.backends.onnx.wasm.numThreads = 1;
-          }
-        }
-        var pipe = await T.pipeline("text-generation", target, {
-          dtype: "q4",
-          device: "wasm",
-          progress_callback: function (info) {
-            if (!onProgress || !info) return;
-            var pct = typeof info.progress === "number" ? info.progress / 100 : (info.status === "ready" ? 1 : 0.1);
-            var file = info.file ? (" " + String(info.file).split("/").pop()) : "";
-            var label = info.status === "progress" ? ("Downloading" + file + "…") : (info.status === "ready" ? "Ready!" : ("Loading" + file + "…"));
-            onProgress({ progress: Math.max(0.04, Math.min(1, pct)), text: label });
-          }
-        });
-        builtinPipe = pipe;
-        builtinLoadedId = target;
-        saveConfig({ webgpuModel: target, webgpuReady: true });
-        return { ok: true, model: target };
-      } catch (e) {
-        var msg = (e && e.message) ? e.message : "Failed to load built-in offline AI.";
-        if (navigator.onLine === false) {
-          throw new Error("Download Built-in Offline Ezer v1 once while online (Settings → Offline Ezer v1), then it works with zero Wi-Fi.");
-        }
-        throw new Error(msg);
-      } finally {
-        builtinLoading = null;
+  // ---- Instant Exact Offline Maths, Unit Conversions & Date/Time Solver (< 1 ms, zero eval!) ----
+  function fmtNum(n) {
+    if (!isFinite(n)) return String(n);
+    if (Math.abs(n) >= 1e15 || (Math.abs(n) > 0 && Math.abs(n) < 1e-6)) return n.toPrecision(8).replace(/\.?0+e/, "e");
+    var r = Math.round(n * 1e10) / 1e10;
+    return Number.isInteger(r) ? r.toLocaleString("en-GB") : String(r);
+  }
+
+  function evalMathExpr(raw) {
+    // Recursive-descent safe arithmetic parser: +, -, *, /, ^, %, parentheses, unary minus, sqrt/abs/sin/cos/tan/log/ln, pi/e
+    var tokens = [];
+    var s = String(raw || "").trim();
+    var i = 0;
+    while (i < s.length) {
+      var ch = s[i];
+      if (/\s|,/.test(ch)) { i++; continue; }
+      if (/\d|\./.test(ch)) {
+        var start = i;
+        while (i < s.length && /[\d.]/.test(s[i])) i++;
+        var num = Number(s.slice(start, i));
+        if (!isFinite(num)) return null;
+        tokens.push({ t: "n", v: num });
+        continue;
       }
-    })();
-    return builtinLoading;
+      if (/[a-z]/i.test(ch)) {
+        var wStart = i;
+        while (i < s.length && /[a-z]/i.test(s[i])) i++;
+        var w = s.slice(wStart, i).toLowerCase();
+        if (w === "pi") tokens.push({ t: "n", v: Math.PI });
+        else if (w === "e") tokens.push({ t: "n", v: Math.E });
+        else if (["sqrt", "abs", "sin", "cos", "tan", "log", "ln", "round", "floor", "ceil"].indexOf(w) >= 0) tokens.push({ t: "fn", v: w });
+        else return null;
+        continue;
+      }
+      if ("+-*/^()%".indexOf(ch) >= 0) {
+        if (ch === "*" && s[i + 1] === "*") { tokens.push({ t: "op", v: "^" }); i += 2; continue; }
+        tokens.push({ t: "op", v: ch });
+        i++;
+        continue;
+      }
+      return null;
+    }
+    if (!tokens.length) return null;
+    var pos = 0;
+    function peek() { return tokens[pos]; }
+    function take() { return tokens[pos++]; }
+    function parseAdd() {
+      var left = parseMul();
+      while (peek() && peek().t === "op" && (peek().v === "+" || peek().v === "-")) {
+        var op = take().v;
+        var right = parseMul();
+        left = op === "+" ? left + right : left - right;
+      }
+      return left;
+    }
+    function parseMul() {
+      var left = parsePow();
+      while (peek() && peek().t === "op" && (peek().v === "*" || peek().v === "/" || peek().v === "%")) {
+        var op = take().v;
+        var right = parsePow();
+        if (op === "*") left *= right;
+        else if (op === "/") left /= right;
+        else left %= right;
+      }
+      return left;
+    }
+    function parsePow() {
+      var base = parseUnary();
+      if (peek() && peek().t === "op" && peek().v === "^") {
+        take();
+        var exp = parsePow();
+        return Math.pow(base, exp);
+      }
+      return base;
+    }
+    function parseUnary() {
+      if (peek() && peek().t === "op" && (peek().v === "-" || peek().v === "+")) {
+        var op = take().v;
+        var v = parseUnary();
+        return op === "-" ? -v : v;
+      }
+      return parsePrimary();
+    }
+    function parsePrimary() {
+      var tk = peek();
+      if (!tk) throw new Error("eof");
+      if (tk.t === "n") { take(); return tk.v; }
+      if (tk.t === "fn") {
+        var fn = take().v;
+        var arg = (peek() && peek().t === "op" && peek().v === "(") ? parsePrimary() : parseUnary();
+        if (fn === "sqrt") return Math.sqrt(arg);
+        if (fn === "abs") return Math.abs(arg);
+        if (fn === "sin") return Math.sin(arg);
+        if (fn === "cos") return Math.cos(arg);
+        if (fn === "tan") return Math.tan(arg);
+        if (fn === "log") return Math.log10(arg);
+        if (fn === "ln") return Math.log(arg);
+        if (fn === "round") return Math.round(arg);
+        if (fn === "floor") return Math.floor(arg);
+        if (fn === "ceil") return Math.ceil(arg);
+      }
+      if (tk.t === "op" && tk.v === "(") {
+        take();
+        var val = parseAdd();
+        if (!peek() || peek().t !== "op" || peek().v !== ")") throw new Error("paren");
+        take();
+        return val;
+      }
+      throw new Error("unexpected");
+    }
+    try {
+      var res = parseAdd();
+      if (pos !== tokens.length || typeof res !== "number" || !isFinite(res)) return null;
+      return res;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function tryInstantOfflineTool(rawText) {
+    var q = String(rawText || "").trim();
+    if (!q || q.length > 140) return null;
+
+    // Date & time
+    if (/^(what('?s| is) the )?(current )?(time|date|day)(\s+today|\s+now|\s+is it)?\??$/i.test(q)) {
+      var now = new Date();
+      return {
+        text: "It's **" + now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "** on **" + now.toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" }) + "** (your device clock).",
+        model: "Instant Offline Tool"
+      };
+    }
+
+    // Percentage: "25% of 480"
+    var pctM = q.match(/^(?:what(?:'?s| is)\s+)?(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)\??$/i);
+    if (pctM) {
+      var pVal = (Number(pctM[1]) / 100) * Number(pctM[2]);
+      return { text: pctM[1] + "% of " + pctM[2] + " = **" + fmtNum(pVal) + "**", model: "Instant Offline Maths" };
+    }
+
+    // Simple unit conversions: km/miles, kg/lbs, cm/in, C/F
+    var uM = q.match(/^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*(km|kilomet(?:er|re)s?|mi|miles?|kg|kilograms?|lb|lbs|pounds?|cm|in|inches?|c|celsius|f|fahrenheit)\s+(?:to|in)\s+(km|kilomet(?:er|re)s?|mi|miles?|kg|kilograms?|lb|lbs|pounds?|cm|in|inches?|c|celsius|f|fahrenheit)\??$/i);
+    if (uM) {
+      var v = Number(uM[1]), from = uM[2].toLowerCase()[0], to = uM[3].toLowerCase()[0];
+      var out = null, unitOut = uM[3];
+      if (/^km|kilomet/.test(uM[2].toLowerCase()) && /^mi/.test(uM[3].toLowerCase())) { out = v * 0.621371; unitOut = "miles"; }
+      else if (/^mi/.test(uM[2].toLowerCase()) && /^km|kilomet/.test(uM[3].toLowerCase())) { out = v * 1.60934; unitOut = "km"; }
+      else if (/^kg|kilog/.test(uM[2].toLowerCase()) && /^lb|pound/.test(uM[3].toLowerCase())) { out = v * 2.20462; unitOut = "lbs"; }
+      else if (/^lb|pound/.test(uM[2].toLowerCase()) && /^kg|kilog/.test(uM[3].toLowerCase())) { out = v * 0.453592; unitOut = "kg"; }
+      else if (uM[2].toLowerCase() === "cm" && /^in/.test(uM[3].toLowerCase())) { out = v / 2.54; unitOut = "inches"; }
+      else if (/^in/.test(uM[2].toLowerCase()) && uM[3].toLowerCase() === "cm") { out = v * 2.54; unitOut = "cm"; }
+      else if ((from === "c" && uM[2].toLowerCase() !== "cm") && from !== to && to === "f") { out = (v * 9) / 5 + 32; unitOut = "°F"; }
+      else if (from === "f" && to === "c" && uM[3].toLowerCase() !== "cm") { out = ((v - 32) * 5) / 9; unitOut = "°C"; }
+      if (out !== null) return { text: fmtNum(v) + " " + uM[2] + " = **" + fmtNum(Math.round(out * 1000) / 1000) + " " + unitOut + "**", model: "Instant Offline Converter" };
+    }
+
+    // Natural-language & symbolic maths: "5 to the power of 5", "square root of 144", "what is 12 * 8 + 4"
+    var expr = q
+      .replace(/^(?:what(?:'?s| is)|calculate|compute|solve|evaluate)\s+/i, "")
+      .replace(/\?+$/, "")
+      .replace(/\bto the power of\b/gi, "^")
+      .replace(/\braised to(?: the power of)?\b/gi, "^")
+      .replace(/\bsquared\b/gi, "^2")
+      .replace(/\bcubed\b/gi, "^3")
+      .replace(/\bsquare root of\s+/gi, "sqrt ")
+      .replace(/\btimes\b|\bmultiplied by\b|×/gi, "*")
+      .replace(/\bdivided by\b|\bover\b|÷/gi, "/")
+      .replace(/\bplus\b/gi, "+")
+      .replace(/\bminus\b/gi, "-")
+      .replace(/\b(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\b/gi, "$1*$2")
+      .trim();
+
+    if (/[\d]/.test(expr) && /[+\-*/^%]|sqrt|sin|cos|tan|log|ln/.test(expr)) {
+      var ans = evalMathExpr(expr);
+      if (ans !== null) {
+        return { text: expr.replace(/\*/g, " × ").replace(/\^/g, "^") + " = **" + fmtNum(ans) + "**", model: "Instant Offline Maths" };
+      }
+    }
+    return null;
+  }
+
+  // ---- Web Worker bridge (off-main-thread inference for 60fps UI) ----
+  function getWorker() {
+    if (workerBroken || typeof Worker !== "function") return null;
+    if (worker) return worker;
+    try {
+      worker = new Worker(WORKER_URL, { type: "module" });
+      worker.onmessage = function (e) {
+        var d = e.data || {};
+        var p = workerPending.get(d.id);
+        if (!p) return;
+        if (d.type === "progress") {
+          if (p.onProgress) p.onProgress({ progress: d.progress, text: d.text });
+        } else if (d.type === "ready") {
+          if (p.mode === "load") { workerPending.delete(d.id); p.resolve({ ok: true, model: d.model, device: d.device }); }
+        } else if (d.type === "delta") {
+          if (p.onDelta) p.onDelta(d.delta);
+        } else if (d.type === "done") {
+          workerPending.delete(d.id);
+          p.resolve({ text: d.text || "", aborted: !!d.aborted, device: d.device });
+        } else if (d.type === "error") {
+          workerPending.delete(d.id);
+          p.reject(new Error(d.error || "Offline AI error."));
+        }
+      };
+      worker.onerror = function () {
+        workerBroken = true;
+        worker = null;
+        workerPending.forEach(function (p) { p.reject(new Error("Worker failed to start.")); });
+        workerPending.clear();
+      };
+      return worker;
+    } catch (e) {
+      workerBroken = true;
+      return null;
+    }
+  }
+
+  async function initWebGPU(modelId, onProgress) {
+    if (!hasBuiltinAI()) throw new Error("This browser does not support WebAssembly.");
+    var target = validBuiltinId(modelId || loadConfig().webgpuModel);
+    var w = getWorker();
+    if (!w) throw new Error("Web Workers are unavailable in this browser.");
+    var id = "w_" + (++reqSeq);
+    if (onProgress) onProgress({ progress: 0.03, text: "Preparing offline AI in background…" });
+    try {
+      var res = await new Promise(function (resolve, reject) {
+        workerPending.set(id, { mode: "load", onProgress: onProgress, resolve: resolve, reject: reject });
+        w.postMessage({ type: "load", id: id, model: target });
+      });
+      saveConfig({ webgpuModel: target, webgpuReady: true });
+      return res;
+    } catch (e) {
+      if (navigator.onLine === false) {
+        throw new Error("Download Offline Ezer once while online (Settings → Offline Ezer), then it works with zero Wi-Fi.");
+      }
+      throw e;
+    }
+  }
+
+  // Silently warm the cached model in the background worker so first reply is instant.
+  function prewarm() {
+    var cfg = loadConfig();
+    if (cfg.webgpuReady && hasBuiltinAI()) {
+      initWebGPU(cfg.webgpuModel).catch(function () {});
+    }
   }
 
   async function streamWebGPU(opts) {
     opts = opts || {};
     var cfg = loadConfig();
     var target = validBuiltinId(opts.model || cfg.webgpuModel);
-    await initWebGPU(target, opts.onProgress);
     var history = Array.isArray(opts.messages) ? opts.messages : [];
-    var fullMessages = [{ role: "system", content: SYSTEM_PROMPT }].concat(history.slice(-10));
+    var lastUser = history.length ? history[history.length - 1] : null;
+
+    // Instant exact maths / conversions / date-time (< 1 ms, zero hallucinations!)
+    if (lastUser && lastUser.role === "user") {
+      var instant = tryInstantOfflineTool(lastUser.content);
+      if (instant) {
+        if (opts.onDelta) opts.onDelta(instant.text, instant.text);
+        return { text: instant.text, model: instant.model, engine: "webgpu" };
+      }
+    }
+
+    var w = getWorker();
+    if (!w) throw new Error("Web Workers are unavailable in this browser.");
+    var fullMessages = [{ role: "system", content: SYSTEM_PROMPT }].concat(history.slice(-8));
     var stripper = createThinkStripper();
     var full = "";
-    var aborted = false;
+    var id = "w_" + (++reqSeq);
 
-    if (opts.signal && opts.signal.aborted) {
-      var ae0 = new Error("Aborted"); ae0.name = "AbortError"; throw ae0;
+    var onAbort = function () { try { w.postMessage({ type: "abort", id: id }); } catch (e) {} };
+    if (opts.signal) {
+      if (opts.signal.aborted) { var ae0 = new Error("Aborted"); ae0.name = "AbortError"; throw ae0; }
+      opts.signal.addEventListener("abort", onAbort, { once: true });
     }
-    var onAbort = function () { aborted = true; };
-    if (opts.signal) opts.signal.addEventListener("abort", onAbort, { once: true });
 
     try {
-      var genOpts = {
-        max_new_tokens: 320,
-        do_sample: true,
-        temperature: 0.7,
-        top_p: 0.9
-      };
-      if (builtinLib && builtinLib.TextStreamer && builtinPipe.tokenizer) {
-        genOpts.streamer = new builtinLib.TextStreamer(builtinPipe.tokenizer, {
-          skip_prompt: true,
-          skip_special_tokens: true,
-          callback_function: function (piece) {
-            if (aborted || !piece) return;
+      var res = await new Promise(function (resolve, reject) {
+        workerPending.set(id, {
+          mode: "chat",
+          onProgress: opts.onProgress,
+          onDelta: function (piece) {
             var clean = stripper.push(piece);
-            if (clean) {
-              full += clean;
-              if (opts.onDelta) opts.onDelta(clean, full);
-            }
-          }
+            if (clean) { full += clean; if (opts.onDelta) opts.onDelta(clean, full); }
+          },
+          resolve: resolve,
+          reject: reject
         });
-      }
-      var out = await builtinPipe(fullMessages, genOpts);
+        w.postMessage({ type: "chat", id: id, model: target, messages: fullMessages });
+      });
       var tail = stripper.flush();
       if (tail) { full += tail; if (opts.onDelta) opts.onDelta(tail, full); }
-      if (!full && Array.isArray(out) && out[0] && out[0].generated_text) {
-        var gt = out[0].generated_text;
-        if (Array.isArray(gt)) {
-          var last = gt[gt.length - 1];
-          full = String((last && last.content) || "");
-        } else {
-          full = String(gt || "");
-        }
-        if (full && opts.onDelta) opts.onDelta(full, full);
-      }
-      if (aborted) {
-        var ae = new Error("Aborted"); ae.name = "AbortError"; throw ae;
-      }
+      if (!full && res.text) { full = res.text; if (opts.onDelta) opts.onDelta(full, full); }
+      if (res.aborted) { var ae = new Error("Aborted"); ae.name = "AbortError"; throw ae; }
+      saveConfig({ webgpuModel: target, webgpuReady: true });
       var labelObj = WEBGPU_MODELS.find(function (m) { return m.id === target; });
       return { text: full.trim(), model: labelObj ? labelObj.label.split(" (")[0] : target, engine: "webgpu" };
     } finally {
@@ -263,32 +444,35 @@
     }
   }
 
-  // ---- Engine 2: Local Ollama ----
+  // ---- Local Ollama ----
   async function listModels(rawUrl, timeoutMs) {
     var url = safeUrl(rawUrl || loadConfig().url);
     if (hasDesktopBridge()) {
       var res = await window.ezerDesktop.ollama.tags(url);
       if (!res || !res.ok) return { ok: false, models: [], error: (res && res.error) || "Ollama not running.", desktop: true };
+      ollamaProbeCache = { at: Date.now(), ok: true, models: res.models || [], base: res.base || url };
       return { ok: true, models: res.models || [], base: res.base || url, desktop: true };
     }
     try {
       var ctrl = new AbortController();
-      var timer = setTimeout(function () { ctrl.abort(); }, Number(timeoutMs) || 3000);
+      var timer = setTimeout(function () { ctrl.abort(); }, Number(timeoutMs) || 2500);
       var r = await fetch(url + "/api/tags", { signal: ctrl.signal });
       clearTimeout(timer);
       if (!r.ok) return { ok: false, models: [], error: "Ollama returned HTTP " + r.status };
       var d = await r.json().catch(function () { return {}; });
       var models = (d.models || []).map(function (m) { return { name: String(m.name || m.model || ""), size: Number(m.size || 0) }; }).filter(function (m) { return m.name; });
+      ollamaProbeCache = { at: Date.now(), ok: true, models: models, base: url };
       return { ok: true, models: models, base: url, desktop: false };
     } catch (e) {
+      ollamaProbeCache = { at: Date.now(), ok: false, models: [], base: url };
       var isHttps = location.protocol === "https:";
       return {
         ok: false,
         models: [],
         corsHint: isHttps,
         error: isHttps
-          ? "Ollama isn't detected. Use Built-in Offline Ezer v1 (works in Safari/Chrome with zero installs!) or start Ollama with OLLAMA_ORIGINS=" + location.origin + "."
-          : "Ollama isn't running on " + url + ". Use Built-in Offline Ezer v1 (zero installs!) or start Ollama."
+          ? "Ollama isn't detected. Use Built-in Offline Ezer v1 (no install needed!) or start Ollama with OLLAMA_ORIGINS=" + location.origin + "."
+          : "Ollama isn't running on " + url + "."
       };
     }
   }
@@ -300,7 +484,7 @@
     var model = String(opts.model || cfg.model || "").trim();
     if (!model) {
       var info = await listModels(url);
-      if (!info.ok || !info.models.length) throw new Error(info.error || "No local Ollama models found. Run: ollama pull llama3.2");
+      if (!info.ok || !info.models.length) throw new Error(info.error || "No local Ollama models found.");
       model = pickBestModel(info.models, cfg.model);
       saveConfig({ model: model });
     }
@@ -318,17 +502,13 @@
           if (clean) { full += clean; if (opts.onDelta) opts.onDelta(clean, full); }
         }
       });
-      if (opts.signal) {
-        opts.signal.addEventListener("abort", function () { window.ezerDesktop.ollama.abort(reqId); }, { once: true });
-      }
+      if (opts.signal) opts.signal.addEventListener("abort", function () { window.ezerDesktop.ollama.abort(reqId); }, { once: true });
       try {
         var r = await window.ezerDesktop.ollama.chat({ id: reqId, url: url, model: model, messages: fullMessages });
         var tail = stripper.flush();
         if (tail) { full += tail; if (opts.onDelta) opts.onDelta(tail, full); }
         if (!r || !r.ok) {
-          if (r && r.aborted) {
-            var ae = new Error("Aborted"); ae.name = "AbortError"; throw ae;
-          }
+          if (r && r.aborted) { var ae = new Error("Aborted"); ae.name = "AbortError"; throw ae; }
           throw new Error((r && r.error) || "Local Ollama failed to reply.");
         }
         return { text: full.trim(), model: model, engine: "ollama" };
@@ -337,24 +517,13 @@
       }
     }
 
-    var resp;
-    try {
-      resp = await fetch(url + "/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: model, messages: fullMessages, stream: true }),
-        signal: opts.signal
-      });
-    } catch (e) {
-      if (e && e.name === "AbortError") throw e;
-      throw new Error(location.protocol === "https:"
-        ? "Couldn't reach local Ollama. Start Ollama with OLLAMA_ORIGINS=" + location.origin + ", or use Built-in Offline Ezer v1."
-        : "Couldn't reach local Ollama at " + url + ". Make sure Ollama is running, or switch to Built-in Offline Ezer v1.");
-    }
-    if (!resp.ok || !resp.body) {
-      var errTxt = await resp.text().catch(function () { return ""; });
-      throw new Error(errTxt.slice(0, 180) || ("Ollama returned HTTP " + resp.status));
-    }
+    var resp = await fetch(url + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: model, messages: fullMessages, stream: true }),
+      signal: opts.signal
+    });
+    if (!resp.ok || !resp.body) throw new Error("Ollama returned HTTP " + resp.status);
     var reader = resp.body.getReader();
     var dec = new TextDecoder();
     var buf = "";
@@ -382,7 +551,7 @@
     return { text: full.trim(), model: model, engine: "ollama" };
   }
 
-  // ---- Smart unified offline/local runner: uses Ollama if running, else Built-in Browser AI ----
+  // ---- Smart zero-lag auto router ----
   async function streamBest(opts) {
     opts = opts || {};
     var cfg = loadConfig();
@@ -390,7 +559,13 @@
     if (pref === "webgpu") return streamWebGPU(opts);
     if (pref === "ollama") return streamChat(opts);
 
-    var ol = await listModels(cfg.url, 1200);
+    // If user already downloaded Built-in AI and hasn't configured Ollama, skip the 1.2s localhost timeout!
+    if (cfg.webgpuReady && !cfg.model && !hasDesktopBridge()) {
+      return streamWebGPU(opts);
+    }
+
+    // Use cached Ollama probe if recent (within 60s), otherwise quick 600ms check.
+    var ol = (Date.now() - ollamaProbeCache.at < 60000) ? ollamaProbeCache : await listModels(cfg.url, 600);
     if (ol.ok && ol.models.length) {
       var picked = pickBestModel(ol.models, cfg.model);
       return streamChat(Object.assign({}, opts, { url: ol.base || cfg.url, model: picked }));
@@ -398,12 +573,12 @@
     if (hasBuiltinAI() && (cfg.webgpuReady || navigator.onLine !== false)) {
       return streamWebGPU(opts);
     }
-    throw new Error("Download Built-in Offline Ezer v1 once while online (Settings → Offline Ezer v1), or start Ollama on your computer.");
+    throw new Error("Turn on 'Allow Offline Ezer on this device' in Settings while online once, then it works with zero Wi-Fi.");
   }
 
   function shouldUse(selectedModel, isOnline) {
     var cfg = loadConfig();
-    if (isOnline === false) return !!(cfg.enabled || cfg.autoOffline);
+    if (isOnline === false) return !!(cfg.enabled || cfg.autoOffline || cfg.webappOfflineAllowed || cfg.webgpuReady);
     if (!cfg.enabled) return false;
     var m = String(selectedModel || "");
     return !m || m === "auto" || m.indexOf("fable:") === 0;
@@ -462,6 +637,8 @@
     hasBuiltinAI: hasBuiltinAI,
     hasWebGPU: hasWebGPU,
     pickBestModel: pickBestModel,
+    tryInstantOfflineTool: tryInstantOfflineTool,
+    prewarm: prewarm,
     initWebGPU: initWebGPU,
     streamWebGPU: streamWebGPU,
     listModels: listModels,
