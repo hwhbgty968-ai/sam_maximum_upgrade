@@ -119,9 +119,27 @@ async function mkUser(username, { plan = "free", role = "user" } = {}) {
     assert.equal(plans.tierLimit("max", "research_steps"), 5);
     assert.equal(plans.tierLimit("owner", "research_steps"), null);
 
-    // Binary tier access helper
+    // Saved apps: Free=5, Premium=30, Max/Investor/Owner=unlimited
+    assert.equal((await plans.checkCap(uFree, "saved_apps", 4)).ok, true);
+    assert.equal((await plans.checkCap(uFree, "saved_apps", 5)).ok, false);
+    assert.equal((await plans.checkCap(uPrem, "saved_apps", 29)).ok, true);
+    assert.equal((await plans.checkCap(uPrem, "saved_apps", 30)).ok, false);
+    assert.equal((await plans.checkCap(uMax, "saved_apps", 500)).ok, true);
+
+    // Creator follows: Free=15, Premium=100, Max/Investor/Owner=unlimited
+    assert.equal((await plans.checkCap(uFree, "creator_follows", 14)).ok, true);
+    assert.equal((await plans.checkCap(uFree, "creator_follows", 15)).ok, false);
+    assert.equal((await plans.checkCap(uPrem, "creator_follows", 99)).ok, true);
+    assert.equal((await plans.checkCap(uPrem, "creator_follows", 100)).ok, false);
+    assert.equal((await plans.checkCap(uMax, "creator_follows", 500)).ok, true);
+
+    // Binary tier access helper (including Hybrid & Native AI Video)
     assert.equal((await plans.checkAccess(uFree, "premium", "scheduled_tasks")).ok, false);
     assert.equal((await plans.checkAccess(uPrem, "premium", "scheduled_tasks")).ok, true);
+    assert.equal((await plans.checkAccess(uFree, "premium", "video_hybrid_ai")).ok, false);
+    assert.equal((await plans.checkAccess(uPrem, "premium", "video_hybrid_ai")).ok, true);
+    assert.equal((await plans.checkAccess(uPrem, "max", "video_native_ai")).ok, false);
+    assert.equal((await plans.checkAccess(uMax, "max", "video_native_ai")).ok, true);
     assert.equal((await plans.checkAccess(uPrem, "max", "stocks")).ok, false);
     assert.equal((await plans.checkAccess(uMax, "max", "stocks")).ok, true);
     assert.equal((await plans.checkAccess(uInv, "max", "stocks")).ok, true);

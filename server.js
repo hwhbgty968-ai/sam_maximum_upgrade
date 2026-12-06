@@ -1265,6 +1265,9 @@ app.get("/api/app-builder/apps/:id", requireAuth, wrap(async(req,res)=>{const a=
 app.get("/api/app-builder/apps/:id/versions", requireAuth, wrap(async(req,res)=>{const v=await workspaces.listAppVersions(req.user.id,req.params.id);if(!v)return res.status(404).json({error:"App not found."});res.json({versions:v})}));
 app.post("/api/app-builder/apps/:id/restore/:versionId", requireAuth, wrap(async(req,res)=>{const a=await workspaces.restoreAppVersion(req.user.id,req.params.id,req.params.versionId);if(!a)return res.status(404).json({error:"App version not found."});res.json({app:a,checks:appCheck.audit(a.html)})}));
 app.post("/api/app-builder/apps", requireAuth, api(async(req,res)=>{
+  const cntRow=await db.get("SELECT COUNT(*) AS c FROM workspace_apps WHERE user_id=?",req.user.id);
+  const cap=await plans.checkCap(req.user,"saved_apps",Number(cntRow?.c||0));
+  if(!cap.ok)return res.status(cap.status).json({error:cap.message,code:cap.code,requiredPlan:cap.requiredPlan,limit:cap.limit,used:cap.used});
   const html=String(req.body?.html||"").trim();
   if(html.length<20)return res.status(400).json({error:"App HTML is too short."});
   if(html.length>200000)return res.status(400).json({error:"App HTML must be under 200 KB."});
@@ -1286,6 +1289,9 @@ app.put("/api/app-builder/apps/:id/html", requireAuth, api(async(req,res)=>{
   res.json({app:appDoc,checks:appCheck.audit(appDoc.html)});
 }));
 app.post("/api/app-builder/apps/:id/duplicate", requireAuth, api(async(req,res)=>{
+  const cntRow=await db.get("SELECT COUNT(*) AS c FROM workspace_apps WHERE user_id=?",req.user.id);
+  const cap=await plans.checkCap(req.user,"saved_apps",Number(cntRow?.c||0));
+  if(!cap.ok)return res.status(cap.status).json({error:cap.message,code:cap.code,requiredPlan:cap.requiredPlan,limit:cap.limit,used:cap.used});
   const id=idOf(req.params.id);if(!id)return res.status(404).json({error:"App not found."});
   const existing=await workspaces.getApp(req.user.id,id);if(!existing)return res.status(404).json({error:"App not found."});
   const baseTitle=String(existing.title||"My app").replace(/\s*\(Copy\)$/i,"").slice(0,70);
@@ -1689,12 +1695,14 @@ app.get("/api/limits", requireAuth, api(async (req, res) => {
 // Unified live usage snapshot for the composer "View Usage" panel (% left + exact reset countdowns).
 app.get("/api/usage/live", requireAuth, api(async (req, res) => {
   const cfg = await credits.config();
-  const [cr, lim, fcCount, cvCount, pubAppsRow, asstRow] = await Promise.all([
+  const [cr, lim, fcCount, cvCount, pubAppsRow, savedAppsRow, followsRow, asstRow] = await Promise.all([
     credits.summary(req.user.id),
     limits.summary(req.user.id, { cfg, plan: await credits.planOf(req.user.id, cfg) }),
     flashcards.countDecks(req.user.id),
     canvas.countDocs(req.user.id),
     db.get("SELECT COUNT(*) AS c FROM workspace_apps WHERE user_id=? AND published=1", req.user.id),
+    db.get("SELECT COUNT(*) AS c FROM workspace_apps WHERE user_id=?", req.user.id),
+    db.get("SELECT COUNT(*) AS c FROM creator_follows WHERE follower_id=?", req.user.id),
     db.get("SELECT COUNT(*) AS c FROM assistants WHERE user_id=?", req.user.id)
   ]);
   const plan = cr.plan;
@@ -1738,9 +1746,11 @@ app.get("/api/usage/live", requireAuth, api(async (req, res) => {
     fairUse: fair,
     daily,
     caps: [
+      capRow("saved_apps", "Saved creations", Number(savedAppsRow?.c || 0)),
+      capRow("published_apps", "Live posted creations", Number(pubAppsRow?.c || 0)),
+      capRow("creator_follows", "Zorple follows", Number(followsRow?.c || 0)),
       capRow("flashcard_decks", "Flashcard decks", fcCount),
       capRow("canvas_docs", "Canvas documents", cvCount),
-      capRow("published_apps", "Published apps", Number(pubAppsRow?.c || 0)),
       capRow("custom_assistants", "Custom assistants", Number(asstRow?.c || 0))
     ],
     dailyResetsAt: lim.resetAt
@@ -1774,6 +1784,11 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
   const appId=req.body&&req.body.appId?idOf(req.body.appId):null;
   const existing=appId?await workspaces.getApp(req.user.id,appId):null;
   if(appId&&!existing)return res.status(404).json({error:"App not found."});
+  if(!existing){
+    const cntRow=await db.get("SELECT COUNT(*) AS c FROM workspace_apps WHERE user_id=?",req.user.id);
+    const cap=await plans.checkCap(req.user,"saved_apps",Number(cntRow?.c||0));
+    if(!cap.ok)return res.status(cap.status).json({error:cap.message,code:cap.code,requiredPlan:cap.requiredPlan,limit:cap.limit,used:cap.used});
+  }
   const settings=await library.getSettings(req.user.id);
   // Apps need the strongest coding model available ("Best available"), falling back down the tiers.
   const bspeed=["best","balanced","fast"].includes(req.body?.speed)?req.body.speed:"best";
@@ -2010,9 +2025,18 @@ app.delete("/api/images/:id",requireAuth,wrap(async(req,res)=>{if(!await imageSt
 // ---------------- Neural AI Voice TTS (Sam Live Voice) ----------------
 app.get("/api/voice/status", requireAuth, (req, res) => res.json({ neural: voiceTts.configured(), voices: voiceTts.VOICES }));
 app.post("/api/voice/speak", requireAuth, chatLimiter, api(async (req, res) => {
-  const out = await voiceTts.speak({ text: req.body?.text, voice: req.body?.voice, speed: req.body?.speed });
-  res.set({ "Content-Type": out.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "X-Voice-Provider": out.provider });
-  res.send(out.buffer);
+  const cfg = await credits.config();
+  const plan = await credits.planOf(req.user.id, cfg);
+  const lim = await limits.take(req.user.id, "voice", { cfg, plan });
+  if (!lim.ok) return res.status(lim.status || 429).json({ error: lim.message, code: "DAILY_LIMIT", limit: lim });
+  try {
+    const out = await voiceTts.speak({ text: req.body?.text, voice: req.body?.voice, speed: req.body?.speed });
+    res.set({ "Content-Type": out.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "X-Voice-Provider": out.provider });
+    res.send(out.buffer);
+  } catch (e) {
+    await lim.release().catch(() => {});
+    throw e;
+  }
 }));
 
 // ---------------- Prompt-to-Video Studio ----------------
@@ -2031,7 +2055,7 @@ app.post("/api/video/storyboard", requireAuth, chatLimiter, api(async (req, res)
     throw e;
   }
 }));
-app.post("/api/video/veo/start", requireAuth, chatLimiter, api(async (req, res) => {
+app.post("/api/video/veo/start", requireAuth, plans.requirePlan("max", "video_native_ai"), chatLimiter, api(async (req, res) => {
   const prompt = String(req.body?.prompt || "").trim().slice(0, 800);
   if (prompt.length < 3) return res.status(400).json({ error: "Describe the video first." });
   res.json(await videoVeo.start({ prompt, shape: req.body?.shape || "16:9" }));
@@ -2045,7 +2069,7 @@ app.get("/api/video/veo/download", requireAuth, chatLimiter, api(async (req, res
   res.send(buffer);
 }));
 const VIDEO_ART_STYLE = { cinematic: "cinematic", neon: "3d", educational: "illustration", minimal: "minimal", warm: "photo" };
-app.post("/api/video/scene-art", requireAuth, chatLimiter, api(async (req, res) => {
+app.post("/api/video/scene-art", requireAuth, plans.requirePlan("premium", "video_hybrid_ai"), chatLimiter, api(async (req, res) => {
   const prompt = String(req.body?.prompt || "").trim().slice(0, 600);
   if (prompt.length < 3) return res.status(400).json({ error: "Scene visual prompt is required." });
   if (!imageStudio.configured()) return res.status(503).json({ error: "AI image generation is not configured on this server." });
@@ -2343,7 +2367,8 @@ async function zorpleStream(req, res, { cached, about, messages, keep, route }) 
   if (!cached) {
     candidates = ai.routeCandidates({ speed: "fast", mode: "chat", message: about });
     if (!candidates.length) return res.status(503).json({ error: "Ezer isn't connected to an AI provider yet." });
-    const refused = await zorple.takeAnswer(db, req.user.id);
+    const plan = await plans.resolveUserPlan(req.user);
+    const refused = await zorple.takeAnswer(db, req.user.id, new Date(), plan);
     if (refused) return res.status(429).json({ error: refused });
   }
   res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" }); res.flushHeaders();
@@ -3752,6 +3777,15 @@ app.get("/api/explore/creators/:username", publicLimiter, api(async (req, res) =
   res.json({ creator: prof, apps });
 }));
 app.post("/api/explore/creators/:username/follow", requireAuth, zorpleSaveLimiter, api(async (req, res) => {
+  const target = await db.get("SELECT id FROM users WHERE lower(username)=lower(?) AND COALESCE(disabled,0)=0", String(req.params.username || "").trim());
+  if (target) {
+    const already = await db.get("SELECT 1 AS ok FROM creator_follows WHERE follower_id=? AND creator_id=?", req.user.id, target.id);
+    if (!already) {
+      const cnt = await db.get("SELECT COUNT(*) AS c FROM creator_follows WHERE follower_id=?", req.user.id);
+      const cap = await plans.checkCap(req.user, "creator_follows", Number(cnt?.c || 0));
+      if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+    }
+  }
   res.json(await zorpleFeed.toggleFollow(db, req.user.id, req.params.username));
 }));
 app.post("/api/explore/:slug/view", publicLimiter, api(async (req, res) => {
@@ -3807,8 +3841,15 @@ app.get("/api/explore/:slug/source", publicLimiter, api(async (req, res) => {
   });
 }));
 app.post("/api/explore/:slug/remix", requireAuth, api(async (req, res) => {
+  const cntRow = await db.get("SELECT COUNT(*) AS c FROM workspace_apps WHERE user_id=?", req.user.id);
+  const cap = await plans.checkCap(req.user, "saved_apps", Number(cntRow?.c || 0));
+  if (!cap.ok) return res.status(cap.status).json({ error: cap.message, code: cap.code, requiredPlan: cap.requiredPlan, limit: cap.limit, used: cap.used });
+  const cfg = await credits.config();
+  const plan = await credits.planOf(req.user.id, cfg);
+  const lim = await limits.take(req.user.id, "remixes", { cfg, plan });
+  if (!lim.ok) return res.status(lim.status || 429).json({ error: lim.message, code: "DAILY_LIMIT", limit: lim });
   const src = await db.get("SELECT id, title, slug, html, category, tags FROM workspace_apps WHERE slug=? AND published=1", appdata.cleanSlug(req.params.slug));
-  if (!src) return res.status(404).json({ error: "That published app wasn't found." });
+  if (!src) { await lim.release().catch(() => {}); return res.status(404).json({ error: "That published app wasn't found." }); }
   const title = (String(src.title || "App").slice(0, 90) + " (Remix)").trim();
   const cloned = await workspaces.saveApp(req.user.id, { title, prompt: `Remixed from /a/${src.slug}`, html: src.html });
   await db.run("UPDATE workspace_apps SET remixed_from=?, category=?, tags=? WHERE id=?", src.id, src.category || "app", src.tags || "", cloned.id).catch(() => {});
