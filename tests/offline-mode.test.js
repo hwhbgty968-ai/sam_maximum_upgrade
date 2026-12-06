@@ -17,5 +17,12 @@ const { t, done } = require("./_env")("offline-mode");
     for (const u of ["mph", "gal", "gb", "kn"]) assert.match(h, new RegExp("\\b" + u + ":"));
   });
   await t("service worker cache version bumped so the new offline page is re-cached", () => assert.doesNotMatch(sw, /ezer-shell-v10"/));
+  await t("Offline Photos tab is wired, lazy (no model load until pressed), CSP allows its host, service worker caches it", () => {
+    assert.match(h, /data-pane="photoPane"/); assert.match(h, /id="phLoad"/); assert.match(h, /navigator\.gpu/);
+    assert.match(h, /addEventListener\("click",async function\(\)\{\s*if\(phBusy\)return/); // the library is only imported inside the click handler / returning-user check
+    assert.doesNotMatch(h, /^import .*web-txt2img/m);
+    assert.match(fs.readFileSync(path.join(repo, "lib", "csp.js"), "utf8"), /script-src[^;]*https:\/\/esm\.sh/);
+    assert.match(sw, /"esm\.sh"/); assert.match(sw, /web-txt2img/);
+  });
   done("offline-mode");
 })();

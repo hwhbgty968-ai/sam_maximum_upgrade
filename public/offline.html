@@ -92,6 +92,7 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
   <button type="button" class="on" data-pane="chatPane">Offline AI Chat</button>
   <button type="button" data-pane="notesPane">Offline Notes</button>
   <button type="button" data-pane="cardsPane">Offline Flashcards</button>
+  <button type="button" data-pane="photoPane">Photos</button>
   <button type="button" data-pane="toolsPane">Calculator &amp; Timer</button>
 </nav>
 
@@ -176,6 +177,30 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
         <input id="fcFront" type="text" placeholder="Question / Front" style="flex:1;min-width:180px">
         <input id="fcBack" type="text" placeholder="Answer / Back" style="flex:1;min-width:180px">
         <button type="button" class="btn primary" id="fcAdd">Add</button>
+      </div>
+    </div>
+  </main>
+</section>
+
+<section id="photoPane" class="pane hidden">
+  <main>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0">Photos <span class="pill warn" style="font-size:11px">Experimental</span></h2>
+        <span id="phStatus" class="pill">Not downloaded</span>
+      </div>
+      <p id="phNote" style="margin:0 0 10px;font-size:12.5px;color:#94a3b8">Needs WebGPU (recent Chrome or Edge on a computer). About 2.3 GB, downloaded once.</p>
+      <div class="row" style="margin-bottom:10px">
+        <button type="button" class="btn primary" id="phLoad">Download photo model</button>
+      </div>
+      <div class="row">
+        <input id="phPrompt" type="text" placeholder="Describe a photo…" style="flex:1;min-width:200px" disabled>
+        <button type="button" class="btn primary" id="phGo" disabled>Create</button>
+      </div>
+      <div id="phErr" style="color:#fca5a5;font-size:12.5px;margin-top:8px;min-height:16px"></div>
+      <div id="phOut" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start">
+        <img id="phImg" alt="" class="hidden" style="max-width:100%;width:512px;border-radius:12px;border:1px solid #2f3a70">
+        <button type="button" class="btn hidden" id="phSave">Save image</button>
       </div>
     </div>
   </main>
@@ -591,6 +616,47 @@ footer{border-top:1px solid #1a2147;background:#0d132b;padding:10px 16px}
   });
   try{var sv=JSON.parse(localStorage.getItem(TM_KEY)||"null");if(sv&&sv.end>Date.now()){tmTotal=sv.total||tmTotal;tmEnd=sv.end;tmRem=Math.round((tmEnd-Date.now())/1000);tmRun()}else if(sv)localStorage.removeItem(TM_KEY)}catch{}
   $("tmReset").addEventListener("click",function(){stopTm();tmRem=tmTotal;tmDraw()});
+
+  // ---- Offline Photos (experimental): SD-Turbo running on this device via WebGPU. Nothing loads until the button is pressed. ----
+  var PH_KEY="ezer_offline_photo_ready_v1",phClient=null,phBusy=false;
+  function phSay(t,cls){$("phStatus").textContent=t;$("phStatus").className="pill"+(cls?" "+cls:"")}
+  function phErr(e){$("phErr").textContent=e?("⚠️ "+(e.message||String(e))):""}
+  async function phGet(){
+    if(phClient)return phClient;
+    var mod=await import("https://esm.sh/web-txt2img@0.3.1?bundle&deps=@xenova/transformers@2.17.2,onnxruntime-web@1.20.1");
+    phClient=await mod.Txt2ImgWorkerClient.createDefault();return phClient;
+  }
+  function phEnable(on){$("phPrompt").disabled=!on;$("phGo").disabled=!on}
+  $("phLoad").addEventListener("click",async function(){
+    if(phBusy)return;phBusy=true;phErr(null);$("phLoad").disabled=true;phSay("Downloading… this can take several minutes","warn");
+    try{
+      if(!navigator.gpu)throw new Error("This browser has no WebGPU, so photos can't be made here. Try Chrome or Edge on a computer.");
+      var c=await phGet();var caps=c.detect?await c.detect():{webgpu:true};
+      if(caps&&caps.webgpu===false)throw new Error("WebGPU isn't available on this device.");
+      await c.load("sd-turbo",{backendPreference:["webgpu"]});
+      try{localStorage.setItem(PH_KEY,"1")}catch{}
+      phSay("Ready offline","ok");phEnable(true);$("phLoad").classList.add("hidden");$("phPrompt").focus();
+    }catch(e){phSay("Not downloaded","warn");phErr(e);$("phLoad").disabled=false}
+    finally{phBusy=false}
+  });
+  async function phCreate(){
+    var q=$("phPrompt").value.trim();if(!q||phBusy||!phClient)return;
+    phBusy=true;phErr(null);$("phGo").disabled=true;phSay("Creating…","warn");
+    try{
+      var job=phClient.generate({prompt:q,seed:Math.floor(Math.random()*2147483647)});
+      var r=await (job&&job.promise?job.promise:job);
+      if(!r||r.ok===false||!r.blob)throw new Error((r&&r.reason)||"No image came back.");
+      if($("phImg").dataset.u)URL.revokeObjectURL($("phImg").dataset.u);
+      var u=URL.createObjectURL(r.blob);$("phImg").dataset.u=u;$("phImg").src=u;$("phImg").classList.remove("hidden");$("phSave").classList.remove("hidden");
+      phSay("Ready offline","ok");
+    }catch(e){phErr(e);phSay("Ready offline","ok")}
+    finally{phBusy=false;$("phGo").disabled=false}
+  }
+  $("phGo").addEventListener("click",phCreate);
+  $("phPrompt").addEventListener("keydown",function(e){if(e.key==="Enter")phCreate()});
+  $("phSave").addEventListener("click",function(){var a=document.createElement("a");a.href=$("phImg").src;a.download="ezer-offline-photo.png";a.click()});
+  // already downloaded on this device: reconnect quietly (models are cached by the browser, so this is fast and works offline)
+  try{if(localStorage.getItem(PH_KEY)==="1"&&navigator.gpu){phSay("Starting…","warn");phGet().then(function(c){return c.load("sd-turbo",{backendPreference:["webgpu"]})}).then(function(){phSay("Ready offline","ok");phEnable(true);$("phLoad").classList.add("hidden")}).catch(function(){phSay("Not downloaded","warn")})}}catch{}
 
   // ---- Wiring ----
   enginePick.addEventListener("change",function(){if(window.EzerOllama)window.EzerOllama.saveConfig({engine:enginePick.value});detect()});
