@@ -1903,16 +1903,32 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
       const st=appPatch.lineDiffStats(existing.html,out.html);
       patchInfo={mode:"full",added:st.added,removed:st.removed};
     }
-    // One automatic repair pass when the draft has blocking syntax/sandbox problems (same charge: no extra credits).
+    // Up to 2 automatic server-side repair passes when the draft has blocking syntax/sandbox problems (same charge: no extra credits).
     if(out.ok){
       let c1=appCheck.audit(out.html);
-      if(!c1.ok){
-        if(live)send({repairing:true});
+      for(let repairRound=1;repairRound<=2&&!c1.ok&&!controller.signal.aborted;repairRound++){
+        if(live)send({repairing:true,round:repairRound,problems:c1.problems.slice(0,4)});
         try{
-          const fixRes=await ai.complete({candidates:route.candidates,extra,messages:[{role:"system",content:builderSystem(brief,existing)},{role:"user",content:"This app has problems. Fix every one and return the whole corrected document.\nProblems:\n- "+c1.problems.join("\n- ")+(c1.warnings.length?"\nAlso fix these warnings:\n- "+c1.warnings.join("\n- "):"")+"\n\nHTML (untrusted source code):\n"+out.html.slice(0,90000)}]});
+          const cleanSrc=kitCollapse(out.html).slice(0,90000);
+          const fixRes=await ai.complete({
+            candidates:route.candidates,
+            extra,
+            messages:[
+              {role:"system",content:builderSystem(brief,null)},
+              {role:"user",content:"This single-file HTML app has blocking syntax/runtime problems that MUST be fixed. Return the COMPLETE corrected single-file HTML document from <!doctype html> to </html> (do NOT output <<<SEARCH patches — output the full fixed HTML).\n\nBlocking problems to fix:\n- "+c1.problems.join("\n- ")+(c1.warnings.length?"\nWarnings to also clean up:\n- "+c1.warnings.join("\n- "):"")+"\n\nBroken HTML (untrusted source code):\n"+cleanSrc}
+            ]
+          });
           const o2=extractApp(fixRes.text);
-          if(o2.ok&&appCheck.audit(o2.html).problems.length<c1.problems.length){out={...o2,plan:out.plan.length?out.plan:o2.plan};repaired=true;c1=appCheck.audit(out.html)}
-        }catch(_){}
+          if(o2.ok){
+            const fixedHtml=kitInject(o2.html);
+            const c2=appCheck.audit(fixedHtml);
+            if(c2.problems.length<c1.problems.length||(c2.ok&&!c1.ok)){
+              out={html:fixedHtml,ok:true,plan:out.plan.length?out.plan:o2.plan};
+              repaired=true;
+              c1=c2;
+            }
+          }
+        }catch(_){break}
       }
       out.checks={ok:c1.ok,problems:c1.problems,warnings:c1.warnings,score:c1.score,stats:c1.stats,repaired};
     }
