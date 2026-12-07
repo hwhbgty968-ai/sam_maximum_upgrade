@@ -91,11 +91,19 @@ iframe{border:0;width:100%;height:100%;display:block;background:#fff}
   }).catch(function () {});
   fetch("/api/public-apps/" + encodeURIComponent(slug)).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Not found"); return d; }); }).then(function (d) {
     document.title = d.title + " · Ezer"; document.getElementById("t").textContent = d.title;
-    var html = String(d.html || ""); html = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, "<head$1>" + CSP + SDK) : CSP + SDK + html;
-    box.textContent = "";
-    frame = document.createElement("iframe"); frame.title = d.title; frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups"); frame.setAttribute("referrerpolicy", "no-referrer");
-    pendingHtml = html; box.append(frame); frame.src = "/sandbox-frame?r=" + frameId;
-    setInterval(function () { fetch("/api/explore/" + encodeURIComponent(slug) + "/view", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"playSeconds":20}' }).catch(function () {}); }, 20000);
+    var rawHtml = String(d.html || "");
+    var threeRe = /<script\b[^>]*\bsrc\s*=\s*["'][^"']*three(?:\.min)?\.js["'][^>]*>\s*<\/script>/i;
+    var prep = threeRe.test(rawHtml)
+      ? fetch("/vendor/three.min.js").then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; })
+      : Promise.resolve(null);
+    return prep.then(function (threeSrc) {
+      var html = threeSrc ? rawHtml.replace(threeRe, function () { return "<script>" + threeSrc + "<\/script>"; }) : rawHtml;
+      html = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, "<head$1>" + CSP + SDK) : CSP + SDK + html;
+      box.textContent = "";
+      frame = document.createElement("iframe"); frame.title = d.title; frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups"); frame.setAttribute("referrerpolicy", "no-referrer");
+      pendingHtml = html; box.append(frame); frame.src = "/sandbox-frame?r=" + frameId;
+      setInterval(function () { fetch("/api/explore/" + encodeURIComponent(slug) + "/view", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"playSeconds":20}' }).catch(function () {}); }, 20000);
+    });
   }).catch(function (e) { box.textContent = ""; var m = document.createElement("div"); m.className = "msg"; m.textContent = "This creation isn't available (" + e.message + ")."; box.append(m); document.getElementById("t").textContent = "Ezer"; });
 })();
 </script></body></html>
