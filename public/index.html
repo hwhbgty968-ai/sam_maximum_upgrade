@@ -997,9 +997,9 @@ body:not(.light) .clips-timer-pill.warn{color:#fcd34d}
 .clip-cat-tag{font:700 10.5px inherit;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.18);backdrop-filter:blur(8px);letter-spacing:.03em}
 .clip-title-sm{font:700 14.5px/1.3 inherit;margin:0 0 3px;text-shadow:0 2px 10px rgba(0,0,0,.45)}
 .clip-caption{font:400 12.5px/1.38 inherit;color:rgba(255,255,255,.84);margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.clip-rail{position:absolute;right:12px;bottom:20px;z-index:4;display:flex;flex-direction:column;align-items:center;gap:10px}
-.clip-act{display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:#fff;cursor:pointer;padding:0;font:700 11px inherit;text-shadow:0 2px 8px rgba(0,0,0,.55)}
-.clip-act-ic{width:42px;height:42px;border-radius:999px;display:grid;place-items:center;background:rgba(15,23,42,.52);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.22);font-size:18px;transition:transform .16s cubic-bezier(.22,1,.36,1),background .15s,box-shadow .15s}
+.clip-rail{position:absolute;right:12px;bottom:12px;z-index:4;display:flex;flex-direction:column;align-items:center;gap:6px}
+.clip-act{display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:#fff;cursor:pointer;padding:0;font:700 10.5px inherit;text-shadow:0 2px 8px rgba(0,0,0,.55)}
+.clip-act-ic{width:38px;height:38px;border-radius:999px;display:grid;place-items:center;background:rgba(15,23,42,.52);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.22);font-size:16px;transition:transform .16s cubic-bezier(.22,1,.36,1),background .15s,box-shadow .15s}
 .clip-act:hover .clip-act-ic{transform:scale(1.1) translateY(-1px);background:rgba(15,23,42,.78);box-shadow:0 8px 20px rgba(0,0,0,.35)}
 .clip-act.on .clip-act-ic{background:linear-gradient(135deg,#ef4444,#ec4899);border-color:#fecaca}
 .clip-act.saved .clip-act-ic{background:linear-gradient(135deg,#f59e0b,#ea580c);border-color:#fde68a}
@@ -8339,22 +8339,31 @@ function clipsApplyScene(idx,sIdx){
   });
   clipsSpeakScene(clip,sc);
 }
+function clipsIsInfinite(){
+  return clipsCat!=='saved'&&clipsCat!=='history'&&!clipsSearchQ.trim();
+}
 function clipsUpdateCompanion(idx){
   const clip=clipsList[idx];
   const sf=$('clipsStageFrame');if(sf)sf.dataset.glow=clip?.source||'ezer';
-  const cnt=$('clipsCounter');if(cnt)cnt.textContent=clipsList.length?`${idx+1} / ${clipsList.length}`:'0 / 0';
+  const cnt=$('clipsCounter');if(cnt)cnt.textContent=clipsList.length?(clipsIsInfinite()?`#${idx+1} · ∞`:`${idx+1} / ${clipsList.length}`):'0 / 0';
   const nt=$('clipsNowTitle'),nm=$('clipsNowMeta');
   if(nt)nt.textContent=clip?clip.title:'No video selected';
   if(nm)nm.textContent=clip?`${CLIP_SRC_LABEL[clip.source]||'✨ Ezer'} · ${clip.author||'ezer'} · ${clip.likesCount||0} likes`:'Connect an account or hit Random';
   const bb=$('clipsBreakdownBox');if(bb){bb.classList.add('hidden');bb.replaceChildren()}
   const q=$('clipsQueue');
-  if(q)q.querySelectorAll('.clips-q-item').forEach((el,i)=>el.classList.toggle('active',i===idx));
+  if(q){
+    const activeInQ=q.querySelector(`.clips-q-item[data-idx="${idx}"]`);
+    if(!activeInQ&&clipsList.length)clipsRenderQueue();
+    else q.querySelectorAll('.clips-q-item').forEach(el=>el.classList.toggle('active',Number(el.dataset.idx)===idx));
+  }
 }
 function clipsRenderQueue(){
   const q=$('clipsQueue');if(!q)return;
   q.replaceChildren();
-  clipsList.slice(0,18).forEach((clip,idx)=>{
-    const item=document.createElement('button');item.type='button';item.className='clips-q-item'+(idx===clipsActiveIdx?' active':'');
+  const start=Math.max(0,clipsActiveIdx-2);
+  clipsList.slice(start,start+18).forEach((clip,offset)=>{
+    const idx=start+offset;
+    const item=document.createElement('button');item.type='button';item.dataset.idx=String(idx);item.className='clips-q-item'+(idx===clipsActiveIdx?' active':'');
     const th=document.createElement('div');th.className='clips-q-thumb';
     if(clip.thumbUrl){const im=document.createElement('img');im.src=clip.thumbUrl;im.alt='';im.loading='lazy';th.append(im)}
     else th.textContent=clip.source==='tiktok'?'♪':clip.source==='x'?'𝕏':clip.source==='instagram'?'◎':'▶';
@@ -8365,7 +8374,7 @@ function clipsRenderQueue(){
     q.append(item);
   });
 }
-let clipsAutoNext=false,clipsLastSummary='';
+let clipsAutoNext=false,clipsLastSummary='',clipsLoadingMore=false,clipsActiveTopic='',clipsIO=null;
 function clipsMountActiveEmbed(activeIdx){
   const feed=$('clipsFeed');if(!feed)return;
   feed.querySelectorAll('.clip-card').forEach(card=>{
@@ -8411,6 +8420,7 @@ function clipsStartActive(idx){
   }
   const card=$('clipsFeed')?.querySelector(`.clip-card[data-idx="${idx}"]`);
   if(card)card.classList.remove('paused');
+  if(clipsIsInfinite()&&idx>=clipsList.length-4)clipsLoadMore();
   if(clip.kind==='embed'&&clip.embedUrl)return;
   clipsApplyScene(idx,0);
   clipsTickTimer=setInterval(()=>{
@@ -8445,8 +8455,145 @@ function clipsMakeAction(icon,label,cls,onClick){
   btn.addEventListener('click',e=>{e.stopPropagation();onClick(btn,tx)});
   return btn;
 }
+function clipsCreateCard(clip,idx){
+  const card=document.createElement('article');
+  card.className=`clip-card bg-${clip.bgStyle||'aurora'}`;
+  card.dataset.idx=String(idx);
+  const isEmbed=clip.kind==='embed'&&clip.embedUrl;
+  const scenes=clip.scenes?.length?clip.scenes:[{badge:'01',headline:clip.title,body:clip.caption}];
+
+  if(isEmbed){
+    const ew=document.createElement('div');ew.className='clip-embed-wrap';
+    // Virtualized poster: only the active clip mounts a live iframe (zero audio bleed, 60fps scroll!)
+    const post=document.createElement('div');post.className='clip-poster';
+    if(clip.thumbUrl){const im=document.createElement('img');im.src=clip.thumbUrl;im.alt='';im.loading='lazy';post.append(im)}
+    post.append(mk('div','clip-poster-play','▶'));
+    post.addEventListener('click',()=>clipsScrollTo(idx));
+    ew.append(post);
+    const scrim=document.createElement('div');scrim.className='clip-embed-scrim';
+    card.append(ew,scrim);
+  }else{
+    const prog=document.createElement('div');prog.className='clip-progress';
+    scenes.forEach(()=>{
+      const seg=document.createElement('div');seg.className='clip-seg';
+      const fill=document.createElement('div');fill.className='clip-seg-fill';
+      seg.append(fill);prog.append(seg);
+    });
+    const stage=document.createElement('div');stage.className='clip-stage';
+    const badge=mk('div','clip-badge',scenes[0].badge||'01');
+    const head=mk('h3','clip-headline',scenes[0].headline||clip.title);
+    const body=mk('p','clip-body',scenes[0].body||clip.caption||'');
+    stage.append(badge,head,body);
+    const pauseBadge=mk('div','clip-pause-badge','⏸');
+    card.append(prog,stage,pauseBadge);
+  }
+
+  const meta=document.createElement('div');meta.className='clip-meta';
+  const author=document.createElement('div');author.className='clip-author';
+  const handleTxt=String(clip.author||'ezer').startsWith('@')?clip.author:'@'+(clip.author||'ezer');
+  const av=mk('span','clip-avatar',String(clip.author||'E').replace(/^@/,'').slice(0,1).toUpperCase());
+  author.append(av,mk('span',null,handleTxt),mk('span','clip-cat-tag',CLIP_SRC_LABEL[clip.source]||clip.category||'clip'));
+  if(clip.externalUrl){
+    const ext=document.createElement('a');ext.href=clip.externalUrl;ext.target='_blank';ext.rel='noopener noreferrer';
+    ext.className='clip-cat-tag';ext.style.cssText='color:#fff;text-decoration:none';ext.textContent='↗ Open';
+    ext.addEventListener('click',e=>e.stopPropagation());
+    author.append(ext);
+  }
+  meta.append(author,mk('div','clip-title-sm',clip.title),mk('p','clip-caption',clip.caption||''));
+
+  const rail=document.createElement('div');rail.className='clip-rail';
+  const likeBtn=clipsMakeAction('❤️',String(clip.likesCount||0),clip.liked?'on':'',async(b,t)=>{
+    try{
+      const d=await api(`/api/clips/${clip.id}/like`,{method:'POST'});
+      clip.liked=d.liked;clip.likesCount=d.likesCount;
+      b.classList.toggle('on',d.liked);t.textContent=String(d.likesCount);
+    }catch(e){showToast(e.message)}
+  });
+  const comBtn=clipsMakeAction('💬',String(clip.commentsCount||0),'',()=>openClipComments(clip));
+  const saveBtn=clipsMakeAction('🔖',clip.saved?'Saved':'Save',clip.saved?'saved':'',async(b,t)=>{
+    try{
+      const d=await api(`/api/clips/${clip.id}/save`,{method:'POST'});
+      clip.saved=d.saved;b.classList.toggle('saved',d.saved);t.textContent=d.saved?'Saved':'Save';
+    }catch(e){showToast(e.message)}
+  });
+  const askBtn=clipsMakeAction('✨','Ask Sam','',()=>{
+    const summary=scenes.map(s=>`- ${s.headline}: ${s.body||''}`).join('\n');
+    showSection('chat');
+    const inp=$('chatInput')||$('msgInput')||document.querySelector('textarea[data-composer],#input');
+    if(inp){inp.value=`Explain "${clip.title}" deeper and quiz me on it:\n${summary}`;inp.focus()}
+    showToast('Loaded clip into Sam chat ✨');
+  });
+  const fcBtn=clipsMakeAction('🃏','Cards','',()=>{
+    const summary=scenes.map(s=>`${s.headline}: ${s.body||''}`).join('\n');
+    showSection('flashcards');
+    if($('fcGenTitle'))$('fcGenTitle').value=clip.title;
+    if($('fcGenSource'))$('fcGenSource').value=summary;
+    showToast('Clip loaded into Flashcards — tap Generate deck 🃏');
+  });
+  const voiceBtn=clipsMakeAction(clipsVoiceOn?'🔊':'🔇',clipsVoiceOn?'Voice':'Muted',clipsVoiceOn?'speak':'',(b,t)=>{
+    clipsVoiceOn=!clipsVoiceOn;
+    document.querySelectorAll('.clip-card .clip-rail').forEach(r=>{
+      const vb=r.children[5];if(!vb)return;
+      vb.classList.toggle('speak',clipsVoiceOn);
+      vb.querySelector('.clip-act-ic').textContent=clipsVoiceOn?'🔊':'🔇';
+      vb.lastChild.textContent=clipsVoiceOn?'Voice':'Muted';
+    });
+    if(clipsVoiceOn)clipsSpeakScene(clip,scenes[clipsSceneIdx]);else try{window.speechSynthesis?.cancel()}catch{}
+  });
+  const shareBtn=clipsMakeAction('↗','Share','',async()=>{
+    const txt=`${clip.title} — ${clip.caption||scenes[0].headline} (on Ezer Clips)`;
+    try{await navigator.clipboard.writeText(txt);showToast('Clip summary copied!')}catch{showToast(txt)}
+  });
+  rail.append(likeBtn,comBtn,saveBtn,askBtn,fcBtn,voiceBtn,shareBtn);
+
+  if(!isEmbed){
+    let lastTap=0;
+    card.addEventListener('click',e=>{
+      const now=Date.now();
+      const rect=card.getBoundingClientRect();
+      const x=e.clientX-rect.left;
+      if(now-lastTap<280){
+        const pop=mk('div','clip-heart-pop','❤️');card.append(pop);setTimeout(()=>pop.remove(),700);
+        if(!clip.liked)likeBtn.click();
+        lastTap=0;return;
+      }
+      lastTap=now;
+      if(x<rect.width*0.26){clipsApplyScene(idx,clipsSceneIdx-1);return}
+      if(x>rect.width*0.72){clipsApplyScene(idx,clipsSceneIdx+1);return}
+      clipsPaused=!clipsPaused;
+      card.classList.toggle('paused',clipsPaused);
+      if(clipsPaused)try{window.speechSynthesis?.cancel()}catch{}
+    });
+  }
+
+  card.append(meta,rail);
+  return card;
+}
+async function clipsLoadMore(){
+  if(clipsLoadingMore||!clipsIsInfinite())return;
+  const feed=$('clipsFeed');if(!feed)return;
+  clipsLoadingMore=true;
+  try{
+    const excludeIds=clipsList.slice(-60).map(c=>c.id);
+    const d=await api('/api/clips/more',{method:'POST',body:JSON.stringify({excludeIds,category:clipsCat,topic:clipsActiveTopic})});
+    const batch=d.clips||[];
+    if(batch.length){
+      batch.forEach(clip=>{
+        const newIdx=clipsList.length;
+        clipsList.push(clip);
+        clipsAllList.push(clip);
+        const card=clipsCreateCard(clip,newIdx);
+        feed.append(card);
+        if(clipsIO)clipsIO.observe(card);
+      });
+      clipsRenderQueue();
+    }
+  }catch{}
+  finally{clipsLoadingMore=false}
+}
 function renderClipsFeed(){
   const feed=$('clipsFeed');if(!feed)return;
+  if(clipsIO){try{clipsIO.disconnect()}catch{}clipsIO=null}
   feed.replaceChildren();
   clipsStopPlayback();
   if(!clipsList.length){
@@ -8468,124 +8615,8 @@ function renderClipsFeed(){
     }
     feed.append(empty);return;
   }
-  clipsList.forEach((clip,idx)=>{
-    const card=document.createElement('article');
-    card.className=`clip-card bg-${clip.bgStyle||'aurora'}`;
-    card.dataset.idx=String(idx);
-    const isEmbed=clip.kind==='embed'&&clip.embedUrl;
-    const scenes=clip.scenes?.length?clip.scenes:[{badge:'01',headline:clip.title,body:clip.caption}];
-
-    if(isEmbed){
-      const ew=document.createElement('div');ew.className='clip-embed-wrap';
-      // Virtualized poster: only the active clip mounts a live iframe (zero audio bleed, 60fps scroll!)
-      const post=document.createElement('div');post.className='clip-poster';
-      if(clip.thumbUrl){const im=document.createElement('img');im.src=clip.thumbUrl;im.alt='';im.loading='lazy';post.append(im)}
-      post.append(mk('div','clip-poster-play','▶'));
-      post.addEventListener('click',()=>clipsScrollTo(idx));
-      ew.append(post);
-      const scrim=document.createElement('div');scrim.className='clip-embed-scrim';
-      const srcPill=mk('div',`clip-src-pill src-${clip.source||'ezer'}`,(CLIP_SRC_LABEL[clip.source]||clip.source)+(clipsPrivateMode?' · Private':''));
-      card.append(ew,scrim,srcPill);
-    }else{
-      const prog=document.createElement('div');prog.className='clip-progress';
-      scenes.forEach(()=>{
-        const seg=document.createElement('div');seg.className='clip-seg';
-        const fill=document.createElement('div');fill.className='clip-seg-fill';
-        seg.append(fill);prog.append(seg);
-      });
-      const stage=document.createElement('div');stage.className='clip-stage';
-      const badge=mk('div','clip-badge',scenes[0].badge||'01');
-      const head=mk('h3','clip-headline',scenes[0].headline||clip.title);
-      const body=mk('p','clip-body',scenes[0].body||clip.caption||'');
-      stage.append(badge,head,body);
-      const pauseBadge=mk('div','clip-pause-badge','⏸');
-      card.append(prog,stage,pauseBadge);
-    }
-
-    const meta=document.createElement('div');meta.className='clip-meta';
-    const author=document.createElement('div');author.className='clip-author';
-    const handleTxt=String(clip.author||'ezer').startsWith('@')?clip.author:'@'+(clip.author||'ezer');
-    const av=mk('span','clip-avatar',String(clip.author||'E').replace(/^@/,'').slice(0,1).toUpperCase());
-    author.append(av,mk('span',null,handleTxt),mk('span','clip-cat-tag',CLIP_SRC_LABEL[clip.source]||clip.category||'clip'));
-    if(clip.externalUrl){
-      const ext=document.createElement('a');ext.href=clip.externalUrl;ext.target='_blank';ext.rel='noopener noreferrer';
-      ext.className='clip-cat-tag';ext.style.cssText='color:#fff;text-decoration:none';ext.textContent='↗ Open';
-      ext.addEventListener('click',e=>e.stopPropagation());
-      author.append(ext);
-    }
-    meta.append(author,mk('div','clip-title-sm',clip.title),mk('p','clip-caption',clip.caption||''));
-
-    const rail=document.createElement('div');rail.className='clip-rail';
-    const likeBtn=clipsMakeAction('❤️',String(clip.likesCount||0),clip.liked?'on':'',async(b,t)=>{
-      try{
-        const d=await api(`/api/clips/${clip.id}/like`,{method:'POST'});
-        clip.liked=d.liked;clip.likesCount=d.likesCount;
-        b.classList.toggle('on',d.liked);t.textContent=String(d.likesCount);
-      }catch(e){showToast(e.message)}
-    });
-    const comBtn=clipsMakeAction('💬',String(clip.commentsCount||0),'',()=>openClipComments(clip));
-    const saveBtn=clipsMakeAction('🔖',clip.saved?'Saved':'Save',clip.saved?'saved':'',async(b,t)=>{
-      try{
-        const d=await api(`/api/clips/${clip.id}/save`,{method:'POST'});
-        clip.saved=d.saved;b.classList.toggle('saved',d.saved);t.textContent=d.saved?'Saved':'Save';
-      }catch(e){showToast(e.message)}
-    });
-    const askBtn=clipsMakeAction('✨','Ask Sam','',()=>{
-      const summary=scenes.map(s=>`- ${s.headline}: ${s.body||''}`).join('\n');
-      showSection('chat');
-      const inp=$('chatInput')||$('msgInput')||document.querySelector('textarea[data-composer],#input');
-      if(inp){inp.value=`Explain "${clip.title}" deeper and quiz me on it:\n${summary}`;inp.focus()}
-      showToast('Loaded clip into Sam chat ✨');
-    });
-    const fcBtn=clipsMakeAction('🃏','Cards','',()=>{
-      const summary=scenes.map(s=>`${s.headline}: ${s.body||''}`).join('\n');
-      showSection('flashcards');
-      if($('fcGenTitle'))$('fcGenTitle').value=clip.title;
-      if($('fcGenSource'))$('fcGenSource').value=summary;
-      showToast('Clip loaded into Flashcards — tap Generate deck 🃏');
-    });
-    const voiceBtn=clipsMakeAction(clipsVoiceOn?'🔊':'🔇',clipsVoiceOn?'Voice':'Muted',clipsVoiceOn?'speak':'',(b,t)=>{
-      clipsVoiceOn=!clipsVoiceOn;
-      document.querySelectorAll('.clip-card .clip-rail').forEach(r=>{
-        const vb=r.children[5];if(!vb)return;
-        vb.classList.toggle('speak',clipsVoiceOn);
-        vb.querySelector('.clip-act-ic').textContent=clipsVoiceOn?'🔊':'🔇';
-        vb.lastChild.textContent=clipsVoiceOn?'Voice':'Muted';
-      });
-      if(clipsVoiceOn)clipsSpeakScene(clip,scenes[clipsSceneIdx]);else try{window.speechSynthesis?.cancel()}catch{}
-    });
-    const shareBtn=clipsMakeAction('↗','Share','',async()=>{
-      const txt=`${clip.title} — ${clip.caption||scenes[0].headline} (on Ezer Clips)`;
-      try{await navigator.clipboard.writeText(txt);showToast('Clip summary copied!')}catch{showToast(txt)}
-    });
-    rail.append(likeBtn,comBtn,saveBtn,askBtn,fcBtn,voiceBtn,shareBtn);
-
-    if(!isEmbed){
-      let lastTap=0;
-      card.addEventListener('click',e=>{
-        const now=Date.now();
-        const rect=card.getBoundingClientRect();
-        const x=e.clientX-rect.left;
-        if(now-lastTap<280){
-          const pop=mk('div','clip-heart-pop','❤️');card.append(pop);setTimeout(()=>pop.remove(),700);
-          if(!clip.liked)likeBtn.click();
-          lastTap=0;return;
-        }
-        lastTap=now;
-        if(x<rect.width*0.26){clipsApplyScene(idx,clipsSceneIdx-1);return}
-        if(x>rect.width*0.72){clipsApplyScene(idx,clipsSceneIdx+1);return}
-        clipsPaused=!clipsPaused;
-        card.classList.toggle('paused',clipsPaused);
-        if(clipsPaused)try{window.speechSynthesis?.cancel()}catch{}
-      });
-    }
-
-    card.append(meta,rail);
-    feed.append(card);
-  });
-
   if('IntersectionObserver' in window){
-    const io=new IntersectionObserver(entries=>{
+    clipsIO=new IntersectionObserver(entries=>{
       for(const en of entries){
         if(en.isIntersecting&&en.intersectionRatio>=0.6){
           const i=Number(en.target.dataset.idx);
@@ -8593,8 +8624,12 @@ function renderClipsFeed(){
         }
       }
     },{root:feed,threshold:0.65});
-    feed.querySelectorAll('.clip-card').forEach(c=>io.observe(c));
   }
+  clipsList.forEach((clip,idx)=>{
+    const card=clipsCreateCard(clip,idx);
+    feed.append(card);
+    if(clipsIO)clipsIO.observe(card);
+  });
   clipsRenderQueue();
   clipsStartActive(0);
 }
@@ -8605,6 +8640,7 @@ function clipsApplySearch(){
 }
 async function loadClips(forceShuffle=false){
   const feed=$('clipsFeed');
+  clipsActiveTopic='';
   try{
     const qs='category='+encodeURIComponent(clipsCat)+(forceShuffle?'&shuffle=1':'');
     const d=await api('/api/clips?'+qs);
@@ -8743,6 +8779,7 @@ async function clipsDiscoverTopic(topic){
   try{
     const d=await api('/api/clips/discover',{method:'POST',body:JSON.stringify({query:q})});
     if(d.clips&&d.clips.length){
+      clipsActiveTopic=q;
       clipsAllList=d.clips;clipsList=d.clips.slice();clipsSearchQ='';
       renderClipsFeed();
       showToast(`Found ${d.clips.length} playable videos for "${q}"!`);

@@ -3795,6 +3795,110 @@ app.post("/api/clips/:id/save", requireAuth, api(async (req, res) => {
 app.post("/api/clips/:id/view", requireAuth, api(async (req, res) => {
   res.json(await clips.recordView(idOf(req.params.id), req.user.id, !!req.body?.privateMode));
 }));
+const CLIPS_INFINITE_TOPICS = [
+  "mind blowing science explained", "coding tricks 100 seconds", "freestyle skiing big air",
+  "space black hole discoveries", "amazing engineering builds", "physics experiments visual",
+  "history mysteries explained", "ai machine learning explained", "visual math calculus",
+  "music production beats", "creative art timelapse", "chess brilliant moves",
+  "nature wildlife documentary", "cybersecurity hacking explained", "space rocket launch",
+  "psychology brain facts", "game dev unity unreal", "japan street cinematography"
+];
+app.post("/api/clips/more", requireAuth, chatLimiter, api(async (req, res) => {
+  const exclude = new Set((Array.isArray(req.body?.excludeIds) ? req.body.excludeIds : []).map(Number).filter(Boolean));
+  const cat = String(req.body?.category || "all").toLowerCase();
+  const topic = String(req.body?.topic || "").trim().slice(0, 100);
+  const picked = topic || CLIPS_INFINITE_TOPICS[Math.floor(Math.random() * CLIPS_INFINITE_TOPICS.length)];
+  const freshRows = [];
+  const seenExt = new Set();
+
+  // 1. Pull brand-new playable videos from live web video discovery
+  if (cat === "all" || cat === "youtube" || cat === "tiktok" || cat === "x" || cat === "instagram") {
+    try {
+      const q = cat === "tiktok" ? `${picked} tiktok` : cat === "instagram" ? `${picked} instagram reel` : picked;
+      const raw = await zorple.braveVideos(q);
+      for (const v of (Array.isArray(raw) ? raw : [])) {
+        if (freshRows.length >= 8) break;
+        let parsed = null;
+        try { parsed = clips.parseSocialUrl(v.link || v.url || ""); } catch { continue; }
+        if (cat !== "all" && parsed.source !== cat) continue;
+        const key = `${parsed.source}:${parsed.externalId}`;
+        if (seenExt.has(key)) continue;
+        seenExt.add(key);
+        let row = await db.get("SELECT * FROM clips WHERE source=? AND external_id=? LIMIT 1", parsed.source, parsed.externalId);
+        if (!row) {
+          const title = String(v.title || parsed.defaultTitle).trim().slice(0, 110) || parsed.defaultTitle;
+          const caption = String(v.snippet || `Discovered for "${picked}"`).trim().slice(0, 240);
+          const creator = String(v.creator || v.channel || parsed.creatorHandle || parsed.source).trim().slice(0, 60);
+          const thumb = String(v.thumb || parsed.thumbUrl || "").trim().slice(0, 400);
+          const id = await db.insert(
+            `INSERT INTO clips(user_id, kind, source, external_id, external_url, embed_url, thumb_url, creator_handle, title, caption, category, scenes_json, bg_style, duration_sec)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            0, "embed", parsed.source, parsed.externalId, parsed.externalUrl, parsed.embedUrl, thumb, creator, title, caption, parsed.source, "[]", "midnight", 60
+          );
+          row = await db.get("SELECT * FROM clips WHERE id=?", id);
+        }
+        if (row && !exclude.has(Number(row.id))) {
+          exclude.add(Number(row.id));
+          freshRows.push(row);
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 2. Top up with unseen DB clips, or cycle a fresh shuffled batch so the feed NEVER ends
+  if (freshRows.length < 8) {
+    const dbRows = await db.all("SELECT c.*, u.username FROM clips c LEFT JOIN users u ON u.id=c.user_id ORDER BY c.id DESC LIMIT 120");
+    const matching = dbRows.filter(r => {
+      if (cat === "all") return true;
+      if (["youtube", "tiktok", "x", "instagram", "ezer"].includes(cat)) return (r.source || "ezer") === cat;
+      return r.category === cat;
+    });
+    const unseen = matching.filter(r => !exclude.has(Number(r.id)));
+    const pool = unseen.length ? unseen : matching;
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    for (const r of pool) {
+      if (freshRows.length >= 10) break;
+      freshRows.push(r);
+    }
+  }
+
+  const ids = freshRows.map(r => Number(r.id));
+  const likedSet = new Set(), savedSet = new Set();
+  if (ids.length) {
+    const ph = ids.map(() => "?").join(",");
+    const [likes, saves] = await Promise.all([
+      db.all(`SELECT clip_id FROM clip_likes WHERE user_id=? AND clip_id IN (${ph})`, req.user.id, ...ids),
+      db.all(`SELECT clip_id FROM clip_saves WHERE user_id=? AND clip_id IN (${ph})`, req.user.id, ...ids)
+    ]);
+    likes.forEach(x => likedSet.add(Number(x.clip_id)));
+    saves.forEach(x => savedSet.add(Number(x.clip_id)));
+  }
+  const out = freshRows.map(r => ({
+    id: Number(r.id),
+    userId: Number(r.user_id || 0),
+    author: r.creator_handle || r.username || "Sam (Ezer)",
+    kind: r.kind || "embed",
+    source: r.source || "youtube",
+    externalId: r.external_id || null,
+    externalUrl: r.external_url || null,
+    embedUrl: r.source === "youtube" && r.external_id ? `https://www.youtube.com/embed/${r.external_id}?playsinline=1&rel=0` : (r.embed_url || null),
+    privateEmbedUrl: r.source === "youtube" && r.external_id ? `https://www.youtube-nocookie.com/embed/${r.external_id}?playsinline=1&rel=0` : (r.embed_url || null),
+    thumbUrl: r.thumb_url || null,
+    title: r.title,
+    caption: r.caption || "",
+    category: r.category || "study",
+    bgStyle: r.bg_style || "midnight",
+    scenes: (() => { try { return JSON.parse(r.scenes_json || "[]"); } catch { return []; } })(),
+    durationSec: Number(r.duration_sec || 60),
+    likesCount: Number(r.likes_count || 0),
+    viewsCount: Number(r.views_count || 0),
+    commentsCount: Number(r.comments_count || 0),
+    liked: likedSet.has(Number(r.id)),
+    saved: savedSet.has(Number(r.id)),
+    createdAt: r.created_at
+  }));
+  res.json({ clips: out, topic: picked });
+}));
 app.post("/api/clips/discover", requireAuth, chatLimiter, api(async (req, res) => {
   const q = String(req.body?.query || "").trim().slice(0, 120);
   if (q.length < 2) return res.status(400).json({ error: "Type a topic to discover videos (e.g. 'skiing tricks' or 'python')." });
