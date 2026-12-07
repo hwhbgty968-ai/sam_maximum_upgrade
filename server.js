@@ -3704,6 +3704,24 @@ app.get("/api/clips/accounts", requireAuth, api(async (req, res) => {
   });
   res.json({ accounts: social });
 }));
+app.post("/api/clips/sync-all", requireAuth, authLimiter, api(async (req, res) => {
+  const all = await connected.list(req.user.id);
+  const connectedSocial = clips.SOCIAL_PROVIDERS.filter(id => all.some(x => x.id === id && x.connected));
+  if (!connectedSocial.length) return res.status(400).json({ error: "Connect at least one account (YouTube, TikTok, X, or Instagram) first." });
+  const results = {};
+  let total = 0;
+  for (const p of connectedSocial) {
+    try {
+      const fetched = await connected.syncSocialFeed(req.user.id, p);
+      const imported = await clips.upsertExternalClips(req.user.id, fetched);
+      results[p] = { ok: true, synced: imported.length };
+      total += imported.length;
+    } catch (e) {
+      results[p] = { ok: false, error: e.message };
+    }
+  }
+  res.json({ synced: total, results });
+}));
 app.post("/api/clips/sync/:provider", requireAuth, authLimiter, api(async (req, res) => {
   const provider = String(req.params.provider || "").toLowerCase();
   if (!clips.SOCIAL_PROVIDERS.includes(provider)) return res.status(400).json({ error: "Unsupported social provider." });
@@ -3769,7 +3787,7 @@ app.post("/api/clips/:id/save", requireAuth, api(async (req, res) => {
   res.json(await clips.toggleSave(req.user.id, idOf(req.params.id)));
 }));
 app.post("/api/clips/:id/view", requireAuth, api(async (req, res) => {
-  res.json(await clips.recordView(idOf(req.params.id)));
+  res.json(await clips.recordView(idOf(req.params.id), req.user.id, !!req.body?.privateMode));
 }));
 app.get("/api/clips/:id/comments", requireAuth, api(async (req, res) => {
   res.json({ comments: await clips.listComments(idOf(req.params.id)) });
