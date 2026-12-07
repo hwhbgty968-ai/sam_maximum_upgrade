@@ -34,3 +34,11 @@ test("category auto-detection and tag cleaning work safely", () => {
   assert.strictEqual(feed.cleanCategory("", "Unit Converter", "fast calculator tool"), "tool");
   assert.strictEqual(feed.cleanTags("  #Skiing, 3D!!, arcade, skiing "), "skiing,3d,arcade");
 });
+
+test("topCreators only selects columns the users table really has (no u.name)", async () => {
+  let sql = "";
+  const db = { all: async s => { sql = s; return [{ username: "ada", creations: 2, views: 10, likes: 1, remixes: 0, followers: 3 }]; } };
+  const out = await feed.topCreators(db, 5);
+  assert.ok(!/\bu\.name\b/.test(sql), "users has no name column");
+  assert.deepStrictEqual(out[0], { username: "ada", name: "ada", creations: 2, views: 10, likes: 1, remixes: 0, followers: 3 });
+});
