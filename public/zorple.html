@@ -903,7 +903,7 @@
   var KEY='zorple-tabs',MAX=8,KEEP=16,CREDIT=$('credit').textContent;
   // Open tabs and their results are kept for this browser tab only, so switching or reloading doesn't search again.
   var state={tabs:[],active:0,next:1,cache:[]};
-  try{var s=JSON.parse(sessionStorage.getItem(KEY));if(s&&Array.isArray(s.tabs)&&s.tabs.length&&Array.isArray(s.cache))state=s}catch(e){}
+  try{var s=JSON.parse(sessionStorage.getItem(KEY));if(s&&Array.isArray(s.tabs)&&s.tabs.length&&Array.isArray(s.cache)){s.tabs.forEach(function(t){if(t&&t.answer&&t.answer.asking)t.answer=null;if(t&&t.loading)t.loading=false});state=s}}catch(e){}
   state.tabs.forEach(function(t){t.loading=false;t.error='';if(t.answer&&!t.answer.done)t.answer=null;if(t.answer&&t.answer.turns)t.answer.turns=t.answer.turns.filter(function(x){return!x.asking})});
   if(state.auto!==false)state.auto=true;
   var loggedOut=false;
@@ -1215,11 +1215,11 @@
   }
   function drawAnswer(t){
     if(tab()!==t)return;
-    if(t.kind){$('tools').hidden=true;$('answer').hidden=true;return}
+    if(t.kind&&t.kind!=='research'){$('tools').hidden=true;$('answer').hidden=true;return}
     var d=cached(ck(t)),a=t.answer,box=$('answer');
     var typing=box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT';
     $('tools').hidden=!(d&&d.id&&(!a||a.failed));
-    box.hidden=!a;box.textContent='';box.setAttribute('aria-busy',String(!!(a&&a.asking)));
+    box.hidden=!(a&&d);box.textContent='';box.setAttribute('aria-busy',String(!!(a&&a.asking)));
     if(!a||!d)return;
     if(a.login){box.append(el('p',null,'Log in to Ezer to get an instant, detailed answer with every search. It’s free.'));var go=el('a','login','Log in to Ezer');go.href='/';go.setAttribute('data-out','');box.append(go);return}
     var body=el('div','body');box.append(body);var used=write(body,a.text||'',d.results);
@@ -1285,11 +1285,22 @@
     var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok){var d=await r.json().catch(function(){return{}}),e=new Error(d.error||'Something went wrong. Try again.');e.status=r.status;throw e}
     var reader=r.body.getReader(),text=new TextDecoder(),buffer='',done=false;
+    var consume=function(chunk){
+      var lines=chunk.split(/\r?\n/);
+      for(var j=0;j<lines.length;j++){
+        if(lines[j].indexOf('data: ')!==0)continue;
+        var m=JSON.parse(lines[j].slice(6));
+        if(m.error)throw new Error(m.error);
+        if(m.delta)onDelta(m.delta);
+        if(m.done)done=true;
+      }
+    };
     for(;;){
-      var part=await reader.read();if(part.done)break;
+      var part=await reader.read();
+      if(part.done){if(buffer.trim())consume(buffer);break}
       buffer+=text.decode(part.value,{stream:true});
-      var events=buffer.split('\n\n');buffer=events.pop();
-      for(var i=0;i<events.length;i++){if(events[i].indexOf('data: ')!==0)continue;var m=JSON.parse(events[i].slice(6));if(m.error)throw new Error(m.error);if(m.delta)onDelta(m.delta);if(m.done)done=true}
+      var events=buffer.split(/\r?\n\r?\n/);buffer=events.pop();
+      for(var i=0;i<events.length;i++)consume(events[i]);
     }
     if(!done)throw new Error('The answer stopped part-way. Try again.');
   }
