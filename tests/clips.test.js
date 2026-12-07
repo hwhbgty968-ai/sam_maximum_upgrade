@@ -105,7 +105,7 @@ async function mkUser(username, { plan = "free", role = "user" } = {}) {
     const yt = clips.parseSocialUrl("https://www.youtube.com/shorts/dQw4w9WgXcQ");
     assert.equal(yt.source, "youtube");
     assert.equal(yt.externalId, "dQw4w9WgXcQ");
-    assert.ok(yt.embedUrl.startsWith("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"));
+    assert.ok(yt.embedUrl.startsWith("https://www.youtube.com/embed/dQw4w9WgXcQ"));
 
     const tt = clips.parseSocialUrl("https://www.tiktok.com/@nasa/video/7123456789012345678");
     assert.equal(tt.source, "tiktok");
@@ -126,11 +126,26 @@ async function mkUser(username, { plan = "free", role = "user" } = {}) {
     const imp1 = await clips.importFromUrl(alice.id, { url: "https://www.youtube.com/shorts/dQw4w9WgXcQ", title: "Space Short" });
     assert.equal(imp1.kind, "embed");
     assert.equal(imp1.source, "youtube");
+    assert.ok(imp1.embedUrl.startsWith("https://www.youtube.com/embed/dQw4w9WgXcQ"));
+    assert.ok(imp1.privateEmbedUrl.startsWith("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"));
     const imp2 = await clips.importFromUrl(alice.id, { url: "https://youtu.be/dQw4w9WgXcQ" });
     assert.equal(imp2.id, imp1.id, "same video should deduplicate per user");
 
+    const impTt = await clips.importFromUrl(alice.id, { url: "https://www.tiktok.com/@nasa/video/7123456789012345678", title: "NASA TikTok" });
     const { clips: ytOnly } = await clips.listFeed(alice.id, { category: "youtube" });
     assert.ok(ytOnly.length >= 1 && ytOnly.every(c => c.source === "youtube"));
+
+    // Combined mode interleaves multiple sources rather than grouping one source first
+    const { clips: combined } = await clips.listFeed(alice.id, { category: "all" });
+    const first3Sources = new Set(combined.slice(0, 3).map(c => c.source));
+    assert.ok(first3Sources.size >= 2, "combined feed should interleave sources");
+
+    // Account History logs views when privateMode is false, skips when true
+    await clips.recordView(imp1.id, alice.id, false);
+    await clips.recordView(impTt.id, alice.id, true);
+    const { clips: hist } = await clips.listFeed(alice.id, { category: "history" });
+    assert.ok(hist.some(c => c.id === imp1.id), "watched clip appears in history");
+    assert.ok(!hist.some(c => c.id === impTt.id), "privateMode view is excluded from history");
   });
 
   await t("subscription grading enforces clips_created caps across Free, Premium, and Max", async () => {

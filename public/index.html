@@ -1763,18 +1763,21 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <div class="clips-acct-bar" id="clipsAcctBar" aria-label="Connected social accounts">
   <span style="font:700 12.5px inherit;color:var(--muted)">Connected feeds:</span>
   <div id="clipsAcctPills" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"></div>
-  <a href="/connect" class="clips-acct-pill" style="margin-left:auto">🔗 Manage accounts</a>
+  <button type="button" id="clipsSyncAllBtn" class="clips-acct-pill" style="margin-left:auto" title="Pull latest videos from all connected accounts">↻ Sync All</button>
+  <a href="/connect" class="clips-acct-pill">🔗 Manage accounts</a>
 </div>
 <div class="clips-topbar">
-  <div class="clips-cats" id="clipsCats" role="tablist" aria-label="Clip sources">
-    <button type="button" class="clips-cat active" data-cat="all">For You</button>
-    <button type="button" class="clips-cat" data-cat="youtube">▶ YouTube</button>
-    <button type="button" class="clips-cat" data-cat="tiktok">♪ TikTok</button>
-    <button type="button" class="clips-cat" data-cat="x">𝕏 X</button>
-    <button type="button" class="clips-cat" data-cat="instagram">◎ Instagram</button>
+  <div class="clips-cats" id="clipsCats" role="tablist" aria-label="Feed mode">
+    <button type="button" class="clips-cat active" data-cat="all" title="Combined mode: mixes all your social accounts together">✨ Combined</button>
+    <button type="button" class="clips-cat" data-cat="youtube" title="Selected mode: YouTube Shorts only">▶ YouTube</button>
+    <button type="button" class="clips-cat" data-cat="tiktok" title="Selected mode: TikTok only">♪ TikTok</button>
+    <button type="button" class="clips-cat" data-cat="x" title="Selected mode: X only">𝕏 X</button>
+    <button type="button" class="clips-cat" data-cat="instagram" title="Selected mode: Instagram Reels only">◎ Instagram</button>
     <button type="button" class="clips-cat" data-cat="saved">🔖 Saved</button>
+    <button type="button" class="clips-cat" data-cat="history">🕒 History</button>
   </div>
   <div class="clips-tools">
+    <button type="button" id="clipsHistBtn" class="clips-timer-pill" title="When ON, plays with standard platform embeds so watching updates your real account watch history (where your browser allows signed-in cookies) and Ezer History. Click for Private mode.">📜 Account History: On</button>
     <button type="button" id="clipsTimerBtn" class="clips-timer-pill" title="Anti-doomscroll focus timer (click to cycle 15m / 30m / Off)">⏱ Focus: 15m</button>
     <button type="button" id="clipsCreateOpen" class="primary" style="padding:7px 14px;border-radius:999px;font-size:13px">+ Add Video / Sync</button>
   </div>
@@ -8057,7 +8060,7 @@ if($('fcAddCardBtn'))$('fcAddCardBtn').addEventListener('click',async()=>{
 });
 
 // ---------------- Ezer Clips (TikTok-style 9:16 Vertical Feed) ----------------
-let clipsList=[],clipsCat='all',clipsActiveIdx=0,clipsSceneIdx=0,clipsPaused=false,clipsVoiceOn=false;
+let clipsList=[],clipsCat='all',clipsActiveIdx=0,clipsSceneIdx=0,clipsPaused=false,clipsVoiceOn=false,clipsPrivateMode=false;
 let clipsTickTimer=null,clipsSceneProg=0,clipsSeenIds=new Set(),clipsCommentClipId=null;
 let clipsFocusMins=15,clipsFocusLeft=15*60,clipsFocusTimer=null;
 
@@ -8163,7 +8166,7 @@ function clipsStartActive(idx){
   const clip=clipsList[idx];if(!clip)return;
   if(!clipsSeenIds.has(clip.id)){
     clipsSeenIds.add(clip.id);
-    api(`/api/clips/${clip.id}/view`,{method:'POST'}).catch(()=>{});
+    api(`/api/clips/${clip.id}/view`,{method:'POST',body:JSON.stringify({privateMode:clipsPrivateMode})}).catch(()=>{});
   }
   const card=$('clipsFeed')?.querySelector(`.clip-card[data-idx="${idx}"]`);
   if(card)card.classList.remove('paused');
@@ -8219,7 +8222,7 @@ function renderClipsFeed(){
       const ew=document.createElement('div');ew.className='clip-embed-wrap';
       const fr=document.createElement('iframe');
       fr.className='clip-embed-frame';
-      fr.src=clip.embedUrl;
+      fr.src=(clipsPrivateMode&&clip.privateEmbedUrl)?clip.privateEmbedUrl:clip.embedUrl;
       fr.title=clip.title||'Embedded clip';
       fr.loading='lazy';
       fr.referrerPolicy='strict-origin-when-cross-origin';
@@ -8227,7 +8230,7 @@ function renderClipsFeed(){
       fr.allowFullscreen=true;
       ew.append(fr);
       const scrim=document.createElement('div');scrim.className='clip-embed-scrim';
-      const srcPill=mk('div','clip-src-pill',CLIP_SRC_LABEL[clip.source]||clip.source);
+      const srcPill=mk('div','clip-src-pill',(CLIP_SRC_LABEL[clip.source]||clip.source)+(clipsPrivateMode?' · Private':''));
       card.append(ew,scrim,srcPill);
     }else{
       const prog=document.createElement('div');prog.className='clip-progress';
@@ -8395,6 +8398,22 @@ if($('clipsCats'))$('clipsCats').addEventListener('click',e=>{
 });
 if($('clipsPrevBtn'))$('clipsPrevBtn').addEventListener('click',()=>clipsScrollTo(clipsActiveIdx-1));
 if($('clipsNextBtn'))$('clipsNextBtn').addEventListener('click',()=>clipsScrollTo(clipsActiveIdx+1));
+if($('clipsSyncAllBtn'))$('clipsSyncAllBtn').addEventListener('click',async()=>{
+  const btn=$('clipsSyncAllBtn');btn.disabled=true;btn.textContent='↻ Syncing…';
+  try{
+    const d=await api('/api/clips/sync-all',{method:'POST'});
+    showToast(d.synced?`Synced ${d.synced} videos across your connected accounts!`:'All connected feeds are up to date.');
+    await loadClips();
+  }catch(e){showToast(e.message)}
+  finally{btn.disabled=false;btn.textContent='↻ Sync All'}
+});
+if($('clipsHistBtn'))$('clipsHistBtn').addEventListener('click',()=>{
+  clipsPrivateMode=!clipsPrivateMode;
+  $('clipsHistBtn').textContent=clipsPrivateMode?'🕵️ Private Mode (No History)':'📜 Account History: On';
+  $('clipsHistBtn').classList.toggle('warn',clipsPrivateMode);
+  renderClipsFeed();
+  showToast(clipsPrivateMode?'Private Mode on: YouTube uses no-cookie embed & history is paused.':'Account History on: watching syncs to your signed-in account embeds & Ezer History.');
+});
 if($('clipsTimerBtn'))$('clipsTimerBtn').addEventListener('click',()=>{
   clipsFocusMins=clipsFocusMins===15?30:clipsFocusMins===30?0:15;
   clipsFocusLeft=clipsFocusMins*60;
