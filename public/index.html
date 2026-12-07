@@ -474,6 +474,10 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 #appbuilderSection.e44-work #builderGenerate:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}
 #appbuilderSection.e44-work .secondary{background:#161b24;color:#d1d5db;border-color:#262d3d}
 #appbuilderSection.e44-work .secondary:hover{background:#1f2633}
+#appbuilderSection.e44-work .e44-steps{display:flex;flex-direction:column;gap:4px;margin:8px 0 6px;padding:8px 10px;border-radius:10px;background:#0e121b;border:1px solid #1e2536;font-size:12px}
+#appbuilderSection.e44-work .e44-step{display:flex;align-items:center;gap:7px;color:#94a3b8}
+#appbuilderSection.e44-work .e44-step.done{color:#4ade80}
+#appbuilderSection.e44-work .e44-step.active{color:#38bdf8;font-weight:600}
 #appbuilderSection.e44-work .e44-helper-drawer{margin-top:8px;border:1px solid #1e2432;border-radius:12px;background:#11151e;overflow:hidden;flex:0 0 auto}
 #appbuilderSection.e44-work .e44-helper-drawer[open]{max-height:220px;overflow:auto}
 #appbuilderSection.e44-work .e44-helper-drawer>summary{list-style:none;cursor:pointer;padding:8px 12px;font-size:12px;font-weight:600;color:#94a3b8;display:flex;align-items:center;justify-content:space-between;user-select:none}
@@ -2217,7 +2221,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
   <div id="e44AppsWrap" class="e44-appswrap hidden"><h3>Your apps</h3><div id="e44Apps" class="e44-apps"></div></div>
 </div>
 <div id="e44WorkView" class="e44-workview">
-<div class="e44-worktop"><button id="e44Back" class="e44-outline">← All apps</button><b class="e44-brand">Ezer 44</b><span class="grow"></span><span class="muted" style="font-size:12.5px">Mode</span><div class="e44-mwrap"><button id="e44WorkMode" class="e44-mbtn e44-mbtn">Build ▾</button></div></div>
+<div class="e44-worktop"><button id="e44Back" class="e44-outline">← All apps</button><b class="e44-brand">Ezer 44</b><span class="grow"></span><button id="e44WorkSpeed" class="e44-mbtn" type="button" title="Toggle Studio Quality (multi-pass flagship) vs Fast">✨ Studio Quality</button><span class="muted" style="font-size:12.5px">Mode</span><div class="e44-mwrap"><button id="e44WorkMode" class="e44-mbtn e44-mbtn">Build ▾</button></div></div>
 <h2 class="e44-oldtitle">Ezer 44 <span class="e44-badge">App Builder</span></h2>
 <p class="muted">Chat with Sam to build a website, tool or game. Watch it being written live, click any part of it to change it, give it its own database, then publish it to a public link anyone can use.</p>
 <div id="e44Templates" class="e44-templates"><span class="muted">Start from a template:</span></div>
@@ -6945,7 +6949,7 @@ let currentBuilderApp=null,builderCtl=null,builderErrs=[],builderBuilding=false,
 const BUILDER_REPORTER='<script>(function(){function s(m){try{parent.postMessage({ezerPreview:1,error:String(m).slice(0,300)},"*")}catch(e){}}window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""))});window.addEventListener("unhandledrejection",function(e){s("Unhandled promise: "+((e.reason&&e.reason.message)||e.reason))});var ce=console.error;console.error=function(){s([].slice.call(arguments).join(" "));ce&&ce.apply(console,arguments)}})()<\/script>';
 // Ezer 44: window.ezer.db inside the preview (calls go through this page to the app's own database), and the
 // "Select to edit" picker. Both only post plain data; this page checks every message came from the preview frame.
-const BUILDER_SDK='<script>(function(){var n=0,w={};function runSmoke(){var checks=[];var body=document.body;var hasContent=!!(body&&((body.innerText||"").trim().length>0||document.querySelector("canvas,svg")));checks.push({name:"Renders visible content",ok:hasContent,detail:hasContent?"DOM rendered":"Page body appears empty"});var ctrls=document.querySelectorAll("button,input,select,textarea,a,canvas").length;checks.push({name:"Interactive elements present",ok:ctrls>0,detail:ctrls+" interactive element"+(ctrls===1?"":"s")});var ov=(document.documentElement.scrollWidth||0)>(window.innerWidth||0)+12;checks.push({name:"No horizontal overflow",ok:!ov,detail:ov?"Content wider than viewport ("+document.documentElement.scrollWidth+"px vs "+window.innerWidth+"px)":"Fits viewport cleanly"});var canvases=[].slice.call(document.querySelectorAll("canvas"));if(canvases.length){var badC=canvases.some(function(c){return c.width===0||c.height===0});checks.push({name:"Canvas initialised",ok:!badC,detail:badC?"A canvas has 0 width or height":"Canvas sized properly"})}var btns=[].slice.call(document.querySelectorAll("button"));var unlabeled=btns.filter(function(b){return!(b.innerText||b.getAttribute("aria-label")||b.getAttribute("title")||"").trim()}).length;checks.push({name:"Accessible buttons",ok:unlabeled===0,detail:unlabeled?unlabeled+" button(s) missing label":"All buttons labelled"});parent.postMessage({ezerSmokeResult:1,checks:checks},"*")}window.addEventListener("message",function(e){var d=e.data;if(!d)return;if(d.ezerReply&&w[d.id]){var p=w[d.id];delete w[d.id];d.error?p[1](new Error(d.error)):p[0](d.result)}if("ezerSelect" in d)sel(!!d.ezerSelect);if(d.ezerSmokeTest)runSmoke()});function call(op,a){return new Promise(function(res,rej){var id=++n;w[id]=[res,rej];parent.postMessage({ezerCall:1,id:id,op:op,args:a},"*");setTimeout(function(){if(w[id]){delete w[id];rej(new Error("Ezer didn\'t answer"))}},15000)})}window.ezer={db:{list:function(c){return call("list",[c])},add:function(c,d){return call("add",[c,d])},update:function(c,i,p){return call("update",[c,i,p])},remove:function(c,i){return call("remove",[c,i])}}};var on=false,box=null;function path(el){var p=[];while(el&&el.nodeType===1&&p.length<5){var s=el.tagName.toLowerCase();if(el.id)s+="#"+el.id;else if(el.className&&typeof el.className==="string")s+="."+el.className.trim().split(/\\s+/).slice(0,2).join(".");p.unshift(s);el=el.parentElement}return p.join(" > ")}function mv(e){if(!on)return;if(!box){box=document.createElement("div");box.style.cssText="position:fixed;pointer-events:none;border:2px solid #3ab0e6;background:rgba(58,176,230,.15);z-index:2147483647;border-radius:4px;transition:all .05s"}if(!box.parentNode)document.documentElement.appendChild(box);var r=e.target.getBoundingClientRect();box.style.left=r.left+"px";box.style.top=r.top+"px";box.style.width=r.width+"px";box.style.height=r.height+"px"}function ck(e){if(!on)return;e.preventDefault();e.stopPropagation();var t=e.target;parent.postMessage({ezerPick:1,path:path(t),tag:t.tagName.toLowerCase(),text:(t.innerText||t.value||t.alt||"").trim().slice(0,120)},"*");sel(false)}function sel(v){on=v;document.documentElement.style.cursor=v?"crosshair":"";if(!v&&box&&box.parentNode)box.remove()}document.addEventListener("mousemove",mv,true);document.addEventListener("click",ck,true)})()<\/script>';
+const BUILDER_SDK='<script>(function(){var n=0,w={};function runSmoke(){var checks=[];var body=document.body;var text=(body&&(body.innerText||"")||"").trim();var hasContent=!!(body&&(text.length>0||document.querySelector("canvas,svg")));checks.push({name:"Renders visible content",ok:hasContent,detail:hasContent?"DOM rendered":"Page body appears empty"});var ctrls=document.querySelectorAll("button,input,select,textarea,a,canvas").length;checks.push({name:"Interactive elements present",ok:ctrls>0,detail:ctrls+" interactive element"+(ctrls===1?"":"s")});var ov=(document.documentElement.scrollWidth||0)>(window.innerWidth||0)+12;checks.push({name:"No horizontal overflow",ok:!ov,detail:ov?"Content wider than viewport ("+document.documentElement.scrollWidth+"px vs "+window.innerWidth+"px)":"Fits viewport cleanly"});var canvases=[].slice.call(document.querySelectorAll("canvas"));if(canvases.length){var badC=canvases.some(function(c){var r=c.getBoundingClientRect();return c.width===0||c.height===0||r.width<60||r.height<60});checks.push({name:"Canvas initialised",ok:!badC,detail:badC?"A canvas has 0 or tiny dimensions":"Canvas sized properly"})}var hasNan=/\\b(?:NaN|undefined)\\b/.test(text);checks.push({name:"Clean UI text",ok:!hasNan,detail:hasNan?"Visible NaN or undefined text found in UI":"No broken NaN/undefined text"});var btns=[].slice.call(document.querySelectorAll("button"));var unlabeled=btns.filter(function(b){return!(b.innerText||b.getAttribute("aria-label")||b.getAttribute("title")||"").trim()}).length;checks.push({name:"Accessible buttons",ok:unlabeled===0,detail:unlabeled?unlabeled+" button(s) missing label":"All buttons labelled"});parent.postMessage({ezerSmokeResult:1,checks:checks},"*")}window.addEventListener("message",function(e){var d=e.data;if(!d)return;if(d.ezerReply&&w[d.id]){var p=w[d.id];delete w[d.id];d.error?p[1](new Error(d.error)):p[0](d.result)}if("ezerSelect" in d)sel(!!d.ezerSelect);if(d.ezerSmokeTest)runSmoke()});function call(op,a){return new Promise(function(res,rej){var id=++n;w[id]=[res,rej];parent.postMessage({ezerCall:1,id:id,op:op,args:a},"*");setTimeout(function(){if(w[id]){delete w[id];rej(new Error("Ezer didn\'t answer"))}},15000)})}window.ezer={db:{list:function(c){return call("list",[c])},add:function(c,d){return call("add",[c,d])},update:function(c,i,p){return call("update",[c,i,p])},remove:function(c,i){return call("remove",[c,i])}}};var on=false,box=null;function path(el){var p=[];while(el&&el.nodeType===1&&p.length<5){var s=el.tagName.toLowerCase();if(el.id)s+="#"+el.id;else if(el.className&&typeof el.className==="string")s+="."+el.className.trim().split(/\\s+/).slice(0,2).join(".");p.unshift(s);el=el.parentElement}return p.join(" > ")}function mv(e){if(!on)return;if(!box){box=document.createElement("div");box.style.cssText="position:fixed;pointer-events:none;border:2px solid #3ab0e6;background:rgba(58,176,230,.15);z-index:2147483647;border-radius:4px;transition:all .05s"}if(!box.parentNode)document.documentElement.appendChild(box);var r=e.target.getBoundingClientRect();box.style.left=r.left+"px";box.style.top=r.top+"px";box.style.width=r.width+"px";box.style.height=r.height+"px"}function ck(e){if(!on)return;e.preventDefault();e.stopPropagation();var t=e.target;parent.postMessage({ezerPick:1,path:path(t),tag:t.tagName.toLowerCase(),text:(t.innerText||t.value||t.alt||"").trim().slice(0,120)},"*");sel(false)}function sel(v){on=v;document.documentElement.style.cursor=v?"crosshair":"";if(!v&&box&&box.parentNode)box.remove()}document.addEventListener("mousemove",mv,true);document.addEventListener("click",ck,true)})()<\/script>';
 window.addEventListener('message',e=>{
   const f=$('builderPreview');if(!f||e.source!==f.contentWindow||!e.data)return;const d=e.data;
   if(d.ezerPick){builderPicked={path:String(d.path||'').slice(0,300),tag:String(d.tag||'').slice(0,20),text:String(d.text||'').slice(0,120)};$('builderPickText').textContent='<'+builderPicked.tag+'>'+(builderPicked.text?' "'+builderPicked.text+'"':'');$('builderPick').classList.remove('hidden');$('builderSelect').classList.remove('on');$('builderPrompt').focus();return}
@@ -7065,7 +7069,7 @@ function builderShowQuality(checks){
   const el=$('builderQuality');if(!el)return;
   if(!checks||typeof checks.score!=='number'){el.classList.add('hidden');return}
   el.classList.remove('hidden');
-  el.textContent=(checks.ok?'✓ ':'⚠️ ')+'Quality '+checks.score+'/100'+(checks.repaired?' · auto-repaired':'');
+  el.textContent=(checks.ok?'✓ ':'⚠️ ')+'Quality '+checks.score+'/100'+(checks.polished?' · studio-polished':'')+(checks.repaired?' · auto-repaired':'');
   const notes=[...(checks.problems||[]),...(checks.warnings||[])];
   el.title=notes.length?notes.join('\n'):'All syntax, responsive, and sandbox checks passed!';
 }
@@ -7185,8 +7189,13 @@ function bcAdd(who,text){const m=mk('div','bc-msg '+who);m.append(mk('b',null,wh
 function bcReset(intro){const c=$('builderChat');c.innerHTML='';bcAdd('sam',intro||"Tell me what to build — a game, a tool, a website. I'll plan it, write it live on the right, then you can keep chatting with me to change anything.")}
 async function builderRun(body,said){
   const runSeq=++builderRunSeq;
-  bcAdd('me',said||body.prompt);const bubble=bcAdd('sam','On it…'),bText=bubble.lastChild,bStat=mk('div','bc-status live','Connecting…');bubble.append(bStat);
-  const bPlan=t=>{let ul=bubble.querySelector('ul');if(!ul){bText.textContent=currentBuilderApp&&body.appId?'Here\'s what I\'m changing:':'Here\'s my plan:';ul=document.createElement('ul');bubble.insertBefore(ul,bStat)}ul.innerHTML='';t.forEach(l=>ul.append(mk('li',null,l)));bcScroll()};
+  bcAdd('me',said||body.prompt);const bubble=bcAdd('sam','On it…'),bText=bubble.lastChild,bStat=mk('div','bc-status live','Connecting…');
+  const bSteps=mk('div','e44-steps','');
+  const stepEls=['Architect & plan','Write live code','Studio polish & audit','Launch live preview'].map(lbl=>{const s=mk('div','e44-step','○ '+lbl);bSteps.append(s);return {el:s,lbl}});
+  const setStep=idx=>{stepEls.forEach((s,i)=>{s.el.className='e44-step'+(i<idx?' done':i===idx?' active':'');s.el.textContent=(i<idx?'✓ ':i===idx?'⚡ ':'○ ')+s.lbl})};
+  setStep(0);
+  bubble.append(bSteps,bStat);
+  const bPlan=t=>{let ul=bubble.querySelector('ul');if(!ul){bText.textContent=currentBuilderApp&&body.appId?'Here\'s what I\'m changing:':'Here\'s my plan:';ul=document.createElement('ul');bubble.insertBefore(ul,bSteps)}ul.innerHTML='';t.forEach(l=>ul.append(mk('li',null,l)));bcScroll()};
   const msg=$('builderMsg');msg.textContent='';builderClearErrors();builderSetBusy(true);
   builderCtl=new AbortController();const code=$('builderCode');code.textContent='';code.classList.add('typing');
   builderTab('split');builderStatus('Connecting to Sam…');const _bs=builderStatus;builderStatus=t=>{_bs(t);if(t)bStat.textContent=t};
@@ -7201,7 +7210,7 @@ async function builderRun(body,said){
       while((k=buf.indexOf('\n\n'))>=0){
         const line=buf.slice(0,k);buf=buf.slice(k+2);if(!line.startsWith('data: '))continue;
         let ev;try{ev=JSON.parse(line.slice(6))}catch{continue}
-        if(ev.model)builderStatus('Sam is coding live with '+ev.model+'…');
+        if(ev.model){setStep(1);builderStatus('Sam is coding live with '+ev.model+'…')}
         if(ev.delta){
           text+=ev.delta;code.textContent=text;code.scrollTop=code.scrollHeight;
           const lines=text.split('\n').length;
@@ -7211,7 +7220,8 @@ async function builderRun(body,said){
           const now=Date.now();if(now-lastRender>900&&/<body/i.test(text)){lastRender=now;previewBuilderHtml(text.slice(Math.max(0,text.search(/<!doctype|<html/i))));if(!shownPreview&&/<script/i.test(text)){shownPreview=true}}
         }
         if(ev.continuing)builderStatus(`Continuing seamlessly (part ${(ev.round||1)+1})…`);
-        if(ev.repairing)builderStatus('🔧 Auto-repairing syntax/code issue'+(ev.round?' (pass '+ev.round+'/2)':'')+'…');
+        if(ev.polishing){setStep(2);builderStatus('✨ Running Studio Polish pass for maximum quality…')}
+        if(ev.repairing){setStep(2);builderStatus('🔧 Auto-repairing syntax/code issue'+(ev.round?' (pass '+ev.round+'/2)':'')+'…')}
         if(ev.done)done=ev.done;if(ev.error)err=ev.error;
       }
     }
@@ -7223,6 +7233,7 @@ async function builderRun(body,said){
     if(currentBuilderApp){code.textContent=currentBuilderApp.html;builderTab(builderViewMode==='code'?'code':'preview');previewBuilderHtml(currentBuilderApp.html)}
     return false;
   }
+  setStep(4);
   window._lastFailedBuilderPrompt='';
   currentBuilderApp=done.app;builderSyncVirtual(done.app.html);$('builderSmokeBox')?.classList.add('hidden');
   const auditProblems=(done.checks&&Array.isArray(done.checks.problems))?done.checks.problems.filter(Boolean):[];
@@ -7310,7 +7321,8 @@ const E44_THEMES={auto:['Auto','Sam picks the best visual style'],modern:['Moder
 function e44View(work){$('appbuilderSection').classList.toggle('e44-work',!!work);$('appbuilderSection').classList.toggle('e44-home',!work);if(!work){e44Grid();$('e44Name').textContent=(myUsername||'there').replace(/^./,c=>c.toUpperCase());setTimeout(()=>$('e44Prompt').focus(),50)}}
 function e44Menu(btn,items,cur,onPick){document.querySelectorAll('.e44-pop').forEach(x=>x.remove());const m=mk('div','e44-pop');Object.entries(items).forEach(([k,[l,d]])=>{const b=mk('button',k===cur?'on':null);b.type='button';b.append(mk('b',null,l),mk('small',null,d));b.onclick=e=>{e.stopPropagation();m.remove();onPick(k)};m.append(b)});btn.parentElement.append(m)}
 document.addEventListener('click',e=>{if(!e.target.closest('.e44-pop,.e44-mbtn'))document.querySelectorAll('.e44-pop').forEach(x=>x.remove())});
-function e44Labels(){$('e44ModeLbl').textContent=E44_MODES[E44.mode][0];$('e44AutoLbl').textContent=E44_SPEEDS[E44.speed][0];if($('e44ThemeLbl'))$('e44ThemeLbl').textContent=E44_THEMES[E44.theme]?.[0]||'Style';$('e44WorkMode').textContent=E44_MODES[E44.mode][0]+' ▾'}
+function e44Labels(){$('e44ModeLbl').textContent=E44_MODES[E44.mode][0];$('e44AutoLbl').textContent=E44_SPEEDS[E44.speed][0];if($('e44ThemeLbl'))$('e44ThemeLbl').textContent=E44_THEMES[E44.theme]?.[0]||'Style';$('e44WorkMode').textContent=E44_MODES[E44.mode][0]+' ▾';if($('e44WorkSpeed'))$('e44WorkSpeed').textContent=E44.speed==='fast'?'⚡ Fast':'✨ Studio Quality'}
+if($('e44WorkSpeed'))$('e44WorkSpeed').onclick=()=>{E44.speed=E44.speed==='fast'?'best':'fast';try{localStorage.setItem('e44.speed',E44.speed)}catch{}e44Labels()};
 $('e44Mode').onclick=e=>{e.stopPropagation();e44Menu($('e44Mode'),E44_MODES,E44.mode,k=>{E44.mode=k;e44Labels()})};
 $('e44WorkMode').onclick=e=>{e.stopPropagation();e44Menu($('e44WorkMode'),E44_MODES,E44.mode,k=>{E44.mode=k;e44Labels()})};
 $('e44Auto').onclick=e=>{e.stopPropagation();e44Menu($('e44Auto'),E44_SPEEDS,E44.speed,k=>{E44.speed=k;try{localStorage.setItem('e44.speed',k)}catch{}e44Labels()})};

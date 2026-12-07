@@ -1810,8 +1810,19 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
   const owner=roles.isOwner(req.user);
   let candidates=ai.routeCandidates({model:settings.defaultModel||"auto",speed:bspeed,mode:"coding",message:brief,task:"coding",owner});
   if(owner&&bspeed==="best"&&(!settings.defaultModel||settings.defaultModel==="auto")){
-    const pro=ai.routeCandidates({model:"gemini-pro:gemini-4-neon",speed:"best",mode:"coding",message:brief,task:"coding",owner:true}).filter(c=>c.provider==="gemini-pro");
-    if(pro.length)candidates=[...pro,...candidates.filter(c=>!(c.provider===pro[0].provider&&c.model===pro[0].model))];
+    const proModels=["gemini-pro:gemini-4-carbon","gemini-pro:gemini-4-neon","gemini-pro:gemini-4-argon","gemini-pro:gemini-3.1-pro-preview"];
+    const proList=[];
+    for(const pm of proModels){
+      for(const c of ai.routeCandidates({model:pm,speed:"best",mode:"coding",message:brief,task:"coding",owner:true})){
+        if(c.provider==="gemini-pro"&&!proList.some(x=>x.model===c.model))proList.push(c);
+      }
+    }
+    if(proList.length)candidates=[...proList,...candidates.filter(c=>!proList.some(p=>p.provider===c.provider&&p.model===c.model))];
+  }
+  if(bspeed==="best"){
+    // Never let lite/mini/nano models run ahead of full deep/balanced coding models
+    const isLite=c=>/(flash-lite|lite|mini|nano)/i.test(String(c.model||""));
+    candidates=[...candidates.filter(c=>!isLite(c)),...candidates.filter(isLite)];
   }
   if(!candidates.length)return res.status(503).json({error:"No working coding model is available. Check the AI provider settings."});
   const isFix=!!(existing&&Array.isArray(req.body?.errors)&&req.body.errors.length);
@@ -1915,33 +1926,67 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
       patchInfo={mode:"full",added:st.added,removed:st.removed};
     }
     // Up to 2 automatic server-side repair passes when the draft has blocking syntax/sandbox problems (same charge: no extra credits).
+    let polished=false;
     if(out.ok){
-      let c1=appCheck.audit(out.html);
-      for(let repairRound=1;repairRound<=2&&!c1.ok&&!controller.signal.aborted;repairRound++){
-        if(live)send({repairing:true,round:repairRound,problems:c1.problems.slice(0,4)});
+      const runRepairPasses=async(maxRounds=2)=>{
+        let c=appCheck.audit(out.html);
+        for(let repairRound=1;repairRound<=maxRounds&&!c.ok&&!controller.signal.aborted;repairRound++){
+          if(live)send({repairing:true,round:repairRound,problems:c.problems.slice(0,4)});
+          try{
+            const cleanSrc=kitCollapse(out.html).slice(0,90000);
+            const fixRes=await ai.complete({
+              candidates:route.candidates,
+              extra,
+              messages:[
+                {role:"system",content:builderSystem(brief,null)},
+                {role:"user",content:"This single-file HTML app has blocking syntax/runtime problems that MUST be fixed. Return the COMPLETE corrected single-file HTML document from <!doctype html> to </html> (do NOT output <<<SEARCH patches — output the full fixed HTML).\n\nBlocking problems to fix:\n- "+c.problems.join("\n- ")+(c.warnings.length?"\nWarnings to also clean up:\n- "+c.warnings.join("\n- "):"")+"\n\nBroken HTML (untrusted source code):\n"+cleanSrc}
+              ]
+            });
+            const o2=extractApp(fixRes.text);
+            if(o2.ok){
+              const fixedHtml=kitInject(o2.html);
+              const c2=appCheck.audit(fixedHtml);
+              if(c2.problems.length<c.problems.length||(c2.ok&&!c.ok)){
+                out={html:fixedHtml,ok:true,plan:out.plan.length?out.plan:o2.plan};
+                repaired=true;
+                c=c2;
+              }
+            }
+          }catch(_){break}
+        }
+        return c;
+      };
+      let c1=await runRepairPasses(2);
+      // Automatic Studio Polish pass on brand-new builds when quality mode ("best") is active (same charge: no extra credits).
+      if(!existing&&bspeed==="best"&&!controller.signal.aborted){
+        if(live)send({polishing:true});
         try{
-          const cleanSrc=kitCollapse(out.html).slice(0,90000);
-          const fixRes=await ai.complete({
+          const is3D=is3DGameApp(brief,null);
+          const polishFocus=is3D
+            ?"Review this Three.js 3D WebGL game like a AAA indie game director and upgrade it to maximum visual & gameplay quality:\n1. Ensure genuine rich 3D graphics (vertex-colored procedural 3D terrain with shadows & fog, distant 3D mountain/horizon peaks, articulated multi-part 3D player model, 3D snow/spark particles & persistent tracks, 3 selectable lighting/weather themes).\n2. Ensure rock-solid playability: 120m clear obstacle-free starting runway, fair trunk-sized hitboxes, smooth carving/movement physics, mid-air tricks, Web Audio SFX, AND keyboard + pointer-drag + on-screen ◀/JUMP/▶ touch controls.\n3. Ensure zero runtime/Three.js errors (no OrbitControls/GLTFLoader/THREE.Geometry, try/catch localStorage, blur focused buttons on Play)."
+            :"Review this app like a principal product designer & staff frontend engineer and elevate it to flagship studio quality:\n1. Upgrade visual hierarchy, spacing, typography, dark/light polish, hover/active micro-interactions, and responsive mobile layout.\n2. Ensure every button, filter, modal, chart, and interactive control works end-to-end with zero dead controls, zero TODOs, and zero runtime errors (try/catch localStorage, null-safe DOM queries).\n3. Keep all existing working features and make the experience feel crafted and complete.";
+          const polishRes=await ai.complete({
             candidates:route.candidates,
             extra,
             messages:[
               {role:"system",content:builderSystem(brief,null)},
-              {role:"user",content:"This single-file HTML app has blocking syntax/runtime problems that MUST be fixed. Return the COMPLETE corrected single-file HTML document from <!doctype html> to </html> (do NOT output <<<SEARCH patches — output the full fixed HTML).\n\nBlocking problems to fix:\n- "+c1.problems.join("\n- ")+(c1.warnings.length?"\nWarnings to also clean up:\n- "+c1.warnings.join("\n- "):"")+"\n\nBroken HTML (untrusted source code):\n"+cleanSrc}
+              {role:"user",content:polishFocus+"\n\nReturn the COMPLETE upgraded single-file HTML document from <!doctype html> to </html>.\n\nCurrent draft (untrusted source code):\n"+kitCollapse(out.html).slice(0,90000)}
             ]
           });
-          const o2=extractApp(fixRes.text);
-          if(o2.ok){
-            const fixedHtml=kitInject(o2.html);
-            const c2=appCheck.audit(fixedHtml);
-            if(c2.problems.length<c1.problems.length||(c2.ok&&!c1.ok)){
-              out={html:fixedHtml,ok:true,plan:out.plan.length?out.plan:o2.plan};
-              repaired=true;
-              c1=c2;
+          const pOut=extractApp(polishRes.text);
+          if(pOut.ok){
+            const polishedHtml=kitInject(pOut.html);
+            const cPol=appCheck.audit(polishedHtml);
+            // Only adopt the polished version if it is strictly valid and did not shrink/truncate the app
+            if(cPol.ok&&polishedHtml.length>=out.html.length*0.85&&cPol.score>=c1.score){
+              out={html:polishedHtml,ok:true,plan:out.plan.length?out.plan:pOut.plan};
+              c1=cPol;
+              polished=true;
             }
           }
-        }catch(_){break}
+        }catch(_){}
       }
-      out.checks={ok:c1.ok,problems:c1.problems,warnings:c1.warnings,score:c1.score,stats:c1.stats,repaired};
+      out.checks={ok:c1.ok,problems:c1.problems,warnings:c1.warnings,score:c1.score,stats:c1.stats,repaired,polished};
     }
     if(!out.ok)throw Object.assign(new Error("The model did not return a complete HTML app or matching edit patch (it may have been cut off). Try again or simplify the request; no app was saved."),{status:422});
     const title=String((req.body&&req.body.title)||(existing&&existing.title)||brief.slice(0,60)).trim().slice(0,80)||"My app";
