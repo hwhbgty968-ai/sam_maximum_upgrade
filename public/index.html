@@ -7054,13 +7054,20 @@ async function builderRun(body,said){
           // Render the app as it grows (about once a second) once the page body has started.
           const now=Date.now();if(now-lastRender>1200&&/<body/i.test(text)){lastRender=now;previewBuilderHtml(text.slice(Math.max(0,text.search(/<!doctype|<html/i))));if(!shownPreview&&/<script/i.test(text)){shownPreview=true}}
         }
+        if(ev.continuing)builderStatus(`Continuing seamlessly (part ${(ev.round||1)+1})…`);
         if(ev.repairing)builderStatus('Checking the code… Sam found a problem and is fixing it…');
         if(ev.done)done=ev.done;if(ev.error)err=ev.error;
       }
     }
   }catch(e){if(e.name==='AbortError'){err='Stopped. Nothing was saved; your last version is unchanged.'}else{err=e.message;errCode=e.code||null}}
   code.classList.remove('typing');builderStatus=_bs;builderSetBusy(false);builderStatus('');bStat.classList.remove('live');
-  if(!done){msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';bStat.textContent='✗ '+msg.textContent;appendUpgradeNudge(bubble,errCode);bcScroll();if(currentBuilderApp)previewBuilderHtml(currentBuilderApp.html);return false}
+  if(!done){
+    if(body&&body.prompt&&body.prompt.trim().length>=8)window._lastFailedBuilderPrompt=body.prompt;
+    msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';bStat.textContent='✗ '+msg.textContent;appendUpgradeNudge(bubble,errCode);bcScroll();
+    if(currentBuilderApp){code.textContent=currentBuilderApp.html;builderTab(false);previewBuilderHtml(currentBuilderApp.html)}
+    return false;
+  }
+  window._lastFailedBuilderPrompt='';
   currentBuilderApp=done.app;builderSyncVirtual(done.app.html);$('builderSmokeBox')?.classList.add('hidden');builderTab(false);previewBuilderHtml(done.app.html);builderShowQuality(done.checks);if(done.plan&&done.plan.length)builderShowPlan(done.plan);
   $('builderPreviewTitle').textContent=done.app.title;$('builderTitle').value=done.app.title;$('builderDuplicate').disabled=$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=false;builderPublishUI();
   const patchSummary=done.patch?.mode==='patch'?` Surgical edit (${done.patch.applied} patch${done.patch.applied===1?'':'es'} · +${done.patch.added}/-${done.patch.removed} lines).`:'';
@@ -7098,7 +7105,11 @@ async function openBuilderApp(id){
 $('builderPrompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!builderBuilding)$('builderGenerate').click()}});
 $('builderGenerate').onclick=async()=>{
   if(!$('builderPrompt').value.trim()){$('builderMsg').textContent='Describe the app you want built.';return}
-  let ask=$('builderPrompt').value;if(builderPicked&&currentBuilderApp){ask='[The user clicked this element in the app: <'+builderPicked.tag+'> at "'+builderPicked.path+'"'+(builderPicked.text?' showing "'+builderPicked.text+'"':'')+'. Apply the request to that element.]\n'+ask;builderPicked=null;$('builderPick').classList.add('hidden')}
+  let ask=$('builderPrompt').value.trim();
+  if(/^(continue|keep going|finish|retry|try again|go on|resume)[.!?]*$/i.test(ask)&&window._lastFailedBuilderPrompt){
+    ask=window._lastFailedBuilderPrompt;
+  }
+  if(builderPicked&&currentBuilderApp){ask='[The user clicked this element in the app: <'+builderPicked.tag+'> at "'+builderPicked.path+'"'+(builderPicked.text?' showing "'+builderPicked.text+'"':'')+'. Apply the request to that element.]\n'+ask;builderPicked=null;$('builderPick').classList.add('hidden')}
   const body={title:$('builderTitle').value,description:$('builderDescription').value,prompt:ask};
   if(currentBuilderApp)body.appId=currentBuilderApp.id;
   builderAutoFixed=false;$('builderPrompt').value='';if(!await builderRun(body))$('builderPrompt').value=body.prompt;

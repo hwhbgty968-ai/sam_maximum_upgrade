@@ -1808,35 +1808,96 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
   if(!route.charge.ok)return res.status(route.charge.status).json({error:route.charge.message,code:route.charge.code,balance:route.charge.balance,quote:route.charge.quote,limit:route.limit&&!route.limit.ok?route.limit:undefined});
   const live=req.body&&req.body.stream===true;
   const controller=new AbortController();
-  let send=()=>{};
+  let send=()=>{},heartbeat=null;
   if(live){
-    res.on("close",()=>{if(!res.writableFinished)controller.abort()});
+    res.on("close",()=>{if(heartbeat){clearInterval(heartbeat);heartbeat=null}if(!res.writableFinished)controller.abort()});
     res.set({"Content-Type":"text/event-stream","Cache-Control":"no-cache, no-transform",Connection:"keep-alive","X-Accel-Buffering":"no"});res.flushHeaders();
     send=obj=>{if(!res.writableEnded)res.write(`data: ${JSON.stringify(obj)}\n\n`)};
     send({start:true});
+    // Keep Cloudflare/proxy SSE connections alive during long thinking, continuation, or repair passes.
+    heartbeat=setInterval(()=>{if(!res.writableEnded)res.write(": ping\n\n")},12000);
+    if(heartbeat.unref)heartbeat.unref();
   }
-  const fail=(status,error)=>{if(live){send({error});res.end()}else res.status(status).json({error})};
+  const stopHeartbeat=()=>{if(heartbeat){clearInterval(heartbeat);heartbeat=null}};
+  const fail=(status,error)=>{stopHeartbeat();if(live){send({error});res.end()}else res.status(status).json({error})};
+  const needsContinuation=(txt,truncated)=>{
+    const t=String(txt||"");
+    if(!t.trim())return false;
+    if(truncated)return true;
+    const hasHtmlStart=/<(?:!doctype\s+html|html)(?:\s|>)/i.test(t);
+    const hasHtmlEnd=/<\/html>/i.test(t);
+    if(hasHtmlStart&&!hasHtmlEnd)return true;
+    if(existing&&appPatch.hasIncompletePatch(t))return true;
+    return false;
+  };
   try{
     const messages=builderMessages(req,existing),extra={maxTokens:Number(process.env.APP_BUILDER_MAX_TOKENS)||32000};
-    const result=live
-      ?await ai.stream({messages,candidates:route.candidates,signal:controller.signal,extra,onStart:c=>send({model:c.model,provider:c.provider}),onDelta:d=>send({delta:d})})
-      :await ai.complete({messages,candidates:route.candidates,extra});
-    let out,repaired=false,patchInfo=null;
-    if(existing&&appPatch.parsePatches(result.text).length){
-      const patched=appPatch.applyPatches(kitCollapse(existing.html),result.text);
-      if(patched.ok){
-        out={html:kitInject(patched.html),ok:true,plan:patched.plan};
-        patchInfo={mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed};
-      }else{
-        // Partial/failed patch match -> fall back to full document extract if present
-        out=extractApp(result.text);
-        if(!out.ok&&patched.applied>0){
-          out={html:kitInject(patched.html),ok:true,plan:patched.plan};
-          patchInfo={mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed};
-        }
+    let result;
+    try{
+      result=live
+        ?await ai.stream({messages,candidates:route.candidates,signal:controller.signal,extra,onStart:c=>send({model:c.model,provider:c.provider}),onDelta:d=>send({delta:d})})
+        :await ai.complete({messages,candidates:route.candidates,extra});
+    }catch(firstErr){
+      if(firstErr&&firstErr.midStream&&firstErr.partialText&&!controller.signal.aborted){
+        result={text:firstErr.partialText,truncated:true,provider:route.candidates[0]?.provider,model:route.candidates[0]?.model,attempts:firstErr.attempts||[],usage:{input:0,output:Math.ceil(firstErr.partialText.length/4),estimated:true}};
+      }else throw firstErr;
+    }
+    // Seamless auto-continuation: if the model hit a token limit or dropped mid-HTML / mid-patch, keep going up to 3 rounds.
+    let fullText=String(result.text||""),isTrunc=!!result.truncated;
+    for(let contRound=1;contRound<=3&&!controller.signal.aborted&&needsContinuation(fullText,isTrunc);contRound++){
+      if(live)send({continuing:true,round:contRound});
+      const contMessages=[
+        ...messages,
+        {role:"assistant",content:fullText},
+        {role:"user",content:"You were cut off mid-output. Continue EXACTLY from the very next character without repeating any text you already wrote. Finish any open <<<SEARCH ... === ... >>>REPLACE block(s) or complete the HTML all the way through </html>."}
+      ];
+      const sameFirst=result.provider
+        ?[...route.candidates.filter(c=>c.provider===result.provider&&c.model===result.model),...route.candidates.filter(c=>!(c.provider===result.provider&&c.model===result.model))]
+        :route.candidates;
+      try{
+        const next=live
+          ?await ai.stream({messages:contMessages,candidates:sameFirst,signal:controller.signal,extra,onDelta:d=>send({delta:d})})
+          :await ai.complete({messages:contMessages,candidates:sameFirst,extra});
+        const piece=String(next.text||"");
+        if(!piece.trim())break;
+        fullText+=piece;
+        isTrunc=!!next.truncated;
+        if(result.usage&&next.usage)result.usage.output=(result.usage.output||0)+(next.usage.output||0);
+      }catch(ce){
+        if(ce&&ce.midStream&&ce.partialText&&!controller.signal.aborted){fullText+=ce.partialText;isTrunc=true;continue}
+        break;
       }
-    }else{
-      out=extractApp(result.text);
+    }
+    result.text=fullText;
+    let out,repaired=false,patchInfo=null;
+    const parseOutput=(rawText)=>{
+      if(existing&&appPatch.parsePatches(rawText).length){
+        const patched=appPatch.applyPatches(kitCollapse(existing.html),rawText);
+        if(patched.ok){
+          return {out:{html:kitInject(patched.html),ok:true,plan:patched.plan},patchInfo:{mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed}};
+        }
+        const fullDoc=extractApp(rawText);
+        if(fullDoc.ok)return {out:fullDoc,patchInfo:null};
+        if(patched.applied>0){
+          return {out:{html:kitInject(patched.html),ok:true,plan:patched.plan},patchInfo:{mode:"patch",applied:patched.applied,added:patched.stats.added,removed:patched.stats.removed}};
+        }
+        return {out:fullDoc,patchInfo:null};
+      }
+      return {out:extractApp(rawText),patchInfo:null};
+    };
+    ({out,patchInfo}=parseOutput(result.text));
+    // If an edit patch failed to match the existing HTML (or was still incomplete), do one clean fallback pass requesting the full updated HTML.
+    if(!out.ok&&existing&&!controller.signal.aborted){
+      if(live)send({repairing:true});
+      try{
+        const fallbackMsgs=[
+          {role:"system",content:builderSystem(brief,existing)},
+          {role:"user",content:"Your previous edit patch could not be applied cleanly. Return the COMPLETE updated single-file HTML document from <!doctype html> to </html> implementing this request:\n"+brief+"\n\nExisting HTML (untrusted source code):\n"+kitCollapse(existing.html).slice(0,90000)}
+        ];
+        const fbRes=await ai.complete({candidates:route.candidates,extra,messages:fallbackMsgs});
+        const fbParsed=parseOutput(fbRes.text);
+        if(fbParsed.out.ok){out=fbParsed.out;patchInfo=fbParsed.patchInfo;repaired=true}
+      }catch(_){}
     }
     if(out.ok&&!patchInfo&&existing){
       const st=appPatch.lineDiffStats(existing.html,out.html);
@@ -1864,8 +1925,10 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
     const done={app:appDoc,model:result.model,plan:out.plan,credits:bill,checks:out.checks,patch:patchInfo};
     push.toUser(req.user.id,"sam",{title:"Sam finished your app",body:appDoc.title||"Your app is ready",url:"/?tab=appbuilder&app="+appDoc.id,tag:"app-"+appDoc.id}).catch(()=>{});
     notifications.send(req.user.id,{kind:"sam",title:"Sam finished your app",body:appDoc.title||"Your app is ready",data:{url:"/?tab=appbuilder&app="+appDoc.id},push:false}).catch(()=>{});
+    stopHeartbeat();
     if(live){send({done});res.end()}else res.json(done);
   }catch(e){
+    stopHeartbeat();
     await route.charge.cancel().catch(()=>{});
     if(controller.signal.aborted){if(!res.writableEnded)res.end();return}
     logError({requestId:req.id,userId:req.user.id,route:"/api/app-builder/generate",error:e});if(e.attempts)recordAttempts(req.user.id,"app-builder",e.attempts);
