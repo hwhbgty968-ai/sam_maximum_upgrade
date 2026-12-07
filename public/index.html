@@ -1777,10 +1777,14 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
     <button type="button" class="clips-cat" data-cat="history">🕒 History</button>
   </div>
   <div class="clips-tools">
+    <button type="button" id="clipsShuffleBtn" class="clips-timer-pill" title="Shuffle and watch random videos">🎲 Random</button>
     <button type="button" id="clipsHistBtn" class="clips-timer-pill" title="When ON, plays with standard platform embeds so watching updates your real account watch history (where your browser allows signed-in cookies) and Ezer History. Click for Private mode.">📜 Account History: On</button>
     <button type="button" id="clipsTimerBtn" class="clips-timer-pill" title="Anti-doomscroll focus timer (click to cycle 15m / 30m / Off)">⏱ Focus: 15m</button>
     <button type="button" id="clipsCreateOpen" class="primary" style="padding:7px 14px;border-radius:999px;font-size:13px">+ Add Video / Sync</button>
   </div>
+</div>
+<div id="clipsRandomNotice" class="hidden" style="margin-bottom:10px;padding:8px 13px;border-radius:12px;background:var(--panel);border:1px solid var(--line2);font:500 12.5px inherit;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+  <span>🎲 <strong>Random video mode:</strong> Connect your YouTube, TikTok, X, or Instagram accounts above to watch your own feeds — or enjoy random videos right now!</span>
 </div>
 <div id="clipsBreakBanner" class="card hidden" style="margin-bottom:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-color:#f59e0b">
   <span>⏱ <strong>Focus timer reached!</strong> Ready to turn what you watched into notes or chat with Sam?</span>
@@ -1854,6 +1858,27 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
         </div>
       </div>
     </details>
+  </div>
+</div>
+<div id="clipsConnectModal" class="clips-modal-bg hidden" role="dialog" aria-modal="true" aria-label="Connect social account">
+  <div class="clips-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px">
+      <h3 id="clipsConnTitle" style="margin:0">Connect Account</h3>
+      <button type="button" id="clipsConnClose" class="secondary" style="padding:4px 10px">✕</button>
+    </div>
+    <p id="clipsConnDesc" class="muted" style="margin:0 0 12px;font-size:13px"></p>
+    <div id="clipsConnOAuthWrap" class="hidden" style="margin-bottom:10px">
+      <a id="clipsConnOAuthBtn" href="/connect" class="primary" style="display:inline-flex;align-items:center;justify-content:center;width:100%;padding:10px 14px;border-radius:10px;text-decoration:none;font-weight:700">Sign in with Account</a>
+    </div>
+    <div id="clipsConnKeyWrap" class="hidden" style="display:grid;gap:8px;margin-bottom:10px">
+      <input id="clipsConnKeyInput" class="field" type="password" placeholder="Paste your API key or Bearer token…">
+      <button type="button" id="clipsConnKeySave" class="primary">Connect with Key</button>
+    </div>
+    <div id="clipsConnMsg" class="studio-message" role="status" style="margin-bottom:10px"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <a href="/connect" class="secondary" style="padding:7px 12px;border-radius:10px;text-decoration:none;font-size:13px">Open Connected Apps</a>
+      <button type="button" id="clipsConnRandom" class="secondary" style="padding:7px 12px;border-radius:10px;font-size:13px">🎲 Watch Random Videos</button>
+    </div>
   </div>
 </div>
 </section>
@@ -8078,6 +8103,23 @@ function clipsOpen(){
   clipsStartFocusTimer();
 }
 const CLIP_SRC_LABEL={youtube:'▶ YouTube',tiktok:'♪ TikTok',x:'𝕏 X',instagram:'◎ Instagram',ezer:'✨ Ezer'};
+let clipsConnActive=null;
+function openClipConnectModal(a){
+  clipsConnActive=a;
+  $('clipsConnTitle').textContent=`${a.icon} Connect ${a.name}`;
+  $('clipsConnDesc').textContent=a.oauthConfigured
+    ? `Sign in with your ${a.name} account to sync your feed into Ezer Clips and watch in Combined or single-platform mode.`
+    : (a.keyFallback
+      ? `Connect your ${a.name} account with a personal API key below, or configure OAuth in Connected Apps — and you can always watch random videos right away.`
+      : `Set up ${a.name} OAuth in Connected Apps to sync your own ${a.name} feed, or paste any ${a.name} video link in + Add Video / Sync.`);
+  $('clipsConnMsg').textContent='';
+  const ow=$('clipsConnOAuthWrap');const ob=$('clipsConnOAuthBtn');
+  if(ow&&ob){ow.classList.toggle('hidden',!a.oauthConfigured);ob.href='/api/accounts/connect/'+encodeURIComponent(a.id);ob.textContent=`Sign in with ${a.name}`}
+  const kw=$('clipsConnKeyWrap');
+  if(kw){kw.classList.toggle('hidden',!a.keyFallback);kw.style.display=a.keyFallback?'grid':'none'}
+  if($('clipsConnKeyInput'))$('clipsConnKeyInput').value='';
+  $('clipsConnectModal')?.classList.remove('hidden');
+}
 async function loadClipAccounts(){
   const box=$('clipsAcctPills');if(!box)return;
   try{
@@ -8091,10 +8133,7 @@ async function loadClipAccounts(){
       const lbl=mk('span',null,a.connected?`${a.icon} ${a.account||a.name} · Sync`:`${a.icon} Connect ${a.id==='x'?'X':a.id.charAt(0).toUpperCase()+a.id.slice(1)}`);
       btn.append(dot,lbl);
       btn.addEventListener('click',async()=>{
-        if(!a.connected){
-          if(a.oauthConfigured){window.location.href='/api/accounts/connect/'+encodeURIComponent(a.id);return}
-          window.location.href='/connect';return;
-        }
+        if(!a.connected){openClipConnectModal(a);return}
         btn.disabled=true;lbl.textContent=`${a.icon} Syncing…`;
         try{
           const res=await api('/api/clips/sync/'+encodeURIComponent(a.id),{method:'POST'});
@@ -8206,10 +8245,21 @@ function renderClipsFeed(){
   if(!clipsList.length){
     const empty=document.createElement('div');
     empty.className='clip-card bg-midnight';
-    empty.style.justifyContent='center';empty.style.alignItems='center';empty.style.textAlign='center';empty.style.padding='28px';
-    const h=mk('h3',null,clipsCat==='saved'?'No saved clips yet':'No clips here yet');
-    const p=mk('p','muted',clipsCat==='saved'?'Tap 🔖 Save on any clip to keep it here for quick revision.':'Tap + Create Clip to make the first one with Sam.');
-    empty.append(h,p);feed.append(empty);return;
+    empty.style.justifyContent='center';empty.style.alignItems='center';empty.style.textAlign='center';empty.style.padding='28px';empty.style.gap='12px';
+    const isSocial=['tiktok','x','instagram','youtube'].includes(clipsCat);
+    const h=mk('h3',null,clipsCat==='saved'?'No saved clips yet':clipsCat==='history'?'No watch history yet':isSocial?`Connect ${CLIP_SRC_LABEL[clipsCat]||clipsCat} to watch here`:'No clips here yet');
+    const p=mk('p','muted',clipsCat==='saved'?'Tap 🔖 Save on any clip to keep it here.':clipsCat==='history'?'Videos you watch with Account History ON will show up here.':isSocial?`Connect your ${CLIP_SRC_LABEL[clipsCat]||clipsCat} account above, paste a link in + Add Video / Sync, or watch random videos right now!`:'Tap + Add Video / Sync or 🎲 Random to start watching.');
+    empty.append(h,p);
+    if(isSocial){
+      const randBtn=mk('button','primary','🎲 Watch Random Videos');randBtn.type='button';
+      randBtn.addEventListener('click',()=>{
+        clipsCat='all';
+        $('clipsCats')?.querySelectorAll('.clips-cat').forEach(b=>b.classList.toggle('active',b.dataset.cat==='all'));
+        loadClips(true);
+      });
+      empty.append(randBtn);
+    }
+    feed.append(empty);return;
   }
   clipsList.forEach((clip,idx)=>{
     const card=document.createElement('article');
@@ -8342,11 +8392,18 @@ function renderClipsFeed(){
   }
   clipsStartActive(0);
 }
-async function loadClips(){
+async function loadClips(forceShuffle=false){
   const feed=$('clipsFeed');
   try{
-    const d=await api('/api/clips?category='+encodeURIComponent(clipsCat));
+    const qs='category='+encodeURIComponent(clipsCat)+(forceShuffle?'&shuffle=1':'');
+    const d=await api('/api/clips?'+qs);
     clipsList=d.clips||[];
+    const rn=$('clipsRandomNotice');
+    if(rn){
+      const show=!d.hasConnectedAccounts&&(clipsCat==='all'||clipsCat==='youtube');
+      rn.classList.toggle('hidden',!show);
+      rn.style.display=show?'flex':'none';
+    }
     renderClipsFeed();
   }catch(e){
     if(feed){feed.replaceChildren(mk('div','muted',e.message))}
@@ -8398,6 +8455,36 @@ if($('clipsCats'))$('clipsCats').addEventListener('click',e=>{
 });
 if($('clipsPrevBtn'))$('clipsPrevBtn').addEventListener('click',()=>clipsScrollTo(clipsActiveIdx-1));
 if($('clipsNextBtn'))$('clipsNextBtn').addEventListener('click',()=>clipsScrollTo(clipsActiveIdx+1));
+if($('clipsShuffleBtn'))$('clipsShuffleBtn').addEventListener('click',()=>{
+  if(clipsCat==='saved'||clipsCat==='history'){
+    clipsCat='all';
+    $('clipsCats')?.querySelectorAll('.clips-cat').forEach(b=>b.classList.toggle('active',b.dataset.cat==='all'));
+  }
+  loadClips(true);
+  showToast('🎲 Shuffled random videos!');
+});
+if($('clipsConnClose'))$('clipsConnClose').addEventListener('click',()=>$('clipsConnectModal')?.classList.add('hidden'));
+if($('clipsConnRandom'))$('clipsConnRandom').addEventListener('click',()=>{
+  $('clipsConnectModal')?.classList.add('hidden');
+  clipsCat='all';
+  $('clipsCats')?.querySelectorAll('.clips-cat').forEach(b=>b.classList.toggle('active',b.dataset.cat==='all'));
+  loadClips(true);
+});
+if($('clipsConnKeySave'))$('clipsConnKeySave').addEventListener('click',async()=>{
+  if(!clipsConnActive)return;
+  const key=$('clipsConnKeyInput')?.value.trim();const msg=$('clipsConnMsg');const btn=$('clipsConnKeySave');
+  if(!key){if(msg)msg.textContent='Paste your key or token first.';return}
+  btn.disabled=true;if(msg)msg.textContent='Connecting…';
+  try{
+    await api('/api/accounts/key/'+encodeURIComponent(clipsConnActive.id),{method:'POST',body:JSON.stringify({key})});
+    $('clipsConnectModal')?.classList.add('hidden');
+    await loadClipAccounts();
+    showToast(`✓ Connected ${clipsConnActive.name}! Syncing…`);
+    await api('/api/clips/sync/'+encodeURIComponent(clipsConnActive.id),{method:'POST'}).catch(()=>{});
+    await loadClips();
+  }catch(e){if(msg)msg.textContent=e.message}
+  finally{btn.disabled=false}
+});
 if($('clipsSyncAllBtn'))$('clipsSyncAllBtn').addEventListener('click',async()=>{
   const btn=$('clipsSyncAllBtn');btn.disabled=true;btn.textContent='↻ Syncing…';
   try{
