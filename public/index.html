@@ -1021,6 +1021,22 @@ body:not(.light) .clips-timer-pill.warn{color:#fcd34d}
 .clips-q-item{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;padding:7px;border-radius:12px;border:1px solid transparent;background:var(--panel2);color:var(--text);text-align:left;cursor:pointer;transition:all .15s;width:100%}
 .clips-q-item:hover,.clips-q-item.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel2))}
 .clips-q-thumb{width:56px;height:42px;border-radius:8px;object-fit:cover;background:linear-gradient(135deg,#312e81,#7c3aed);display:grid;place-items:center;color:#fff;font-size:16px;overflow:hidden}
+.clips-topics{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:9px}
+.clips-topic-chip{padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font:600 12px inherit;cursor:pointer;transition:all .15s}
+.clips-topic-chip:hover,.clips-topic-chip.on{border-color:var(--accent);color:var(--text);background:color-mix(in srgb,var(--accent) 16%,var(--panel2))}
+.clip-poster{position:absolute;inset:0;display:grid;place-items:center;background:#070a18;overflow:hidden;cursor:pointer}
+.clip-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.72) scale(1.03);transition:transform .3s ease}
+.clip-poster:hover img{transform:scale(1.07)}
+.clip-poster-play{position:relative;z-index:2;width:62px;height:62px;border-radius:50%;background:rgba(15,23,42,.72);border:2px solid rgba(255,255,255,.78);color:#fff;font-size:24px;display:grid;place-items:center;backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.clip-quiz-wrap{display:grid;gap:10px}
+.clip-quiz-q{padding:9px 10px;border-radius:11px;background:var(--panel2);border:1px solid var(--line)}
+.clip-quiz-q b{display:block;font-size:12.5px;margin-bottom:6px;line-height:1.35}
+.clip-quiz-opts{display:grid;gap:5px}
+.clip-quiz-opt{width:100%;text-align:left;padding:6px 9px;border-radius:8px;border:1px solid var(--line2);background:var(--panel);color:var(--text);font:500 12px inherit;cursor:pointer;transition:all .14s}
+.clip-quiz-opt:hover:not(:disabled){border-color:var(--accent)}
+.clip-quiz-opt.ok{border-color:#22c55e;background:rgba(34,197,94,.18);color:#86efac}
+.clip-quiz-opt.bad{border-color:#ef4444;background:rgba(239,68,68,.18);color:#fca5a5}
+.clip-quiz-why{font-size:11.5px;color:var(--muted);margin-top:5px}
 .clips-q-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .clips-q-title{font:700 12.5px/1.25 inherit;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .clips-q-sub{font:500 11px inherit;color:var(--muted);margin-top:2px}
@@ -1828,6 +1844,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
     </div>
     <div class="clips-tools">
       <button type="button" id="clipsShuffleBtn" class="clips-timer-pill" title="Shuffle and watch random videos (R)">🎲 Random</button>
+      <button type="button" id="clipsAutoNextBtn" class="clips-timer-pill" title="Automatically advance to the next clip when an AI clip ends">⏭ Auto-Next: Off</button>
       <button type="button" id="clipsTheaterBtn" class="clips-timer-pill" title="Toggle Theater Mode (T)">⛶ Theater</button>
       <button type="button" id="clipsHistBtn" class="clips-timer-pill" title="When ON, plays with standard platform embeds so watching updates your real account watch history and Ezer History. Click for Private mode.">📜 Account History: On</button>
       <button type="button" id="clipsTimerBtn" class="clips-timer-pill" title="Anti-doomscroll focus timer (click to cycle 15m / 30m / Off)">⏱ Focus: 15m</button>
@@ -1850,9 +1867,20 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
       <button type="button" class="clips-cat" data-cat="saved">🔖 Saved</button>
       <button type="button" class="clips-cat" data-cat="history">🕒 History</button>
     </div>
-    <div class="clips-search-wrap">
-      <input id="clipsSearchInput" type="search" maxlength="80" placeholder="🔍 Filter videos or creators…" aria-label="Filter clips">
+    <div class="clips-search-wrap" style="display:flex;gap:6px;align-items:center">
+      <input id="clipsSearchInput" type="search" maxlength="80" placeholder="🔍 Search or discover ANY topic (press Enter)…" aria-label="Filter or discover clips">
+      <button type="button" id="clipsDiscoverBtn" class="primary" style="padding:6px 12px;border-radius:999px;font-size:12px;white-space:nowrap">Discover</button>
     </div>
+  </div>
+  <div class="clips-topics" id="clipsTopics" aria-label="Quick discovery topics">
+    <button type="button" class="clips-topic-chip" data-topic="space black holes">🚀 Space</button>
+    <button type="button" class="clips-topic-chip" data-topic="coding javascript python">💻 Coding</button>
+    <button type="button" class="clips-topic-chip" data-topic="physics science explained">🧠 Physics</button>
+    <button type="button" class="clips-topic-chip" data-topic="ai machine learning">🤖 AI</button>
+    <button type="button" class="clips-topic-chip" data-topic="skiing freestyle tricks">⛷️ Skiing</button>
+    <button type="button" class="clips-topic-chip" data-topic="lofi study music beats">🎵 Music</button>
+    <button type="button" class="clips-topic-chip" data-topic="history documentary short">🏛️ History</button>
+    <button type="button" class="clips-topic-chip" data-topic="math visual calculus">📐 Math</button>
   </div>
 </div>
 <div id="clipsRandomNotice" class="hidden" style="margin-bottom:12px;padding:9px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line2);font:500 12.5px inherit;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
@@ -1880,7 +1908,9 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
       <div id="clipsNowMeta" class="clips-now-meta">Swipe or use ↑ / ↓ keys</div>
       <div class="clips-now-acts">
         <button type="button" id="clipsNowBreakdown" class="primary" style="padding:8px 10px;border-radius:11px;font-size:12px">⚡ Instant Summary</button>
+        <button type="button" id="clipsNowQuiz" class="secondary" style="padding:8px 10px;border-radius:11px;font-size:12px">🎯 Quiz Me</button>
         <button type="button" id="clipsNowAsk" class="secondary" style="padding:8px 10px;border-radius:11px;font-size:12px">✨ Ask Sam</button>
+        <button type="button" id="clipsNowNote" class="secondary" style="padding:8px 10px;border-radius:11px;font-size:12px">📝 Save Note</button>
         <button type="button" id="clipsNowCards" class="secondary" style="padding:8px 10px;border-radius:11px;font-size:12px;grid-column:1/-1">🃏 Turn into Flashcards</button>
       </div>
       <div id="clipsBreakdownBox" class="clips-breakdown hidden"></div>
@@ -8335,10 +8365,43 @@ function clipsRenderQueue(){
     q.append(item);
   });
 }
+let clipsAutoNext=false,clipsLastSummary='';
+function clipsMountActiveEmbed(activeIdx){
+  const feed=$('clipsFeed');if(!feed)return;
+  feed.querySelectorAll('.clip-card').forEach(card=>{
+    const i=Number(card.dataset.idx),ew=card.querySelector('.clip-embed-wrap');
+    if(!ew)return;
+    const clip=clipsList[i];if(!clip)return;
+    if(i===activeIdx){
+      if(!ew.querySelector('iframe')){
+        ew.replaceChildren();
+        const fr=document.createElement('iframe');
+        fr.className='clip-embed-frame';
+        let src=(clipsPrivateMode&&clip.privateEmbedUrl)?clip.privateEmbedUrl:clip.embedUrl;
+        if(clip.source==='youtube'&&src&&!src.includes('autoplay='))src+=(src.includes('?')?'&':'?')+'autoplay=1';
+        fr.src=src;
+        fr.title=clip.title||'Embedded clip';
+        fr.referrerPolicy='strict-origin-when-cross-origin';
+        fr.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+        fr.allowFullscreen=true;
+        ew.append(fr);
+      }
+    }else if(ew.querySelector('iframe')){
+      // Unmount off-screen iframe immediately so audio NEVER bleeds between clips!
+      ew.replaceChildren();
+      const post=document.createElement('div');post.className='clip-poster';
+      if(clip.thumbUrl){const im=document.createElement('img');im.src=clip.thumbUrl;im.alt='';im.loading='lazy';post.append(im)}
+      post.append(mk('div','clip-poster-play','▶'));
+      post.addEventListener('click',()=>clipsScrollTo(i));
+      ew.append(post);
+    }
+  });
+}
 function clipsStartActive(idx){
   clipsStopPlayback();
-  clipsActiveIdx=idx;clipsPaused=false;
+  clipsActiveIdx=idx;clipsPaused=false;clipsLastSummary='';
   clipsUpdateCompanion(idx);
+  clipsMountActiveEmbed(idx);
   const clip=clipsList[idx];if(!clip)return;
   if(!clipsSeenIds.has(clip.id)){
     clipsSeenIds.add(clip.id);
@@ -8348,6 +8411,7 @@ function clipsStartActive(idx){
   }
   const card=$('clipsFeed')?.querySelector(`.clip-card[data-idx="${idx}"]`);
   if(card)card.classList.remove('paused');
+  if(clip.kind==='embed'&&clip.embedUrl)return;
   clipsApplyScene(idx,0);
   clipsTickTimer=setInterval(()=>{
     if(clipsPaused||!$('clipsSection')?.classList.contains('active'))return;
@@ -8359,7 +8423,11 @@ function clipsStartActive(idx){
     const fill=seg?.querySelector('.clip-seg-fill');
     if(fill)fill.style.width=Math.min(100,clipsSceneProg)+'%';
     if(clipsSceneProg>=100){
-      clipsApplyScene(clipsActiveIdx,clipsSceneIdx+1);
+      if(clipsAutoNext&&clipsSceneIdx>=scenes.length-1&&clipsActiveIdx<clipsList.length-1){
+        clipsScrollTo(clipsActiveIdx+1);
+      }else{
+        clipsApplyScene(clipsActiveIdx,clipsSceneIdx+1);
+      }
     }
   },180);
 }
@@ -8409,15 +8477,12 @@ function renderClipsFeed(){
 
     if(isEmbed){
       const ew=document.createElement('div');ew.className='clip-embed-wrap';
-      const fr=document.createElement('iframe');
-      fr.className='clip-embed-frame';
-      fr.src=(clipsPrivateMode&&clip.privateEmbedUrl)?clip.privateEmbedUrl:clip.embedUrl;
-      fr.title=clip.title||'Embedded clip';
-      fr.loading='lazy';
-      fr.referrerPolicy='strict-origin-when-cross-origin';
-      fr.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
-      fr.allowFullscreen=true;
-      ew.append(fr);
+      // Virtualized poster: only the active clip mounts a live iframe (zero audio bleed, 60fps scroll!)
+      const post=document.createElement('div');post.className='clip-poster';
+      if(clip.thumbUrl){const im=document.createElement('img');im.src=clip.thumbUrl;im.alt='';im.loading='lazy';post.append(im)}
+      post.append(mk('div','clip-poster-play','▶'));
+      post.addEventListener('click',()=>clipsScrollTo(idx));
+      ew.append(post);
       const scrim=document.createElement('div');scrim.className='clip-embed-scrim';
       const srcPill=mk('div',`clip-src-pill src-${clip.source||'ezer'}`,(CLIP_SRC_LABEL[clip.source]||clip.source)+(clipsPrivateMode?' · Private':''));
       card.append(ew,scrim,srcPill);
@@ -8613,10 +8678,93 @@ if($('clipsNowBreakdown'))$('clipsNowBreakdown').addEventListener('click',async(
     box.replaceChildren();
     const ul=document.createElement('ul');
     (d.bullets||[]).forEach(b=>ul.append(mk('li',null,b)));
+    clipsLastSummary=(d.bullets||[]).map(b=>'• '+b).join('\n')+(d.quiz?'\n\nSelf-test: '+d.quiz:'');
     box.append(ul);
     if(d.quiz)box.append(mk('div','clips-breakdown-quiz','🧠 Quick check: '+d.quiz));
   }catch(e){box.textContent=e.message}
   finally{btn.disabled=false;btn.textContent='⚡ Instant Summary'}
+});
+if($('clipsNowQuiz'))$('clipsNowQuiz').addEventListener('click',async()=>{
+  const clip=clipsList[clipsActiveIdx];if(!clip)return;
+  const box=$('clipsBreakdownBox'),btn=$('clipsNowQuiz');if(!box||!btn)return;
+  btn.disabled=true;btn.textContent='🎯 Building…';
+  box.classList.remove('hidden');box.textContent='Sam is writing a 3-question micro-quiz…';
+  try{
+    const d=await api(`/api/clips/${clip.id}/quiz`,{method:'POST'});
+    if(d.credits){afterCharge(d.credits);loadCredits()}
+    box.replaceChildren();
+    const wrap=mk('div','clip-quiz-wrap');
+    let score=0,answered=0,total=(d.questions||[]).length;
+    const scoreEl=mk('div','clips-breakdown-quiz',`Score: 0 / ${total}`);
+    (d.questions||[]).forEach((q,qi)=>{
+      const qEl=mk('div','clip-quiz-q');
+      qEl.append(mk('b',null,`${qi+1}. ${q.q}`));
+      const opts=mk('div','clip-quiz-opts'),why=mk('div','clip-quiz-why');
+      (q.options||[]).forEach((opt,oi)=>{
+        const b=mk('button','clip-quiz-opt',opt);b.type='button';
+        b.addEventListener('click',()=>{
+          if(qEl.dataset.done)return;qEl.dataset.done='1';answered++;
+          const ok=oi===q.answer;if(ok)score++;
+          opts.querySelectorAll('button').forEach((ob,k)=>{
+            ob.disabled=true;
+            if(k===q.answer)ob.classList.add('ok');
+            else if(k===oi&&!ok)ob.classList.add('bad');
+          });
+          why.textContent=(ok?'✓ Correct! ':'✗ Not quite. ')+(q.why||'');
+          scoreEl.textContent=answered===total?`Final Score: ${score} / ${total} ${score===total?'🏆':'🎯'}`:`Score: ${score} / ${total}`;
+        });
+        opts.append(b);
+      });
+      qEl.append(opts,why);wrap.append(qEl);
+    });
+    wrap.append(scoreEl);box.append(wrap);
+  }catch(e){box.textContent=e.message}
+  finally{btn.disabled=false;btn.textContent='🎯 Quiz Me'}
+});
+if($('clipsNowNote'))$('clipsNowNote').addEventListener('click',async()=>{
+  const clip=clipsList[clipsActiveIdx];if(!clip)return;
+  const btn=$('clipsNowNote');btn.disabled=true;
+  const scenes=clip.scenes?.length?clip.scenes.map(s=>`• ${s.headline}: ${s.body||''}`).join('\n'):'';
+  const body=[
+    clip.author?`Creator: ${clip.author}`:'',
+    clip.externalUrl?`Link: ${clip.externalUrl}`:'',
+    clip.caption||'',
+    clipsLastSummary?`\nSam Summary:\n${clipsLastSummary}`:(scenes?`\nKey Points:\n${scenes}`:'')
+  ].filter(Boolean).join('\n');
+  try{
+    await api('/api/workspace/notes',{method:'POST',body:JSON.stringify({title:`Clip: ${clip.title}`.slice(0,120),body:body||'Saved from Ezer Clips'})});
+    showToast('📝 Saved clip to your Workspace Notes!');
+  }catch(e){showToast(e.message)}
+  finally{btn.disabled=false}
+});
+async function clipsDiscoverTopic(topic){
+  const q=String(topic||'').trim();if(q.length<2){loadClips();return}
+  const btn=$('clipsDiscoverBtn');if(btn){btn.disabled=true;btn.textContent='Searching…'}
+  try{
+    const d=await api('/api/clips/discover',{method:'POST',body:JSON.stringify({query:q})});
+    if(d.clips&&d.clips.length){
+      clipsAllList=d.clips;clipsList=d.clips.slice();clipsSearchQ='';
+      renderClipsFeed();
+      showToast(`Found ${d.clips.length} playable videos for "${q}"!`);
+    }else{
+      showToast(`No videos found for "${q}" — try another topic.`);
+    }
+  }catch(e){showToast(e.message)}
+  finally{if(btn){btn.disabled=false;btn.textContent='Discover'}}
+}
+if($('clipsDiscoverBtn'))$('clipsDiscoverBtn').addEventListener('click',()=>clipsDiscoverTopic($('clipsSearchInput')?.value));
+if($('clipsSearchInput'))$('clipsSearchInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clipsDiscoverTopic(e.target.value)}});
+if($('clipsTopics'))$('clipsTopics').addEventListener('click',e=>{
+  const b=e.target.closest('.clips-topic-chip');if(!b)return;
+  $('clipsTopics').querySelectorAll('.clips-topic-chip').forEach(x=>x.classList.toggle('on',x===b));
+  if($('clipsSearchInput'))$('clipsSearchInput').value=b.dataset.topic||'';
+  clipsDiscoverTopic(b.dataset.topic);
+});
+if($('clipsAutoNextBtn'))$('clipsAutoNextBtn').addEventListener('click',()=>{
+  clipsAutoNext=!clipsAutoNext;
+  $('clipsAutoNextBtn').textContent=clipsAutoNext?'⏭ Auto-Next: On':'⏭ Auto-Next: Off';
+  $('clipsAutoNextBtn').classList.toggle('warn',clipsAutoNext);
+  showToast(clipsAutoNext?'Auto-Next enabled for AI clips!':'Auto-Next off');
 });
 if($('clipsTheaterBtn'))$('clipsTheaterBtn').addEventListener('click',()=>{
   const on=$('clipsSection')?.classList.toggle('theater');

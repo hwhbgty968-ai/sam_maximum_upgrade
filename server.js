@@ -3794,6 +3794,133 @@ app.post("/api/clips/:id/save", requireAuth, api(async (req, res) => {
 app.post("/api/clips/:id/view", requireAuth, api(async (req, res) => {
   res.json(await clips.recordView(idOf(req.params.id), req.user.id, !!req.body?.privateMode));
 }));
+app.post("/api/clips/discover", requireAuth, chatLimiter, api(async (req, res) => {
+  const q = String(req.body?.query || "").trim().slice(0, 120);
+  if (q.length < 2) return res.status(400).json({ error: "Type a topic to discover videos (e.g. 'skiing tricks' or 'python')." });
+  const discovered = [];
+  const seen = new Set();
+  try {
+    const raw = await zorple.braveVideos(q);
+    for (const v of (Array.isArray(raw) ? raw : [])) {
+      if (discovered.length >= 10) break;
+      let parsed = null;
+      try { parsed = clips.parseSocialUrl(v.link || v.url || ""); } catch { continue; }
+      const key = `${parsed.source}:${parsed.externalId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      // Reuse existing clip row if already saved, or insert as a discovery clip (user_id=0) so likes/saves/comments/quiz all work!
+      let row = await db.get("SELECT * FROM clips WHERE source=? AND external_id=? LIMIT 1", parsed.source, parsed.externalId);
+      if (!row) {
+        const title = String(v.title || parsed.defaultTitle).trim().slice(0, 110) || parsed.defaultTitle;
+        const caption = String(v.snippet || `Discovered for "${q}"`).trim().slice(0, 240);
+        const creator = String(v.creator || v.channel || parsed.creatorHandle || parsed.source).trim().slice(0, 60);
+        const thumb = String(v.thumb || parsed.thumbUrl || "").trim().slice(0, 400);
+        const id = await db.insert(
+          `INSERT INTO clips(user_id, kind, source, external_id, external_url, embed_url, thumb_url, creator_handle, title, caption, category, scenes_json, bg_style, duration_sec)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          0, "embed", parsed.source, parsed.externalId, parsed.externalUrl, parsed.embedUrl, thumb, creator, title, caption, parsed.source, "[]", "midnight", 60
+        );
+        row = await db.get("SELECT * FROM clips WHERE id=?", id);
+      }
+      if (row) discovered.push(row);
+    }
+  } catch (_) {}
+  if (!discovered.length) {
+    // Fallback to matching local clips if Brave video search isn't configured or returned no embeddable links
+    const like = `%${q.toLowerCase()}%`;
+    const local = await db.all(
+      "SELECT c.*, u.username FROM clips c LEFT JOIN users u ON u.id=c.user_id WHERE lower(c.title) LIKE ? OR lower(c.caption) LIKE ? OR lower(COALESCE(c.creator_handle,'')) LIKE ? ORDER BY c.likes_count DESC, c.id DESC LIMIT 16",
+      like, like, like
+    );
+    discovered.push(...local);
+  }
+  const ids = discovered.map(r => Number(r.id));
+  const likedSet = new Set(), savedSet = new Set();
+  if (ids.length) {
+    const ph = ids.map(() => "?").join(",");
+    const [likes, saves] = await Promise.all([
+      db.all(`SELECT clip_id FROM clip_likes WHERE user_id=? AND clip_id IN (${ph})`, req.user.id, ...ids),
+      db.all(`SELECT clip_id FROM clip_saves WHERE user_id=? AND clip_id IN (${ph})`, req.user.id, ...ids)
+    ]);
+    likes.forEach(x => likedSet.add(Number(x.clip_id)));
+    saves.forEach(x => savedSet.add(Number(x.clip_id)));
+  }
+  const out = discovered.map(r => ({
+    id: Number(r.id),
+    userId: Number(r.user_id || 0),
+    author: r.creator_handle || r.username || "Sam (Ezer)",
+    kind: r.kind || "embed",
+    source: r.source || "youtube",
+    externalId: r.external_id || null,
+    externalUrl: r.external_url || null,
+    embedUrl: r.source === "youtube" && r.external_id ? `https://www.youtube.com/embed/${r.external_id}?playsinline=1&rel=0` : (r.embed_url || null),
+    privateEmbedUrl: r.source === "youtube" && r.external_id ? `https://www.youtube-nocookie.com/embed/${r.external_id}?playsinline=1&rel=0` : (r.embed_url || null),
+    thumbUrl: r.thumb_url || null,
+    title: r.title,
+    caption: r.caption || "",
+    category: r.category || "study",
+    bgStyle: r.bg_style || "midnight",
+    scenes: (() => { try { return JSON.parse(r.scenes_json || "[]"); } catch { return []; } })(),
+    durationSec: Number(r.duration_sec || 60),
+    likesCount: Number(r.likes_count || 0),
+    viewsCount: Number(r.views_count || 0),
+    commentsCount: Number(r.comments_count || 0),
+    liked: likedSet.has(Number(r.id)),
+    saved: savedSet.has(Number(r.id)),
+    createdAt: r.created_at
+  }));
+  res.json({ query: q, clips: out });
+}));
+app.post("/api/clips/:id/quiz", requireAuth, chatLimiter, api(async (req, res) => {
+  const id = idOf(req.params.id);
+  const row = await db.get("SELECT title, caption, creator_handle, scenes_json FROM clips WHERE id=?", id);
+  if (!row) return res.status(404).json({ error: "Clip not found." });
+  let scenes = [];
+  try { scenes = JSON.parse(row.scenes_json || "[]"); } catch {}
+  const context = [
+    `Title: ${row.title}`,
+    row.creator_handle ? `Creator: ${row.creator_handle}` : "",
+    row.caption ? `Caption: ${row.caption}` : "",
+    scenes.length ? "Scenes:\n" + scenes.map(s => `- ${s.headline}: ${s.body || ""}`).join("\n") : ""
+  ].filter(Boolean).join("\n");
+  if (!ai.isConfigured()) {
+    return res.json({
+      questions: [
+        { q: `What is the main topic of "${row.title}"?`, options: [row.title, "Unrelated topic", "Cooking pasta", "Weather report"], answer: 0, why: "It's the core subject of the clip." }
+      ],
+      fallback: true
+    });
+  }
+  const settings = await library.getSettings(req.user.id);
+  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: "fast", mode: "chat", message: row.title });
+  const route = await planRoute(req.user.id, { feature: "chat", candidates, limit: { tool: "studio" } });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
+  let result;
+  try {
+    result = await ai.complete({
+      candidates: route.candidates,
+      messages: [
+        { role: "system", content: "Return ONLY valid JSON: {\"questions\":[{\"q\":\"short question\",\"options\":[\"A\",\"B\",\"C\",\"D\"],\"answer\":0,\"why\":\"1-line explanation\"}]}. Exactly 3 fun, accurate multiple-choice questions. No markdown fences." },
+        { role: "user", content: `Create a quick 3-question multiple-choice quiz based on this video clip:\n\n${context}` }
+      ]
+    });
+  } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  let parsed = null;
+  try {
+    const raw = String(result.text || "").replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    parsed = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+  } catch {}
+  const qs = Array.isArray(parsed?.questions) && parsed.questions.length
+    ? parsed.questions.slice(0, 3).map(x => ({
+        q: String(x.q || "Quick check"),
+        options: Array.isArray(x.options) ? x.options.slice(0, 4).map(String) : ["Option A", "Option B"],
+        answer: Math.max(0, Math.min(3, Number(x.answer) || 0)),
+        why: String(x.why || "")
+      }))
+    : [{ q: `What is the main focus of "${row.title}"?`, options: [row.title, "Random trivia", "Unrelated history", "None of these"], answer: 0, why: "Matches the clip title." }];
+  res.json({ questions: qs, credits: bill });
+}));
 app.post("/api/clips/:id/breakdown", requireAuth, chatLimiter, api(async (req, res) => {
   const id = idOf(req.params.id);
   const row = await db.get("SELECT title, caption, source, creator_handle, scenes_json, external_url FROM clips WHERE id=?", id);
