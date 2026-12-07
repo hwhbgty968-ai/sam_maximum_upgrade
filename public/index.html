@@ -1039,6 +1039,28 @@ body:not(.light) .clips-timer-pill.warn{color:#fcd34d}
 .clip-src-pill.src-tiktok{background:rgba(15,23,42,.86);border-color:rgba(45,212,191,.55)}
 .clip-src-pill.src-x{background:rgba(9,9,11,.88);border-color:rgba(255,255,255,.32)}
 .clip-src-pill.src-instagram{background:linear-gradient(135deg,rgba(236,72,153,.9),rgba(245,158,11,.9));border-color:rgba(255,255,255,.35)}
+/* ---- Ezer Clips MAX UPGRADE: Ambient Glow, Theater Mode, Live Search & Inline Sam Breakdown ---- */
+.clips-stage-frame{transition:box-shadow .45s ease,transform .25s ease}
+.clips-stage-frame[data-glow="youtube"]{box-shadow:0 28px 80px rgba(220,38,38,.36),0 0 0 1px rgba(254,202,202,.18) inset}
+.clips-stage-frame[data-glow="tiktok"]{box-shadow:0 28px 80px rgba(20,184,166,.34),0 0 42px rgba(236,72,153,.24),0 0 0 1px rgba(45,212,191,.24) inset}
+.clips-stage-frame[data-glow="x"]{box-shadow:0 28px 80px rgba(148,163,184,.28),0 0 0 1px rgba(255,255,255,.2) inset}
+.clips-stage-frame[data-glow="instagram"]{box-shadow:0 28px 80px rgba(236,72,153,.36),0 0 40px rgba(245,158,11,.24),0 0 0 1px rgba(251,207,232,.24) inset}
+.clips-stage-frame[data-glow="ezer"]{box-shadow:0 28px 80px rgba(124,58,237,.36),0 0 0 1px rgba(196,181,253,.22) inset}
+#clipsSection.theater .clips-cinema{grid-template-columns:1fr}
+#clipsSection.theater .clips-side{display:none}
+#clipsSection.theater .clips-stage-frame{width:min(490px,100%)}
+#clipsSection.theater .clips-feed{height:min(820px,calc(100vh - 150px))}
+#clipsSection.theater .clips-acct-bar{display:none}
+.clips-streak-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.35);color:#d97706;font:700 11.5px inherit}
+body:not(.light) .clips-streak-pill{color:#fcd34d}
+.clips-search-wrap{display:flex;align-items:center;gap:6px;flex:1;min-width:190px;max-width:290px;margin-left:auto}
+.clips-search-wrap input{width:100%;padding:6px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:500 12.5px inherit}
+.clips-breakdown{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:12.5px;line-height:1.45}
+.clips-breakdown ul{margin:0 0 8px;padding-left:16px}
+.clips-breakdown li{margin-bottom:4px}
+.clips-breakdown-quiz{padding:7px 9px;border-radius:9px;background:color-mix(in srgb,var(--accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);font-weight:600}
+.clips-keys-bar{display:flex;flex-wrap:wrap;gap:6px;font:500 11px inherit;color:var(--muted)}
+.clips-keys-bar kbd{font:700 10.5px ui-monospace,SFMono-Regular,Menlo,monospace;padding:2px 6px;border-radius:6px;border:1px solid var(--line2);background:var(--panel2);color:var(--text)}
 </style><style id="crown-look">
 /* Ezer crown logo and the matching default look. Skins, chosen accents, light mode and the Arcade entry keep their own colours. */
 .logo{background:url(/icons/logo-256.png) center/cover no-repeat;border-radius:23%;font-size:0!important;color:transparent;box-shadow:0 8px 28px #6a45d855}
@@ -1797,12 +1819,16 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
     <div class="clips-brand">
       <div class="clips-brand-ic" aria-hidden="true">▶</div>
       <div>
-        <h2>Ezer Clips</h2>
-        <small>All your YouTube, TikTok, X &amp; Instagram feeds in one distraction-smart vertical player</small>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h2>Ezer Clips</h2>
+          <span id="clipsStreakBadge" class="clips-streak-pill" title="Videos watched this session">🔥 0 watched</span>
+        </div>
+        <small>All your YouTube, TikTok, X &amp; Instagram feeds in one distraction-smart cinema player</small>
       </div>
     </div>
     <div class="clips-tools">
-      <button type="button" id="clipsShuffleBtn" class="clips-timer-pill" title="Shuffle and watch random videos">🎲 Random</button>
+      <button type="button" id="clipsShuffleBtn" class="clips-timer-pill" title="Shuffle and watch random videos (R)">🎲 Random</button>
+      <button type="button" id="clipsTheaterBtn" class="clips-timer-pill" title="Toggle Theater Mode (T)">⛶ Theater</button>
       <button type="button" id="clipsHistBtn" class="clips-timer-pill" title="When ON, plays with standard platform embeds so watching updates your real account watch history and Ezer History. Click for Private mode.">📜 Account History: On</button>
       <button type="button" id="clipsTimerBtn" class="clips-timer-pill" title="Anti-doomscroll focus timer (click to cycle 15m / 30m / Off)">⏱ Focus: 15m</button>
       <button type="button" id="clipsCreateOpen" class="primary" style="padding:7px 15px;border-radius:999px;font-size:12.5px;font-weight:700">+ Add / Create</button>
@@ -1824,6 +1850,9 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
       <button type="button" class="clips-cat" data-cat="saved">🔖 Saved</button>
       <button type="button" class="clips-cat" data-cat="history">🕒 History</button>
     </div>
+    <div class="clips-search-wrap">
+      <input id="clipsSearchInput" type="search" maxlength="80" placeholder="🔍 Filter videos or creators…" aria-label="Filter clips">
+    </div>
   </div>
 </div>
 <div id="clipsRandomNotice" class="hidden" style="margin-bottom:12px;padding:9px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line2);font:500 12.5px inherit;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
@@ -1835,7 +1864,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 </div>
 <div class="clips-cinema">
   <div class="clips-shell">
-    <div class="clips-stage-frame">
+    <div class="clips-stage-frame" id="clipsStageFrame" data-glow="ezer">
       <div id="clipsCounter" class="clips-counter">1 / 1</div>
       <div id="clipsFeed" class="clips-feed" aria-label="Ezer Clips vertical feed"></div>
     </div>
@@ -1850,9 +1879,11 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
       <div id="clipsNowTitle" class="clips-now-title">Loading feed…</div>
       <div id="clipsNowMeta" class="clips-now-meta">Swipe or use ↑ / ↓ keys</div>
       <div class="clips-now-acts">
-        <button type="button" id="clipsNowAsk" class="primary" style="padding:8px 10px;border-radius:11px;font-size:12.5px">✨ Ask Sam</button>
-        <button type="button" id="clipsNowCards" class="secondary" style="padding:8px 10px;border-radius:11px;font-size:12.5px">🃏 Flashcards</button>
+        <button type="button" id="clipsNowBreakdown" class="primary" style="padding:8px 10px;border-radius:11px;font-size:12px">⚡ Instant Summary</button>
+        <button type="button" id="clipsNowAsk" class="secondary" style="padding:8px 10px;border-radius:11px;font-size:12px">✨ Ask Sam</button>
+        <button type="button" id="clipsNowCards" class="secondary" style="padding:8px 10px;border-radius:11px;font-size:12px;grid-column:1/-1">🃏 Turn into Flashcards</button>
       </div>
+      <div id="clipsBreakdownBox" class="clips-breakdown hidden"></div>
     </div>
     <div class="clips-panel-card">
       <h3>Quick Watch Link</h3>
@@ -1864,6 +1895,15 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
     <div class="clips-panel-card">
       <h3>Up Next</h3>
       <div id="clipsQueue" class="clips-queue"></div>
+    </div>
+    <div class="clips-panel-card" style="padding:11px 14px">
+      <div class="clips-keys-bar">
+        <span><kbd>↑</kbd><kbd>↓</kbd> Next/Prev</span>
+        <span><kbd>L</kbd> Like</span>
+        <span><kbd>S</kbd> Save</span>
+        <span><kbd>R</kbd> Random</span>
+        <span><kbd>T</kbd> Theater</span>
+      </div>
     </div>
   </aside>
 </div>
@@ -8155,8 +8195,8 @@ if($('fcAddCardBtn'))$('fcAddCardBtn').addEventListener('click',async()=>{
 });
 
 // ---------------- Ezer Clips (TikTok-style 9:16 Vertical Feed) ----------------
-let clipsList=[],clipsCat='all',clipsActiveIdx=0,clipsSceneIdx=0,clipsPaused=false,clipsVoiceOn=false,clipsPrivateMode=false;
-let clipsTickTimer=null,clipsSceneProg=0,clipsSeenIds=new Set(),clipsCommentClipId=null;
+let clipsAllList=[],clipsList=[],clipsCat='all',clipsActiveIdx=0,clipsSceneIdx=0,clipsPaused=false,clipsVoiceOn=false,clipsPrivateMode=false,clipsSearchQ='';
+let clipsTickTimer=null,clipsSceneProg=0,clipsSeenIds=new Set(),clipsCommentClipId=null,clipsWatchedToday=0;
 let clipsFocusMins=15,clipsFocusLeft=15*60,clipsFocusTimer=null;
 
 function clipsStopPlayback(){
@@ -8271,10 +8311,12 @@ function clipsApplyScene(idx,sIdx){
 }
 function clipsUpdateCompanion(idx){
   const clip=clipsList[idx];
+  const sf=$('clipsStageFrame');if(sf)sf.dataset.glow=clip?.source||'ezer';
   const cnt=$('clipsCounter');if(cnt)cnt.textContent=clipsList.length?`${idx+1} / ${clipsList.length}`:'0 / 0';
   const nt=$('clipsNowTitle'),nm=$('clipsNowMeta');
   if(nt)nt.textContent=clip?clip.title:'No video selected';
   if(nm)nm.textContent=clip?`${CLIP_SRC_LABEL[clip.source]||'✨ Ezer'} · ${clip.author||'ezer'} · ${clip.likesCount||0} likes`:'Connect an account or hit Random';
+  const bb=$('clipsBreakdownBox');if(bb){bb.classList.add('hidden');bb.replaceChildren()}
   const q=$('clipsQueue');
   if(q)q.querySelectorAll('.clips-q-item').forEach((el,i)=>el.classList.toggle('active',i===idx));
 }
@@ -8300,6 +8342,8 @@ function clipsStartActive(idx){
   const clip=clipsList[idx];if(!clip)return;
   if(!clipsSeenIds.has(clip.id)){
     clipsSeenIds.add(clip.id);
+    clipsWatchedToday++;
+    const sb=$('clipsStreakBadge');if(sb)sb.textContent=`🔥 ${clipsWatchedToday} watched`;
     api(`/api/clips/${clip.id}/view`,{method:'POST',body:JSON.stringify({privateMode:clipsPrivateMode})}).catch(()=>{});
   }
   const card=$('clipsFeed')?.querySelector(`.clip-card[data-idx="${idx}"]`);
@@ -8489,19 +8533,24 @@ function renderClipsFeed(){
   clipsRenderQueue();
   clipsStartActive(0);
 }
+function clipsApplySearch(){
+  const q=clipsSearchQ.trim().toLowerCase();
+  clipsList=q?clipsAllList.filter(c=>`${c.title||''} ${c.author||''} ${c.caption||''} ${c.source||''}`.toLowerCase().includes(q)):clipsAllList.slice();
+  renderClipsFeed();
+}
 async function loadClips(forceShuffle=false){
   const feed=$('clipsFeed');
   try{
     const qs='category='+encodeURIComponent(clipsCat)+(forceShuffle?'&shuffle=1':'');
     const d=await api('/api/clips?'+qs);
-    clipsList=d.clips||[];
+    clipsAllList=d.clips||[];
     const rn=$('clipsRandomNotice');
     if(rn){
       const show=!d.hasConnectedAccounts&&(clipsCat==='all'||clipsCat==='youtube');
       rn.classList.toggle('hidden',!show);
       rn.style.display=show?'flex':'none';
     }
-    renderClipsFeed();
+    clipsApplySearch();
   }catch(e){
     if(feed){feed.replaceChildren(mk('div','muted',e.message))}
   }
@@ -8552,6 +8601,31 @@ if($('clipsCats'))$('clipsCats').addEventListener('click',e=>{
 });
 if($('clipsPrevBtn'))$('clipsPrevBtn').addEventListener('click',()=>clipsScrollTo(clipsActiveIdx-1));
 if($('clipsNextBtn'))$('clipsNextBtn').addEventListener('click',()=>clipsScrollTo(clipsActiveIdx+1));
+if($('clipsNowBreakdown'))$('clipsNowBreakdown').addEventListener('click',async()=>{
+  const clip=clipsList[clipsActiveIdx];if(!clip)return;
+  const box=$('clipsBreakdownBox'),btn=$('clipsNowBreakdown');
+  if(!box||!btn)return;
+  btn.disabled=true;btn.textContent='⚡ Thinking…';
+  box.classList.remove('hidden');box.textContent='Sam is building your 3-bullet takeaway…';
+  try{
+    const d=await api(`/api/clips/${clip.id}/breakdown`,{method:'POST'});
+    if(d.credits){afterCharge(d.credits);loadCredits()}
+    box.replaceChildren();
+    const ul=document.createElement('ul');
+    (d.bullets||[]).forEach(b=>ul.append(mk('li',null,b)));
+    box.append(ul);
+    if(d.quiz)box.append(mk('div','clips-breakdown-quiz','🧠 Quick check: '+d.quiz));
+  }catch(e){box.textContent=e.message}
+  finally{btn.disabled=false;btn.textContent='⚡ Instant Summary'}
+});
+if($('clipsTheaterBtn'))$('clipsTheaterBtn').addEventListener('click',()=>{
+  const on=$('clipsSection')?.classList.toggle('theater');
+  $('clipsTheaterBtn').textContent=on?'✕ Exit Theater':'⛶ Theater';
+});
+if($('clipsSearchInput'))$('clipsSearchInput').addEventListener('input',e=>{
+  clipsSearchQ=e.target.value||'';
+  clipsApplySearch();
+});
 if($('clipsNowAsk'))$('clipsNowAsk').addEventListener('click',()=>{
   const clip=clipsList[clipsActiveIdx];if(!clip)return;
   const scenes=clip.scenes?.length?clip.scenes:[{headline:clip.title,body:clip.caption||clip.externalUrl||''}];
@@ -8721,6 +8795,10 @@ document.addEventListener('keydown',e=>{
   if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;
   if(e.key==='ArrowDown'){e.preventDefault();clipsScrollTo(clipsActiveIdx+1)}
   else if(e.key==='ArrowUp'){e.preventDefault();clipsScrollTo(clipsActiveIdx-1)}
+  else if(e.key==='t'||e.key==='T'){$('clipsTheaterBtn')?.click()}
+  else if(e.key==='r'||e.key==='R'){$('clipsShuffleBtn')?.click()}
+  else if(e.key==='l'||e.key==='L'){const c=$('clipsFeed')?.querySelector(`.clip-card[data-idx="${clipsActiveIdx}"] .clip-rail button`);c?.click()}
+  else if(e.key==='s'||e.key==='S'){const c=$('clipsFeed')?.querySelectorAll(`.clip-card[data-idx="${clipsActiveIdx}"] .clip-rail button`)[2];c?.click()}
   else if(e.key===' '){
     e.preventDefault();clipsPaused=!clipsPaused;
     const c=$('clipsFeed')?.querySelector(`.clip-card[data-idx="${clipsActiveIdx}"]`);

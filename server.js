@@ -3794,6 +3794,55 @@ app.post("/api/clips/:id/save", requireAuth, api(async (req, res) => {
 app.post("/api/clips/:id/view", requireAuth, api(async (req, res) => {
   res.json(await clips.recordView(idOf(req.params.id), req.user.id, !!req.body?.privateMode));
 }));
+app.post("/api/clips/:id/breakdown", requireAuth, chatLimiter, api(async (req, res) => {
+  const id = idOf(req.params.id);
+  const row = await db.get("SELECT title, caption, source, creator_handle, scenes_json, external_url FROM clips WHERE id=?", id);
+  if (!row) return res.status(404).json({ error: "Clip not found." });
+  let scenes = [];
+  try { scenes = JSON.parse(row.scenes_json || "[]"); } catch {}
+  const context = [
+    `Title: ${row.title}`,
+    row.creator_handle ? `Creator: ${row.creator_handle}` : "",
+    row.caption ? `Caption: ${row.caption}` : "",
+    scenes.length ? "Scenes:\n" + scenes.map(s => `- ${s.headline}: ${s.body || ""}`).join("\n") : ""
+  ].filter(Boolean).join("\n");
+  if (!ai.isConfigured()) {
+    return res.json({
+      bullets: [
+        `Topic: ${row.title}`,
+        row.caption || "Watch the clip and note the main takeaway.",
+        "Open in Sam Chat to explore deeper questions."
+      ],
+      quiz: `In your own words, what is the single biggest idea in "${row.title}"?`,
+      fallback: true
+    });
+  }
+  const settings = await library.getSettings(req.user.id);
+  const candidates = ai.routeCandidates({ model: settings.defaultModel || "auto", speed: "fast", mode: "chat", message: row.title });
+  const route = await planRoute(req.user.id, { feature: "chat", candidates, limit: { tool: "studio" } });
+  if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
+  let result;
+  try {
+    result = await ai.complete({
+      candidates: route.candidates,
+      messages: [
+        { role: "system", content: "Return ONLY valid JSON: {\"bullets\":[\"point 1\",\"point 2\",\"point 3\"],\"quiz\":\"one crisp self-test question\"}. Keep each bullet under 18 words. No markdown fences." },
+        { role: "user", content: `Summarize this video clip into 3 sharp takeaways and 1 quick quiz question:\n\n${context}` }
+      ]
+    });
+  } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+  const bill = await settle(route.charge, route, { feature: "chat", result, req });
+  let parsed = null;
+  try {
+    const raw = String(result.text || "").replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    parsed = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+  } catch {}
+  res.json({
+    bullets: Array.isArray(parsed?.bullets) && parsed.bullets.length ? parsed.bullets.slice(0, 4).map(String) : [String(result.text || row.title).slice(0, 200)],
+    quiz: parsed?.quiz ? String(parsed.quiz) : `What is one key takeaway you can apply from "${row.title}"?`,
+    credits: bill
+  });
+}));
 app.get("/api/clips/:id/comments", requireAuth, api(async (req, res) => {
   res.json({ comments: await clips.listComments(idOf(req.params.id)) });
 }));
