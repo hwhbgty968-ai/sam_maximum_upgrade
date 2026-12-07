@@ -390,7 +390,7 @@
   footer a:hover{color:var(--text)}
   /* A page opened in a Zorple tab fills the space under the toolbar. */
   body.paged .col{height:100vh;height:100dvh}
-  body.paged main,body.paged .dock{display:none}
+  body.paged main,body.paged .dock{display:none!important}
   #views{display:none}
   body.paged #views{display:flex;flex:1;min-height:0;flex-direction:column}
   .view{display:flex;flex:1;min-height:0;flex-direction:column;animation:rise .3s ease}
@@ -499,7 +499,7 @@
   #didyou{margin:0 0 12px;color:var(--muted);font-size:14px}#didyou a{color:var(--text);text-decoration:underline}
   #rail{display:block}
   @media (min-width:1100px){
-    body.searched main:has(#rail>:not([hidden])){max-width:1220px;display:grid;grid-template-columns:minmax(0,1fr) 370px;column-gap:30px;align-items:start}
+    body.searched:not(.paged) main:has(#rail>:not([hidden])){max-width:1220px;display:grid;grid-template-columns:minmax(0,1fr) 370px;column-gap:30px;align-items:start}
     body.searched main:has(#rail>:not([hidden])) #stick{grid-column:1/-1}
     body.searched main:has(#rail>:not([hidden])) #results{grid-column:1;grid-row:2}
     body.searched main:has(#rail>:not([hidden])) #rail{grid-column:2;grid-row:2;position:sticky;top:calc(var(--topH,100px) + var(--stickH,90px) + 10px);max-height:calc(100vh - var(--topH,100px) - var(--stickH,90px) - 150px);overflow:auto;padding-bottom:6px}
@@ -1011,7 +1011,7 @@
     drawTabs();save();drawViews();
     if(document.body.classList.contains('paged')&&!t.page)loadMe();
     document.body.classList.toggle('paged',!!t.page);
-    if(t.page){$('q').value='';drawClear();hideSuggest()}
+    if(t.page){document.body.classList.remove('searched');$('q').value='';drawClear();hideSuggest()}
     if(t.page){document.title=(t.private?'Private tab':t.page.title)+' · Zorple';return}
     if(t.q||t.page)closePane();document.body.classList.toggle('searched',!!t.q);$('q').value=t.q;drawClear();hideSuggest();drawRecent();document.title=(t.private?'Private tab':t.q||'Search')+' · Zorple';
     $('privacyNote').hidden=!t.private;$('instant').hidden=true;$('instant').textContent='';
@@ -1362,7 +1362,7 @@
     if(state.tabs.some(function(x){return x.n===from})){state.active=from;address(tab());render()}
   }
   function outside(url,text){var a=el('a',null,text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('data-out','');return a}
-  function stuck(box,url,why){var s=el('div','stuck');s.append(el('p',null,why));box.append(s)}
+  function stuck(box,url,why){var s=el('div','stuck');s.append(el('p',null,why));if(url&&/^https?:/i.test(url)){var a=outside(url,'↗ Open on site');a.className='save';a.style.cssText='display:inline-block;margin-top:8px';s.append(a)}box.append(s)}
   function frame(url,title,ours){
     var f=document.createElement('iframe');f.title=title;f.setAttribute('allowfullscreen','');
     // Other sites are sandboxed so they can't take over the Zorple window.
