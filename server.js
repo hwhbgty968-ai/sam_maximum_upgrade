@@ -1437,7 +1437,7 @@ Engineering & Design Craft:
 - Design system first: define a cohesive :root CSS palette (surface, surface-2, border, text, muted, accent, success, danger), clean typography scale, consistent spacing, rounded corners, subtle shadows, focus rings, and smooth transitions.
 - Real UX polish: include meaningful empty states, inline validation, subtle toast notifications on save/delete, keyboard shortcuts (Enter to submit, Escape to close modals), search/filter when listing items, and responsive mobile + desktop layouts (<meta name="viewport" content="width=device-width,initial-scale=1">).
 - Data visualisations: for dashboards, trackers, analytics, or finance apps, draw crisp inline SVG or Canvas charts with legends and hover tooltips — never fake static text where a chart belongs.
-- 100% self-contained vanilla HTML/CSS/JS, all inline. NEVER use external <script src="https://...">, external <link rel="stylesheet" href="https://...">, @import url("https://..."), external fonts, or external network fetches (the sandbox blocks them). Draw graphics with SVG, Canvas, CSS, or emoji; synthesize sounds with Web Audio API.
+- 100% self-contained vanilla HTML/CSS/JS, all inline. NEVER use external <link rel="stylesheet" href="https://...">, @import url("https://..."), external fonts, or external network fetches (the sandbox blocks them). For 3D WebGL games, <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script> IS explicitly allowed; for all other apps, keep all JS inline. Draw 2D graphics with SVG, Canvas, CSS, or emoji; synthesize sounds with Web Audio API.
 - Sandbox safety: NEVER touch document.cookie, window.top, parent.location, or parent.document. Always wrap localStorage/sessionStorage access in try/catch (opaque-origin sandboxes block storage).
 - Zero-error code: declare before use, guard null DOM queries, handle empty arrays gracefully, no syntax errors.
 
@@ -1466,17 +1466,23 @@ function builderMessages(req,existing){
   const patchGuide=existing
     ?"\n\nEDITING MODE (PREFERRED FOR TARGETED CHANGES & BUG FIXES):\nFor focused updates or fixes, output a <!-- PLAN: ... --> comment followed by ONE OR MORE surgical search-and-replace blocks using this exact format:\n<<<SEARCH\nexact lines from the existing HTML (include 2-3 surrounding lines so the match is unique)\n===\nreplacement lines\n>>>REPLACE\nOnly output a full <!doctype html>...</html> document if the user asks for a complete redesign or rewrite from scratch."
     :"";
-  const autoGameBrief=!existing&&gameKit.isGamePrompt(brief)&&brief.length<220
-    ?"\n\nAuto-Expanded Arcade Design Brief (use this to elevate the short prompt into a showcase arcade game):\n"+gameKit.gameSpec(brief)
-    :"";
+  const autoGameBrief=!existing&&gameKit.is3DGamePrompt(brief)
+    ?"\n\nAuto-Expanded Real-3D WebGL Design Brief (build a genuine studio-grade Three.js 3D game — quality matters above speed):\n"+gameKit.game3DSpec(brief)
+    :!existing&&gameKit.isGamePrompt(brief)&&brief.length<220
+      ?"\n\nAuto-Expanded Arcade Design Brief (use this to elevate the short prompt into a showcase arcade game):\n"+gameKit.gameSpec(brief)
+      :"";
   const userText=existing
     ?"Update this app. Keep everything that works unless the request says otherwise, and preserve visual quality.\nRequest: "+brief+(themeNote?"\n"+themeNote:"")+fix+patchGuide+"\n\nExisting HTML (untrusted source code):\n"+kitCollapse(existing.html).slice(0,90000)
     :"Build an app from this request:\n"+brief+autoGameBrief+(themeNote?"\n\n"+themeNote:"")+"\nTitle: "+String(b.title||"My app").slice(0,80)+(b.description?"\nDescription: "+String(b.description).slice(0,2000):"");
   return [{role:"system",content:builderSystem(brief,existing)},{role:"user",content:userText}];
 }
-// Game prompts (or edits to an existing game) get the Ezer Game Kit guidance on top of the normal builder rules.
-function isGameApp(brief,existing){return gameKit.isGamePrompt(brief)||!!(existing&&/Ezer\.game\(/.test(existing.html||""))}
-function builderSystem(brief,existing){return (isGameApp(brief,existing)?APP_BUILDER_SYSTEM+"\n"+gameKit.GAME_SYSTEM:APP_BUILDER_SYSTEM)+"\n"+uiKit.UI_SYSTEM}
+// 3D game prompts (or existing Three.js apps) use the Real 3D WebGL Three.js system; 2D game prompts use Ezer Game Kit.
+function is3DGameApp(brief,existing){return gameKit.is3DGamePrompt(brief)||!!(existing&&/cdn\.jsdelivr\.net\/npm\/three|unpkg\.com\/three|\bnew\s+THREE\./.test(existing.html||""))}
+function isGameApp(brief,existing){return !is3DGameApp(brief,existing)&&(gameKit.isGamePrompt(brief)||!!(existing&&/Ezer\.game\(/.test(existing.html||"")))}
+function builderSystem(brief,existing){
+  if(is3DGameApp(brief,existing))return APP_BUILDER_SYSTEM+"\n"+gameKit.GAME_3D_SYSTEM;
+  return (isGameApp(brief,existing)?APP_BUILDER_SYSTEM+"\n"+gameKit.GAME_SYSTEM:APP_BUILDER_SYSTEM)+"\n"+uiKit.UI_SYSTEM;
+}
 function extractApp(raw){
   raw=String(raw||"");
   const plan=(raw.match(/<!--\s*PLAN:([\s\S]*?)-->/i)||[])[1]||"";
@@ -1799,9 +1805,14 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
     if(!cap.ok)return res.status(cap.status).json({error:cap.message,code:cap.code,requiredPlan:cap.requiredPlan,limit:cap.limit,used:cap.used});
   }
   const settings=await library.getSettings(req.user.id);
-  // Apps need the strongest coding model available ("Best available"), falling back down the tiers.
-  const bspeed=["best","balanced","fast"].includes(req.body?.speed)?req.body.speed:"best";
-  const candidates=ai.routeCandidates({model:settings.defaultModel||"auto",speed:bspeed,mode:"coding",message:brief,task:"coding"});
+  // Apps prioritize the strongest coding model available ("best"/deep tier); speed never compromises quality.
+  const bspeed=req.body?.speed==="fast"?"fast":"best";
+  const owner=roles.isOwner(req.user);
+  let candidates=ai.routeCandidates({model:settings.defaultModel||"auto",speed:bspeed,mode:"coding",message:brief,task:"coding",owner});
+  if(owner&&bspeed==="best"&&(!settings.defaultModel||settings.defaultModel==="auto")){
+    const pro=ai.routeCandidates({model:"gemini-pro:gemini-4-neon",speed:"best",mode:"coding",message:brief,task:"coding",owner:true}).filter(c=>c.provider==="gemini-pro");
+    if(pro.length)candidates=[...pro,...candidates.filter(c=>!(c.provider===pro[0].provider&&c.model===pro[0].model))];
+  }
   if(!candidates.length)return res.status(503).json({error:"No working coding model is available. Check the AI provider settings."});
   const isFix=!!(existing&&Array.isArray(req.body?.errors)&&req.body.errors.length);
   const route=await planRoute(req.user.id,{feature:"coding",candidates,limit:{tool:"appbuilder",fix:isFix}});
