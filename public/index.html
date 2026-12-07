@@ -357,11 +357,17 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .studio-gallery figcaption{padding:8px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .builder-preview{width:100%;height:min(68vh,720px);border:1px solid var(--line2);border-radius:14px;background:#fff;display:block;margin:0 auto;transition:width .2s}
 .builder-stage{position:relative}.builder-stage.tablet .builder-preview{width:min(100%,820px)}.builder-stage.phone .builder-preview{width:min(100%,400px)}
+.builder-stage.split-mode{display:grid;grid-template-columns:minmax(240px,1fr) minmax(240px,1fr);gap:10px;align-items:stretch}
+.builder-stage.split-mode .builder-code,.builder-stage.split-mode .builder-preview{width:100%!important;height:calc(100vh - 270px);min-height:420px;margin:0}
+.builder-stage.split-mode #builderCodeEdit{height:calc(100vh - 270px)!important;min-height:420px}
 .builder-stage:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}.builder-stage:fullscreen .builder-preview{height:100vh;width:100vw;border:0;border-radius:0}
-.builder-code{width:100%;height:min(68vh,720px);overflow:auto;margin:0;padding:14px;border-radius:14px;background:#070b1a;color:#c9d1d9;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;box-sizing:border-box}
-.builder-code.typing::after{content:"▋";color:#58a6ff;animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
-.builder-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.builder-tabs button,.builder-devices button{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}.builder-tabs button.on,.builder-devices button.on{background:var(--accent,#5b6cff);color:#fff;border-color:transparent}
-.builder-devices{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.builder-status{display:none}.builder-console{border:1px solid #d29922;background:rgba(210,153,34,.08);border-radius:12px;padding:10px;margin:8px 0}.builder-console-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.builder-console ul{margin:6px 0 0;padding-left:18px;font:12px/1.4 ui-monospace,monospace}
+.builder-code{width:100%;height:min(68vh,720px);overflow:auto;margin:0;padding:14px;border-radius:14px;background:#090d16;color:#d6e0f0;border:1px solid rgba(148,163,184,.2);font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;box-sizing:border-box}
+.builder-code.typing::after{content:"▋";color:#38bdf8;animation:blink .9s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.builder-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.builder-tabs{display:flex;gap:5px;flex-wrap:wrap}.builder-tabs button,.builder-devices button{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}.builder-tabs button.on,.builder-devices button.on{background:var(--accent,#5b6cff);color:#fff;border-color:transparent}
+.builder-devices{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.builder-status{display:flex;align-items:center;gap:8px;padding:7px 12px;margin:6px 0;border-radius:10px;background:#0d1324;color:#e2e8f0;border:1px solid rgba(56,189,248,.35);font:600 12px/1.3 ui-monospace,Menlo,monospace}
+.builder-status .dot{width:8px;height:8px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;animation:blink 1s ease-in-out infinite;flex:0 0 auto}
+.builder-console{border:1px solid #d29922;background:rgba(210,153,34,.08);border-radius:12px;padding:10px;margin:8px 0}.builder-console-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.builder-console ul{margin:6px 0 0;padding-left:18px;font:12px/1.4 ui-monospace,monospace}
 .code-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}.code-modal.hidden{display:none}.code-card{background:var(--panel,#111827);border:1px solid var(--line2);border-radius:18px;padding:24px;max-width:380px;width:100%;text-align:center}.code-card h2{margin:0 0 8px}.code-input{font-size:26px!important;letter-spacing:10px;text-align:center;font-variant-numeric:tabular-nums}.code-card .primary{width:100%;margin-top:10px}.code-links{display:flex;justify-content:space-between}.linkish{background:none;border:0;color:var(--accent,#5b6cff);cursor:pointer;font-size:13px;padding:4px}
 .bell{position:relative}.bell-count{position:absolute;top:-2px;right:-2px;background:var(--accent,#e5484d);color:var(--accent-ink,#fff);box-shadow:var(--badge-glow,0 0 8px rgba(0,0,0,.3));border-radius:999px;font-size:10px;min-width:16px;height:16px;line-height:16px;text-align:center;padding:0 4px}.bell-count.hidden{display:none}
 .bell-panel{position:fixed;top:64px;right:16px;width:min(380px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:var(--panel,#111827);border:1px solid var(--line2);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.45);z-index:900;padding:12px}.bell-panel.hidden{display:none}.bell-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -445,15 +451,69 @@ body.owner-private #ownerModeToggle{border-left:3px solid #75c8ee;background:#0c
 .e44-appswrap{width:100%;max-width:760px}.e44-appswrap h3{margin:0 0 10px;font-size:15px;color:var(--muted)}.e44-apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
 .e44-app{display:grid;gap:3px;text-align:left;background:#fff;border:1px solid var(--line2);border-radius:14px;padding:12px;cursor:pointer;color:var(--text);font:inherit}.e44-app:hover{border-color:var(--accent);box-shadow:0 6px 18px rgba(249,115,22,.12)}.e44-app small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .e44-app-ic{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#fb923c,#f43f5e);color:#fff;display:grid;place-items:center;font-weight:800;margin-bottom:4px}
-.e44-workview{padding:0!important}.e44-worktop{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:#f8f6f2}.e44-brand{font-weight:800;letter-spacing:-.02em}
-#appbuilderSection.e44-work{padding:0}#appbuilderSection.e44-work .e44-oldtitle,#appbuilderSection.e44-work .e44-oldtitle+p,#appbuilderSection.e44-work #e44Templates{display:none}
-#appbuilderSection.e44-work .studio-grid{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:0;height:calc(100vh - 128px);margin:0}
-#appbuilderSection.e44-work .studio-grid>.studio-card{border:0;border-radius:0;margin:0;overflow:auto;background:var(--bg2)}#appbuilderSection.e44-work .studio-grid>.studio-card:first-child{border-right:1px solid var(--line);display:flex;flex-direction:column}
-#appbuilderSection.e44-work .studio-grid>.studio-card:last-child{background:#ece9e3}#appbuilderSection.e44-work .builder-preview{height:calc(100vh - 290px);background:#fff;border-color:var(--line2)}
-#appbuilderSection.e44-work .builder-chat{max-height:none;flex:1;min-height:200px}#appbuilderSection.e44-work #builderApps,#appbuilderSection.e44-work #builderApps+*{display:none}#appbuilderSection.e44-work .studio-card>h3[style]{display:none}
-#appbuilderSection .bc-msg.me{background:#16140f;color:#fff}#appbuilderSection .bc-msg.sam{background:#fff;border:1px solid var(--line)}
-#appbuilderSection.e44-work>*,#appbuilderSection .e44-workview>*{max-width:none}#appbuilderSection.e44-work #builderFormTitle,#appbuilderSection.e44-work #builderNew,#appbuilderSection.e44-work #builderDescription{display:none}#appbuilderSection.e44-work .studio-grid>.studio-card:first-child>.builder-head{display:none}
-@media(max-width:900px){#appbuilderSection.e44-work .studio-grid{grid-template-columns:1fr;height:auto}#appbuilderSection.e44-work .builder-preview{height:70vh}.e44-phone{flex-wrap:wrap}}
+.e44-workview{padding:0!important;background:#0b0d12;color:#e5e7eb}.e44-worktop{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid #1f2430;background:#0c0e12;color:#f3f4f6}.e44-brand{font-weight:800;letter-spacing:-.02em;color:#fff}
+#appbuilderSection.e44-work .e44-outline,#appbuilderSection.e44-work .e44-mbtn{background:#161a22;color:#e5e7eb;border-color:#262c3a}#appbuilderSection.e44-work .e44-outline:hover,#appbuilderSection.e44-work .e44-mbtn:hover{background:#1f2532}
+#appbuilderSection.e44-work .e44-pop{background:#151922;border-color:#262c3a;color:#e5e7eb}#appbuilderSection.e44-work .e44-pop button{color:#e5e7eb}#appbuilderSection.e44-work .e44-pop button:hover,#appbuilderSection.e44-work .e44-pop button.on{background:#1f2532}
+#appbuilderSection.e44-work{padding:0;background:#0b0d12;color:#e5e7eb}#appbuilderSection.e44-work .e44-oldtitle,#appbuilderSection.e44-work .e44-oldtitle+p,#appbuilderSection.e44-work #e44Templates{display:none}
+#appbuilderSection.e44-work .studio-grid{display:grid;grid-template-columns:minmax(300px,var(--e44-left,38%)) 5px minmax(0,1fr);gap:0;height:calc(100vh - 104px);margin:0;background:#0b0d12}
+#appbuilderSection.e44-work .e44-resizer{cursor:col-resize;background:#1c212c;position:relative;transition:background .15s}
+#appbuilderSection.e44-work .e44-resizer:hover,#appbuilderSection.e44-work .e44-resizer.dragging{background:#38bdf8}
+#appbuilderSection.e44-work .e44-resizer::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:2px;height:36px;border-radius:2px;background:rgba(148,163,184,.45)}
+#appbuilderSection.e44-work.e44-resizing iframe{pointer-events:none}
+#appbuilderSection.e44-work .studio-grid>.studio-card{border:0;border-radius:0;margin:0;overflow:auto;background:#0e1117;color:#e5e7eb}
+#appbuilderSection.e44-work .studio-grid>.studio-card:first-child{display:flex;flex-direction:column;padding:12px 14px}
+#appbuilderSection.e44-work .studio-grid>.studio-card:last-child{background:#0b0d12;padding:0;display:flex;flex-direction:column;overflow:hidden}
+#appbuilderSection.e44-work .studio-form{display:flex;flex-direction:column;flex:1;min-height:0;margin-top:0;gap:8px}
+#appbuilderSection.e44-work .builder-chat{max-height:none;flex:1;min-height:180px;background:transparent;border:0;padding:4px 2px}
+#appbuilderSection.e44-work .bc-msg.me{background:#1e2636;color:#f8fafc;border:1px solid #2b3548}
+#appbuilderSection.e44-work .bc-msg.sam{background:#141821;color:#e2e8f0;border:1px solid #222836}
+#appbuilderSection.e44-work .field,#appbuilderSection.e44-work textarea,#appbuilderSection.e44-work input{background:#141821;color:#f3f4f6;border-color:#262d3d}
+#appbuilderSection.e44-work #builderPrompt{border-radius:14px;padding:11px 13px;min-height:76px;resize:none}
+#appbuilderSection.e44-work #builderGenerate{background:linear-gradient(135deg,#0ea5e9,#38bdf8);color:#06121e;font-weight:800;border-radius:12px}
+#appbuilderSection.e44-work .secondary{background:#161b24;color:#d1d5db;border-color:#262d3d}
+#appbuilderSection.e44-work .secondary:hover{background:#1f2633}
+#appbuilderSection.e44-work .builder-helper{background:#12161f;border-color:#202634;color:#cbd5e1;margin-top:10px;padding:10px 12px;border-radius:12px}
+#appbuilderSection.e44-work .builder-chips button{background:#1a202c;color:#cbd5e1;border-color:#283142}
+#appbuilderSection.e44-work .builder-chips button:hover{border-color:#38bdf8;color:#fff}
+#appbuilderSection.e44-work #builderApps,#appbuilderSection.e44-work #builderApps+*{display:none}#appbuilderSection.e44-work .studio-card>h3[style]{display:none}
+#appbuilderSection.e44-work>*,#appbuilderSection .e44-workview>*{max-width:none}#appbuilderSection.e44-work #builderFormTitle,#appbuilderSection.e44-work #builderNew,#appbuilderSection.e44-work #builderTitle,#appbuilderSection.e44-work #builderDescription{display:none}#appbuilderSection.e44-work .studio-grid>.studio-card:first-child>.builder-head{display:none}
+
+/* Dark Browser Chrome (Right Pane) */
+.e44-bchrome{background:#0c0e12;border-bottom:1px solid #1f2430;flex:0 0 auto}
+.e44-btabstrip{display:flex;align-items:center;gap:8px;padding:6px 10px 0;background:#0a0c10;border-bottom:1px solid #1b202b}
+.e44-btab{display:inline-flex;align-items:center;gap:7px;max-width:260px;padding:6px 12px;border-radius:9px 9px 0 0;background:#161a22;border:1px solid #242a38;border-bottom:0;color:#f3f4f6;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.e44-btab-ic{color:#7dd3fc;font-family:ui-monospace,monospace;font-size:11px;font-weight:800}
+.e44-btab h3{margin:0;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f3f4f6}
+.e44-bchrome .builder-tabs{margin-left:auto;padding-bottom:5px}
+.e44-bchrome .builder-tabs button{background:#141821;border-color:#242b3a;color:#9ca3af;padding:4px 10px;font-size:11.5px;border-radius:8px}
+.e44-bchrome .builder-tabs button:hover{color:#fff;background:#1e2432}
+.e44-bchrome .builder-tabs button.on{background:#1f2937;color:#7dd3fc;border-color:#38bdf8}
+.e44-bnav{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#11141b;flex-wrap:wrap}
+.e44-bnav-btn{border:0;background:transparent;color:#9ca3af;border-radius:7px;padding:5px 8px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.e44-bnav-btn:hover{background:#1d222e;color:#fff}
+.e44-bnav-btn.on{background:#1e293b;color:#38bdf8}
+.e44-urlbar{flex:1;min-width:160px;display:flex;align-items:center;gap:7px;background:#191d26;border:1px solid #252c3b;border-radius:999px;padding:5px 12px;color:#cbd5e1;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden}
+.e44-urlbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.e44-urlbar-ic{color:#64748b;font-style:normal;font-size:11px}
+.e44-bnav .builder-devices{margin:0;gap:3px;align-items:center}
+.e44-bnav .builder-devices button{background:transparent;border:1px solid transparent;color:#9ca3af;padding:4px 8px;font-size:11.5px;border-radius:7px}
+.e44-bnav .builder-devices button:hover{background:#1d222e;color:#fff}
+.e44-bnav .builder-devices button.on{background:#1f2937;color:#7dd3fc;border-color:#2d3a4f}
+#appbuilderSection.e44-work .builder-stage{flex:1;min-height:0;display:flex;flex-direction:column;background:#0b0d12}
+#appbuilderSection.e44-work .builder-stage.split-mode{display:grid;grid-template-columns:minmax(240px,1fr) minmax(240px,1fr);gap:1px;background:#1f2430}
+#appbuilderSection.e44-work .builder-preview{height:100%;flex:1;border:0;border-radius:0;background:#fff}
+#appbuilderSection.e44-work .builder-stage.tablet .builder-preview,#appbuilderSection.e44-work .builder-stage.phone .builder-preview{margin:10px auto;border-radius:14px;border:1px solid #262d3d}
+#appbuilderSection.e44-work .builder-code,#appbuilderSection.e44-work #builderCodeEdit{height:100%!important;min-height:0;border:0;border-radius:0;background:#090c12}
+#appbuilderSection.e44-work .builder-stage.split-mode .builder-code,#appbuilderSection.e44-work .builder-stage.split-mode .builder-preview,#appbuilderSection.e44-work .builder-stage.split-mode #builderCodeEdit{height:100%!important;min-height:0;border-radius:0}
+#appbuilderSection.e44-work #builderSmokeBox{margin:0;border-radius:0;border:0;border-bottom:1px solid #222836;background:#131722;color:#e5e7eb}
+#appbuilderSection.e44-work #builderCodeBar{margin:0;padding:6px 10px;background:#10131a;border-bottom:1px solid #1f2430}
+#appbuilderSection.e44-work #builderStatus{margin:0;border-radius:0;border:0;border-bottom:1px solid rgba(56,189,248,.25)}
+#appbuilderSection.e44-work .e44-bfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;background:#0c0e12;border-top:1px solid #1f2430;flex:0 0 auto}
+#appbuilderSection.e44-work .e44-bfoot .studio-toolbar{margin:0;gap:6px;display:flex;flex-wrap:wrap}
+#appbuilderSection.e44-work .e44-bfoot button{padding:5px 10px;font-size:12px;border-radius:8px}
+#appbuilderSection.e44-work .e44-bfoot .primary{background:#0ea5e9;color:#06121e;font-weight:700}
+#appbuilderSection.e44-work .e44-bfoot-note{margin:0 0 0 auto;font-size:11px;color:#64748b}
+@media(max-width:900px){#appbuilderSection.e44-work .studio-grid{grid-template-columns:1fr;height:auto}#appbuilderSection.e44-work .e44-resizer{display:none}#appbuilderSection.e44-work .builder-stage.split-mode{grid-template-columns:1fr}#appbuilderSection.e44-work .builder-preview{height:70vh}.e44-phone{flex-wrap:wrap}}
 
 html.in-desktop #desktopCard,html.in-desktop #installCard,html.in-desktop #installApp,html.in-desktop .e44-phone{display:none!important}
 /* ---- Lessons (record → transcript → notes) ---- */
@@ -2154,16 +2214,34 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
       <div id="builderPlan" class="builder-plan muted">Sam's build plan (every feature he's going to make) shows here while he builds.</div>
       <p class="muted" style="margin:10px 0 6px">Quick changes for the open app:</p>
       <div class="builder-chips" id="builderChips"><button data-ask="Upgrade the visual design to a sleek, modern production standard: crisp typography, cohesive colour tokens, dark/light mode toggle, smooth micro-animations, and empty states.">Polish UI &amp; theme</button><button data-ask="Make it work great on phones: responsive layout, large tap targets, and on-screen touch controls where helpful.">Mobile friendly</button><button data-ask="Persist all user data in the Ezer database (window.ezer.db) with loading states, error toasts, and instant updates.">Add database</button><button data-ask="Add search, filtering, and one-click JSON/CSV export for user data.">Search &amp; export</button><button data-ask="Add crisp Web Audio API sound effects with a mute toggle button.">Add sound</button><button data-ask="Audit every interactive flow, edge case, and layout detail, fix any bugs or dead buttons, and ensure zero console errors.">Audit &amp; fix bugs</button></div>
-      <label class="builder-auto"><input type="checkbox" id="builderAutoFix" checked> Auto-fix: if the finished app shows errors, Sam fixes them once automatically</label>
+      <label class="builder-auto"><input type="checkbox" id="builderAutoFix" checked> Auto-fix: automatically fix smoke test &amp; runtime errors with Sam</label>
     </div>
     <h3 style="margin-top:20px">Your apps</h3><div id="builderApps" class="studio-list"></div>
   </div>
+  <div id="e44Resizer" class="e44-resizer" title="Drag to resize split screen (double-click to reset)"></div>
   <div class="studio-card">
-    <div class="builder-head"><h3 id="builderPreviewTitle">Live preview</h3><span id="builderQuality" class="pill hidden" style="margin-right:auto;margin-left:8px;font-size:12px"></span><div class="builder-tabs"><button id="bTabPreview" class="on">▶ Preview</button><button id="bTabCode">&lt;/&gt; Code</button><button id="bTabData">Data</button></div></div>
+    <div class="e44-bchrome">
+      <div class="e44-btabstrip">
+        <div class="e44-btab"><span class="e44-btab-ic">&lt;&gt;</span><h3 id="builderPreviewTitle">Live preview</h3></div>
+        <span id="builderQuality" class="pill hidden" style="font-size:11px;margin-bottom:5px"></span>
+        <div class="builder-tabs"><button id="bTabPreview" class="on">▶ Preview</button><button id="bTabSplit" title="Watch Sam code and preview side-by-side">◫ Split</button><button id="bTabCode">&lt;/&gt; Code</button><button id="bTabData">Data</button></div>
+      </div>
+      <div class="e44-bnav">
+        <button id="builderReload" class="e44-bnav-btn" type="button" title="Reload preview">↻</button>
+        <div class="e44-urlbar" title="Live sandboxed app preview"><i class="e44-urlbar-ic">ⓘ</i><span id="builderUrlText">ezer://preview</span></div>
+        <div class="builder-devices">
+          <button data-dev="" class="on" title="Desktop viewport">Desktop</button>
+          <button data-dev="tablet" title="Tablet viewport">Tablet</button>
+          <button data-dev="phone" title="Phone viewport">Phone</button>
+          <button id="builderSelect" title="Click a part of the app, then tell Sam how to change it">⌖ Select</button>
+          <button id="builderSmokeTest" type="button" title="Run automated runtime checks on the live preview">✓ Smoke test</button>
+          <button id="builderFull" title="Play full screen">⛶</button>
+        </div>
+      </div>
+    </div>
     <div id="builderStatus" class="builder-status hidden"><span class="dot"></span><span id="builderStatusText">Sam is building…</span></div>
-    <div class="builder-devices"><button data-dev="" class="on">Desktop</button><button data-dev="tablet">Tablet</button><button data-dev="phone">Phone</button><button id="builderSelect" title="Click a part of the app, then tell Sam how to change it">Select to edit</button><button id="builderSmokeTest" type="button" title="Run automated runtime checks on the live preview">Smoke test</button><button id="builderReload">↻ Restart</button><button id="builderFull">Play full screen</button></div>
-    <div id="builderSmokeBox" class="hidden" style="margin:6px 0;padding:8px 12px;border-radius:10px;border:1px solid var(--line2);background:var(--bg2);font-size:12.5px"></div>
-    <div id="builderCodeBar" class="hidden" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0">
+    <div id="builderSmokeBox" class="hidden" style="padding:8px 12px;font-size:12.5px"></div>
+    <div id="builderCodeBar" class="hidden" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
       <div id="builderFileTabs" style="display:flex;gap:4px;flex-wrap:wrap;margin-right:auto">
         <button type="button" class="secondary on" data-vfile="html" style="padding:4px 9px;font-size:12px">index.html</button>
         <button type="button" class="secondary" data-vfile="css" style="padding:4px 9px;font-size:12px">styles.css</button>
@@ -2178,9 +2256,11 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
     </div>
     <div id="builderStage" class="builder-stage"><iframe id="builderPreview" class="builder-preview" title="App Builder preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><pre id="builderCode" class="builder-code hidden"></pre><textarea id="builderCodeEdit" class="builder-code hidden" spellcheck="false" aria-label="Edit app HTML source" style="width:100%;min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;resize:vertical;border:1px solid var(--line2);padding:12px"></textarea><div id="builderData" class="e44-data hidden"></div></div>
     <div id="builderConsole" class="builder-console hidden"><div class="builder-console-head"><b>⚠️ Errors in the app</b><button id="builderFix" class="primary">Fix with Sam</button></div><ul id="builderErrors"></ul></div>
-    <p class="muted" style="font-size:12px">The app runs in an isolated frame. It can't see your Ezer account; it can only use its own database through Ezer.</p>
     <div id="builderPublishBox" class="e44-publish hidden"></div>
-    <div class="studio-toolbar"><button id="builderPublish" class="primary" disabled>Publish</button><button id="builderDuplicate" class="secondary" type="button" disabled>Duplicate</button><button id="builderDownload" class="secondary" disabled>Download HTML</button><button id="builderVersions" class="secondary" disabled>Version history</button><button id="builderDelete" class="secondary danger" disabled>Delete app</button></div>
+    <div class="e44-bfoot">
+      <div class="studio-toolbar"><button id="builderPublish" class="primary" disabled>Publish</button><button id="builderDuplicate" class="secondary" type="button" disabled>Duplicate</button><button id="builderDownload" class="secondary" disabled>⬇ HTML</button><button id="builderVersions" class="secondary" disabled>History</button><button id="builderDelete" class="secondary danger" disabled>Delete</button></div>
+      <p class="e44-bfoot-note">Sandboxed preview · Ezer DB isolated</p>
+    </div>
     <div id="builderVersionList" class="studio-list"></div>
   </div>
 </div>
@@ -6844,7 +6924,7 @@ async function dmShareCurrentChat(){if(!currentConversationId){alert('Open a Sam
   try{const d=await api('/api/messages/direct',{method:'POST',body:JSON.stringify({username:who})});await api('/api/messages/threads/'+d.id+'/send',{method:'POST',body:JSON.stringify({chatId:currentConversationId})});showSection('messages');await dmLoadThreads();dmOpen(d.id)}catch(e){alert(e.message)}}
 
 // ---------------- Ezer App Builder v1 ----------------
-let currentBuilderApp=null,builderCtl=null,builderErrs=[],builderBuilding=false,builderAutoFixed=false;
+let currentBuilderApp=null,builderCtl=null,builderErrs=[],builderBuilding=false,builderAutoFixed=0,builderRunSeq=0,builderErrFixTimer=null;
 // A tiny reporter is put first in every preview so errors inside the app reach the helper. It only posts text.
 const BUILDER_REPORTER='<script>(function(){function s(m){try{parent.postMessage({ezerPreview:1,error:String(m).slice(0,300)},"*")}catch(e){}}window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""))});window.addEventListener("unhandledrejection",function(e){s("Unhandled promise: "+((e.reason&&e.reason.message)||e.reason))});var ce=console.error;console.error=function(){s([].slice.call(arguments).join(" "));ce&&ce.apply(console,arguments)}})()<\/script>';
 // Ezer 44: window.ezer.db inside the preview (calls go through this page to the app's own database), and the
@@ -6869,11 +6949,21 @@ function previewBuilderHtml(raw){
   else html=csp+BUILDER_REPORTER+BUILDER_SDK+html;$('builderSelect').classList.remove('on');
   renderSandboxedFrame(frame,html);
 }
-function builderClearErrors(){builderErrs=[];$('builderErrors').innerHTML='';$('builderConsole').classList.add('hidden')}
+function builderClearErrors(){if(builderErrFixTimer){clearTimeout(builderErrFixTimer);builderErrFixTimer=null}builderErrs=[];$('builderErrors').innerHTML='';$('builderConsole').classList.add('hidden')}
 window.addEventListener('message',e=>{
   if(e.source!==$('builderPreview').contentWindow||!e.data||!e.data.ezerPreview||builderBuilding)return;
   const m=String(e.data.error||'').slice(0,300);if(!m||builderErrs.includes(m)||builderErrs.length>=10)return;
   builderErrs.push(m);const li=document.createElement('li');li.textContent=m;$('builderErrors').append(li);$('builderConsole').classList.remove('hidden');
+  if(currentBuilderApp&&$('builderAutoFix')?.checked&&(builderAutoFixed|0)<4){
+    if(builderErrFixTimer)clearTimeout(builderErrFixTimer);
+    const seq=builderRunSeq;
+    builderErrFixTimer=setTimeout(()=>{
+      builderErrFixTimer=null;
+      if(seq===builderRunSeq&&!builderBuilding&&builderErrs.length){
+        builderAutoRound('Runtime error detected',builderErrs.slice());
+      }
+    },1200);
+  }
 });
 let builderEditingCode=false,builderVFile='html',builderFiles={html:'',css:'',js:'',full:''};
 function splitAppVirtualFiles(raw){
@@ -6900,25 +6990,40 @@ document.querySelectorAll('#builderFileTabs [data-vfile]').forEach(b=>b.onclick=
   if(builderEditingCode){builderFiles[builderVFile]=$('builderCodeEdit').value;if(builderVFile==='full')builderFiles=splitAppVirtualFiles(builderFiles.full);else builderFiles.full=bundleAppVirtualFiles(builderFiles)}
   builderVFile=b.dataset.vfile;builderRenderCodePane();
 });
+const BUILDER_MAX_AUTO_FIX=4;
 function builderAutoRound(why,failed){
-  // Up to 2 automatic repair rounds per build request; each round re-runs the smoke test afterwards.
+  // Up to BUILDER_MAX_AUTO_FIX automatic repair rounds per build/fix request; each round re-runs the smoke test afterwards.
   if(!currentBuilderApp||builderBuilding||!$('builderAutoFix')||!$('builderAutoFix').checked)return false;
-  const n=(builderAutoFixed|0);if(n>=2)return false;
+  const n=(builderAutoFixed|0);if(n>=BUILDER_MAX_AUTO_FIX)return false;
   const errs=failed&&failed.length?failed:builderErrs.slice();if(!errs.length)return false;
-  builderAutoFixed=n+1;$('builderMsg').textContent=why+', so Sam is fixing it automatically (round '+(n+1)+' of 2)…';
-  builderRun({appId:currentBuilderApp.id,prompt:'Fix these problems so the app works properly. Use small surgical edits and keep everything else unchanged.',errors:errs.slice(0,8)},'Auto-fix ('+(n+1)+'/2): '+errs.slice(0,2).join(' · ').slice(0,200));
+  if(builderErrFixTimer){clearTimeout(builderErrFixTimer);builderErrFixTimer=null}
+  builderAutoFixed=n+1;
+  const round=n+1;
+  $('builderMsg').textContent=why+', so Sam is fixing it automatically (round '+round+' of '+BUILDER_MAX_AUTO_FIX+')…';
+  const fixPrompt=round<=2
+    ?'Fix these problems so the app works properly with zero runtime errors. Use small surgical edits and keep everything else unchanged.'
+    :'Previous surgical edits did not clear these errors. Thoroughly inspect the root cause of every failing check/runtime error and fix them cleanly so the app runs with zero errors.';
+  builderRun({appId:currentBuilderApp.id,prompt:fixPrompt,errors:errs.slice(0,8)},'Auto-fix ('+round+'/'+BUILDER_MAX_AUTO_FIX+'): '+errs.slice(0,2).join(' · ').slice(0,200));
   return true;
 }
 function renderSmokeReport(checks){
   const box=$('builderSmokeBox');if(!box)return;
   const all=[{name:'Zero runtime errors',ok:builderErrs.length===0,detail:builderErrs.length?builderErrs[0]:'No JS errors'},...checks];
   const passed=all.filter(c=>c.ok).length,failed=all.filter(c=>!c.ok);
+  const failedList=failed.map(f=>f.name+': '+f.detail);
+  const autoStarted=failed.length&&!box.dataset.noauto
+    ?builderAutoRound('The smoke test found '+failed.length+' problem'+(failed.length>1?'s':''),failedList)
+    :false;
   box.innerHTML='';box.classList.remove('hidden');
   const head=mk('div',null,'');head.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
   head.append(mk('b',null,(failed.length?'⚠️ ':'✓ ')+'Smoke test: '+passed+'/'+all.length+' checks passed'));
-  if(failed.length&&currentBuilderApp&&!builderBuilding){
+  if(autoStarted){
+    const fixing=mk('span','muted','🔄 Auto-fixing with Sam (round '+builderAutoFixed+'/'+BUILDER_MAX_AUTO_FIX+')…');
+    fixing.style.cssText='margin-left:auto;font-weight:600;color:var(--accent,#ea580c)';
+    head.append(fixing);
+  }else if(failed.length&&currentBuilderApp&&!builderBuilding){
     const fx=mk('button','primary','Fix failures with Sam');fx.type='button';fx.style.cssText='padding:4px 10px;font-size:12px;margin-left:auto';
-    fx.onclick=()=>{box.classList.add('hidden');builderRun({appId:currentBuilderApp.id,prompt:'Fix the failing smoke test checks cleanly with surgical edits.',errors:failed.map(f=>f.name+': '+f.detail)},'Fix smoke test failures')};
+    fx.onclick=()=>{builderAutoFixed=0;box.classList.add('hidden');builderRun({appId:currentBuilderApp.id,prompt:'Fix the failing smoke test checks cleanly with surgical edits.',errors:failedList},'Fix smoke test failures')};
     head.append(fx);
   }
   const cl=mk('button','secondary','×');cl.type='button';cl.style.cssText='padding:2px 8px;font-size:12px'+(failed.length?'':';margin-left:auto');cl.onclick=()=>box.classList.add('hidden');head.append(cl);
@@ -6926,14 +7031,15 @@ function renderSmokeReport(checks){
   const row=mk('div',null,'');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap;margin-top:6px';
   all.forEach(c=>{const s=mk('span','muted',(c.ok?'✓ ':'✗ ')+c.name);s.title=c.detail||'';if(!c.ok)s.style.color='#f87171';row.append(s)});
   box.append(row);
-  if(failed.length&&!box.dataset.noauto)builderAutoRound('The smoke test found '+failed.length+' problem'+(failed.length>1?'s':''),failed.map(f=>f.name+': '+f.detail));
 }
-function runBuilderSmokeTest(){if(!currentBuilderApp||builderBuilding)return;builderTab(false);try{$('builderPreview').contentWindow.postMessage({ezerSmokeTest:1},'*')}catch{}}
+function runBuilderSmokeTest(){if(!currentBuilderApp||builderBuilding)return;builderAutoFixed=0;builderTab(false);try{$('builderPreview').contentWindow.postMessage({ezerSmokeTest:1},'*')}catch{}}
 if($('builderSmokeTest'))$('builderSmokeTest').onclick=runBuilderSmokeTest;
+let builderViewMode='preview';
 function builderSetCodeEdit(on){
   builderEditingCode=!!on&&!!currentBuilderApp&&!builderBuilding;
-  $('builderCode').classList.toggle('hidden',builderEditingCode||!$('bTabCode').classList.contains('on'));
-  $('builderCodeEdit').classList.toggle('hidden',!builderEditingCode||!$('bTabCode').classList.contains('on'));
+  const showCode=builderViewMode==='code'||builderViewMode==='split';
+  $('builderCode').classList.toggle('hidden',builderEditingCode||!showCode);
+  $('builderCodeEdit').classList.toggle('hidden',!builderEditingCode||!showCode);
   $('builderEditCode').classList.toggle('hidden',builderEditingCode);
   $('builderSaveCode').classList.toggle('hidden',!builderEditingCode);
   $('builderCancelCode').classList.toggle('hidden',!builderEditingCode);
@@ -6947,7 +7053,23 @@ function builderShowQuality(checks){
   const notes=[...(checks.problems||[]),...(checks.warnings||[])];
   el.title=notes.length?notes.join('\n'):'All syntax, responsive, and sandbox checks passed!';
 }
-function builderTab(code){$('bTabData').classList.remove('on');$('builderData').classList.add('hidden');$('bTabCode').classList.toggle('on',code);$('bTabPreview').classList.toggle('on',!code);$('builderCodeBar').classList.toggle('hidden',!code||!currentBuilderApp||builderBuilding);if(!code)builderEditingCode=false;if(code&&currentBuilderApp&&!builderBuilding)builderRenderCodePane();$('builderCode').classList.toggle('hidden',!code||builderEditingCode);$('builderCodeEdit').classList.toggle('hidden',!code||!builderEditingCode);$('builderPreview').classList.toggle('hidden',code)}
+function builderTab(mode){
+  if(mode===true)mode='code';
+  else if(mode===false)mode='preview';
+  builderViewMode=mode;
+  const isSplit=mode==='split',isCode=mode==='code',showCode=isCode||isSplit,showPreview=mode==='preview'||isSplit;
+  $('bTabData').classList.remove('on');$('builderData').classList.add('hidden');
+  $('bTabCode').classList.toggle('on',isCode);
+  $('bTabSplit')?.classList.toggle('on',isSplit);
+  $('bTabPreview').classList.toggle('on',mode==='preview');
+  $('builderStage').classList.toggle('split-mode',isSplit);
+  $('builderCodeBar').classList.toggle('hidden',!showCode||!currentBuilderApp||builderBuilding);
+  if(!showCode)builderEditingCode=false;
+  if(showCode&&currentBuilderApp&&!builderBuilding)builderRenderCodePane();
+  $('builderCode').classList.toggle('hidden',!showCode||builderEditingCode);
+  $('builderCodeEdit').classList.toggle('hidden',!showCode||!builderEditingCode);
+  $('builderPreview').classList.toggle('hidden',!showPreview);
+}
 $('builderEditCode').onclick=()=>builderSetCodeEdit(true);
 $('builderCancelCode').onclick=()=>{if(currentBuilderApp)builderSyncVirtual(currentBuilderApp.html);builderSetCodeEdit(false);$('builderCodeMsg').textContent=''};
 $('builderCopyCode').onclick=async()=>{const txt=builderEditingCode?$('builderCodeEdit').value:(builderFiles[builderVFile]||$('builderCode').textContent);try{await navigator.clipboard.writeText(txt);$('builderCopyCode').textContent='✓ Copied';setTimeout(()=>{$('builderCopyCode').textContent='Copy'},1600)}catch{}};
@@ -6988,8 +7110,9 @@ async function builderLoadData(){const box=$('builderData');if(!currentBuilderAp
     box.append(tb)}catch(e){box.textContent=e.message}}
 $('builderSelect').onclick=()=>{if(builderBuilding)return;builderTab(false);const on=!$('builderSelect').classList.contains('on');$('builderSelect').classList.toggle('on',on);try{$('builderPreview').contentWindow.postMessage({ezerSelect:on},'*')}catch{}};
 $('builderPickClear').onclick=()=>{builderPicked=null;$('builderPick').classList.add('hidden')};
-function builderPublishUI(){const box=$('builderPublishBox'),a=currentBuilderApp;$('builderPublish').disabled=!a;if(!a){box.classList.add('hidden');return}
-  $('builderPublish').textContent=a.published?'Published':'Publish';}
+function builderPublishUI(){const box=$('builderPublishBox'),a=currentBuilderApp,u=$('builderUrlText');$('builderPublish').disabled=!a;if(!a){box.classList.add('hidden');if(u)u.textContent='ezer://preview';return}
+  $('builderPublish').textContent=a.published?'Published':'Publish';
+  if(u){const slug=(a.slug||(a.title||'app').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'app');u.textContent=a.published&&a.slug?(location.host+'/a/'+a.slug):('ezer://preview/'+slug);}}
 $('builderPublish').onclick=()=>{const box=$('builderPublishBox'),a=currentBuilderApp;if(!a)return;if(!box.classList.contains('hidden')){box.classList.add('hidden');return}box.innerHTML='';box.classList.remove('hidden');
   const url=a.published&&a.slug?location.origin+'/a/'+a.slug:null;
   if(url){const r=mk('div','row');const l=document.createElement('a');l.href=url;l.target='_blank';l.rel='noopener';l.textContent=url;const c=mk('button','secondary','Copy link');c.onclick=async()=>{try{await navigator.clipboard.writeText(url);c.textContent='Copied'}catch{}};r.append(mk('span',null,'✓ Live at '),l,c);box.append(r)}
@@ -7017,8 +7140,23 @@ const E44_TEMPLATES=[
   ['Portfolio','A multi-page personal portfolio website with Home, Projects and Contact pages (hash routing), a contact form that saves messages in the Ezer database, and smooth animations.']
 ];
 E44_TEMPLATES.forEach(([n,p],idx)=>{const b=mk('button',null,n);b.onclick=()=>{if(builderBuilding)return;if(currentBuilderApp)$('builderNew').click();$('builderTitle').value=n.replace(/^\S+\s/,'');$('builderPrompt').value=p;$('builderPrompt').focus()};$('e44Templates').append(b);
-  if(idx<6&&$('e44QuickTemplates')){const qb=mk('button','e44-mbtn',n);qb.type='button';qb.style.cssText='font-size:13px;padding:6px 11px';qb.onclick=()=>{$('e44Prompt').value=p;$('e44Prompt').dataset.title=n.replace(/^\S+\s/,'');e44Grow();$('e44Prompt').focus()};$('e44QuickTemplates').append(qb)}});$('bTabPreview').onclick=()=>builderTab(false);
-document.querySelectorAll('.builder-devices [data-dev]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.builder-devices [data-dev]').forEach(x=>x.classList.toggle('on',x===b));$('builderStage').className='builder-stage '+b.dataset.dev});
+  if(idx<6&&$('e44QuickTemplates')){const qb=mk('button','e44-mbtn',n);qb.type='button';qb.style.cssText='font-size:13px;padding:6px 11px';qb.onclick=()=>{$('e44Prompt').value=p;$('e44Prompt').dataset.title=n.replace(/^\S+\s/,'');e44Grow();$('e44Prompt').focus()};$('e44QuickTemplates').append(qb)}});
+$('bTabPreview').onclick=()=>builderTab('preview');
+if($('bTabSplit'))$('bTabSplit').onclick=()=>builderTab('split');
+$('bTabCode').onclick=()=>builderTab('code');
+(function initE44Resizer(){
+  const resizer=$('e44Resizer'),sec=$('appbuilderSection');if(!resizer||!sec)return;
+  const grid=resizer.parentElement;
+  try{const saved=localStorage.getItem('e44.split');if(saved)grid.style.setProperty('--e44-left',saved)}catch{}
+  let dragging=false;
+  const setPct=pct=>{const clamped=Math.min(68,Math.max(24,pct));const v=clamped.toFixed(1)+'%';grid.style.setProperty('--e44-left',v);try{localStorage.setItem('e44.split',v)}catch{}};
+  resizer.addEventListener('pointerdown',e=>{dragging=true;resizer.classList.add('dragging');sec.classList.add('e44-resizing');resizer.setPointerCapture(e.pointerId)});
+  resizer.addEventListener('pointermove',e=>{if(!dragging)return;const r=grid.getBoundingClientRect();if(r.width>0)setPct(((e.clientX-r.left)/r.width)*100)});
+  const stop=()=>{if(!dragging)return;dragging=false;resizer.classList.remove('dragging');sec.classList.remove('e44-resizing')};
+  resizer.addEventListener('pointerup',stop);resizer.addEventListener('pointercancel',stop);
+  resizer.addEventListener('dblclick',()=>setPct(38));
+})();
+document.querySelectorAll('.builder-devices [data-dev]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.builder-devices [data-dev]').forEach(x=>x.classList.toggle('on',x===b));const split=$('builderStage').classList.contains('split-mode');$('builderStage').className='builder-stage'+(b.dataset.dev?' '+b.dataset.dev:'')+(split?' split-mode':'')});
 $('builderReload').onclick=()=>{if(currentBuilderApp&&!builderBuilding){builderClearErrors();previewBuilderHtml(currentBuilderApp.html)}};
 $('builderFull').onclick=()=>{builderTab(false);const st=$('builderStage');(st.requestFullscreen||st.webkitRequestFullscreen||(()=>{})).call(st);setTimeout(()=>$('builderPreview').focus(),300)};
 function builderStatus(t){$('builderStatus').classList.toggle('hidden',!t);if(t)$('builderStatusText').textContent=t}
@@ -7030,11 +7168,12 @@ function bcScroll(){const c=$('builderChat');c.scrollTop=c.scrollHeight}
 function bcAdd(who,text){const m=mk('div','bc-msg '+who);m.append(mk('b',null,who==='me'?'You':'Sam'),mk('div',null,text));$('builderChat').append(m);bcScroll();return m}
 function bcReset(intro){const c=$('builderChat');c.innerHTML='';bcAdd('sam',intro||"Tell me what to build — a game, a tool, a website. I'll plan it, write it live on the right, then you can keep chatting with me to change anything.")}
 async function builderRun(body,said){
+  const runSeq=++builderRunSeq;
   bcAdd('me',said||body.prompt);const bubble=bcAdd('sam','On it…'),bText=bubble.lastChild,bStat=mk('div','bc-status live','Connecting…');bubble.append(bStat);
   const bPlan=t=>{let ul=bubble.querySelector('ul');if(!ul){bText.textContent=currentBuilderApp&&body.appId?'Here\'s what I\'m changing:':'Here\'s my plan:';ul=document.createElement('ul');bubble.insertBefore(ul,bStat)}ul.innerHTML='';t.forEach(l=>ul.append(mk('li',null,l)));bcScroll()};
   const msg=$('builderMsg');msg.textContent='';builderClearErrors();builderSetBusy(true);
   builderCtl=new AbortController();const code=$('builderCode');code.textContent='';code.classList.add('typing');
-  builderTab(true);builderStatus('Connecting to Sam…');const _bs=builderStatus;builderStatus=t=>{_bs(t);if(t)bStat.textContent=t};
+  builderTab('split');builderStatus('Connecting to Sam…');const _bs=builderStatus;builderStatus=t=>{_bs(t);if(t)bStat.textContent=t};
   let text='',lastRender=0,shownPreview=false,done=null,err=null,errCode=null;
   try{
     const r=await fetch('/api/app-builder/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true,speed:E44.speed,theme:E44.theme}),signal:builderCtl.signal});
@@ -7046,13 +7185,14 @@ async function builderRun(body,said){
       while((k=buf.indexOf('\n\n'))>=0){
         const line=buf.slice(0,k);buf=buf.slice(k+2);if(!line.startsWith('data: '))continue;
         let ev;try{ev=JSON.parse(line.slice(6))}catch{continue}
-        if(ev.model)builderStatus('Sam is building with '+ev.model+'…');
+        if(ev.model)builderStatus('Sam is coding live with '+ev.model+'…');
         if(ev.delta){
           text+=ev.delta;code.textContent=text;code.scrollTop=code.scrollHeight;
-          builderStatus(builderPhase(text)+' '+Math.round(text.length/100)/10+'k characters');
+          const lines=text.split('\n').length;
+          builderStatus('⚡ '+builderPhase(text)+' · '+lines+' lines · '+Math.round(text.length/100)/10+'k chars');
           const p=planFrom(text);if(p){builderShowPlan(p);bPlan(p)}
-          // Render the app as it grows (about once a second) once the page body has started.
-          const now=Date.now();if(now-lastRender>1200&&/<body/i.test(text)){lastRender=now;previewBuilderHtml(text.slice(Math.max(0,text.search(/<!doctype|<html/i))));if(!shownPreview&&/<script/i.test(text)){shownPreview=true}}
+          // Render the live preview side-by-side as Sam codes once the page body has started.
+          const now=Date.now();if(now-lastRender>900&&/<body/i.test(text)){lastRender=now;previewBuilderHtml(text.slice(Math.max(0,text.search(/<!doctype|<html/i))));if(!shownPreview&&/<script/i.test(text)){shownPreview=true}}
         }
         if(ev.continuing)builderStatus(`Continuing seamlessly (part ${(ev.round||1)+1})…`);
         if(ev.repairing)builderStatus('Checking the code… Sam found a problem and is fixing it…');
@@ -7064,20 +7204,20 @@ async function builderRun(body,said){
   if(!done){
     if(body&&body.prompt&&body.prompt.trim().length>=8)window._lastFailedBuilderPrompt=body.prompt;
     msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';bStat.textContent='✗ '+msg.textContent;appendUpgradeNudge(bubble,errCode);bcScroll();
-    if(currentBuilderApp){code.textContent=currentBuilderApp.html;builderTab(false);previewBuilderHtml(currentBuilderApp.html)}
+    if(currentBuilderApp){code.textContent=currentBuilderApp.html;builderTab(builderViewMode==='code'?'code':'split');previewBuilderHtml(currentBuilderApp.html)}
     return false;
   }
   window._lastFailedBuilderPrompt='';
-  currentBuilderApp=done.app;builderSyncVirtual(done.app.html);$('builderSmokeBox')?.classList.add('hidden');builderTab(false);previewBuilderHtml(done.app.html);builderShowQuality(done.checks);if(done.plan&&done.plan.length)builderShowPlan(done.plan);
+  currentBuilderApp=done.app;builderSyncVirtual(done.app.html);$('builderSmokeBox')?.classList.add('hidden');builderTab(builderViewMode==='preview'?'preview':'split');previewBuilderHtml(done.app.html);builderShowQuality(done.checks);if(done.plan&&done.plan.length)builderShowPlan(done.plan);
   $('builderPreviewTitle').textContent=done.app.title;$('builderTitle').value=done.app.title;$('builderDuplicate').disabled=$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=false;builderPublishUI();
   const patchSummary=done.patch?.mode==='patch'?` Surgical edit (${done.patch.applied} patch${done.patch.applied===1?'':'es'} · +${done.patch.added}/-${done.patch.removed} lines).`:'';
   msg.textContent='Built with '+(done.model||'Sam')+' and saved.'+patchSummary+' Play it on the right, or ask for changes.';if(done.checks){if(done.checks.repaired)msg.textContent+=' Sam spotted and fixed a code problem before saving.';if(done.checks.problems&&done.checks.problems.length)msg.textContent+=' Heads-up: '+done.checks.problems.slice(0,2).join(' ')}if(done.plan&&done.plan.length)bPlan(done.plan);else bText.textContent='Done.';bStat.textContent='✓ Done with '+(done.model||'Sam')+(patchSummary||' and saved')+'. Try it on the right, then tell me what to change.';bcScroll();loadCredits();loadBuilderList();
   // Run automated smoke test + auto-fix loop after preview settles
-  setTimeout(()=>{if(currentBuilderApp&&currentBuilderApp.id===done.app.id&&!builderBuilding){try{$('builderPreview').contentWindow.postMessage({ezerSmokeTest:1},'*')}catch{}}},1800);
-  setTimeout(()=>{if(builderErrs.length)builderAutoRound('The app showed errors')},3500);
+  setTimeout(()=>{if(runSeq===builderRunSeq&&currentBuilderApp&&currentBuilderApp.id===done.app.id&&!builderBuilding){try{$('builderPreview').contentWindow.postMessage({ezerSmokeTest:1},'*')}catch{}}},1600);
+  setTimeout(()=>{if(runSeq===builderRunSeq&&currentBuilderApp&&currentBuilderApp.id===done.app.id&&!builderBuilding&&builderErrs.length)builderAutoRound('The app showed errors')},3200);
   return true;
 }
-function builderFixNow(){if(!currentBuilderApp||!builderErrs.length)return;builderRun({appId:currentBuilderApp.id,prompt:'Fix the errors shown in the preview so the app works properly.',errors:builderErrs.slice()},'Fix these errors: '+builderErrs.slice(0,3).join(' · '))}
+function builderFixNow(){if(!currentBuilderApp||!builderErrs.length)return;builderAutoFixed=0;builderRun({appId:currentBuilderApp.id,prompt:'Fix the errors shown in the preview so the app works properly.',errors:builderErrs.slice()},'Fix these errors: '+builderErrs.slice(0,3).join(' · '))}
 $('builderFix').onclick=()=>builderFixNow();
 function builderMode(){const ed=!!currentBuilderApp;$('builderFormTitle').textContent=ed?'Change "'+currentBuilderApp.title+'"':'Build a new app';$('builderNew').classList.toggle('hidden',!ed);$('builderGenerate').textContent=builderBuilding?'Building…':'Send to Sam ➤';$('builderPrompt').placeholder=ed?'Message Sam: what should change or be added? (Enter to send)':'Message Sam: describe the app… (Enter to send, Shift+Enter for a new line)'}
 $('builderNew').onclick=()=>{if(builderBuilding)return;currentBuilderApp=null;bcReset();builderClearErrors();builderShowQuality(null);builderSetCodeEdit(false);$('builderTitle').value='';$('builderDescription').value='';$('builderPrompt').value='';$('builderCode').textContent='';renderSandboxedFrame($('builderPreview'),'');$('builderPreviewTitle').textContent='Live preview';$('builderPlan').textContent="Sam's build plan shows here while he builds.";$('builderDuplicate').disabled=$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=true;builderPublishUI();builderPicked=null;$('builderPick').classList.add('hidden');builderMode();$('builderPrompt').focus()};
@@ -7098,7 +7238,7 @@ async function loadBuilderList(){
 }
 async function openBuilderApp(id){
   const msg=$('builderMsg');msg.textContent='';
-  try{const d=await api('/api/app-builder/apps/'+id);currentBuilderApp=d.app;builderSyncVirtual(d.app.html);$('builderSmokeBox')?.classList.add('hidden');builderClearErrors();builderShowQuality(null);builderSetCodeEdit(false);builderTab(false);$('builderTitle').value=d.app.title;$('builderDescription').value=d.app.description||'';$('builderPrompt').value='';$('builderPreviewTitle').textContent=d.app.title;previewBuilderHtml(d.app.html);builderPublishUI();$('builderPublishBox').classList.add('hidden');$('builderDuplicate').disabled=$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=false;$('builderVersionList').innerHTML='';msg.textContent='Opened saved app. Describe a change, edit code directly, or use a quick change.';builderMode();
+  try{const d=await api('/api/app-builder/apps/'+id);currentBuilderApp=d.app;builderAutoFixed=0;builderSyncVirtual(d.app.html);$('builderSmokeBox')?.classList.add('hidden');builderClearErrors();builderShowQuality(null);builderSetCodeEdit(false);builderTab(false);$('builderTitle').value=d.app.title;$('builderDescription').value=d.app.description||'';$('builderPrompt').value='';$('builderPreviewTitle').textContent=d.app.title;previewBuilderHtml(d.app.html);builderPublishUI();$('builderPublishBox').classList.add('hidden');$('builderDuplicate').disabled=$('builderDownload').disabled=$('builderVersions').disabled=$('builderDelete').disabled=false;$('builderVersionList').innerHTML='';msg.textContent='Opened saved app. Describe a change, edit code directly, or use a quick change.';builderMode();
     bcReset('Opened "'+d.app.title+'". Tell me what to change.');api('/api/app-builder/apps/'+id+'/versions').then(v=>{if(!currentBuilderApp||currentBuilderApp.id!==d.app.id)return;const c=$('builderChat');const intro=c.firstChild;(v.versions||[]).slice().reverse().forEach((x,i)=>{if(x.prompt){c.insertBefore(Object.assign(bcAdd('me',x.prompt)),intro);c.insertBefore(bcAdd('sam','✓ Saved as version '+(i+1)+'.'),intro)}});c.append(intro);bcScroll()}).catch(()=>{})}
   catch(e){msg.textContent=e.message}
 }
