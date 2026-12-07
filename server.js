@@ -3737,11 +3737,16 @@ app.get("/api/clips", requireAuth, api(async (req, res) => {
   const category = String(req.query.category || "all");
   const limit = Number(req.query.limit || 24);
   const offset = Number(req.query.offset || 0);
-  const { clips: items } = await clips.listFeed(req.user.id, { category, limit, offset });
+  const allAccounts = await connected.list(req.user.id);
+  const hasConnectedAccounts = clips.SOCIAL_PROVIDERS.some(id => allAccounts.some(x => x.id === id && x.connected));
+  const shuffle = req.query.shuffle === "1" || (!hasConnectedAccounts && (category === "all" || category === "youtube"));
+  const { clips: items } = await clips.listFeed(req.user.id, { category, limit, offset, shuffle });
   const myCount = await clips.countByUser(req.user.id);
   const cap = await plans.checkCap(req.user, "clips_created", myCount);
   res.json({
     clips: items,
+    hasConnectedAccounts,
+    randomMode: shuffle,
     categories: clips.CATEGORIES,
     styles: clips.BG_STYLES,
     myCount,

@@ -22,10 +22,11 @@ async function mkUser(username, { plan = "free", role = "user" } = {}) {
   const bob = await mkUser("clips_bob", { plan: "premium" });
   const maxUser = await mkUser("clips_max", { plan: "max" });
 
-  await t("ensureSeeded populates starter clips and listFeed filters by category", async () => {
-    const { clips: feed } = await clips.listFeed(alice.id, { category: "all" });
+  await t("ensureSeeded populates starter clips and discovery videos, and listFeed filters by category", async () => {
+    const { clips: feed } = await clips.listFeed(alice.id, { category: "all", shuffle: true });
     assert.ok(feed.length >= clips.STARTER_CLIPS.length, "feed should include starter clips");
-    assert.ok(feed[0].scenes.length >= 2, "starter clips have multi-scene arrays");
+    assert.ok(feed.some(c => c.kind === "embed" && c.source === "youtube"), "feed should include random discovery YouTube videos");
+    assert.ok(feed.some(c => c.scenes.length >= 2), "starter clips have multi-scene arrays");
     const { clips: studyOnly } = await clips.listFeed(alice.id, { category: "study" });
     assert.ok(studyOnly.length >= 1 && studyOnly.every(c => c.category === "study"));
   });
