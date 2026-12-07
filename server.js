@@ -3579,9 +3579,6 @@ app.get("/api/chat/status", requireAuth, api(async (req, res) => {
 }));
 setInterval(() => db.run("DELETE FROM chat_requests WHERE created_at < datetime('now', '-7 days')").catch(() => {}), 6 * 3600 * 1000).unref();
 
-// Unknown API routes return JSON, not the HTML page (which used to cause confusing errors).
-app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
-
 app.get(["/admin", "/admin.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "admin.html")));
 app.get("/arcade-admin", (req, res) => res.sendFile(path.join(__dirname, "public", "arcade-admin.html")));
 app.get(["/reset", "/reset.html"], (req, res) => csp.sendEnforcedFile(res, path.join(__dirname, "public", "reset.html")));
@@ -3982,6 +3979,9 @@ app.get(["/", "/index.html"], (req, res) => {
   funnel.recordVisit(req, "/").catch(() => {});
   csp.sendEnforcedFile(res, path.join(__dirname, "public", "index.html"));
 });
+// Unknown API routes return JSON, not the HTML page (mounted after all /api/* routes).
+app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
+
 // The app's service worker must always be fresh, and may control the whole site.
 app.get("/sw.js", (req, res) => { res.set({ "Cache-Control": "no-cache", "Service-Worker-Allowed": "/", "Content-Type": "text/javascript; charset=utf-8" }); res.sendFile(path.join(__dirname, "public", "sw.js")); });
 // Universal Arcade character: put the shared avatar script into every game page (no per-game edits).
