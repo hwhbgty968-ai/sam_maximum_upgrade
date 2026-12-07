@@ -1461,7 +1461,8 @@ function builderMessages(req,existing){
   const b=req.body||{},brief=String(b.prompt||"").trim().slice(0,4000);
   const themeNote=BUILDER_THEMES[String(b.theme||"auto")]||"";
   const errors=Array.isArray(b.errors)?b.errors.map(e=>String(e).slice(0,300)).slice(0,10):[];
-  const fix=errors.length?"\n\nThe current version shows these errors/test failures when it runs in the preview. Fix them all (and anything causing them):\n- "+errors.join("\n- "):"";
+  const safariHint=errors.some(e=>/did not match the expected pattern/i.test(e))?"\nNote: In Safari, 'SyntaxError: The string did not match the expected pattern' is caused by an invalid color string in addColorStop/fillStyle, an invalid CSS selector in querySelector, an invalid RegExp, or a relative URL in fetch()/new URL() inside a null-origin sandbox. Audit and fix every one of these (never pass undefined/empty colors to gradients, never call fetch() on relative paths).":"";
+  const fix=errors.length?"\n\nThe current version shows these errors/test failures when it runs in the preview. Fix them all (and anything causing them):\n- "+errors.join("\n- ")+safariHint:"";
   const patchGuide=existing
     ?"\n\nEDITING MODE (PREFERRED FOR TARGETED CHANGES & BUG FIXES):\nFor focused updates or fixes, output a <!-- PLAN: ... --> comment followed by ONE OR MORE surgical search-and-replace blocks using this exact format:\n<<<SEARCH\nexact lines from the existing HTML (include 2-3 surrounding lines so the match is unique)\n===\nreplacement lines\n>>>REPLACE\nOnly output a full <!doctype html>...</html> document if the user asks for a complete redesign or rewrite from scratch."
     :"";
