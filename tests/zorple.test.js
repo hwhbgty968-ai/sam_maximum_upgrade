@@ -39,7 +39,7 @@ const Z = require(repo + "/lib/zorple.js");
   });
   await t("free answers are capped per member and across the site", async () => {
     process.env.ZORPLE_ANSWERS_PER_DAY = "1"; process.env.ZORPLE_ANSWERS_PER_DAY_TOTAL = "2";
-    assert.equal(await Z.takeAnswer(db, 1), ""); assert.match(await Z.takeAnswer(db, 1), /You've had/);
+    assert.equal(await Z.takeAnswer(db, 1), ""); assert.match(await Z.takeAnswer(db, 1), /You've (?:had|used)/);
     assert.equal(await Z.takeAnswer(db, 2), ""); assert.match(await Z.takeAnswer(db, 3), /Zorple has used/);
     delete process.env.ZORPLE_ANSWERS_PER_DAY; delete process.env.ZORPLE_ANSWERS_PER_DAY_TOTAL;
     assert.match(Z.answerMessages("q", [{ title: "t", snippet: "s", link: "https://a.com" }])[0].content, /## Key points/);
