@@ -85,10 +85,10 @@ const T = require(repo + "/lib/translate.js");
     assert.match(idx, /documentPictureInPicture\.requestWindow/); assert.match(idx, /function overlayPopOut/); assert.match(idx, /ezerOverlay === 'popout'/);
     assert.match(o, /ezerOverlay: 'popout'/); assert.match(o, /get\('c'\)/); assert.match(h, /id="pop"/);
   });
-  await t("Overlay live view: watches a chosen window/screen and sends a fresh frame with each question; overlay excluded from captures", () => {
+  await t("Overlay live view: watches a chosen window/screen and sends a fresh frame with each question; overlay hidden from full-screen grabs unless live", () => {
     const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
     const m = rd("desktop/main.js"), o = rd("public/overlay.js");
-    assert.match(m, /setContentProtection\(true\)/); assert.match(m, /live = !!\(opts && opts\.live\)/); assert.match(m, /isScreen && wasVisible && !live/);
+    assert.doesNotMatch(m, /setContentProtection\(true\)/, "v1.7.7: the overlay may be screenshotted"); assert.match(m, /live = !!\(opts && opts\.live\)/); assert.match(m, /isScreen && wasVisible && !live/);
     assert.match(o, /function startLive/); assert.match(o, /liveFrame\(true\)/); assert.match(o, /setInterval\(tickLive/); assert.match(o, /document\.hidden/);
   });
   await t("Overlay asks before looking at the screen when a question needs it, and Esc stops sharing first", () => {
@@ -111,7 +111,7 @@ const T = require(repo + "/lib/translate.js");
   await t("Overlay quick bar: light rounded card, big input + New, 'Quickly share content with Ezer' row (screenshots, files), grows to fit", () => {
     const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
     const h = rd("public/overlay.html"), o = rd("public/overlay.js"), m = rd("desktop/main.js"), c = rd("public/overlay.css");
-    assert.match(h, /What can I help you with today\?/); assert.match(h, /Quickly share content with Ezer/); assert.match(h, /Turn on screenshots/); assert.match(h, /Turn on file sharing/); assert.match(h, /id="newc"[^>]*>New</);
+    assert.match(h, /Ask Ezer anything…/); assert.match(h, /Quickly share content with Ezer/); assert.match(h, /Turn on screenshots/); assert.match(h, /Turn on file sharing/); assert.match(h, /id="newc"[^>]*>New</);
     assert.match(c, /prefers-color-scheme:dark/); assert.match(o, /\/api\/documents\/text/); assert.match(o, /D\.requestScreen\(\)/); assert.match(o, /new ResizeObserver/);
     assert.match(m, /transparent: true/); assert.match(m, /"ezer:ov-resize"/); assert.match(m, /"ezer:ov-screen-request"/);
   });
