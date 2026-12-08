@@ -677,7 +677,6 @@ ipcMain.handle("ezer:capture-screen", async () => {
   });
   ipcMain.handle("ezer:ov-agent-act", async (e, a) => {
     if (!fromOverlay(e) || !agent) return { ok: false, error: "Agent isn't on." };
-    if (agent.steps >= 80 || Date.now() - agent.started > 20 * 60 * 1000) { endAgent(); setSharing(false); return { ok: false, error: "Reached the step/time limit, so I stopped." }; }
     a = a || {}; const type = String(a.type || "");
     try {
       if (agent.app && (await frontApp()) !== agent.app) { await osa('tell application "' + agent.app + '" to activate'); await sleep(250); if ((await frontApp()) !== agent.app) return { ok: false, error: agent.app + " isn't in front any more, so I stopped." }; }
@@ -700,9 +699,10 @@ ipcMain.handle("ezer:capture-screen", async () => {
         else { const old = clipboard.readText(); clipboard.writeText(text); await osa('tell application "System Events" to keystroke "v" using command down'); await sleep(200); clipboard.writeText(old); }
       } else if (type === "key") {
         if (!agent.allow.type) return { ok: false, error: "Pressing keys isn't allowed for this run." };
-        const k = String(a.key || "").toLowerCase(), mods = (Array.isArray(a.mods) ? a.mods : []).map(String);
-        if (k in KEYS && mods.every(m => m === "shift")) await osa('tell application "System Events" to key code ' + KEYS[k] + (mods.length ? " using shift down" : ""));
-        else if (k.length === 1 && LETTER_COMBOS.has(k) && mods.length === 1 && mods[0] === "cmd") await osa('tell application "System Events" to keystroke "' + k + '" using command down');
+        const k = String(a.key || "").toLowerCase(), mods = [...new Set((Array.isArray(a.mods) ? a.mods : []).map(String))].filter(m => ["cmd", "shift", "option", "control"].includes(m));
+        const using = mods.length ? " using {" + mods.map(m => m + " down").join(", ") + "}" : "";
+        if (k in KEYS) await osa('tell application "System Events" to key code ' + KEYS[k] + using);
+        else if (/^[a-z0-9]$/.test(k) && !(k === "q" && mods.includes("cmd"))) await osa('tell application "System Events" to keystroke "' + k + '"' + using); // everything but Esc (the kill switch) and ⌘Q
         else return { ok: false, error: "That key isn't allowed." };
       } else return { ok: false, error: "Unknown action." };
       agent.steps++; return { ok: true };
