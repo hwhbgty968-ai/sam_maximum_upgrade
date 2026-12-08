@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-08 · Ryder's Claude** · GETAWAY UK POLICE LIVERY (Ryder). getaway.html drawCar(cop branch): Battenburg yellow/blue checks along both sides, yellow/blue bonnet block, red/yellow rear chevron stripes, POLICE text on roof (only when Z>12), blue/blue alternating light bar with white centre; cop glow on the road is blue only (glowSp copC/copB). Cop body/roof colours now white/#e3e8f1. Helicopter and other players' cars unchanged.
+
 **2026-12-08 · Ryder's Claude** · GETAWAY LESS LAGGY (Ryder). getaway.html render(): radial-gradient glows (street lamps, job marker, cop lights, heli glow/pool/beacon) now use cached 96px sprites via glowSp() + drawImage; headlight/car/tree culling off-screen; crosswalk rects and window lines batched into single paths; neon outlines no longer use shadowBlur (wide faint stroke instead); Kit.loop watches frame time and steps Kit.adp (max dpr) down by .25 to a .75 floor when it stays above ~26 ms (resize() honours Kit.adp). Measured in software canvas paused scene w/ 7 cops + 12 traffic at 1280x720: 124 ms -> 11.5 ms per frame at dpr 2, 33 -> 4 ms at dpr 1. Not tested on real phones.
 
 **2026-12-06 · Ryder's Claude** · HOME PAGE MUSIC (Ryder). index.html: the lobby-theme.mp3 loop also plays on the Arcade home (volume .35) after the first pointer/key event; 🎸 #hmMu button bottom-left toggles it, saved in localStorage arcade.home.music; pauses on hidden tab and pagehide. Block is appended just before </body>. No arcade.json change (index has no entry).

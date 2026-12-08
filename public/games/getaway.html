@@ -342,7 +342,13 @@ function drawSkin(g,sk,w,h){g.fillStyle='#1c1d22';g.fillRect(0,0,w,h);g.strokeSt
 function drawCar(g,c,body,roof,Z,cop,t){const L=4.4*Z/2,Wd=1.9*Z/2;g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.roundRect(-L+2,-Wd+3,L*2,Wd*2,Wd*.5);g.fill();g.fillStyle=body;g.beginPath();g.roundRect(-L,-Wd,L*2,Wd*2,Wd*.55);g.fill();
  g.fillStyle=roof;g.beginPath();g.roundRect(-L*.45,-Wd*.78,L*.95,Wd*1.56,Wd*.3);g.fill();g.fillStyle='rgba(120,190,255,.55)';g.fillRect(L*.32,-Wd*.7,L*.2,Wd*1.4);g.fillStyle='rgba(60,90,130,.6)';g.fillRect(-L*.6,-Wd*.66,L*.14,Wd*1.32);
  g.fillStyle='#fff3b0';g.fillRect(L-3,-Wd*.85,3,Wd*.45);g.fillRect(L-3,Wd*.4,3,Wd*.45);g.fillStyle=c.brk?'#ff2a2a':'#8a1515';g.fillRect(-L,-Wd*.85,3,Wd*.45);g.fillRect(-L,Wd*.4,3,Wd*.45);
- if(cop){const f=Math.floor(t*7)%2;g.fillStyle=f?'#ff2b2b':'#3a0d0d';g.fillRect(-L*.06,-Wd*.7,L*.16,Wd*.66);g.fillStyle=f?'#0d1840':'#2b6bff';g.fillRect(-L*.06,Wd*.04,L*.16,Wd*.66)}}
+ if(cop){const f=Math.floor(t*7)%2,ch=Wd*.2,cl=L*.2;
+  // UK police livery: white car, yellow/blue Battenburg side stripes, hi-vis bonnet and blue-only lights
+  for(const sd of[-1,1])for(let r=0;r<2;r++){const y=sd<0?-Wd+r*ch:Wd-(r+1)*ch;for(let k=0;k<8;k++){g.fillStyle=((k+r)&1)?'#ffd21f':'#1a52d6';g.fillRect(-L*.84+k*cl,y,cl+.5,ch)}}
+  g.fillStyle='#ffd21f';g.fillRect(L*.62,-Wd*.62,L*.2,Wd*1.24);g.fillStyle='#1a52d6';g.fillRect(L*.68,-Wd*.5,L*.07,Wd);
+  g.fillStyle='#ffd21f';g.fillRect(-L,-Wd*.7,L*.12,Wd*1.4);g.fillStyle='#d9261c';for(let k=0;k<3;k++)g.fillRect(-L,-Wd*.7+k*Wd*.5,L*.12,Wd*.2);
+  if(Z>12){g.fillStyle='#1a52d6';g.font='bold '+(Wd*.25)+'px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('POLICE',-L*.26,0)}
+  g.fillStyle=f?'#2f7bff':'#0a1a55';g.fillRect(-L*.06,-Wd*.7,L*.16,Wd*.66);g.fillStyle=f?'#0a1a55':'#2f7bff';g.fillRect(-L*.06,Wd*.04,L*.16,Wd*.66);g.fillStyle='#fff';g.fillRect(-L*.06,-Wd*.04,L*.16,Wd*.08)}}
 
 // ---- the city: an endless grid of blocks, each one worked out from its position
 const BS=80,RW=18,CAMH=120;
@@ -443,9 +449,9 @@ function render(dt){g=g||Kit.canvas.getContext('2d');const W=Kit.W,H=Kit.H,dp=Ki
  for(const p of picks){const px=X(p.x),py=Y(p.y),b=Math.sin(tNow*4+p.x)*2;g.fillStyle=p.k==='cash'?'#2dff6a':p.k==='nitro'?'#35e0ff':'#ffd21f';g.beginPath();g.arc(px,py+b,Z*.9,0,TAU);g.fill();g.fillStyle='#0b1a10';g.font=`800 ${Z*1.2}px "Trebuchet MS",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(p.k==='cash'?'$':p.k==='nitro'?'N':'+',px,py+b+1)}
  // headlights, then the cars
  const cars=[...traffic,...cops,P];g.globalCompositeOperation='lighter';for(const c of cars){if(c.dead)continue;const cx=X(c.x),cy=Y(c.y);if(cx<-Z*26||cx>W+Z*26||cy<-Z*26||cy>H+Z*26)continue;g.save();g.translate(cx,cy);g.rotate(c.a);const gr=g.createLinearGradient(Z*2,0,Z*24,0);gr.addColorStop(0,'rgba(255,240,190,.3)');gr.addColorStop(1,'rgba(255,240,190,0)');g.fillStyle=gr;g.beginPath();g.moveTo(Z*2,-Z*.8);g.lineTo(Z*24,-Z*7);g.lineTo(Z*24,Z*7);g.lineTo(Z*2,Z*.8);g.fill();g.restore();
-  if(c.kind==='cop'&&!c.parked){const f=Math.floor(tNow*7)%2;g.drawImage(f?glowSp('copR',[[0,'rgba(255,40,40,.4)'],[1,'rgba(255,40,40,0)']]):glowSp('copB',[[0,'rgba(40,90,255,.4)'],[1,'rgba(40,90,255,0)']]),cx-Z*15,cy-Z*15,Z*30,Z*30)}}
+  if(c.kind==='cop'&&!c.parked){const f=Math.floor(tNow*7)%2;g.drawImage(f?glowSp('copC',[[0,'rgba(90,150,255,.45)'],[1,'rgba(90,150,255,0)']]):glowSp('copB',[[0,'rgba(40,90,255,.4)'],[1,'rgba(40,90,255,0)']]),cx-Z*15,cy-Z*15,Z*30,Z*30)}}
  g.globalCompositeOperation='source-over';const sk=Kit.skinObj();
- for(const c of cars){const cx=X(c.x),cy=Y(c.y);if(c!==P&&(cx<-Z*8||cx>W+Z*8||cy<-Z*8||cy>H+Z*8))continue;g.save();g.translate(cx,cy);g.rotate(c.a);if(c===P)drawCar(g,c,sk.body,sk.roof,Z,false,tNow);else if(c.kind==='cop')drawCar(g,c,c.dead?'#333':'#f4f6fa',c.dead?'#222':'#12151f',Z,!c.dead,tNow);else drawCar(g,c,c.col,'rgba(0,0,0,.35)',Z,false,tNow);g.restore()}
+ for(const c of cars){const cx=X(c.x),cy=Y(c.y);if(c!==P&&(cx<-Z*8||cx>W+Z*8||cy<-Z*8||cy>H+Z*8))continue;g.save();g.translate(cx,cy);g.rotate(c.a);if(c===P)drawCar(g,c,sk.body,sk.roof,Z,false,tNow);else if(c.kind==='cop')drawCar(g,c,c.dead?'#333':'#f4f6fa',c.dead?'#222':'#e3e8f1',Z,!c.dead,tNow);else drawCar(g,c,c.col,'rgba(0,0,0,.35)',Z,false,tNow);g.restore()}
  if(window.EzerLive)EzerLive.draw(g,X,Y,Z,drawCar,W,H);
  for(const q of parts){g.fillStyle=q.c;g.globalAlpha=Math.min(1,q.l*2);g.beginPath();g.arc(X(q.x),Y(q.y),Z*.35*(1+(1-q.l)),0,TAU);g.fill()}g.globalAlpha=1;
  // buildings lean away from the middle of the screen, which is what makes the city look tall
