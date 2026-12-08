@@ -5750,7 +5750,10 @@ const TOUR=[
   ['.nav-item[data-tab="images"]','Image Studio','Create and edit images.'],
   ['.nav-item[data-tab="docs"]','Docs Studio','Essays, reports, CVs, letters and revision notes, written live on the page. Download as Word or PDF.'],
   ['.nav-item[data-tab="productivity"]','Design Studio','Posters and presentations with a live preview while Sam designs.'],
-  ['.nav-item[data-tab="appbuilder"]','Ezer 44 App Builder','Describe an app or game: Sam builds it live, gives it a database, and you can publish it to a public link.'],
+  ['.nav-item[data-tab="appbuilder"]','Ezer 44 Studio','Build full web apps and real Three.js WebGL 3D games live in split screen (◫ Split) with Studio Quality 2-stage polish, auto-play smoke tests & auto-fix, floating ⌖ Select quick-edit, DevTools Console & FPS meter, multi-file tabs, one-click ↺ Restore, built-in database, and instant public publishing.'],
+  ['.nav-item[data-tab="clips"]','Ezer Clips','Endless vertical feed of AI-generated & curated short clips with topic discovery, micro-quizzes, and one-tap note saving.'],
+  ['.nav-item[data-tab="canvas"]','Ezer Canvas','Side-by-side writing and coding canvas: highlight any section to edit it with Sam and jump back through version history.'],
+  ['.nav-item[data-tab="flashcards"]','Flashcards','Spaced-repetition (SM-2) decks generated from your notes or topics so you remember what you study.'],
   ['.nav-item[data-tab="stocks"]','Stocks (Max)','Live share prices, green/red charts and ideas that fit you, with Sam explaining any stock. It\'s part of Max: ask the Creator about upgrading.',null,'free'],
   ['.nav-item[data-tab="stocks"]','Stocks','Live share prices with green/red charts, ideas that fit your answers, a watchlist, and Sam explaining any stock in plain English. Not financial advice.',null,'max'],
   ['.nav-item[data-tab="messages"]','Locked chats','On Max you can lock any chat behind your own PIN: open it, press ⋯ → Lock this chat. Locked chats hide their previews and need your PIN.',null,'max'],
@@ -5765,8 +5768,8 @@ const TOUR=[
   ['#creatorNav','Creator area','Invite admins (by email or username), send notifications, and manage who has access.',null,'owner'],
   ['#upgradesNav','Sam Upgrades','Ask Sam to change Ezer\'s own code. He reads the code, tests his change and fixes his own mistakes, then opens a pull request for you.',null,'owner'],
   ['#ownerModeToggle','Private Mode','A separate, private chat space only you can open.',null,'owner'],
-  ['.nav-item[data-tab="settings"]','Settings','Change Sam\'s personality, answer length, theme and colours.'],
-  ['#guideBtn','That\'s it!','Press Guide any time to see this tour again. Have fun!']];
+  ['.nav-item[data-tab="settings"]','Settings','Switch between Obsidian Dark and Warm Light mode, set Sam\'s personality, default model, effort level, and voice preferences.'],
+  ['#guideBtn','Always up to date!','Ezer\'s Guide automatically refreshes with every new update. Press Guide any time to see what\'s new!']];
 const TR={i:0,on:false};
 // Who the tour is for: guests, free members, Max members, admins and the Creator each see their own steps.
 let samPlan=null;
@@ -5775,8 +5778,27 @@ const GUEST_STEPS=new Set(['#prompt','#mic','#arcadeBtn','#guideBtn','#guestSign
 function tourSteps(){const a=tourAudience(),rank={guest:0,free:1,max:2,admin:3,owner:4}[a];
   return TOUR.filter(s=>{const who=s[4];if(a==='guest')return who==='guest'||(!who&&GUEST_STEPS.has(s[0]));if(who==='guest')return false;if(who==='free')return a==='free';if(who==='max')return rank>=2;if(who==='admin')return rank>=3;if(who==='owner')return a==='owner';return true})
     .map(s=>s[0]===null&&s[1].includes('Welcome')?[null,s[1],{guest:'A quick look at what you can do as a guest. Skip any time.',free:'A quick look at everything your free account can do (Max extras are marked). Skip any time.',max:'A quick look at everything, including your Max extras. Skip any time.',admin:'Everything members see, plus your admin tools at the end. Skip any time.',owner:'Everything in Ezer, plus your Creator tools at the end. Skip any time.'}[a]]:s)}
-let TOUR_NOW=TOUR;
-function tourStart(restart){if(document.body.classList.contains('easy'))return;document.querySelectorAll('.nav-group.collapsed').forEach(g=>g.classList.remove('collapsed'));TOUR_NOW=tourSteps();TR.i=0;TR.on=true;$('tour').classList.remove('hidden');tele(restart?'tour_restart':'tour_start');tourShow()}
+let TOUR_NOW=TOUR,ezGuideCache=null;
+async function ezLoadLiveGuide(){
+  if(ezGuideCache)return ezGuideCache;
+  try{const r=await fetch('/api/guide');if(r.ok)ezGuideCache=await r.json()}catch{}
+  return ezGuideCache;
+}
+function tourStart(restart){
+  if(document.body.classList.contains('easy'))return;
+  document.querySelectorAll('.nav-group.collapsed').forEach(g=>g.classList.remove('collapsed'));
+  const launch=gd=>{
+    const base=tourSteps();
+    if(gd&&Array.isArray(gd.whatsNew)&&gd.whatsNew.length){
+      const lines=gd.whatsNew.slice(0,4).map(x=>'• ['+x.area+'] '+x.title).join('\n');
+      base.splice(1,0,[null,'✨ What\'s new in Ezer v'+(gd.version||'latest'),'Latest shipped updates (auto-synced):\n'+lines]);
+      try{if(gd.commit)localStorage.setItem('ezer.guideSeenCommit',gd.commit)}catch{}
+    }
+    TOUR_NOW=base;TR.i=0;TR.on=true;$('tour').classList.remove('hidden');tele(restart?'tour_restart':'tour_start');tourShow();
+  };
+  if(ezGuideCache)launch(ezGuideCache);
+  else ezLoadLiveGuide().then(launch);
+}
 function tourEnd(done){if(!TR.on)return;TR.on=false;if(innerWidth<=820)document.body.classList.remove('drawer-open');$('tour').classList.add('hidden');tele(done?'tour_done':'tour_skip','step '+(TR.i+1));
   if(!guestMode&&samSettings.tourDone!==true)api('/api/settings',{method:'PUT',body:JSON.stringify({tourDone:true})}).then(d=>{samSettings=d.settings}).catch(()=>{});$('guideBtn').focus()}
 function tourShow(){const [sel,title,text,pre]=TOUR_NOW[TR.i];if(pre)try{pre()}catch{}

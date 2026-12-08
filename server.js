@@ -16,6 +16,7 @@ const limits = require("./lib/limits");
 const lessons = require("./lib/lessons");
 const push = require("./lib/push");
 const whatsNew = require("./lib/whats-new");
+const guide = require("./lib/guide");
 const discord = require("./lib/discord");
 const translate = require("./lib/translate");
 const uiTranslate = require("./lib/ui-translate");
@@ -1491,6 +1492,9 @@ function extractApp(raw){
   const ok=html.length<=200000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
   return {html:ok?kitInject(html):html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
 }
+// ---------------- Live auto-updating Guide ----------------
+app.get("/api/guide", (_req, res) => res.json(guide.getGuideData()));
+
 // ---------------- Push notifications (phones and computers, even when Ezer is closed) ----------------
 app.get("/api/push/key", (req, res, next) => push.vapidKeys().then(k => res.json({ publicKey: k.publicKey, kinds: push.KINDS })).catch(next));
 app.get("/api/push/devices", requireAuth, api(async (req, res) => res.json({ devices: await push.devices(req.user.id), current: req.query.endpoint ? await push.device(req.user.id, req.query.endpoint) : null })));
