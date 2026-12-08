@@ -278,8 +278,7 @@
   if (D && window.ResizeObserver) new ResizeObserver(() => { const h = Math.ceil($('ov').getBoundingClientRect().height) + 14; D.resize(h); }).observe($('ov'));
   // ---- desktop-only extras: pin, hide-when-click-away, refresh clipboard each time it opens
   if (D) {
-    D.getPrefs().then(p => { $('blurhide').checked = !!p.overlayBlurHide; $('pin').classList.toggle('on', p.overlayPinned !== false); if (p.speed) $('speed').value = p.speed; }).catch(() => {});
-    $('blurhide').onchange = () => D.setPrefs({ overlayBlurHide: $('blurhide').checked });
+    D.getPrefs().then(p => { $('pin').classList.toggle('on', p.overlayPinned !== false); if (p.speed) $('speed').value = p.speed; }).catch(() => {});
     $('pin').onclick = () => { const on = !$('pin').classList.contains('on'); $('pin').classList.toggle('on', on); D.setPrefs({ overlayPinned: on }); };
     $('speed').onchange = () => D.setPrefs({ speed: $('speed').value });
     D.onStopShare(() => { stopLive(); shot = null; renderShot(); add('s', '<span class="hint">Stopped sharing your screen (Esc).</span>'); });

@@ -114,29 +114,53 @@ function showMain() { if (!win) createMain(); else { if (win.isMinimized()) win.
 
 // Ezer overlay: a small always-on-top chat with Sam. Works from anywhere, even when the main window is closed
 // (Ezer just has to be running; "Keep Ezer running in the background" does that).
+let ovCompact = false, ovFullBounds = null;
+function setOverlayCompact(on) {
+  if (!overlay || overlay.isDestroyed()) return;
+  if (on && !ovCompact) {
+    ovFullBounds = overlay.getBounds();
+    ovCompact = true;
+    const disp = screen.getDisplayMatching(ovFullBounds), wa = disp.workArea;
+    overlay.setBounds({ x: Math.round(wa.x + wa.width - 354), y: Math.round(wa.y + 18), width: 340, height: 74 }, true);
+    overlay.webContents.executeJavaScript("document.body.classList.add('compact')").catch(() => {});
+  } else if (!on && ovCompact) {
+    ovCompact = false;
+    const b = ovFullBounds || { width: loadPrefs().ovW || 700, height: 260 };
+    if (typeof b.x === "number" && typeof b.y === "number") overlay.setBounds({ x: b.x, y: b.y, width: Math.max(460, b.width || 700), height: Math.max(180, b.height || 260) }, true);
+    else { overlay.setSize(Math.max(460, b.width || 700), Math.max(180, b.height || 260)); placeOverlay(false); }
+    overlay.webContents.executeJavaScript("document.body.classList.remove('compact')").catch(() => {});
+  }
+}
 function toggleOverlay() {
-  if (overlay && !overlay.isDestroyed() && overlay.isVisible() && overlay.isFocused()) { overlay.hide(); return; }
+  if (overlay && !overlay.isDestroyed() && overlay.isVisible()) {
+    ovCompact = false;
+    overlay.webContents.executeJavaScript("document.body.classList.remove('compact')").catch(() => {});
+    overlay.hide();
+    return;
+  }
   showOverlay();
 }
 function showOverlay() {
   if (!overlay || overlay.isDestroyed()) {
     const p = loadPrefs(), pin = p.overlayPinned !== false;
-    overlay = new BrowserWindow({ width: p.ovW || 700, height: 230, minWidth: 460, minHeight: 150, frame: false, transparent: true, hasShadow: false, show: false, alwaysOnTop: pin, skipTaskbar: true,
+    overlay = new BrowserWindow({ width: p.ovW || 700, height: 230, minWidth: 300, minHeight: 64, frame: false, transparent: true, hasShadow: false, show: false, alwaysOnTop: pin, skipTaskbar: true,
       minimizable: false, fullscreenable: false, backgroundColor: "#00000000", title: "Ezer overlay", webPreferences, roundedCorners: true });
     wire(overlay);
     try { overlay.setContentProtection(true); } catch {} // the overlay is left out of screen captures and screen shares
     if (IS_MAC) { try { overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {} }
     if (pin) { try { overlay.setAlwaysOnTop(true, "floating"); } catch {} }
     overlay.loadURL(START + "/overlay.html");
-    overlay.on("blur", () => { if (loadPrefs().overlayBlurHide && overlay && !overlay.isDestroyed() && !overlay.webContents.isDevToolsFocused()) overlay.hide(); });
-    const keep = () => { if (!overlay || overlay.isDestroyed()) return; const b = overlay.getBounds(); savePrefs({ ovW: b.width, ovX: b.x, ovY: b.y }); };
+    overlay.on("blur", () => { if (overlay && !overlay.isDestroyed() && overlay.isVisible() && !overlay.webContents.isDevToolsFocused()) setOverlayCompact(true); });
+    overlay.on("focus", () => { if (ovCompact) setOverlayCompact(false); });
+    const keep = () => { if (!overlay || overlay.isDestroyed() || ovCompact) return; const b = overlay.getBounds(); ovFullBounds = b; savePrefs({ ovW: b.width, ovX: b.x, ovY: b.y }); };
     overlay.on("resized", keep); overlay.on("moved", keep);
-    overlay.on("closed", () => { overlay = null; setSharing(false); });
+    overlay.on("closed", () => { overlay = null; ovCompact = false; ovFullBounds = null; setSharing(false); });
     placeOverlay(true);
     overlay.webContents.once("did-finish-load", () => { overlay.show(); overlay.focus(); overlay.webContents.send("ezer:ov-shown"); });
     return;
   }
-  placeOverlay(false);
+  if (ovCompact) setOverlayCompact(false);
+  else placeOverlay(false);
   overlay.show(); overlay.focus(); overlay.webContents.send("ezer:ov-shown");
 }
 // Open on the screen the mouse is on: where you left it last time if that spot is still on screen, otherwise top-centre.
@@ -508,7 +532,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
   ipcMain.on("ezer:system-overlay-toggle", () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.send("ezer:toggle-overlay"); } });
   ipcMain.handle("ezer:ov-clipboard", e => fromOverlay(e) ? String(clipboard.readText() || "").slice(0, 20000) : "");
   ipcMain.on("ezer:ov-sharing", (e, on) => { if (fromOverlay(e)) setSharing(on); });
-  ipcMain.on("ezer:ov-hide", e => { if (fromOverlay(e)) overlay.hide(); });
+  ipcMain.on("ezer:ov-hide", e => { if (fromOverlay(e)) { ovCompact = false; overlay.webContents.executeJavaScript("document.body.classList.remove('compact')").catch(() => {}); overlay.hide(); } });
   ipcMain.on("ezer:ov-open-main", (e, convId) => {
     if (!fromOverlay(e)) return; overlay.hide(); showMain();
     if (convId && /^[A-Za-z0-9_-]{1,64}$/.test(String(convId))) {
@@ -551,7 +575,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
     return { granted: screenOk() };
   });
   ipcMain.on("ezer:ov-resize", (e, h) => { // grow/shrink the card to fit what's in it, keeping its top edge where it is
-    if (!fromOverlay(e) || !(h > 0)) return; const wa = screen.getDisplayMatching(overlay.getBounds()).workArea, b = overlay.getBounds();
+    if (!fromOverlay(e) || ovCompact || !(h > 0)) return; const wa = screen.getDisplayMatching(overlay.getBounds()).workArea, b = overlay.getBounds();
     const nh = Math.max(150, Math.min(Math.round(h), wa.height - 40)); if (Math.abs(nh - b.height) < 3) return;
     overlay.setBounds({ x: b.x, y: Math.min(b.y, wa.y + wa.height - nh - 10), width: b.width, height: nh });
   });
