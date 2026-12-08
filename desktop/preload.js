@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld("ezerDesktop", {
     resize: h => ipcRenderer.send("ezer:ov-resize", Number(h) || 0),
     sharing: on => ipcRenderer.send("ezer:ov-sharing", !!on),
     onStopShare: cb => ipcRenderer.on("ezer:ov-stop-share", () => cb()),
-    onShown: cb => ipcRenderer.on("ezer:ov-shown", () => cb())
+    onShown: cb => ipcRenderer.on("ezer:ov-shown", () => cb()),
+    listApps: () => ipcRenderer.invoke("ezer:ov-apps"),
+    insertText: (appName, text) => ipcRenderer.invoke("ezer:ov-insert", String(appName || ""), String(text || ""))
   }
 });

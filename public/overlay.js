@@ -61,7 +61,7 @@
       const a = document.createElement('div'); a.className = 'acts';
       const cp = document.createElement('button'); cp.textContent = 'Copy'; cp.onclick = () => { navigator.clipboard.writeText(answer).then(() => { cp.textContent = 'Copied'; setTimeout(() => cp.textContent = 'Copy', 1200); }).catch(() => {}); };
       const rg = document.createElement('button'); rg.textContent = 'Ask again'; rg.onclick = () => ask(text);
-      a.append(cp, rg); el.append(a);
+      a.append(cp, rg); addInsertBtn(a, answer); el.append(a);
     } catch (e) {
       if (e.name === 'AbortError') { el.classList.remove('typing'); if (!answer) el.remove(); else el.innerHTML = md(answer + '\n\n_(stopped)_'); }
       else { el.className = 'm s err'; el.textContent = e.message || 'Something went wrong.'; }
@@ -77,9 +77,40 @@
       if (r.status === 401) { el.className = 'm s err'; el.textContent = 'Sign in to Ezer first.'; return; }
       const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Sam couldn\u2019t read that image.');
       if (d.conversationId) { convId = d.conversationId; saveConv(); } el.classList.remove('typing'); el.innerHTML = md(d.answer || '');
-      const a = document.createElement('div'); a.className = 'acts'; const cp = document.createElement('button'); cp.textContent = 'Copy'; cp.onclick = () => navigator.clipboard.writeText(d.answer || '').catch(() => {}); a.append(cp); el.append(a);
+      const a = document.createElement('div'); a.className = 'acts'; const cp = document.createElement('button'); cp.textContent = 'Copy'; cp.onclick = () => navigator.clipboard.writeText(d.answer || '').catch(() => {}); a.append(cp); addInsertBtn(a, d.answer || ''); el.append(a);
     } catch (e) { if (e.name === 'AbortError') el.remove(); else { el.className = 'm s err'; el.textContent = e.message || 'Something went wrong.'; } }
     finally { el.classList?.remove('typing'); setBusy(false); ctrl = null; $('in').focus(); }
+  }
+  function addInsertBtn(actsEl, answerText) {
+    if (!D || typeof D.insertText !== 'function' || !answerText) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Insert into window…';
+    btn.onclick = async () => {
+      const pk = $('picker');
+      pk.innerHTML = '<h4>Choose which window to paste into (asks confirmation every time)</h4><div class="hint">Loading open windows…</div>';
+      pk.classList.remove('hidden');
+      const res = await D.listApps().catch(() => ({ apps: [] }));
+      const apps = res.apps || [];
+      if (!apps.length) { pk.innerHTML = '<div class="hint">No other open apps found.</div>'; return; }
+      pk.innerHTML = '<h4>Choose target window (asks confirmation every time)</h4><div class="chips2"></div>';
+      const box = pk.querySelector('.chips2');
+      apps.forEach(name => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = name;
+        b.onclick = async () => {
+          closePicker();
+          const r = await D.insertText(name, answerText).catch(err => ({ ok: false, error: err.message }));
+          if (r && r.ok) { btn.textContent = 'Inserted ✓'; setTimeout(() => btn.textContent = 'Insert into window…', 1600); }
+          else if (r && !r.cancelled && r.error) add('s err', esc(r.error));
+        };
+        box.append(b);
+      });
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Cancel'; cancel.onclick = closePicker;
+      box.append(cancel);
+    };
+    actsEl.append(btn);
   }
   function renderShot() {
     const b = $('shotbar'); b.innerHTML = ''; if (!shot && !docs.length) { b.classList.add('hidden'); return; }

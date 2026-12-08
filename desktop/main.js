@@ -6,7 +6,7 @@
 const { app, BrowserWindow, Menu, Tray, shell, session, globalShortcut, ipcMain, nativeImage, dialog, net, clipboard, screen, desktopCapturer, systemPreferences } = require("electron");
 const path = require("path");
 const fs = require("fs");
-const { spawn } = require("child_process");
+const { spawn, execFile } = require("child_process");
 
 const START = (process.env.EZER_URL || "https://ezer.uk").replace(/\/+$/, "");
 const ORIGIN = new URL(START).origin;
@@ -580,6 +580,49 @@ ipcMain.handle("ezer:capture-screen", async () => {
     overlay.setBounds({ x: b.x, y: Math.min(b.y, wa.y + wa.height - nh - 10), width: b.width, height: nh });
   });
   ipcMain.on("ezer:ov-screen-settings", e => { if (fromOverlay(e) && IS_MAC) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"); });
+  ipcMain.handle("ezer:ov-apps", async e => {
+    if (!fromOverlay(e)) return { apps: [] };
+    if (!IS_MAC) return { apps: [], unsupported: true };
+    return new Promise(resolve => {
+      execFile("osascript", ["-e", 'tell application "System Events" to get name of every application process whose background only is false'], { timeout: 4000 }, (err, out) => {
+        if (err) return resolve({ apps: [] });
+        const apps = String(out || "").split(",").map(s => s.trim()).filter(s => s && s !== "Ezer" && s !== "Electron" && s !== "Finder");
+        resolve({ apps: [...new Set(apps)] });
+      });
+    });
+  });
+  ipcMain.handle("ezer:ov-insert", async (e, appName, text) => {
+    if (!fromOverlay(e)) return { ok: false, error: "Not allowed." };
+    if (!IS_MAC) return { ok: false, error: "Window insert is currently supported on Mac." };
+    const target = String(appName || "").trim().slice(0, 80);
+    const body = String(text || "").trim().slice(0, 12000);
+    if (!target || !body) return { ok: false, error: "Pick a window and reply first." };
+    if (!systemPreferences.isTrustedAccessibilityClient(true)) {
+      return { ok: false, needsAccessibility: true, error: "Allow Ezer in System Settings → Privacy & Security → Accessibility, then try again." };
+    }
+    const preview = body.length > 260 ? body.slice(0, 260) + "…" : body;
+    const { response } = await dialog.showMessageBox(overlay && !overlay.isDestroyed() ? overlay : undefined, {
+      type: "question",
+      buttons: ["Paste into " + target, "Cancel"],
+      defaultId: 0,
+      cancelId: 1,
+      message: "Insert text into " + target + "?",
+      detail: "Ezer will focus " + target + " and paste once (⌘V) at your cursor.\n\n" + preview
+    });
+    if (response !== 0) return { ok: false, cancelled: true };
+    clipboard.writeText(body);
+    return new Promise(resolve => {
+      execFile("open", ["-a", target], { timeout: 4000 }, err => {
+        if (err) return resolve({ ok: false, error: "Could not focus " + target + "." });
+        setTimeout(() => {
+          execFile("osascript", ["-e", 'tell application "System Events" to keystroke "v" using command down'], { timeout: 4000 }, err2 => {
+            if (err2) return resolve({ ok: false, error: "Text copied to clipboard — press ⌘V in " + target + " (Accessibility permission needed for auto-paste)." });
+            resolve({ ok: true });
+          });
+        }, 280);
+      });
+    });
+  });
   ipcMain.handle("ezer:ov-prefs-get", e => { if (!fromOverlay(e)) return {}; const p = loadPrefs(); return { overlayBlurHide: !!p.overlayBlurHide, overlayPinned: p.overlayPinned !== false, speed: ["fast", "balanced", "deep"].includes(p.speed) ? p.speed : "" }; });
   ipcMain.on("ezer:ov-prefs-set", (e, p) => {
     if (!fromOverlay(e) || !p || typeof p !== "object") return;
