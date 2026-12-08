@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld("ezerDesktop", {
   overlay: {
     clipboard: () => ipcRenderer.invoke("ezer:ov-clipboard"),
     hide: () => ipcRenderer.send("ezer:ov-hide"),
+    expand: () => ipcRenderer.send("ezer:ov-expand"),
     openMain: convId => ipcRenderer.send("ezer:ov-open-main", convId == null ? null : String(convId)),
     getPrefs: () => ipcRenderer.invoke("ezer:ov-prefs-get"),
     setPrefs: p => ipcRenderer.send("ezer:ov-prefs-set", p || {}),

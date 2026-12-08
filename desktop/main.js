@@ -544,6 +544,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
   ipcMain.handle("ezer:ov-clipboard", e => fromOverlay(e) ? String(clipboard.readText() || "").slice(0, 20000) : "");
   ipcMain.on("ezer:ov-sharing", (e, on) => { if (fromOverlay(e)) setSharing(on); });
   ipcMain.on("ezer:ov-hide", e => { if (fromOverlay(e)) { ovCompact = false; overlay.webContents.executeJavaScript("document.body.classList.remove('compact')").catch(() => {}); overlay.hide(); } });
+  ipcMain.on("ezer:ov-expand", e => { if (fromOverlay(e) && ovCompact) setOverlayCompact(false); });
   ipcMain.on("ezer:ov-open-main", (e, convId) => {
     if (!fromOverlay(e)) return; overlay.hide(); showMain();
     if (convId && /^[A-Za-z0-9_-]{1,64}$/.test(String(convId))) {

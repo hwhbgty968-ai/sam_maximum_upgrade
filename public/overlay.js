@@ -409,6 +409,9 @@
     $('speed').onchange = () => D.setPrefs({ speed: $('speed').value });
     D.onStopShare(() => { stopLive(); shot = null; renderShot(); add('s', '<span class="hint">Stopped sharing your screen (Esc).</span>'); });
     D.onShown(() => { $('in').focus(); $('in').select(); refreshClip(); refreshShareRow(); });
+    const tryExpand = () => { if (document.body.classList.contains('compact') && D.expand) D.expand(); };
+    document.addEventListener('pointerdown', tryExpand, true);
+    $('in').addEventListener('focus', tryExpand);
     refreshClip();
     window.addEventListener('focus', refreshShareRow);
   } else { $('pin').classList.add('hidden'); { const o = document.querySelector('.opts'); if (o) o.classList.add('hidden'); } $('in').focus(); }
