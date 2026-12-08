@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-08 · Ryder's Claude** · CHEATS ADMIN/INVESTOR ONLY (Ryder: nobody else may have them). Audited every game page: all use window.__ARCADE_ADMIN (j.isAdmin||j.isOwner||j.canCheat from /api/status, which the server gives only to admins, the Creator and Investors, never by plan). Only rooftop-rush.html opened its cheat menu without checking it; openCheats() now returns early with a toast unless __ARCADE_ADMIN. Tested with mocked /api/status: Max player with no role cannot open it (Ctrl+Shift+C or typing 'cheats'), Investor can. Note the check is client-side.
+
 **2026-12-08 · Ryder's Claude** · GETAWAY CHEAT RUNS COUNT (Ryder, chose 'everywhere like normal runs'). getaway.html: removed the `!ch` (Kit.cheated) guard from the two gameOver wrappers (record = records/events, record2 = achievements/streaks) and changed the cheat console subtitle. Kit.gameOver already counted bests for cheated runs; leaderboard client posts them too. Kit.cheated is still set. The free-tier 'noBest' run (line ~562) is unrelated and unchanged. If the server rejects cheated posts that is outside public/games.
 
 **2026-12-08 · Ryder's Claude** · GETAWAY UK POLICE LIVERY (Ryder). getaway.html drawCar(cop branch): Battenburg yellow/blue checks along both sides, yellow/blue bonnet block, red/yellow rear chevron stripes, POLICE text on roof (only when Z>12), blue/blue alternating light bar with white centre; cop glow on the road is blue only (glowSp copC/copB). Cop body/roof colours now white/#e3e8f1. Helicopter and other players' cars unchanged.
