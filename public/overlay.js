@@ -18,11 +18,23 @@
     return String(src).replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => '\n' + one(t) + '\n').replace(/\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g, (_, a, b) => one(a || b))
       .replace(/\$([^\s$](?:[^$\n]*?[^\s$])?)\$/g, (m, t) => /^[\d.,]+$/.test(t) ? m : one(t));
   }
-  function md(src) { // small, safe markdown: code blocks, inline code, bold, links, bullets
-    const blocks = []; let t = esc(texPlain(src)).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => { blocks.push('<pre><button class="cc" type="button">Copy</button><code>' + c.replace(/\n$/, '') + '</code></pre>'); return '\u0000' + (blocks.length - 1) + '\u0000'; });
-    t = t.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
-      .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-      .replace(/^#{1,3} +(.+)$/gm, '<b>$1</b>').replace(/^[ \t]*[-*] +/gm, '• ').replace(/\n/g, '<br>');
+  function md(src) { // small, safe markdown: code blocks, tables, inline code, bold, italics, links, bullets
+    const blocks = [], stash = h => { blocks.push(h); return '\u0000' + (blocks.length - 1) + '\u0000'; };
+    const inl = x => x.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?![*\w])/g, '$1<i>$2</i>')
+      .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    let t = esc(texPlain(src)).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => stash('<pre><button class="cc" type="button">Copy</button><code>' + c.replace(/\n$/, '') + '</code></pre>'));
+    // Tables: a "| a | b |" header line, then a "| --- | :---: |" line, then the rows.
+    const SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/, row = l => /^\s*\|/.test(l), cells = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+    const ls = t.split('\n'), out = [];
+    for (let k = 0; k < ls.length; k++) {
+      if (row(ls[k]) && k + 1 < ls.length && SEP.test(ls[k + 1]) && ls[k + 1].includes('-')) {
+        const head = cells(ls[k]), al = cells(ls[k + 1]).map(c => /^:-+:$/.test(c) ? 'center' : /-:$/.test(c) ? 'right' : 'left'); let h = '<div class="tw"><table><thead><tr>';
+        head.forEach((c, n) => { h += '<th style="text-align:' + (al[n] || 'left') + '">' + inl(c) + '</th>'; }); h += '</tr></thead><tbody>';
+        k += 2; for (; k < ls.length && row(ls[k]); k++) { const cs = cells(ls[k]); h += '<tr>'; head.forEach((_, n) => { h += '<td style="text-align:' + (al[n] || 'left') + '">' + inl(cs[n] || '') + '</td>'; }); h += '</tr>'; }
+        k--; out.push(stash(h + '</tbody></table></div>'));
+      } else out.push(ls[k]);
+    }
+    t = inl(out.join('\n')).replace(/^#{1,3} +(.+)$/gm, '<b>$1</b>').replace(/^[ \t]*[-*] +/gm, '• ').replace(/\n/g, '<br>');
     return t.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[+i]);
   }
   function add(cls, html) { const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = html; const log = $('log'); log.querySelectorAll('.hint,.chips2').forEach(n => n.remove()); log.append(d); log.scrollTop = log.scrollHeight; return d; }

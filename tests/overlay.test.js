@@ -26,3 +26,10 @@ if(!/ezer-shell-v(4[2-9]|[5-9]\d)/.test(sw)){console.error("FAIL - SW cache bump
 { const a=js.indexOf("const SUP"),b=js.indexOf("function md(src)"); const f=new Function(js.slice(a,b)+";return texPlain")();
   const ok=f("x $$\\frac{5y}{2}$$ y")&&/x\s+5y\/2\s+y/.test(f("x $$\\frac{5y}{2}$$ y"))&&f("$x = \\frac{5y}{2}$")==="x = 5y/2"&&f("costs $5 and $6")==="costs $5 and $6"&&!/\$|\\frac/.test(f("$2x = 5y$"));
   if(!ok){console.error("FAIL - texPlain");process.exitCode=1}else console.log("ok - texPlain converts LaTeX, keeps prices"); }
+// tables and italics render (they used to show as raw | and * characters)
+{ const a=js.indexOf("const esc"),a2=js.indexOf("\n",a),b=js.indexOf("const SUP"),c=js.indexOf("function add(cls"); const f=new Function(js.slice(a,a2)+";"+js.slice(b,c)+";return md")();
+  const tbl="| Evidence | What was discovered? | Why? |\n| :--- | :--- | :--- |\n| **Fossils** | Same fossils (such as *Mesosaurus* and *Glossopteris*) on two continents | Once joined |\n| Coastlines | Fit like a puzzle | Pangaea |";
+  const h=f(tbl),h2=f("a\n\n"+tbl+"\n\nafter *it*\n* bullet");
+  const ok=/<table>/.test(h)&&(h.match(/<tr>/g)||[]).length===3&&/<th[^>]*>Evidence<\/th>/.test(h)&&/<b>Fossils<\/b>/.test(h)&&/<i>Mesosaurus<\/i>/.test(h)&&/<i>Glossopteris<\/i>/.test(h)&&!/\|/.test(h)&&!/\*/.test(h)
+    &&/<i>it<\/i>/.test(h2)&&/• bullet/.test(h2)&&f("| a | b |").includes("| a | b |")&&!/<table>/.test(f("| a | b |"))&&/text-align:center/.test(f("| a |\n|:---:|\n| x |"))&&!/<script/.test(f("| <script>x</script> |\n|---|\n| y |"))&&f("2 * 3 * 4")==="2 * 3 * 4";
+  if(!ok){console.error("FAIL - overlay tables/italics:",h.slice(0,300));process.exitCode=1}else console.log("ok - overlay renders tables and italics, stays safe"); }
