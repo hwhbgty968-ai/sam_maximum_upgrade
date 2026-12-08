@@ -191,8 +191,48 @@ function setSharing(on) {
   if (on) { try { globalShortcut.register("Escape", stopSharing); } catch {} } else { try { globalShortcut.unregister("Escape"); } catch {} }
   try { if (tray && IS_MAC) tray.setTitle(on ? " ● Ezer sees your screen · Esc stops" : ""); if (tray) tray.setToolTip(on ? "Ezer can see your screen. Press Esc to stop." : "Ezer"); } catch {}
 }
-let agent = null; // Agent mode session: { app, name, bounds, allow:{click,type}, steps, started }. Only one at a time; Esc ends it instantly.
-function endAgent() { const was = !!agent; agent = null; try { if (was && overlay && !overlay.isDestroyed()) { overlay.webContents.send("ezer:ov-agent-stopped"); overlay.showInactive(); } } catch {} return was; }
+let agent = null, agentHud = null; // Agent mode session: { app, name, bounds, allow:{click,type}, steps, started, lastX, lastY }. Only one at a time; Esc ends it instantly.
+function hideAgentHud() {
+  try { if (agentHud && !agentHud.isDestroyed()) agentHud.destroy(); } catch {}
+  agentHud = null;
+}
+function showAgentHud(x, y, label, pulse) {
+  try {
+    if (!agentHud || agentHud.isDestroyed()) {
+      agentHud = new BrowserWindow({
+        width: 280, height: 84, frame: false, transparent: true, hasShadow: false, resizable: false, movable: false,
+        focusable: false, skipTaskbar: true, alwaysOnTop: true, ...(IS_MAC ? { type: "panel" } : {}),
+        backgroundColor: "#00000000", webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+      });
+      agentHud.setIgnoreMouseEvents(true);
+      try { agentHud.setContentProtection(true); } catch {}
+      if (IS_MAC) { try { agentHud.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {} }
+      try { agentHud.setAlwaysOnTop(true, "screen-saver", 2); } catch {}
+      const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+        *{box-sizing:border-box;margin:0}html,body{background:transparent;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,Inter,sans-serif}
+        .wrap{position:relative;width:280px;height:84px}
+        .ring{position:absolute;left:18px;top:18px;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:2.5px solid #f97316;background:rgba(249,115,22,.18);opacity:0;transform:scale(.4)}
+        .ring.pop{animation:rip .55s ease-out forwards}
+        @keyframes rip{0%{opacity:1;transform:scale(.35)}100%{opacity:0;transform:scale(1.95)}}
+        .cur{position:absolute;left:18px;top:18px;width:22px;height:22px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.55))}
+        .tag{position:absolute;left:42px;top:24px;max-width:230px;padding:5px 10px;border-radius:999px;background:rgba(15,17,23,.92);border:1px solid rgba(249,115,22,.65);color:#fff;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 18px rgba(0,0,0,.38);display:flex;align-items:center;gap:6px}
+        .dot{width:7px;height:7px;border-radius:50%;background:#f97316;flex:none;box-shadow:0 0 8px #f97316}
+      </style></head><body><div class="wrap">
+        <div class="ring" id="r"></div>
+        <svg class="cur" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1.5L9 21z" fill="#f97316" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <div class="tag"><span class="dot"></span><span id="t">Ezer active</span></div>
+      </div></body></html>`;
+      agentHud.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+    }
+    const px = Math.round((Number(x) || 0) - 18), py = Math.round((Number(y) || 0) - 18);
+    agentHud.setBounds({ x: px, y: py, width: 280, height: 84 });
+    if (!agentHud.isVisible()) agentHud.showInactive();
+    try { agentHud.moveTop(); } catch {}
+    const safeTxt = JSON.stringify(String(label || "Ezer active").slice(0, 48));
+    agentHud.webContents.executeJavaScript(`(function(){var t=document.getElementById('t'),r=document.getElementById('r');if(t)t.textContent=${safeTxt};if(r&&${pulse ? "true" : "false"}){r.classList.remove('pop');void r.offsetWidth;r.classList.add('pop');}})()`).catch(() => {});
+  } catch {}
+}
+function endAgent() { const was = !!agent; agent = null; hideAgentHud(); try { if (was && overlay && !overlay.isDestroyed()) { overlay.webContents.send("ezer:ov-agent-stopped"); overlay.showInactive(); } } catch {} return was; }
 function stopSharing() { endAgent(); setSharing(false); try { if (overlay && !overlay.isDestroyed()) overlay.webContents.send("ezer:ov-stop-share"); } catch {} }
 
 const fromOverlay = e => overlay && !overlay.isDestroyed() && e.sender === overlay.webContents;
@@ -693,12 +733,18 @@ ipcMain.handle("ezer:capture-screen", async () => {
     try {
       if (agent.app && (await frontApp()) !== agent.app) { await osa('tell application "' + agent.app + '" to activate'); await sleep(250); if ((await frontApp()) !== agent.app) return { ok: false, error: agent.app + " isn't in front any more, so I stopped." }; }
       const wasVisible = overlay.isVisible();
-      if (type === "wait") { await sleep(Math.max(200, Math.min(3000, Number(a.ms) || 800))); return { ok: true }; }
+      if (type === "wait") {
+        if (agent.lastX != null) showAgentHud(agent.lastX, agent.lastY, "Ezer · Waiting…", false);
+        await sleep(Math.max(200, Math.min(3000, Number(a.ms) || 800)));
+        return { ok: true };
+      }
       if (["click", "double_click", "scroll"].includes(type)) {
         if (!agent.allow.click) return { ok: false, error: "Clicking isn't allowed for this run." };
         const nx = Number(a.x), ny = Number(a.y);
         if (type !== "scroll" || isFinite(nx)) { if (!(nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1)) return { ok: false, error: "That point is outside the allowed area." }; }
-        const b = agent.bounds, X = Math.round(b.x + nx * b.width), Y = Math.round(b.y + ny * b.height);
+        const b = agent.bounds, X = Math.round(b.x + (isFinite(nx) ? nx : 0.5) * b.width), Y = Math.round(b.y + (isFinite(ny) ? ny : 0.5) * b.height);
+        agent.lastX = X; agent.lastY = Y;
+        showAgentHud(X, Y, type === "scroll" ? ("Ezer · Scrolling " + (a.dir === "up" ? "up" : "down")) : type === "double_click" ? "Ezer · Double-clicking…" : "Ezer · Clicking…", true);
         if (wasVisible) { overlay.hide(); await sleep(90); }
         try {
           if (type === "scroll") { if (isFinite(nx)) await osa('tell application "System Events" to click at {' + X + ", " + Y + "}"); await osa('tell application "System Events" to key code ' + (a.dir === "up" ? 116 : 121)); }
@@ -707,11 +753,17 @@ ipcMain.handle("ezer:capture-screen", async () => {
       } else if (type === "type") {
         if (!agent.allow.type) return { ok: false, error: "Typing isn't allowed for this run." };
         const text = String(a.text || "").replace(/[\r\n]+/g, " ").slice(0, 300); if (!text) return { ok: false, error: "Nothing to type." };
+        const hx = agent.lastX != null ? agent.lastX : Math.round(agent.bounds.x + agent.bounds.width * 0.5);
+        const hy = agent.lastY != null ? agent.lastY : Math.round(agent.bounds.y + 80);
+        showAgentHud(hx, hy, 'Ezer · Typing "' + text.slice(0, 22) + (text.length > 22 ? "…" : "") + '"', false);
         if (/^[\x20-\x7e]+$/.test(text)) await osa('tell application "System Events" to keystroke "' + text.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"');
         else { const old = clipboard.readText(); clipboard.writeText(text); await osa('tell application "System Events" to keystroke "v" using command down'); await sleep(200); clipboard.writeText(old); }
       } else if (type === "key") {
         if (!agent.allow.type) return { ok: false, error: "Pressing keys isn't allowed for this run." };
         const k = String(a.key || "").toLowerCase(), mods = (Array.isArray(a.mods) ? a.mods : []).map(String);
+        const hx = agent.lastX != null ? agent.lastX : Math.round(agent.bounds.x + agent.bounds.width * 0.5);
+        const hy = agent.lastY != null ? agent.lastY : Math.round(agent.bounds.y + 80);
+        showAgentHud(hx, hy, "Ezer · Key " + (mods.length ? mods.join("+") + "+" : "") + k, true);
         if (k in KEYS && mods.every(m => m === "shift")) await osa('tell application "System Events" to key code ' + KEYS[k] + (mods.length ? " using shift down" : ""));
         else if (k.length === 1 && LETTER_COMBOS.has(k) && mods.length === 1 && mods[0] === "cmd") await osa('tell application "System Events" to keystroke "' + k + '" using command down');
         else return { ok: false, error: "That key isn't allowed." };
@@ -719,7 +771,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
       agent.steps++; return { ok: true };
     } catch (err) { return { ok: false, error: "Couldn't do that (" + String(err && err.message || err).slice(0, 80) + ")." }; }
   });
-  ipcMain.handle("ezer:ov-agent-stop", e => { if (!fromOverlay(e)) return false; const w = !!agent; agent = null; setSharing(false); return w; });
+  ipcMain.handle("ezer:ov-agent-stop", e => { if (!fromOverlay(e)) return false; const w = !!agent; agent = null; hideAgentHud(); setSharing(false); return w; });
   ipcMain.handle("ezer:ov-prefs-get", e => { if (!fromOverlay(e)) return {}; const p = loadPrefs(); return { overlayBlurHide: !!p.overlayBlurHide, overlayPinned: p.overlayPinned !== false, speed: ["fast", "balanced", "deep"].includes(p.speed) ? p.speed : "" }; });
   ipcMain.on("ezer:ov-prefs-set", (e, p) => {
     if (!fromOverlay(e) || !p || typeof p !== "object") return;
