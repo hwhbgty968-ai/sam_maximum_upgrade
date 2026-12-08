@@ -58,7 +58,7 @@ const wikiReply = { query: { pages: {
   });
   await t("server wires it in for every model, only when Search is on", () => {
     const src = require("fs").readFileSync(repo + "/server.js", "utf8");
-    assert.match(src, /!webContext && searchOn && ezerResearch\.wantsKnowledge\(asked\)/); assert.match(src, /ezerResearch\.wantsKnowledge\(asked\)/);
+    assert.match(src, /!webContext && searchOn && !onScreenAsk && ezerResearch\.wantsKnowledge\(asked\)/); assert.match(src, /ezerResearch\.wantsKnowledge\(asked\)/);
   });
   console.log(`ezer-research.js: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
