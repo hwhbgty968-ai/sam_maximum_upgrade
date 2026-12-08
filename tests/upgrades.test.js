@@ -77,6 +77,23 @@ const up = require(repo + "/lib/self-upgrade.js");
     assert.equal(up.touchesArcade({ payload: { edits: [{ path: "server.js", search: "/api/arcade/x", replace: "y" }] } }), true);
   });
 
+  await t("Sam can see the live service state and its error logs, with keys hidden", async () => {
+    const env = { k: process.env.RENDER_API_KEY, s: process.env.RENDER_SERVICE_ID };
+    process.env.RENDER_API_KEY = "rnd_test"; process.env.RENDER_SERVICE_ID = "srv-1";
+    const seen = [];
+    up._setFetch(async url => { seen.push(String(url)); const ok = o => ({ ok: true, status: 200, json: async () => o });
+      if (/\/logs\?/.test(url)) return ok({ logs: [{ timestamp: "2026-12-08T09:56:52.385Z", message: "anthropic: API key rejected sk-ant-abcdefgh12345678 Authorization: Bearer abcdef123456" }] });
+      if (/\/deploys/.test(url)) return ok([]);
+      return ok({ suspended: "suspended", suspenders: ["billing"], ownerId: "tea-1" }); });
+    try {
+      const v = await up.renderLive();
+      assert.equal(v.suspended, "suspended"); assert.deepEqual(v.suspenders, ["billing"]);
+      assert.equal(v.logs.length, 1); assert.ok(!/sk-ant|abcdef123456/.test(v.logs[0])); assert.match(v.logs[0], /API key rejected/);
+      const q = seen.find(u => /\/logs\?/.test(u)); assert.ok(/ownerId=tea-1/.test(q) && /level=error/.test(q) && !/key=rnd/.test(q));
+      assert.match(await up.diagnostics(), /SUSPENDED \(billing\)/);
+    } finally { up._setFetch((...a) => fetch(...a)); for (const [k, v] of [["RENDER_API_KEY", env.k], ["RENDER_SERVICE_ID", env.s]]) v === undefined ? delete process.env[k] : (process.env[k] = v); }
+  });
+
   await t("diagnostics give Sam recent errors and health without secrets", async () => {
     await db.run("INSERT INTO error_log(route, message) VALUES('/api/x', 'boom happened')");
     const d = await up.diagnostics();
