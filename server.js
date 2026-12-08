@@ -3325,16 +3325,11 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
 // ---------------- Agent mode (Ezer overlay): one step at a time ----------------
 // The desktop app sends a screenshot of the scope the user picked; we answer with ONE action. The desktop app enforces the
 // scope, the allowed actions and the Esc kill switch; this route just decides the next move and refuses what it shouldn't do.
-// Refuse tasks that are about ANSWERING/COMPLETING graded work, but let people make quizzes, study, revise, etc.
-const AGENT_GRADED = /\b(quizzes|quiz|homework|exams?|test paper|assessments?|coursework|graded|sparx|mymaths|seneca)\b/i;
-const AGENT_DOING = /\b(answer|answers|complete|do|finish|solve|fill( in| out)?|take|submit|cheat|pass|full marks|work through|go through)\b/i;
-const AGENT_MAKING = /\b(make|create|write|build|design|generate|draft|set up|study|revise|revision|practi[cs]e|flashcards?|teach|mark|grade|quiz me)\b/i;
-const agentBlockedTask = t => AGENT_GRADED.test(t) && AGENT_DOING.test(t) && !AGENT_MAKING.test(t);
 const AGENT_SYSTEM = `You operate a computer for the user by looking at a screenshot and replying with ONE next action. Reply with ONLY a JSON object, no other text:
 {"say":"<one short sentence telling the user what you are doing>","action":{"type":"click","x":0.5,"y":0.5}}
 Action types: click {x,y}, double_click {x,y}, scroll {dir:"up"|"down", x?, y?}, type {text}, key {key:"return|tab|delete|space|left|right|up|down|pageup|pagedown", mods?:["shift"]} or {key:"a|c|v|x|z|f", mods:["cmd"]}, wait {ms}, and done {} when the task is finished or you cannot continue.
 x and y are fractions 0 to 1 of the screenshot (0,0 is top-left). Aim for the centre of the thing you want to click.
-Rules: do only what the user's task says, nothing else. Look at the screenshot first and check your last step worked before the next one. Never type or request passwords, card or bank details, or personal identity numbers; never buy, pay, send messages or delete anything unless the task explicitly says to; if you hit a login, a payment page or anything unexpected, use done and explain in "say". If the task is to answer or complete graded school work (a quiz, homework, exam or assessment that counts towards a grade), use done and say you can't help with that one. Helping someone study, make a quiz or practise is fine. If the task is finished, use done with a short "say" summing it up. Keep "say" under 20 words.`;
+Rules: do only what the user's task says, nothing else. Look at the screenshot first and check your last step worked before the next one. Never type or request passwords, card or bank details, or personal identity numbers; never buy, pay, send messages or delete anything unless the task explicitly says to; if you hit a login, a payment page or anything unexpected, use done and explain in "say". If the task is finished, use done with a short "say" summing it up. Keep "say" under 20 words.`;
 const AGENT_KEYS = new Set(["return", "tab", "delete", "space", "left", "right", "up", "down", "pageup", "pagedown", "a", "c", "v", "x", "z", "f"]);
 function cleanAgentAction(a) {
   if (!a || typeof a !== "object") return null; const t = String(a.type || "");
@@ -3354,7 +3349,6 @@ app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
     if (!req.file) return res.status(400).json({ error: "No screenshot." });
     const task = String(req.body.task || "").trim().slice(0, 600);
     if (!task) return res.status(400).json({ error: "Tell Ezer what to do first." });
-    if (agentBlockedTask(task)) return res.json({ say: "I can't do graded school work (quizzes, homework, exams) for you. Happy to help with other tasks.", action: { type: "done" }, done: true });
     const step = Math.max(0, Math.min(200, parseInt(req.body.step, 10) || 0)); if (step > 60) return res.json({ say: "That took too many steps, so I stopped.", action: { type: "done" }, done: true });
     const allow = { click: req.body.click === "1", type: req.body.type === "1" };
     let history = []; try { history = JSON.parse(req.body.history || "[]").slice(-8).map(h => String(h).slice(0, 160)); } catch {}
