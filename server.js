@@ -3281,7 +3281,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   if (/^fable:/.test(String(pickedModel || "")) && !roles.isOwner(req.user)) {
     const cfgV = await credits.config(), planV = await credits.planOf(userId, cfgV);
     const useV = await limits.take(userId, "ezerv1", { cfg: cfgV, plan: planV });
-    if (!useV.ok) return res.status(429).json({ error: useV.message + " Pick another model, or try Ezer v1 again tomorrow." });
+    if (!useV.ok) return res.status(429).json({ error: useV.message + " Pick another model, or try Ezer again tomorrow." });
   }
   let chatCandidates = useCouncil ? null : ai.routeCandidates({ model: pickedModel, speed: effort.speed, mode: effMode, message, owner: roles.isOwner(req.user) });
   if (ultra && chatCandidates) {

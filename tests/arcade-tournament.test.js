@@ -34,7 +34,11 @@ const Sc = require(repo + "/lib/arcade-scores.js"), T = require(repo + "/lib/arc
     const mine = (await T.standings(wk)).filter(r => r.name.toLowerCase() === "guestpro");
     assert.equal(mine.length, 1); assert.equal(mine[0].score, 5000);
   });
-  await t("an unfinished week pays nothing", async () => { assert.equal(await T.settle(wk, MON), null); assert.equal((await G.claim(a)).amount, 0); });
+  await t("an unfinished week pays nothing", async () => {
+    const realNow = Date.now; Date.now = () => MON;   // pin the clock: the real date has long passed this fixed test week
+    try { assert.equal(await T.settle(wk), null); } finally { Date.now = realNow; }
+    assert.equal((await G.claim(a)).amount, 0);
+  });
   const end = wk.endsAt + 1000;
   await t("a finished week pays the top three signed-in players, skipping the guest", async () => {
     const realNow = Date.now; Date.now = () => end;

@@ -204,7 +204,7 @@ process.env.EZER_V1_DISCOVER = "off"; // unit tests never call Cloudflare for re
   await t("Ezer v1 has a daily message count per plan (protects the shared free Cloudflare allowance)", async () => {
     const L = require(repo + "/lib/limits.js");
     assert.equal(L.DEFAULT_LIMITS.free.ezerv1, 40); assert.equal(L.DEFAULT_LIMITS.premium.ezerv1, 200); assert.equal(L.DEFAULT_LIMITS.max.ezerv1, 500);
-    assert.ok(L.TOOLS.ezerv1.label.includes("Ezer v1"));
+    assert.ok(L.TOOLS.ezerv1.label.includes("v1"));
     const reg = plans.catalog({ creditsConfig: await credits.config(), dailyLimits: L.DEFAULT_LIMITS, includeArcade: false });
     const row = reg.categories.flatMap(c => c.features).find(f => /Ezer v[1-3].*messages/.test(f.label));
     assert.match(row.free[0], /0 credits, 40 messages a day/); assert.doesNotMatch(JSON.stringify(row), /Unlimited/);
