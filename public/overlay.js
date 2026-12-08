@@ -5,6 +5,8 @@
   const EMBED = /[?&]embed=1/.test(location.search);
   if (EMBED || !D) document.body.classList.add('embed');
   let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '', shot = null, live = null, docs = []; // live = { id?, name, stream? } // shot = { blob, url, name }
+  let liveMode = 'live', forceNextLive = false;
+  try { if (localStorage.getItem('ezerOvLiveMode') === 'smart') liveMode = 'smart'; } catch {}
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function md(src) { // small, safe markdown: code blocks, inline code, bold, links, bullets
     const blocks = []; let t = esc(src).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => { blocks.push('<pre><button class="cc" type="button">Copy</button><code>' + c.replace(/\n$/, '') + '</code></pre>'); return '\u0000' + (blocks.length - 1) + '\u0000'; });
@@ -21,10 +23,13 @@
     if (!text || busy) return;
     if (!shot && !live && NEEDS_SCREEN.test(text)) { const c = await askShare(text); if (c === 'cancel') return; }
     let sendText = text; if (docs.length) { sendText = docs.map(d => '[File: ' + d.name + ']\n' + d.text.slice(0, 12000)).join('\n\n') + '\n\n' + text; docs = []; }
-    let pic = shot; shot = null; renderShot(); closePicker();
-    if (!pic && live) pic = await liveFrame(true);
-    lastQ = text; $('in').value = ''; grow(); if (!opts.reuse) add('u', (pic ? '<img src="' + pic.url + '" alt="" style="max-width:100%;border-radius:8px;display:block;margin-bottom:6px">' : '') + esc(text)); hideClip();
-    if (pic) return askAboutImage(sendText, pic);
+    let pic = shot; const manualPic = !!pic; shot = null; renderShot(); closePicker();
+    const shouldUseLive = !pic && !!live && (forceNextLive || liveMode === 'live' || NEEDS_SCREEN.test(text));
+    forceNextLive = false;
+    if (live) renderLive();
+    if (shouldUseLive) pic = live.frame || await liveFrame(true);
+    lastQ = text; $('in').value = ''; grow(); if (!opts.reuse) add('u', (manualPic && pic ? '<img src="' + pic.url + '" alt="" style="max-width:100%;border-radius:8px;display:block;margin-bottom:6px">' : '') + esc(text)); hideClip();
+    if (pic) return askAboutImage(sendText, pic, !manualPic);
     const el = add('s typing', '…'); let answer = '', needScreen = false; setBusy(true); ctrl = new AbortController();
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, credentials: 'same-origin',
@@ -45,9 +50,11 @@
           if (d.delta) { answer += d.delta; if (!/^\s*\[\[/.test(answer)) el.innerHTML = md(answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/, '')); $('log').scrollTop = $('log').scrollHeight; }
         }
       }
-      if (needScreen || /\[\[NEED_SCREEN\]\]/.test(answer)) { // Sam decided it needs to see the screen: ask permission, then answer with it
-        el.remove(); setBusy(false); ctrl = null; const c = await askShare(text); if (c === 'cancel') return;
-        if (live) { const f = await liveFrame(true); if (f) return askAboutImage(text, f); }
+      if (needScreen || /\[\[NEED_SCREEN\]\]/.test(answer)) { // Sam decided it needs to see the screen: use live stream right away if active, else ask permission
+        el.remove(); setBusy(false); ctrl = null;
+        if (live) { const f = live.frame || await liveFrame(true); if (f) return askAboutImage(text, f, true); }
+        const c = await askShare(text); if (c === 'cancel') return;
+        if (live) { const f = live.frame || await liveFrame(true); if (f) return askAboutImage(text, f, true); }
         return ask(text, { reuse: true, noScreenAI: true });
       }
       el.classList.remove('typing');
@@ -62,8 +69,8 @@
   }
 
   // ---- let Sam see a window or the whole screen
-  async function askAboutImage(text, pic) {
-    const el = add('s typing', 'Looking at ' + esc(pic.name || 'your screen') + '…'); setBusy(true); ctrl = new AbortController();
+  async function askAboutImage(text, pic, silentLive) {
+    const el = add('s typing', silentLive ? '…' : ('Looking at ' + esc(pic.name || 'your screen') + '…')); setBusy(true); ctrl = new AbortController();
     try {
       const fd = new FormData(); fd.append('image', pic.blob, 'screen.jpg'); fd.append('message', text); fd.append('speed', $('speed').value); if (convId) fd.append('conversationId', convId);
       const r = await fetch('/api/analyse-image', { method: 'POST', body: fd, signal: ctrl.signal, credentials: 'same-origin' });
@@ -98,17 +105,42 @@
   function renderLive(thumb) {
     const b = $('livebar'); if (!live) { b.classList.add('hidden'); b.innerHTML = ''; return; }
     if (!b.firstChild) {
-      const d = document.createElement('span'); d.className = 'dot'; const i = document.createElement('img'); i.id = 'liveimg'; i.alt = ''; const t = document.createElement('span'); t.textContent = 'Sam is watching: ' + live.name + '  ·  Esc stops it, anywhere';
-      const x = document.createElement('button'); x.className = 'ib'; x.textContent = '✕'; x.title = 'Stop watching'; x.onclick = stopLive; b.append(d, i, t, x); b.classList.remove('hidden');
+      const d = document.createElement('span'); d.className = 'dot'; const i = document.createElement('img'); i.id = 'liveimg'; i.alt = '';
+      const t = document.createElement('span'); t.id = 'livetxt';
+      const once = document.createElement('button'); once.type = 'button'; once.id = 'liveonce'; once.className = 'ib';
+      once.onclick = () => { forceNextLive = !forceNextLive; renderLive(); $('in').focus(); };
+      const modeBtn = document.createElement('button'); modeBtn.type = 'button'; modeBtn.id = 'livemode'; modeBtn.className = 'ib';
+      modeBtn.onclick = () => {
+        liveMode = liveMode === 'live' ? 'smart' : 'live';
+        try { localStorage.setItem('ezerOvLiveMode', liveMode); } catch {}
+        renderLive(); $('in').focus();
+      };
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'ib'; x.textContent = '✕'; x.title = 'Stop watching'; x.onclick = stopLive;
+      b.append(d, i, t, once, modeBtn, x); b.classList.remove('hidden');
     }
-    if (thumb) $('liveimg').src = thumb;
+    const lt = $('livetxt');
+    if (lt) lt.textContent = (liveMode === 'live' ? 'Live (silent): ' : 'Smart (on demand): ') + live.name;
+    const ob = $('liveonce');
+    if (ob) {
+      ob.textContent = forceNextLive ? '👁 Next: ON' : '👁 See next';
+      ob.title = 'Let Sam silently look at the screen on your next question';
+      ob.classList.toggle('on', forceNextLive);
+      ob.style.display = liveMode === 'live' ? 'none' : '';
+    }
+    const mb = $('livemode');
+    if (mb) {
+      mb.textContent = liveMode === 'live' ? 'Live' : 'Smart';
+      mb.title = liveMode === 'live' ? 'Live: Sam silently sees your screen and answers (no photo posted in chat). Click for Smart mode.' : 'Smart: only checks your screen when your question mentions it. Click for Live mode.';
+      mb.classList.toggle('on', liveMode === 'live');
+    }
+    if (thumb && $('liveimg')) $('liveimg').src = thumb;
   }
-  async function tickLive() { if (!live || document.hidden || busy) return; const f = await liveFrame(false); if (f && live) renderLive(f.url); }
-  function startLive(src) { stopLive(); live = src; renderLive(); tickLive(); liveTimer = setInterval(tickLive, 2500); if (D) D.sharing(true); }
-  function stopLive() { if (liveTimer) clearInterval(liveTimer); liveTimer = null; if (live && live.stream) live.stream.getTracks().forEach(t => t.stop()); live = null; renderLive(); if (D) D.sharing(false); }
+  async function tickLive() { if (!live || document.hidden || busy) return; const f = await liveFrame(true); if (f && live) { live.frame = f; renderLive(f.url); } }
+  function startLive(src) { stopLive(); live = src; forceNextLive = false; renderLive(); tickLive(); liveTimer = setInterval(tickLive, 2500); if (D) D.sharing(true); }
+  function stopLive() { if (liveTimer) clearInterval(liveTimer); liveTimer = null; forceNextLive = false; if (live && live.stream) live.stream.getTracks().forEach(t => t.stop()); live = null; renderLive(); if (D) D.sharing(false); }
 
   // ---- "Sam wants to look at your screen": asked only when your question is about what you're seeing; Esc stops it any time
-  const NEEDS_SCREEN = /\b(my screen|the screen|on screen|on my display|this (page|window|tab|app|error|code|screen|image|site|website|chart|email|message|file|document)|what('s| is| am i) (this|that|wrong|happening|on|looking)|look(ing)? at (this|that|my|the)|(can|do) you see|take a look|see (this|what)|screenshot)\b/i;
+  const NEEDS_SCREEN = /\b(my screen|the screen|on screen|on my display|this (page|window|tab|app|error|code|screen|image|site|website|chart|email|message|file|document|question|problem|bug)|what('s| is| am i) (this|that|wrong|happening|on|looking)|what does this say|look(ing)? at (this|that|my|the)|(can|do) you see|take a look|see (this|what)|screenshot|(explain|fix|solve|read|check|summarize|summarise|help with) this)\b/i;
   function askShare(text) {
     return new Promise(resolve => {
       const el = add('s', 'To answer that, Sam needs to see your screen. <span class="hint">Sharing stays on until you press <kbd>Esc</kbd>.</span><div class="acts" style="margin-top:8px"></div>'), a = el.querySelector('.acts');
