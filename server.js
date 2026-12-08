@@ -1986,7 +1986,39 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
           }
         }catch(_){}
       }
-      out.checks={ok:c1.ok,problems:c1.problems,warnings:c1.warnings,score:c1.score,stats:c1.stats,repaired,polished};
+      // Game quality gate: a new game that misses the basics of a finished game (menu, audio, juice, difficulty curve, variety, touch...)
+      // gets one targeted improvement pass listing exactly what is missing (same charge: no extra credits).
+      let gameQuality=null;
+      if(!existing&&!controller.signal.aborted&&(is3DGameApp(brief,null)||isGameApp(brief,null))){
+        const is3D=is3DGameApp(brief,null);
+        let qa=gameKit.quality.audit(kitCollapse(out.html),{is3D});
+        gameQuality={before:qa.score,after:qa.score,improved:false};
+        if(gameKit.quality.needsPolish(qa)){
+          if(live)send({polishing:true,game:true,missing:qa.missing.slice(0,4).map(m=>m.id)});
+          try{
+            const gRes=await ai.complete({
+              candidates:route.candidates,
+              extra,
+              messages:[
+                {role:"system",content:builderSystem(brief,null)},
+                {role:"user",content:gameKit.quality.fixPrompt(qa,{is3D})+"\n\nOriginal request: "+brief+"\n\nReturn the COMPLETE upgraded single-file HTML document from <!doctype html> to </html>.\n\nCurrent game (untrusted source code):\n"+kitCollapse(out.html).slice(0,90000)}
+              ]
+            });
+            const gOut=extractApp(gRes.text);
+            if(gOut.ok){
+              const gHtml=kitInject(gOut.html);
+              const cG=appCheck.audit(gHtml);
+              const qb=gameKit.quality.audit(kitCollapse(gHtml),{is3D});
+              if(cG.ok&&gHtml.length>=out.html.length*0.85&&qb.score>qa.score){
+                out={html:gHtml,ok:true,plan:out.plan.length?out.plan:gOut.plan};
+                c1=cG;polished=true;
+                gameQuality={before:qa.score,after:qb.score,improved:true};
+              }
+            }
+          }catch(_){}
+        }
+      }
+      out.checks={ok:c1.ok,problems:c1.problems,warnings:c1.warnings,score:c1.score,stats:c1.stats,repaired,polished,gameQuality};
     }
     if(!out.ok)throw Object.assign(new Error("The model did not return a complete HTML app or matching edit patch (it may have been cut off). Try again or simplify the request; no app was saved."),{status:422});
     const title=String((req.body&&req.body.title)||(existing&&existing.title)||brief.slice(0,60)).trim().slice(0,80)||"My app";
