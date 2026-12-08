@@ -17,3 +17,8 @@ const clipText0=eval("("+m[0].replace("async function clipText0","async function
 const h2=fs.readFileSync(__dirname+"/../public/overlay.html","utf8"),sw=fs.readFileSync(__dirname+"/../public/sw.js","utf8");
 if(!/overlay\.css\?v=\d+/.test(h2)||!/overlay\.js\?v=\d+/.test(h2)){console.error("FAIL - overlay assets are versioned");process.exitCode=1}else console.log("ok - overlay assets are versioned");
 if(!/ezer-shell-v(4[2-9]|[5-9]\d)/.test(sw)){console.error("FAIL - SW cache bumped");process.exitCode=1}else console.log("ok - SW cache bumped");
+// on-screen questions must trigger the screen prompt in the overlay itself (not depend on the model saying so)
+{ const re=eval(/const NEEDS_SCREEN = (\/.*\/i);/.exec(js)[1]);
+  const yes=["solve","what is the answer","give me the answer to my next questions","next question","answer it","explain this error","what does this say","fix"],no=["what is the answer to life","how do I solve 2x=5y","what is photosynthesis","write me a poem"];
+  const bad=[...yes.filter(q=>!re.test(q)),...no.filter(q=>re.test(q))];
+  if(bad.length){console.error("FAIL - NEEDS_SCREEN:",bad.join(" | "));process.exitCode=1}else console.log("ok - NEEDS_SCREEN catches on-screen questions, ignores normal ones"); }
