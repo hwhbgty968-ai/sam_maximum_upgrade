@@ -829,6 +829,9 @@ ipcMain.handle("ezer:capture-screen", async () => {
     });
     return;
   }
+  if (app.isPackaged && backgroundOn()) {
+    try { app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true }); } catch {}
+  }
   registerOpenKey(); registerOverlayKey(); buildMenu(); buildTray(); createMain();
   try { globalShortcut.register(QUICK_KEY, toggleQuick); } catch {}
   setTimeout(() => checkUpdates(false), 8000);
