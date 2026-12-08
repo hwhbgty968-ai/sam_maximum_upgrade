@@ -146,11 +146,13 @@
   let liveTimer = null, ringTimer = null;
   // Motion: while live, a small frame is kept every second (last ~6s). When you ask, Sam gets a fresh sharp picture of the screen
   // plus a strip of those earlier moments (oldest left), so he can tell what you just scrolled, clicked or changed.
-  const RING_MAX = 6, RING_MS = 1000, STRIP_FRAMES = 5;
+  const RING_MAX = 12, RING_MS = 500, STRIP_FRAMES = 8; // two small frames a second: the strip covers the last ~4s in half-second steps
   function stripLayout(count, width, ar) { const n = Math.max(1, count), tw = Math.floor(width / n), th = Math.round(tw * (ar || 0.625)); return { n, tw, th, label: 18 }; }
   async function tickRing() {
     if (!live || document.hidden) return; const l = live, f = await liveFrame(false); if (!f || live !== l) return;
     const r = l.ring || (l.ring = []); r.push({ t: Date.now(), blob: f.blob }); while (r.length > RING_MAX || (r.length && Date.now() - r[0].t > 8000)) r.shift();
+    renderLive(f.url); // the preview thumbnail follows the same two-a-second frames, so it moves smoothly too
+    if (l.lastUrl && /^blob:/.test(l.lastUrl)) URL.revokeObjectURL(l.lastUrl); l.lastUrl = f.url; // don't leak a picture every half second
   }
   async function withMotion(f) { // f = the sharp current frame; returns { pic, note }
     const ring = live && live.ring ? live.ring.slice(-STRIP_FRAMES) : [];
@@ -161,7 +163,7 @@
       x.font = '12px sans-serif'; x.textBaseline = 'middle'; const now = Date.now();
       for (let i = 0; i < ring.length; i++) {
         const im = await createImageBitmap(ring[i].blob), px = i * L.tw; x.drawImage(im, px, main.height + L.label, L.tw - 2, L.th);
-        x.fillStyle = '#fff'; x.fillText(Math.max(1, Math.round((now - ring[i].t) / 1000)) + 's ago', px + 4, main.height + L.label / 2);
+        x.fillStyle = '#fff'; x.fillText(((now - ring[i].t) / 1000).toFixed(1) + 's ago', px + 4, main.height + L.label / 2);
       }
       const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
       return { pic: { blob, url: f.url, name: f.name }, note: '[Live view: the big picture is the screen right now. The small row under it shows the last few seconds before, oldest on the left, so you can tell what the user just scrolled, clicked or changed. Answer about the big picture unless they ask about movement or what just happened.]\n' };
@@ -216,7 +218,7 @@
     if (thumb && $('liveimg')) $('liveimg').src = thumb;
   }
   async function tickLive() { if (!live || document.hidden || busy) return; const f = await liveFrame(true); if (f && live) { live.frame = f; renderLive(f.url); } }
-  function startLive(src) { stopLive(); live = src; live.ring = []; forceNextLive = false; renderLive(); tickLive(); liveTimer = setInterval(tickLive, 2500); ringTimer = setInterval(tickRing, RING_MS); if (D) D.sharing(true); }
+  function startLive(src) { stopLive(); live = src; live.ring = []; forceNextLive = false; renderLive(); tickLive(); liveTimer = setInterval(tickLive, 6000); ringTimer = setInterval(tickRing, RING_MS); if (D) D.sharing(true); }
   function stopLive() { if (liveTimer) clearInterval(liveTimer); liveTimer = null; if (ringTimer) clearInterval(ringTimer); ringTimer = null; if (live) live.ring = []; forceNextLive = false; if (live && live.stream) live.stream.getTracks().forEach(t => t.stop()); live = null; renderLive(); if (D) D.sharing(false); }
 
   // ---- "Sam wants to look at your screen": asked only when your question is about what you're seeing; Esc stops it any time
