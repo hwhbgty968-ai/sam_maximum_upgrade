@@ -5,6 +5,18 @@
   const EMBED = /[?&]embed=1/.test(location.search);
   if (EMBED || !D) document.body.classList.add('embed');
   let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '', shot = null, live = null, docs = []; // live = { id?, name, stream? } // shot = { blob, url, name }
+  function setCompactSummary(raw) {
+    const el = $('compactAns'); if (!el) return;
+    const clean = texPlain(String(raw || ''))
+      .replace(/```[\s\S]*?```/g, '[code]')
+      .replace(/\*\*|__|`/g, '')
+      .split(/\n+/)
+      .map(s => s.replace(/^[-*•#\s]+/, '').trim())
+      .filter(Boolean)[0] || '';
+    if (!clean) { el.textContent = ''; el.classList.add('hidden'); return; }
+    el.textContent = clean.length > 72 ? clean.slice(0, 72) + '…' : clean;
+    el.classList.remove('hidden');
+  }
   let liveMode = 'live', forceNextLive = false;
   try { if (localStorage.getItem('ezerOvLiveMode') === 'smart') liveMode = 'smart'; } catch {}
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -104,6 +116,7 @@
         return ask(text, { reuse: true, noScreenAI: true });
       }
       el.classList.remove('typing');
+      setCompactSummary(answer);
       const a = document.createElement('div'); a.className = 'acts';
       const cp = document.createElement('button'); cp.textContent = 'Copy'; cp.onclick = () => { navigator.clipboard.writeText(answer).then(() => { cp.textContent = 'Copied'; setTimeout(() => cp.textContent = 'Copy', 1200); }).catch(() => {}); };
       const rg = document.createElement('button'); rg.textContent = 'Ask again'; rg.onclick = () => ask(text);
@@ -122,7 +135,7 @@
       const r = await fetch('/api/analyse-image', { method: 'POST', body: fd, signal: ctrl.signal, credentials: 'same-origin' });
       if (r.status === 401) { el.className = 'm s err'; el.textContent = 'Sign in to Ezer first.'; return; }
       const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Sam couldn\u2019t read that image.');
-      if (d.conversationId) { convId = d.conversationId; saveConv(); } el.classList.remove('typing'); el.innerHTML = md(d.answer || '');
+      if (d.conversationId) { convId = d.conversationId; saveConv(); } el.classList.remove('typing'); el.innerHTML = md(d.answer || ''); setCompactSummary(d.answer || '');
       const a = document.createElement('div'); a.className = 'acts'; const cp = document.createElement('button'); cp.textContent = 'Copy'; cp.onclick = () => navigator.clipboard.writeText(d.answer || '').catch(() => {}); a.append(cp); addInsertBtn(a, d.answer || ''); el.append(a);
     } catch (e) { if (e.name === 'AbortError') el.remove(); else { el.className = 'm s err'; el.textContent = e.message || 'Something went wrong.'; } }
     finally { el.classList?.remove('typing'); setBusy(false); ctrl = null; $('in').focus(); }
@@ -404,7 +417,7 @@
   }
   if (D && D.agent && D.platform !== 'win32' && /Mac/i.test(navigator.platform || navigator.userAgent)) { $('agentBtn').classList.remove('hidden'); $('agentBtn').onclick = openAgent; D.agent.onStopped(() => { if (agentOn) agentStopUI('Stopped (Esc). Ezer has no access to your computer now.'); }); }
   $('send').onclick = () => busy ? ctrl && ctrl.abort() : ask($('in').value);
-  function reset() { if (ctrl) ctrl.abort(); convId = null; saveConv(); showStart(false); $('in').focus(); }
+  function reset() { if (ctrl) ctrl.abort(); convId = null; saveConv(); setCompactSummary(''); showStart(false); $('in').focus(); }
   $('newc').onclick = reset;
   const POPUP = !D && window.parent === window && !!window.opener; // opened with window.open as a separate small window
   $('close').onclick = () => { if (D) D.hide(); else if (POPUP) window.close(); else parent.postMessage({ ezerOverlay: 'close' }, '*'); };
