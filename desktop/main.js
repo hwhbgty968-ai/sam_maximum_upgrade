@@ -615,29 +615,121 @@ ipcMain.handle("ezer:capture-screen", async () => {
   });
   // Screen / window picker for the overlay ("Ask Sam about this"). Captures happen here; the page only gets a JPEG.
   const screenOk = () => !IS_MAC || systemPreferences.getMediaAccessStatus("screen") === "granted";
+  const SENSITIVE_WIN = /\b(1password|bitwarden|keychain|lastpass|dashlane|bank|barclays|hsbc|monzo|lloyds|natwest|santander|chase|paypal|stripe|messages|whatsapp|mail|system settings|private browsing|incognito|passwords?)\b/i;
   ipcMain.handle("ezer:ov-sources", async e => {
     if (!fromOverlay(e)) return { sources: [] };
     try {
-      const list = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
+      const list = await desktopCapturer.getSources({ types: ["window", "screen"], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
       const own = overlay ? overlay.getMediaSourceId() : "";
-      return { needsPermission: !screenOk(), sources: list.filter(x => x.id !== own && !(x.thumbnail.isEmpty() && x.id.startsWith("window:"))).slice(0, 30)
-        .map(x => ({ id: x.id, name: x.name || (x.id.startsWith("screen:") ? "Screen" : "Window"), screen: x.id.startsWith("screen:"), thumb: x.thumbnail.isEmpty() ? "" : x.thumbnail.toDataURL() })) };
+      const mapped = list.filter(x => x.id !== own && !(x.thumbnail.isEmpty() && x.id.startsWith("window:"))).slice(0, 30)
+        .map(x => {
+          const isScreen = x.id.startsWith("screen:");
+          const name = x.name || (isScreen ? "Screen" : "Window");
+          return { id: x.id, name, screen: isScreen, sensitive: !isScreen && SENSITIVE_WIN.test(name), thumb: x.thumbnail.isEmpty() ? "" : x.thumbnail.toDataURL() };
+        });
+      // Privacy-first ordering: single windows first, full screens last.
+      mapped.sort((a, b) => Number(a.screen) - Number(b.screen));
+      return { needsPermission: !screenOk(), sources: mapped };
     } catch (err) { return { sources: [], error: String(err && err.message || err) }; }
   });
   ipcMain.handle("ezer:ov-capture", async (e, id, opts) => {
     if (!fromOverlay(e) || !/^(screen|window):[\w:.-]{1,80}$/.test(String(id))) return { error: "Bad source." };
     if (!screenOk()) return { needsPermission: true };
-    const isScreen = id.startsWith("screen:"), live = !!(opts && opts.live), wasVisible = overlay.isVisible(), want = Math.max(160, Math.min(1920, Number(opts && opts.width) || 1920));
+    const isScreen = id.startsWith("screen:"), live = !!(opts && opts.live), wasVisible = overlay.isVisible();
+    const crop = opts && opts.crop && typeof opts.crop === "object" ? opts.crop : null;
+    const d = screen.getPrimaryDisplay();
+    const maxW = crop ? Math.round(d.size.width * d.scaleFactor) : Math.min(Math.max(160, Math.min(2560, Number(opts && opts.width) || 1920)), Math.round(d.size.width * d.scaleFactor));
     try {
-      if (isScreen && wasVisible && !live) { overlay.hide(); await new Promise(r => setTimeout(r, 300)); } // keep the overlay out of the screenshot
-      const d = screen.getPrimaryDisplay(), w = Math.min(want, Math.round(d.size.width * d.scaleFactor));
-      const list = await desktopCapturer.getSources({ types: [isScreen ? "screen" : "window"], thumbnailSize: { width: w, height: Math.round(w * 0.75) }, fetchWindowIcons: false });
+      if (isScreen && wasVisible && !live) { overlay.hide(); await new Promise(r => setTimeout(r, 260)); } // keep the overlay out of the screenshot
+      const list = await desktopCapturer.getSources({ types: [isScreen ? "screen" : "window"], thumbnailSize: { width: maxW, height: Math.round(maxW * 0.75) }, fetchWindowIcons: false });
       const src = list.find(x => x.id === id);
       if (!src || src.thumbnail.isEmpty()) return { error: "Couldn't capture that. Try another window." };
-      const img = src.thumbnail; const sz = img.getSize();
-      return { name: src.name, width: sz.width, height: sz.height, jpeg: "data:image/jpeg;base64," + img.toJPEG(live && want < 700 ? 60 : 82).toString("base64") };
+      let img = src.thumbnail;
+      if (crop) {
+        const sz0 = img.getSize();
+        const cx = Math.max(0, Math.min(sz0.width - 16, Math.round(Number(crop.x) * sz0.width)));
+        const cy = Math.max(0, Math.min(sz0.height - 16, Math.round(Number(crop.y) * sz0.height)));
+        const cw = Math.max(16, Math.min(sz0.width - cx, Math.round(Number(crop.w) * sz0.width)));
+        const ch = Math.max(16, Math.min(sz0.height - cy, Math.round(Number(crop.h) * sz0.height)));
+        img = img.crop({ x: cx, y: cy, width: cw, height: ch });
+      }
+      const sz = img.getSize();
+      const q = crop ? 90 : (live && maxW < 700 ? 60 : 82);
+      return { name: src.name, screen: isScreen, sensitive: !isScreen && SENSITIVE_WIN.test(src.name || ""), width: sz.width, height: sz.height, jpeg: "data:image/jpeg;base64," + img.toJPEG(q).toString("base64") };
     } catch (err) { return { error: String(err && err.message || err) }; }
     finally { if (isScreen && wasVisible && !live && overlay && !overlay.isDestroyed()) { overlay.show(); overlay.focus(); } }
+  });
+  let snipWin = null;
+  ipcMain.handle("ezer:ov-snip", async e => {
+    if (!fromOverlay(e)) return { error: "Not allowed." };
+    if (!screenOk()) return { needsPermission: true };
+    if (snipWin && !snipWin.isDestroyed()) { try { snipWin.close(); } catch {} snipWin = null; }
+    const cursor = screen.getCursorScreenPoint();
+    const disp = screen.getDisplayNearestPoint(cursor);
+    const b = disp.bounds;
+    const wasVisible = overlay && !overlay.isDestroyed() && overlay.isVisible();
+    if (wasVisible) overlay.hide();
+    await new Promise(r => setTimeout(r, 140));
+    const rect = await new Promise(resolve => {
+      let done = false;
+      const finish = val => {
+        if (done) return; done = true;
+        ipcMain.removeListener("ezer:snip-done", onDone);
+        if (snipWin && !snipWin.isDestroyed()) { try { snipWin.close(); } catch {} }
+        snipWin = null;
+        resolve(val);
+      };
+      const onDone = (_, r) => finish(r);
+      ipcMain.once("ezer:snip-done", onDone);
+      snipWin = new BrowserWindow({
+        x: b.x, y: b.y, width: b.width, height: b.height,
+        frame: false, transparent: true, hasShadow: false, resizable: false, movable: false,
+        skipTaskbar: true, alwaysOnTop: true, ...(IS_MAC ? { type: "panel" } : {}),
+        backgroundColor: "#00000000",
+        webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, "snip-preload.js") }
+      });
+      if (IS_MAC) { try { snipWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {} }
+      try { snipWin.setAlwaysOnTop(true, "screen-saver", 2); } catch {}
+      snipWin.on("closed", () => finish(null));
+      const html = `<!doctype html><meta charset="utf-8"><style>
+        *{box-sizing:border-box;user-select:none}html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:rgba(10,14,22,.24);cursor:crosshair;font:13px/1.3 -apple-system,BlinkMacSystemFont,Inter,sans-serif}
+        #hint{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:rgba(15,18,26,.92);color:#f8fafc;border:1px solid rgba(249,115,22,.55);padding:7px 14px;border-radius:999px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none}
+        #box{position:fixed;display:none;border:2px solid #f97316;background:rgba(249,115,22,.12);border-radius:6px;box-shadow:0 0 0 9999px rgba(10,14,22,.32);pointer-events:none}
+        #dim{position:fixed;display:none;background:rgba(15,18,26,.9);color:#fff;font-size:11px;padding:2px 7px;border-radius:6px;pointer-events:none}
+      </style><div id="hint">Drag to snip a region for Ezer · Esc cancels</div><div id="box"></div><div id="dim"></div><script>
+        const box=document.getElementById('box'),dim=document.getElementById('dim');
+        let sx=0,sy=0,drag=false;
+        window.addEventListener('keydown',e=>{if(e.key==='Escape')window.ezerSnip.done(null)});
+        window.addEventListener('mousedown',e=>{drag=true;sx=e.clientX;sy=e.clientY;box.style.display='block';dim.style.display='block';box.style.left=sx+'px';box.style.top=sy+'px';box.style.width='0px';box.style.height='0px'});
+        window.addEventListener('mousemove',e=>{if(!drag)return;const x=Math.min(sx,e.clientX),y=Math.min(sy,e.clientY),w=Math.abs(e.clientX-sx),h=Math.abs(e.clientY-sy);box.style.left=x+'px';box.style.top=y+'px';box.style.width=w+'px';box.style.height=h+'px';dim.style.left=(x+w+8)+'px';dim.style.top=(y+h+8)+'px';dim.textContent=w+'×'+h});
+        window.addEventListener('mouseup',e=>{if(!drag)return;drag=false;const x=Math.min(sx,e.clientX),y=Math.min(sy,e.clientY),w=Math.abs(e.clientX-sx),h=Math.abs(e.clientY-sy);if(w<16||h<16)return window.ezerSnip.done(null);window.ezerSnip.done({x:x/window.innerWidth,y:y/window.innerHeight,w:w/window.innerWidth,h:h/window.innerHeight})});
+      </script>`;
+      snipWin.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+      snipWin.once("ready-to-show", () => { snipWin.show(); snipWin.focus(); });
+    });
+    try {
+      if (!rect) return { cancelled: true };
+      await new Promise(r => setTimeout(r, 90));
+      const allDisplays = screen.getAllDisplays();
+      const idx = Math.max(0, allDisplays.findIndex(x => x.id === disp.id));
+      const nativeW = Math.round(b.width * disp.scaleFactor);
+      const nativeH = Math.round(b.height * disp.scaleFactor);
+      const list = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: nativeW, height: nativeH }, fetchWindowIcons: false });
+      const src = list.find(s => String(s.display_id) === String(disp.id)) || list[idx] || list[0];
+      if (!src || src.thumbnail.isEmpty()) return { error: "Couldn't capture that region." };
+      const img0 = src.thumbnail, sz0 = img0.getSize();
+      const cx = Math.max(0, Math.min(sz0.width - 16, Math.round(rect.x * sz0.width)));
+      const cy = Math.max(0, Math.min(sz0.height - 16, Math.round(rect.y * sz0.height)));
+      const cw = Math.max(16, Math.min(sz0.width - cx, Math.round(rect.w * sz0.width)));
+      const ch = Math.max(16, Math.min(sz0.height - cy, Math.round(rect.h * sz0.height)));
+      const cropped = img0.crop({ x: cx, y: cy, width: cw, height: ch });
+      const sz = cropped.getSize();
+      return { ok: true, name: "Selected region", width: sz.width, height: sz.height, jpeg: "data:image/jpeg;base64," + cropped.toJPEG(90).toString("base64") };
+    } catch (err) {
+      return { error: String(err && err.message || err) };
+    } finally {
+      if (wasVisible && overlay && !overlay.isDestroyed()) { overlay.show(); overlay.focus(); }
+    }
   });
   ipcMain.handle("ezer:ov-screen-status", e => ({ granted: fromOverlay(e) ? screenOk() : false }));
   ipcMain.handle("ezer:ov-screen-request", async e => { // the Mac shows its own "Allow screen recording" prompt; if it was already refused, open the right settings page

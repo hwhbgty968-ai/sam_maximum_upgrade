@@ -3184,6 +3184,22 @@ async function solveOnScreen({ ai, candidates, solveCandidates, imageUrl, questi
 app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
   upload.single("image")(req, res, err => (err ? res.status(400).json({ error: err.message }) : next()));
 }, async (req, res) => {
+  const wantStream = req.body.stream === "1" || /text\/event-stream/i.test(String(req.headers.accept || ""));
+  const zeroRetention = req.body.zeroRetention === "1";
+  let sseStarted = false;
+  const sendSse = obj => {
+    if (!wantStream || res.writableEnded || res.destroyed) return;
+    if (!sseStarted) {
+      res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+      res.flushHeaders();
+      sseStarted = true;
+    }
+    res.write(`data: ${JSON.stringify(obj)}\n\n`);
+  };
+  const reply = payload => {
+    if (wantStream) { sendSse({ ...payload, final: payload.answer, done: true }); if (!res.writableEnded) res.end(); return; }
+    res.json(payload);
+  };
   try {
     if (!req.file) return res.status(400).json({ error: "Please select an image." });
     if (!ai.isConfigured()) return res.status(503).json({ error: "No AI key configured. Add GEMINI_API_KEY (or another provider key) to .env." });
@@ -3193,13 +3209,13 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
     if (priv && !roles.isOwner(req.user)) return res.status(404).json({ error: "Not found." });
     const store = priv ? chats.privateChats : chats;
     const mode = "vision";
-    const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store, req.body.assistant || null);
-    if (!conversationId) return res.status(404).json({ error: "Chat not found." });
+    const conversationId = zeroRetention ? (idOf(req.body.conversationId) || null) : await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store, req.body.assistant || null);
+    if (!zeroRetention && !conversationId) return res.status(404).json({ error: "Chat not found." });
 
     const [fullHistory, settings, convAssistant, plan] = await Promise.all([
-      store.history(userId, conversationId, { limit: 60 }),
+      conversationId ? store.history(userId, conversationId, { limit: 60 }).catch(() => []) : Promise.resolve([]),
       library.getSettings(userId),
-      store.conversationAssistant(userId, conversationId),
+      conversationId ? store.conversationAssistant(userId, conversationId).catch(() => null) : Promise.resolve(null),
       credits.planOf(req.user.id)
     ]);
     let pickedModel = req.body.model ?? settings.defaultModel;
@@ -3215,25 +3231,63 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
     if (!vision.length) return res.status(503).json({ error: "None of your configured AI providers can read images." });
     const route = await planRoute(userId, { feature: "images", candidates: vision });
     if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
+    const imageUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+    if (wantStream) sendSse({ start: true, conversationId, status: "Reading screen…" });
+
+    const wantsFactCheck = req.body.screen === "1" && (req.body.factCheck === "1" || /\b(fact[- ]?check|verify|is this true|is that true|true or false|check this claim|look up|sources?|cite|citations?)\b/i.test(question));
     let result;
-    if (req.body.screen === "1" && (ezerResearch.isScreenQuestion(question) || /equation|solve|answer|subject|simplif|calculat|factori|expand|formula|maths?|algebra/i.test(question))) { // on-screen maths: read → solve → verify
+    if (!wantsFactCheck && req.body.screen === "1" && (ezerResearch.isScreenQuestion(question) || /equation|solve|answer|subject|simplif|calculat|factori|expand|formula|maths?|algebra/i.test(question))) { // on-screen maths: read → solve → verify
       try {
+        if (wantStream) sendSse({ status: "Solving & verifying…" });
         const sys = "You read screenshots accurately. Copy numbers, letters, exponents, fractions and symbols exactly.";
         const solveCandidates = ai.routeCandidates({ model: pickedModel, speed: "deep", mode: "chat", message: "solve this maths problem step by step", owner: roles.isOwner(req.user) });
-        const m = await solveOnScreen({ ai, candidates: route.candidates, solveCandidates: solveCandidates.length ? solveCandidates : route.candidates, imageUrl: `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`, question, system: sys });
+        const m = await solveOnScreen({ ai, candidates: route.candidates, solveCandidates: solveCandidates.length ? solveCandidates : route.candidates, imageUrl, question, system: sys });
         if (m) {
-          const saved = await store.saveExchange(userId, conversationId, mode, "[Screen] " + question, m.answer, "ezer-math");
+          const saved = zeroRetention ? { title: null, userMessageId: null, assistantMessageId: null } : await store.saveExchange(userId, conversationId, mode, "[Screen] " + question, m.answer, "ezer-math");
           const bill = await settle(route.charge, route, { feature: "images", result: { text: m.answer, model: "ezer-math", provider: "fable" }, req });
-          return res.json({ answer: m.answer, conversationId, mode, title: saved.title, model: "ezer-math", userMessageId: saved.userMessageId, assistantMessageId: saved.assistantMessageId, credits: bill, verified: m.checked });
+          return reply({ answer: m.answer, conversationId, mode, title: saved.title, model: "ezer-math", userMessageId: saved.userMessageId, assistantMessageId: saved.assistantMessageId, credits: bill, verified: m.checked, ephemeral: zeroRetention || undefined });
         }
       } catch (e) { logError({ requestId: req.id, userId, route: "/api/analyse-image:math", error: e }); }
     }
+
+    // Live fact-checking & research: extract a concise public search query from the screen, fetch live sources, and cite inline.
+    let liveSources = [];
+    if (wantsFactCheck) {
+      try {
+        if (wantStream) sendSse({ status: "Extracting claim to verify…" });
+        const qRes = await ai.complete({
+          candidates: route.candidates,
+          messages: [
+            { role: "system", content: "Extract ONE concise public web search query (3–10 words) to verify the main factual claim or topic on screen. Never include private personal data (emails, passwords, names of private contacts). Reply with ONLY the search query." },
+            { role: "user", content: [{ type: "text", text: question }, { type: "image_url", image_url: { url: imageUrl } }] }
+          ]
+        });
+        const q = String(qRes.text || "").replace(/^["'`]+|["'`]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
+        if (q && q.length >= 3) {
+          if (wantStream) sendSse({ status: `Checking live sources for “${q.slice(0, 48)}”…` });
+          const eng = search.resolveProvider(settings.searchProvider);
+          let rows = [];
+          try { rows = await search.searchWith(eng, q); } catch { try { rows = await search.searchWith("news", q); } catch {} }
+          liveSources = (rows || []).slice(0, 5).map((r, i) => {
+            let host = ""; try { host = new URL(r.link).hostname.replace(/^www\./, ""); } catch {}
+            return { n: i + 1, title: String(r.title || host || "Source").slice(0, 120), url: r.link, host, snippet: String(r.snippet || "").slice(0, 260) };
+          });
+        }
+      } catch (e) { logError({ requestId: req.id, userId, route: "/api/analyse-image:factcheck", error: e }); }
+    }
+
     const { recent: history } = context.condense(fullHistory);
     const priorMsgs = history.slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 4000) }));
     let sysPrompt = await buildSystemPrompt(userId, mode, { message: question, privateMode: priv, assistant: await library.resolveAssistant(userId, convAssistant) });
     if (req.body.screen === "1") {
       sysPrompt += "\n\nWhen answering from a screenshot in the Ezer overlay: read every number, symbol, exponent and detail carefully before answering. For maths, write roots in standard radical notation (√(5y), ∛y, ⁴√y) rather than fractional exponents like y^(1/4) unless index form is asked for, and never output raw LaTeX commands like \\pm or \\sqrt{...}.";
     }
+    if (liveSources.length) {
+      sysPrompt += "\n\nLIVE WEB SOURCES (today is " + new Date().toISOString().slice(0, 10) + "):\n"
+        + liveSources.map(s => `[${s.n}] ${s.title} (${s.url})\n${s.snippet}`).join("\n\n")
+        + "\n\nUse these live sources to fact-check the claim on screen. Cite sources inline as [1], [2], etc. State clearly at the top whether the claim is **Verified**, **Misleading / Partially true**, **False**, or **Unverified**, and keep the explanation crisp.";
+    }
+    if (wantStream) sendSse({ status: liveSources.length ? "Synthesising verified answer…" : "Thinking…" });
     try { result = await ai.complete({
       candidates: route.candidates,
       messages: [
@@ -3241,22 +3295,29 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
         ...priorMsgs,
         { role: "user", content: [
           { type: "text", text: question },
-          { type: "image_url", image_url: { url: `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}` } }
+          { type: "image_url", image_url: { url: imageUrl } }
         ] }
       ]
     }); } catch (e) { await route.charge.cancel().catch(() => {}); throw e; } // failed answers cost nothing
     recordAttempts(userId, mode, result.attempts);
     record(userId, mode, result);
     const answer = result.text || "I couldn't analyse that image.";
-    const saved = await store.saveExchange(userId, conversationId, mode, "[Image] " + question, answer, result.model);
+    const saved = zeroRetention
+      ? { title: null, userMessageId: null, assistantMessageId: null }
+      : await store.saveExchange(userId, conversationId, mode, "[Image] " + question, answer, result.model);
     funnel.recordStage(userId, "first_message", "image").catch(() => {});
     if (!priv) checkReferralReward(userId).catch(() => {});
     const bill = await settle(route.charge, route, { feature: "images", result, req });
-    res.json({ answer, conversationId, mode, title: saved.title, model: result.model, provider: result.provider, userMessageId: saved.userMessageId, assistantMessageId: saved.assistantMessageId, credits: bill, notice: route.fairUseNote || undefined });
+    const outSources = liveSources.map(({ n, title, url, host }) => ({ n, title, url, host }));
+    reply({ answer, conversationId, mode, title: saved.title, model: result.model, provider: result.provider, userMessageId: saved.userMessageId, assistantMessageId: saved.assistantMessageId, credits: bill, sources: outSources.length ? outSources : undefined, ephemeral: zeroRetention || undefined, notice: route.fairUseNote || undefined });
   } catch (err) {
     logError({ requestId: req.id, userId: req.session.userId, route: "/api/analyse-image", error: err });
     recordAttempts(req.session.userId, "vision", err.attempts);
-    res.status(502).json({ error: `${ai.describeFailure(err, { isAdmin: admin.isAdmin(req.user) })} (ref: ${req.id})` });
+    const msg = `${ai.describeFailure(err, { isAdmin: admin.isAdmin(req.user) })} (ref: ${req.id})`;
+    if (sseStarted) { sendSse({ error: msg }); if (!res.writableEnded) res.end(); }
+    else res.status(502).json({ error: msg });
+  } finally {
+    if (zeroRetention && req.file && Buffer.isBuffer(req.file.buffer)) { try { req.file.buffer.fill(0); } catch {} }
   }
 });
 

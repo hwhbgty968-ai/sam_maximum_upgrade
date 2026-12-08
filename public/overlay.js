@@ -4,7 +4,41 @@
   const D = window.ezerDesktop && window.ezerDesktop.overlay || null; // only the desktop app's overlay window has this
   const EMBED = /[?&]embed=1/.test(location.search);
   if (EMBED || !D) document.body.classList.add('embed');
-  let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '', shot = null, live = null, docs = []; // live = { id?, name, stream? } // shot = { blob, url, name }
+  let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '', shot = null, live = null, docs = []; // live = { id?, name, stream?, screen? } // shot = { blob, url, name }
+  let zeroRetention = false, lastSentGrid = null, lastSentConv = null;
+  try { zeroRetention = localStorage.getItem('ezerOvZeroRet') === '1'; } catch {}
+  async function frameGrid(blob) { // 8x5 block luminance grid (40 values) for fast change detection
+    if (!blob || !window.createImageBitmap) return null;
+    try {
+      const bm = await createImageBitmap(blob), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+      c.width = 32; c.height = 20; x.drawImage(bm, 0, 0, 32, 20); if (bm.close) bm.close();
+      const d = x.getImageData(0, 0, 32, 20).data, out = new Uint8Array(40);
+      for (let by = 0; by < 5; by++) for (let bx = 0; bx < 8; bx++) {
+        let sum = 0;
+        for (let py = by * 4; py < by * 4 + 4; py++) for (let px = bx * 4; px < bx * 4 + 4; px++) {
+          const i = (py * 32 + px) * 4; sum += (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10;
+        }
+        out[by * 8 + bx] = Math.round(sum / 16);
+      }
+      return out;
+    } catch { return null; }
+  }
+  function maxBlockDiff(a, b) {
+    if (!a || !b || a.length !== b.length) return 255;
+    let mx = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d > mx) mx = d; }
+    return mx;
+  }
+  async function maskNotifZone(blob) { // blur top-right macOS Notification Center banner zone on full-screen captures
+    if (!blob || !window.createImageBitmap) return blob;
+    try {
+      const bm = await createImageBitmap(blob), c = document.createElement('canvas'), x = c.getContext('2d');
+      c.width = bm.width; c.height = bm.height; x.drawImage(bm, 0, 0);
+      const nw = Math.min(Math.round(bm.width * 0.24), 400), nh = Math.min(Math.round(bm.height * 0.14), 150);
+      x.save(); x.filter = 'blur(18px)'; x.drawImage(bm, bm.width - nw, 0, nw, nh, bm.width - nw, 0, nw, nh); x.restore();
+      if (bm.close) bm.close();
+      return (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.84))) || blob;
+    } catch { return blob; }
+  }
   function setCompactSummary(raw) {
     const el = $('compactAns'); if (!el) return;
     const clean = texPlain(String(raw || ''))
@@ -87,12 +121,25 @@
     if (!shot && !live && NEEDS_SCREEN.test(text)) { const c = await askShare(text); if (c === 'cancel') return; }
     let sendText = text; if (docs.length) { sendText = docs.map(d => '[File: ' + d.name + ']\n' + d.text.slice(0, 12000)).join('\n\n') + '\n\n' + text; docs = []; }
     let pic = shot; const manualPic = !!pic; shot = null; renderShot(); closePicker();
-    const shouldUseLive = !pic && !!live && (forceNextLive || liveMode === 'live' || NEEDS_SCREEN.test(text));
+    const shouldUseLive = !pic && !!live && (forceNextLive || liveMode === 'live' || NEEDS_SCREEN.test(text) || !!opts.factCheck);
+    const forcedLive = forceNextLive;
     forceNextLive = false;
     if (live) renderLive();
-    if (shouldUseLive) { const ls = await liveShot(sendText); if (ls) { pic = ls.pic; sendText = ls.text; } }
+    let skipRedundantImg = false;
+    if (shouldUseLive) {
+      const ls = opts.factCheck ? await liveShot(sendText, true) : await liveShot(sendText);
+      if (ls) {
+        // Performance & cost efficiency: if the screen hasn't changed at all since our last uploaded frame in this chat,
+        // skip re-uploading the high-res image on pure follow-up questions (text-only /api/chat already has full memory!).
+        if (!forcedLive && !opts.factCheck && !NEEDS_SCREEN.test(text) && convId && lastSentConv === convId && ls.grid && lastSentGrid && maxBlockDiff(ls.grid, lastSentGrid) < 6) {
+          skipRedundantImg = true;
+        } else {
+          pic = ls.pic; sendText = ls.text; if (ls.grid) pic.grid = ls.grid;
+        }
+      }
+    }
     lastQ = text; $('in').value = ''; grow(); if (!opts.reuse) add('u', (manualPic && pic ? '<img src="' + pic.url + '" alt="" style="max-width:100%;border-radius:8px;display:block;margin-bottom:6px">' : '') + esc(text)); hideClip();
-    if (pic) return askAboutImage(sendText, pic, !manualPic);
+    if (pic && !skipRedundantImg) return askAboutImage(sendText, pic, !manualPic, { factCheck: !!opts.factCheck });
     const el = add('s typing', '…'); let answer = '', needScreen = false; setBusy(true); ctrl = new AbortController();
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, credentials: 'same-origin',
@@ -132,19 +179,74 @@
     } finally { el.classList?.remove('typing'); setBusy(false); ctrl = null; $('in').focus(); }
   }
 
-  // ---- let Sam see a window or the whole screen
-  async function askAboutImage(text, pic, silentLive) {
-    const el = add('s typing', silentLive ? '…' : ('Looking at ' + esc(pic.name || 'your screen') + '…')); setBusy(true); ctrl = new AbortController();
+  // ---- let Sam see a window or the whole screen (with SSE progress, live citations, and zero-retention support)
+  function linkInlineCites(html, sources) {
+    if (!sources || !sources.length) return html;
+    const byN = new Map(sources.map(s => [String(s.n), s]));
+    return html.replace(/\[(\d{1,2})\]/g, (m, n) => {
+      const s = byN.get(n);
+      if (!s || !/^https?:\/\//i.test(s.url)) return m;
+      return '<a class="cite-inline" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(s.title) + '">[' + n + ']</a>';
+    });
+  }
+  async function askAboutImage(text, pic, silentLive, opts) {
+    opts = opts || {};
+    const el = add('s typing', silentLive ? '<span class="hint">Reading screen…</span>' : ('Looking at ' + esc(pic.name || 'your screen') + '…')); setBusy(true); ctrl = new AbortController();
     try {
-      const fd = new FormData(); fd.append('image', pic.blob, 'screen.jpg'); fd.append('message', text); fd.append('screen', '1'); fd.append('speed', $('speed').value); if (convId) fd.append('conversationId', convId);
-      const r = await fetch('/api/analyse-image', { method: 'POST', body: fd, signal: ctrl.signal, credentials: 'same-origin' });
+      const uploadBlob = pic.screen ? await maskNotifZone(pic.blob) : pic.blob;
+      const fd = new FormData();
+      fd.append('image', uploadBlob, 'screen.jpg');
+      fd.append('message', text);
+      fd.append('screen', '1');
+      fd.append('stream', '1');
+      fd.append('speed', $('speed').value);
+      if (opts.factCheck) fd.append('factCheck', '1');
+      if (zeroRetention) fd.append('zeroRetention', '1');
+      if (convId && !zeroRetention) fd.append('conversationId', convId);
+      const r = await fetch('/api/analyse-image', { method: 'POST', body: fd, signal: ctrl.signal, credentials: 'same-origin', headers: { Accept: 'text/event-stream' } });
       if (r.status === 401) { el.className = 'm s err'; el.textContent = 'Sign in to Ezer first.'; return; }
-      const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Sam couldn\u2019t read that image.');
-      if (d.conversationId) { convId = d.conversationId; saveConv(); } el.classList.remove('typing'); el.innerHTML = md(d.answer || ''); setCompactSummary(d.answer || '');
+      let d = {};
+      if (r.ok && /text\/event-stream/i.test(r.headers.get('content-type') || '') && r.body) {
+        const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+        for (;;) {
+          const { value, done } = await reader.read(); if (done) break;
+          buf += dec.decode(value, { stream: true }); const evs = buf.split('\n\n'); buf = evs.pop();
+          for (const ev of evs) {
+            if (!ev.startsWith('data: ')) continue; let msg; try { msg = JSON.parse(ev.slice(6)); } catch { continue; }
+            if (msg.error) throw new Error(msg.error);
+            if (msg.conversationId) { convId = msg.conversationId; saveConv(); }
+            if (msg.status && !msg.final) el.innerHTML = '<span class="hint">' + esc(msg.status) + '</span>';
+            if (msg.final != null || msg.done) d = { ...d, ...msg, answer: msg.final != null ? msg.final : msg.answer };
+          }
+        }
+      } else {
+        d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Sam couldn\u2019t read that image.');
+      }
+      if (d.conversationId) { convId = d.conversationId; saveConv(); }
+      if (pic.grid && convId && !zeroRetention) { lastSentGrid = pic.grid; lastSentConv = convId; }
+      el.classList.remove('typing');
+      const ans = d.answer || '';
+      el.innerHTML = linkInlineCites(md(ans), d.sources);
+      setCompactSummary(ans);
+      if (Array.isArray(d.sources) && d.sources.length) {
+        const cbox = document.createElement('div'); cbox.className = 'cites';
+        d.sources.forEach(s => {
+          if (!/^https?:\/\//i.test(s.url || '')) return;
+          const a = document.createElement('a'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = s.title || s.url;
+          a.innerHTML = '<b>[' + esc(String(s.n)) + ']</b> ' + esc(s.host || s.title || 'Source');
+          cbox.append(a);
+        });
+        if (cbox.childElementCount) el.append(cbox);
+      }
+      if (d.ephemeral) {
+        const tag = document.createElement('div'); tag.className = 'ephem-tag'; tag.textContent = '🛡️ Private screen mode — frame not saved';
+        el.append(tag);
+      }
       const a = document.createElement('div'); a.className = 'acts';
-      const cp = document.createElement('button'); cp.textContent = 'Copy'; cp.onclick = () => { navigator.clipboard.writeText(d.answer || '').then(() => { cp.textContent = 'Copied'; setTimeout(() => cp.textContent = 'Copy', 1200); }).catch(() => {}); };
-      const rg = document.createElement('button'); rg.textContent = 'Ask again'; rg.onclick = () => ask(text);
-      a.append(cp, rg); addInsertBtn(a, d.answer || ''); el.append(a);
+      const cp = document.createElement('button'); cp.textContent = 'Copy'; cp.onclick = () => { navigator.clipboard.writeText(ans).then(() => { cp.textContent = 'Copied'; setTimeout(() => cp.textContent = 'Copy', 1200); }).catch(() => {}); };
+      const rg = document.createElement('button'); rg.textContent = 'Ask again'; rg.onclick = () => ask(text, { factCheck: !!opts.factCheck });
+      a.append(cp, rg); addInsertBtn(a, ans); el.append(a);
+      $('log').scrollTop = $('log').scrollHeight;
     } catch (e) { if (e.name === 'AbortError') el.remove(); else { el.className = 'm s err'; el.textContent = e.message || 'Something went wrong.'; } }
     finally { el.classList?.remove('typing'); setBusy(false); ctrl = null; $('in').focus(); }
   }
@@ -179,12 +281,44 @@
     };
     actsEl.append(btn);
   }
+  function renderSmartChips() {
+    const box = $('smartChips'); if (!box) return;
+    const ctxName = (shot && shot.name) || (live && live.name) || '';
+    if (!ctxName) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    let chips;
+    if (/\b(code|visual studio|cursor|xcode|terminal|iterm|github|gitlab|stack overflow|console)\b/i.test(ctxName)) {
+      chips = [
+        ['Explain error', 'Explain the error or code on my screen and how to fix it.', false],
+        ['Optimise code', 'Review the code on my screen and suggest concrete improvements.', false],
+        ['Fact-check', 'Fact-check the technical claim or docs on my screen with live sources.', true]
+      ];
+    } else if (/\b(frost|sparx|mymaths|seneca|quizlet|khan|pdf|preview|notes|docs|notion|slides|wikipedia)\b/i.test(ctxName)) {
+      chips = [
+        ['Fact-check this', 'Fact-check the main claim on my screen with live sources.', true],
+        ['Summarise', 'Summarise what is on my screen in clear bullet points.', false],
+        ['Turn into flashcards', 'Turn the key concepts on my screen into 5 concise Q&A study flashcards.', false]
+      ];
+    } else {
+      chips = [
+        ['Fact-check this', 'Fact-check the main claim on my screen with live sources.', true],
+        ['Summarise page', 'Summarise what is on my screen in clear bullet points.', false],
+        ['Turn into flashcards', 'Turn the key points on my screen into concise Q&A study flashcards.', false]
+      ];
+    }
+    box.innerHTML = '';
+    chips.forEach(([label, prompt, fc]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      b.onclick = () => ask(prompt, { factCheck: fc });
+      box.append(b);
+    });
+    box.classList.remove('hidden');
+  }
   function renderShot() {
-    const b = $('shotbar'); b.innerHTML = ''; if (!shot && !docs.length) { b.classList.add('hidden'); return; }
+    const b = $('shotbar'); b.innerHTML = ''; if (!shot && !docs.length) { b.classList.add('hidden'); renderSmartChips(); return; }
     if (shot) { const i = document.createElement('img'); i.src = shot.url; i.alt = ''; b.append(i); }
     const t = document.createElement('span'); t.textContent = 'Sam will see: ' + [shot ? (shot.name || 'your screen') : '', ...docs.map(d => d.name)].filter(Boolean).join(', ');
     const x = document.createElement('button'); x.className = 'ib'; x.textContent = '✕'; x.title = 'Remove'; x.onclick = () => { shot = null; docs = []; renderShot(); };
-    b.append(t, x); b.classList.remove('hidden');
+    b.append(t, x); b.classList.remove('hidden'); renderSmartChips();
   }
 
   // ---- live watching: pick a window/screen once; Sam sees a fresh view every time you ask (the preview updates every few seconds)
@@ -195,8 +329,14 @@
   function stripLayout(count, width, ar) { const n = Math.max(1, count), tw = Math.floor(width / n), th = Math.round(tw * (ar || 0.625)); return { n, tw, th, label: 18 }; }
   async function tickRing() {
     if (!live || document.hidden) return; const l = live, f = await liveFrame(false); if (!f || live !== l) return;
-    const r = l.ring || (l.ring = []); r.push({ t: Date.now(), blob: f.blob }); while (r.length > RING_MAX || (r.length && Date.now() - r[0].t > 8000)) r.shift();
-    renderLive(f.url); // the preview thumbnail follows the same two-a-second frames, so it moves smoothly too
+    const g = await frameGrid(f.blob);
+    const r = l.ring || (l.ring = []);
+    const changed = !l.lastRingGrid || !g || maxBlockDiff(g, l.lastRingGrid) >= 4;
+    if (changed || !r.length) {
+      l.lastRingGrid = g;
+      r.push({ t: Date.now(), blob: f.blob }); while (r.length > RING_MAX || (r.length && Date.now() - r[0].t > 8000)) r.shift();
+      renderLive(f.url);
+    }
     if (l.lastUrl && /^blob:/.test(l.lastUrl)) URL.revokeObjectURL(l.lastUrl); l.lastUrl = f.url; // don't leak a picture every half second
   }
   async function withMotion(f) { // f = the sharp current frame; returns { pic, note }
@@ -211,22 +351,24 @@
         x.fillStyle = '#fff'; x.fillText(((now - ring[i].t) / 1000).toFixed(1) + 's ago', px + 4, main.height + L.label / 2);
       }
       const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
-      return { pic: { blob, url: f.url, name: f.name }, note: '[Live view: the big picture is the screen right now. The small row under it shows the last few seconds before, oldest on the left, so you can tell what the user just scrolled, clicked or changed. Answer about the big picture unless they ask about movement or what just happened.]\n' };
+      return { pic: { blob, url: f.url, name: f.name, screen: f.screen }, note: '[Live view: the big picture is the screen right now. The small row under it shows the last few seconds before, oldest on the left, so you can tell what the user just scrolled, clicked or changed. Answer about the big picture unless they ask about movement or what just happened.]\n' };
     } catch { return { pic: f, note: '' }; }
   }
-  async function liveShot(text) { // fresh frame + recent motion for a live question
+  async function liveShot(text, noMotion) { // fresh frame + recent motion for a live question
     const f = (await liveFrame(true)) || (live && live.frame); if (!f) return null;
-    const m = await withMotion(f); return { pic: m.pic, text: m.note + text };
+    const grid = await frameGrid(f.blob);
+    if (noMotion) return { pic: f, text, grid };
+    const m = await withMotion(f); return { pic: m.pic, text: m.note + text, grid };
   }
   async function liveFrame(full) {
     if (!live) return null;
     try {
       if (live.stream) { const v = live.video, c = document.createElement('canvas'), sc = Math.min(1, (full ? 1600 : 320) / (v.videoWidth || 1)); c.width = Math.max(1, v.videoWidth * sc); c.height = Math.max(1, v.videoHeight * sc);
-        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', full ? 0.82 : 0.6)); return { blob, url: URL.createObjectURL(blob), name: live.name }; }
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', full ? 0.82 : 0.6)); return { blob, url: URL.createObjectURL(blob), name: live.name, screen: !!live.screen }; }
       const c = await D.capture(live.id, { live: true, width: full ? 1600 : 320 });
       if (c.needsPermission) { stopLive(); add('s err', 'Turn on Screen Recording for Ezer in System Settings, then reopen Ezer.'); return null; }
       if (c.error || !c.jpeg) { if (full) add('s err', esc(c.error || 'Couldn\u2019t see that window any more. Pick it again.')); return null; }
-      return { blob: dataUrlToBlob(c.jpeg), url: c.jpeg, name: live.name };
+      return { blob: dataUrlToBlob(c.jpeg), url: c.jpeg, name: live.name, screen: !!c.screen || !!live.screen };
     } catch { return null; }
   }
   function renderLive(thumb) {
@@ -263,8 +405,8 @@
     if (thumb && $('liveimg')) $('liveimg').src = thumb;
   }
   async function tickLive() { if (!live || document.hidden || busy) return; const f = await liveFrame(true); if (f && live) { live.frame = f; renderLive(f.url); } }
-  function startLive(src) { stopLive(); live = src; live.ring = []; forceNextLive = false; renderLive(); tickLive(); liveTimer = setInterval(tickLive, 6000); ringTimer = setInterval(tickRing, RING_MS); if (D) D.sharing(true); }
-  function stopLive() { if (liveTimer) clearInterval(liveTimer); liveTimer = null; if (ringTimer) clearInterval(ringTimer); ringTimer = null; if (live) live.ring = []; forceNextLive = false; if (live && live.stream) live.stream.getTracks().forEach(t => t.stop()); live = null; renderLive(); if (D) D.sharing(false); }
+  function startLive(src) { stopLive(); live = src; live.ring = []; forceNextLive = false; renderLive(); renderSmartChips(); tickLive(); liveTimer = setInterval(tickLive, 6000); ringTimer = setInterval(tickRing, RING_MS); if (D) D.sharing(true); }
+  function stopLive() { if (liveTimer) clearInterval(liveTimer); liveTimer = null; if (ringTimer) clearInterval(ringTimer); ringTimer = null; if (live) live.ring = []; forceNextLive = false; if (live && live.stream) live.stream.getTracks().forEach(t => t.stop()); live = null; renderLive(); renderSmartChips(); if (D) D.sharing(false); }
 
   // ---- "Sam wants to look at your screen": asked only when your question is about what you're seeing; Esc stops it any time
   const NEEDS_SCREEN = /\b(my screen|the screen|on screen|on my display|this (page|window|tab|app|error|code|screen|image|site|website|chart|email|message|file|document|question|problem|bug)|what('s| is| am i) (this|that|wrong|happening|on|looking)|what does this say|look(ing)? at (this|that|my|the)|(can|do) you see|take a look|see (this|what)|screenshot|(explain|fix|solve|read|check|summarize|summarise|translate|help with) (this|that|it)|what('s| is| are) the (answer|solution|result|mistake|issue)s?(?! to (life|everything|the universe))|(give me|tell me|show me|what's) the (answer|solution)s?|next (one|question|problem)|(answer|solve|do) (it|that|them|the (next )?(question|problem))|my (next )?questions?)\b|^\s*(solve|answer|fix|explain|read|check|translate|summari[sz]e|continue|next|go)\W*$/i;
@@ -331,12 +473,16 @@
     if (!r.sources || !r.sources.length) { pk.append('Nothing to show.'); return; }
     { const lo = document.createElement('label'); lo.className = 'live-opt'; lo.innerHTML = '<input type="checkbox" id="liveopt" checked> Watch it live (Sam sees a fresh view each time you ask)'; pk.append(lo); }
     const mk = (title, list) => { if (!list.length) return; const h = document.createElement('h4'); h.textContent = title; const g = document.createElement('div'); g.className = 'grid';
-      list.forEach(s => { const b = document.createElement('button'); b.className = 'it'; b.type = 'button'; if (s.thumb) { const im = document.createElement('img'); im.src = s.thumb; im.alt = ''; b.append(im); } const sp = document.createElement('span'); sp.textContent = s.name; b.append(sp);
-        b.onclick = async () => { const lv = wantLive(); if (lv) { closePicker(); startLive({ id: s.id, name: s.name }); $('in').focus(); return; } pk.textContent = 'Capturing…'; const c = await D.capture(s.id).catch(e => ({ error: e.message }));
+      list.forEach(s => { const b = document.createElement('button'); b.className = 'it' + (s.sensitive ? ' sens' : ''); b.type = 'button'; if (s.thumb) { const im = document.createElement('img'); im.src = s.thumb; im.alt = ''; b.append(im); } const sp = document.createElement('span'); sp.textContent = s.name; b.append(sp);
+        if (s.sensitive) { const tg = document.createElement('span'); tg.className = 'sens-tag'; tg.textContent = '🔒 Sensitive window'; b.append(tg); }
+        b.onclick = async () => {
+          if (s.sensitive && !window.confirm('“' + s.name + '” may contain private or sensitive information. Share it with Ezer anyway?')) return;
+          const lv = wantLive(); if (lv) { closePicker(); startLive({ id: s.id, name: s.name, screen: !!s.screen }); $('in').focus(); return; } pk.textContent = 'Capturing…'; const c = await D.capture(s.id).catch(e => ({ error: e.message }));
           if (c.needsPermission) { closePicker(); add('s err', 'Turn on Screen Recording for Ezer in System Settings, then reopen Ezer.'); return; }
           if (c.error || !c.jpeg) { closePicker(); add('s err', esc(c.error || 'Couldn\u2019t capture that.')); return; }
           setShot(dataUrlToBlob(c.jpeg), c.name || s.name); }; g.append(b); }); pk.append(h, g); };
-    mk('Whole screen', r.sources.filter(s => s.screen)); mk('Windows', r.sources.filter(s => !s.screen));
+    // Privacy-first: show individual windows first, whole screen below (with notifications blurred).
+    mk('Windows (recommended)', r.sources.filter(s => !s.screen)); mk('Whole screen (notifications auto-blurred)', r.sources.filter(s => s.screen));
   }
   $('cam').onclick = async () => { if (D && !screenOn) { await D.requestScreen().catch(() => {}); await refreshShareRow(); if (!screenOn) { shareStatus('Turn on Ezer under Screen Recording, then reopen Ezer'); return; } } pickScreen(); };
 
@@ -423,9 +569,24 @@
     mk('Start', () => { const cfg = { app: el.querySelector('.agscope').value, click: el.querySelector('.agclick').checked, type: el.querySelector('.agtype').checked }; el.remove(); $('in').value = ''; grow(); runAgent(task, cfg); });
     mk('Cancel', () => el.remove());
   }
+  async function doSnip() {
+    if (!D || typeof D.snip !== 'function' || busy) return;
+    const res = await D.snip().catch(e => ({ error: e.message }));
+    if (!res || res.cancelled) return;
+    if (res.needsPermission) { add('s err', 'Turn on Screen Recording for Ezer in System Settings, then reopen Ezer.'); D.screenSettings(); return; }
+    if (res.error || !res.jpeg) { add('s err', esc(res.error || 'Couldn\u2019t snip that region.')); return; }
+    setShot(dataUrlToBlob(res.jpeg), res.name || 'Selected region');
+  }
+  if (D && typeof D.snip === 'function' && $('snipBtn')) { $('snipBtn').classList.remove('hidden'); $('snipBtn').onclick = doSnip; }
+  function renderPriv() {
+    const b = $('privBtn'); if (!b) return;
+    b.classList.toggle('on', zeroRetention);
+    b.title = zeroRetention ? 'Zero-retention Private Screen: ON (frames are never saved to history)' : 'Zero-retention Private Screen: OFF (click to enable)';
+  }
+  if ($('privBtn')) { $('privBtn').onclick = () => { zeroRetention = !zeroRetention; try { localStorage.setItem('ezerOvZeroRet', zeroRetention ? '1' : '0'); } catch {} renderPriv(); }; renderPriv(); }
   if (D && D.agent && D.platform !== 'win32' && /Mac/i.test(navigator.platform || navigator.userAgent)) { $('agentBtn').classList.remove('hidden'); $('agentBtn').onclick = openAgent; D.agent.onStopped(() => { if (agentOn) agentStopUI('Stopped (Esc). Ezer has no access to your computer now.'); }); }
   $('send').onclick = () => busy ? ctrl && ctrl.abort() : ask($('in').value);
-  function reset() { if (ctrl) ctrl.abort(); convId = null; saveConv(); setCompactSummary(''); showStart(false); $('in').focus(); }
+  function reset() { if (ctrl) ctrl.abort(); convId = null; lastSentGrid = null; lastSentConv = null; saveConv(); setCompactSummary(''); showStart(false); $('in').focus(); }
   $('newc').onclick = reset;
   const POPUP = !D && window.parent === window && !!window.opener; // opened with window.open as a separate small window
   $('close').onclick = () => { if (D) D.hide(); else if (POPUP) window.close(); else parent.postMessage({ ezerOverlay: 'close' }, '*'); };
@@ -446,6 +607,7 @@
     else if ((e.metaKey || e.ctrlKey) && (e.key === 'n' || e.key === 'N') && !e.shiftKey) { e.preventDefault(); reset(); }
     else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); ask($('in').value); }
     else if ((e.metaKey || e.ctrlKey) && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); $('in').focus(); $('in').select(); }
+    else if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); doSnip(); }
     else if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'c' || e.key === 'C')) { const a = [...document.querySelectorAll('.m.s:not(.err)')].pop(); if (a) { e.preventDefault(); navigator.clipboard.writeText(a.innerText.replace(/Copy\s*Ask again\s*$/, '').trim()).catch(() => {}); } }
   });
   if (D && window.ResizeObserver) new ResizeObserver(() => { const h = Math.ceil($('ov').getBoundingClientRect().height) + 14; D.resize(h); }).observe($('ov'));

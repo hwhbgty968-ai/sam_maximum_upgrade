@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld("ezerDesktop", {
     setPrefs: p => ipcRenderer.send("ezer:ov-prefs-set", p || {}),
     sources: () => ipcRenderer.invoke("ezer:ov-sources"),
     capture: (id, opts) => ipcRenderer.invoke("ezer:ov-capture", String(id || ""), opts || {}),
+    snip: () => ipcRenderer.invoke("ezer:ov-snip"),
     screenSettings: () => ipcRenderer.send("ezer:ov-screen-settings"),
     screenStatus: () => ipcRenderer.invoke("ezer:ov-screen-status"),
     requestScreen: () => ipcRenderer.invoke("ezer:ov-screen-request"),
