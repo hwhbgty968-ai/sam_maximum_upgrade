@@ -33,11 +33,11 @@ function loadState() { try { return JSON.parse(fs.readFileSync(stateFile(), "utf
 const prefsFile = () => path.join(app.getPath("userData"), "prefs.json");
 function loadPrefs() { try { return JSON.parse(fs.readFileSync(prefsFile(), "utf8")); } catch { return {}; } }
 function savePrefs(p) { try { fs.writeFileSync(prefsFile(), JSON.stringify({ ...loadPrefs(), ...p })); } catch {} }
-const backgroundOn = () => loadPrefs().background === true;
+const backgroundOn = () => { const p = loadPrefs(); return p.background === undefined ? IS_MAC : p.background === true; };
 function setBackground(on) {
   savePrefs({ background: !!on, asked: true });
   try { app.setLoginItemSettings({ openAtLogin: !!on, openAsHidden: !!on }); } catch {}
-  buildMenu(); if (tray) tray.setContextMenu(trayMenu());
+  buildMenu(); if (tray && !IS_MAC) tray.setContextMenu(trayMenu());
 }
 async function askBackgroundOnce() {
   if (SMOKE || loadPrefs().asked) return;
@@ -243,9 +243,14 @@ function buildTray() {
   const img = nativeImage.createFromPath(file);
   if (IS_MAC) img.setTemplateImage(true);
   tray = new Tray(img);
-  tray.setToolTip("Ezer");
-  tray.setContextMenu(trayMenu());
-  if (!IS_MAC) tray.on("click", showMain);
+  tray.setToolTip("Ezer · Click for Overlay, Right-click for menu");
+  if (IS_MAC) {
+    tray.on("click", toggleOverlay);
+    tray.on("right-click", () => tray.popUpContextMenu(trayMenu()));
+  } else {
+    tray.setContextMenu(trayMenu());
+    tray.on("click", showMain);
+  }
 }
 
 // Open-Ezer hotkey: try Cmd/Ctrl+Shift+E, and if another app already owns it fall back to the next free combo and say so.
