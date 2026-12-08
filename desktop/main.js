@@ -146,7 +146,6 @@ function showOverlay() {
     overlay = new BrowserWindow({ width: p.ovW || 700, height: 230, minWidth: 300, minHeight: 64, frame: false, transparent: true, hasShadow: false, show: false, alwaysOnTop: pin, skipTaskbar: true,
       minimizable: false, fullscreenable: false, backgroundColor: "#00000000", title: "Ezer overlay", webPreferences, roundedCorners: true });
     wire(overlay);
-    try { overlay.setContentProtection(true); } catch {} // the overlay is left out of screen captures and screen shares
     if (IS_MAC) { try { overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {} }
     if (pin) { try { overlay.setAlwaysOnTop(true, "floating"); } catch {} }
     overlay.loadURL(START + "/overlay.html");
