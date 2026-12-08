@@ -134,9 +134,16 @@ function setOverlayCompact(on) {
     raiseOverlay();
   } else if (!on && ovCompact) {
     ovCompact = false;
-    const b = ovFullBounds || { width: loadPrefs().ovW || 700, height: 260 };
-    if (typeof b.x === "number" && typeof b.y === "number") overlay.setBounds({ x: b.x, y: b.y, width: Math.max(460, b.width || 700), height: Math.max(180, b.height || 260) }, true);
-    else { overlay.setSize(Math.max(460, b.width || 700), Math.max(180, b.height || 260)); placeOverlay(false); }
+    const cur = overlay.getBounds();
+    const disp = screen.getDisplayMatching(cur), wa = disp.workArea;
+    const b = ovFullBounds || { width: loadPrefs().ovW || 520, height: 340 };
+    const w = Math.min(Math.max(460, b.width || 520), wa.width - 24);
+    const h = Math.min(Math.max(180, b.height || 340), wa.height - 24);
+    let x = typeof b.x === "number" ? b.x : Math.round(wa.x + (wa.width - w) / 2);
+    let y = typeof b.y === "number" ? b.y : Math.round(wa.y + 40);
+    x = Math.max(wa.x + 8, Math.min(x, wa.x + wa.width - w - 12));
+    y = Math.max(wa.y + 8, Math.min(y, wa.y + wa.height - h - 12));
+    overlay.setBounds({ x, y, width: w, height: h }, true);
     overlay.webContents.executeJavaScript("document.body.classList.remove('compact')").catch(() => {});
     raiseOverlay();
   }
@@ -181,6 +188,8 @@ function placeOverlay(first) {
     const d2 = screen.getDisplayMatching({ x: p.ovX, y: p.ovY, width: w, height: h });
     if (d2.id === disp.id && p.ovX >= wa.x - 20 && p.ovY >= wa.y - 20 && p.ovX + w <= wa.x + wa.width + 20 && p.ovY + h <= wa.y + wa.height + 20) { x = p.ovX; y = p.ovY; }
   }
+  x = Math.max(wa.x + 8, Math.min(x, wa.x + wa.width - w - 12));
+  y = Math.max(wa.y + 8, Math.min(y, wa.y + wa.height - h - 12));
   overlay.setPosition(x, y);
 }
 // While Sam has access to your screen, Esc works from ANY app to cut that access off. The key is only grabbed while sharing is on

@@ -13,10 +13,15 @@
     const one = t => { let o = t;
       for (let i = 0; i < 4; i++) o = o.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_, a, b) => (/^[\w.]+$/.test(a) ? a : '(' + a + ')') + '/' + (/^[\w.]+$/.test(b) ? b : '(' + b + ')'))
         .replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)');
-      return o.replace(/\\(times|cdot)\b/g, m => m === '\\times' ? '×' : '·').replace(/\\div\b/g, '÷').replace(/\\(le|leq)\b/g, '≤').replace(/\\(ge|geq)\b/g, '≥').replace(/\\neq?\b/g, '≠').replace(/\\pi\b/g, 'π').replace(/\\approx\b/g, '≈').replace(/\\(left|right)\b/g, '').replace(/\\[,;! ]/g, ' ')
+      return o.replace(/\\pm\b/g, '±').replace(/\\mp\b/g, '∓').replace(/\\infty\b/g, '∞').replace(/\\(times|cdot)\b/g, m => m === '\\times' ? '×' : '·').replace(/\\div\b/g, '÷').replace(/\\(le|leq)\b/g, '≤').replace(/\\(ge|geq)\b/g, '≥').replace(/\\neq?\b/g, '≠').replace(/\\pi\b/g, 'π').replace(/\\approx\b/g, '≈').replace(/\\(left|right)\b/g, '').replace(/\\[,;! ]/g, ' ')
         .replace(/\^\{?(-?\d+|n)\}?/g, (_, e) => e.split('').map(c => SUP[c] || c).join('')).replace(/[{}]/g, '').replace(/\\text\s*/g, '').replace(/\s+/g, ' ').trim(); };
-    return String(src).replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => '\n' + one(t) + '\n').replace(/\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g, (_, a, b) => one(a || b))
+    let res = String(src).replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => '\n' + one(t) + '\n').replace(/\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g, (_, a, b) => one(a || b))
       .replace(/\$([^\s$](?:[^$\n]*?[^\s$])?)\$/g, (m, t) => /^[\d.,]+$/.test(t) ? m : one(t));
+    // Also clean bare LaTeX commands (e.g. "x = \pm\sqrt{5y}") that weren't wrapped in $...$
+    if (/\\(?:pm|mp|sqrt|[dt]?frac|times|cdot|div|leq?|geq?|neq?|pi|approx|infty)\b/.test(res)) {
+      res = res.split('\n').map(l => /\\(?:pm|mp|sqrt|[dt]?frac|times|cdot|div|leq?|geq?|neq?|pi|approx|infty)\b/.test(l) ? one(l) : l).join('\n');
+    }
+    return res;
   }
   function md(src) { // small, safe markdown: code blocks, tables, inline code, bold, italics, links, bullets
     const blocks = [], stash = h => { blocks.push(h); return '\u0000' + (blocks.length - 1) + '\u0000'; };
@@ -44,11 +49,21 @@
     text = String(text || '').trim(); if (!text && shot) text = 'What is on my screen? Explain it and point out anything important or wrong.';
     if (!text || busy) return;
     if (D && typeof D.openApp === 'function') {
-      const om = text.match(/^(?:please\s+)?(?:open|launch|switch\s+to|start)\s+([a-z0-9][a-z0-9 ._-]{0,38}?)(?:\s+(?:for\s+me|app|please|now))?[.!?]*$/i);
+      const om = text.match(/^(?:please\s+)?(?:open|launch|switch\s+to|start)\s+([a-z0-9][a-z0-9 ._-]{0,30}?)(?:\s+(?:for\s+me|app|please|now))?(?:\s+(?:and|then)\s+(.+))?[.!?]*$/i);
       if (om && om[1] && !/^(this|that|it|the|a|an|my\s+screen|a\s+new)/i.test(om[1].trim())) {
-        lastQ = text; $('in').value = ''; grow(); add('u', esc(text)); hideClip();
-        const res = await D.openApp(om[1].trim()).catch(err => ({ ok: false, error: err.message }));
-        if (res && res.ok) { add('s', '<b>Opened ' + esc(res.app || om[1].trim()) + ' ✓</b>'); return; }
+        const appQuery = om[1].trim(), rest = (om[2] || '').trim();
+        lastQ = rest || text; $('in').value = ''; grow(); add('u', esc(text)); hideClip();
+        const res = await D.openApp(appQuery).catch(err => ({ ok: false, error: err.message }));
+        if (res && res.ok) {
+          const opened = res.app || appQuery;
+          if (rest) {
+            $('in').value = rest; grow();
+            add('s', '<b>Opened ' + esc(opened) + ' ✓</b><div class="hint" style="margin-top:4px">Ready for “' + esc(rest) + '” — press <strong>🤖 Do it for me</strong> to continue inside ' + esc(opened) + '.</div>');
+          } else {
+            add('s', '<b>Opened ' + esc(opened) + ' ✓</b>');
+          }
+          return;
+        }
         if (res && res.error) { add('s err', esc(res.error)); return; }
       }
     }
@@ -374,11 +389,13 @@
     finally { const was = agentOn; agentOn = false; try { await D.agent.stop(); } catch {} setBusy(false); card.querySelector('b').textContent = was ? 'Done.' : 'Stopped.'; }
   }
   async function openAgent() {
-    const task = $('in').value.trim(); if (busy) return;
-    if (!task) { add('s', 'Type what you want Ezer to do first (for example “play chess as white against the computer”), then press <b>Do it for me</b>.'); return; }
+    const task = $('in').value.trim() || lastQ; if (busy) return;
+    if (!task) { add('s', '<span class="hint">Type what you want Ezer to do first (for example “play chess as white against the computer”), then press <strong>🤖 Do it for me</strong>.</span>'); return; }
     const r = await D.listApps().catch(() => ({ apps: [] })), apps = r.apps || [];
+    const lowTask = task.toLowerCase();
+    const matchedApp = apps.find(a => lowTask.includes(a.toLowerCase())) || '';
     const el = add('s', '<b>Let Ezer do this?</b><div class="hint" style="margin:4px 0 8px">' + esc(task) + '</div>'
-      + '<label class="agrow">Where may it work <select class="agscope"><option value="">My entire screen</option>' + apps.map(a => '<option>' + esc(a) + '</option>').join('') + '</select></label>'
+      + '<label class="agrow">Where may it work <select class="agscope"><option value="">My entire screen</option>' + apps.map(a => '<option' + (a === matchedApp ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></label>'
       + '<label class="agrow"><input type="checkbox" class="agclick" checked> Click</label><label class="agrow"><input type="checkbox" class="agtype" checked> Type and press keys</label>'
       + '<div class="hint">It can only act inside that area and only do what’s ticked. Esc stops it instantly.</div><div class="acts"></div>');
     const a = el.querySelector('.acts'), mk = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.onclick = fn; a.append(b); };
