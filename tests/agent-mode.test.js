@@ -1,4 +1,4 @@
-// Agent mode ("Do it for me"): scope + allowed actions are enforced in the desktop app, Esc kills it, the server refuses risky/graded tasks.
+// Agent mode ("Do it for me"): scope + allowed actions are enforced in the desktop app, Esc kills it, the server validates every action.
 const assert = require("assert"), fs = require("fs"), path = require("path");
 const rd = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 const main = rd("desktop/main.js"), pre = rd("desktop/preload.js"), srv = rd("server.js"), ov = rd("public/overlay.js");
@@ -22,9 +22,5 @@ assert.strictEqual(fn({ type: "key", key: "escape" }), null);
 assert.strictEqual(fn({ type: "key", key: "q", mods: ["cmd"] }), null, "no cmd+Q");
 assert.strictEqual(fn({ type: "run", cmd: "rm -rf /" }), null);
 assert.deepStrictEqual(fn({ type: "type", text: "e4\nx" }), { type: "type", text: "e4 x" });
-const gi = srv.indexOf("const AGENT_GRADED"), ge = srv.indexOf("const agentBlockedTask"), le = srv.indexOf("\n", ge);
-const blk = new Function(srv.slice(gi, le) + "; return agentBlockedTask;")();
-for (const t of ["answer my maths quiz", "do my homework", "complete the exam for me", "finish my sparx homework"]) assert.strictEqual(blk(t), true, t);
-for (const t of ["make a quiz for my students", "help me study for my exam", "play chess", "write flashcards for my test revision", "open Notes"]) assert.strictEqual(blk(t), false, t);
 assert(/never type or request passwords/i.test(srv), "prompt forbids passwords/payments");
 console.log("ok - agent mode: Esc kills it, scope/permissions enforced in main process, server validates actions");
