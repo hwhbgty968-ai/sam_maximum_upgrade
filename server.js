@@ -3354,13 +3354,12 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
 
   const tooLong = !regenerate && String(req.body.message || "").trim().length > 16000;
   const asked = documents.request(message); // what the person typed, without any attached file's text
-  const fullHistory = await store.history(userId, conversationId, { beforeId: historyBefore, limit: 200 });
+  const [fullHistory, settings, convAssistant] = await Promise.all([ // independent lookups: run together, not one after another
+    store.history(userId, conversationId, { beforeId: historyBefore, limit: 200 }), library.getSettings(userId), store.conversationAssistant(userId, conversationId)]);
   const { recent: history, earlier } = context.condense(fullHistory);
-  const settings = await library.getSettings(userId);
   // "Last time we…": look in the user's other chats (private space only searches private chats). Local, no extra cost.
   const recalled = settings.useMemories && context.wantsRecall(asked) ? await store.recall(userId, context.terms(asked, 4), conversationId).catch(() => []) : [];
   const { auto, effMode, searchOn, asksSearch, webAllowed, wantsSearch, feature: baseFeature } = await chatShape(req, { mode, asked, settings, useCouncil });
-  const convAssistant = await store.conversationAssistant(userId, conversationId);
   const assistant = (await library.resolveAssistant(userId, (auto?.assistant && !convAssistant) ? auto.assistant : convAssistant)) || (await library.resolveAssistant(userId, null));
   const engineId = search.resolveProvider(settings.searchProvider);
 
@@ -3478,6 +3477,8 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     // about something current) first. No credits. Off when Search is off; never logged in Private Mode.
     const isV1 = /^fable:/.test(String(pickedModel || ""));
     const onScreenAsk = !!req.body.screenAware && ezerResearch.isScreenQuestion(asked); // about what is on the screen: no Wikipedia/web lookup of the words themselves
+    const pluginsP = plugins.forMessage(req.user, asked, searchOn && !onScreenAsk ? {} : { skip: ["wikipedia"] }); pluginsP.catch(() => {}); // starts now, read below: overlaps the web lookup
+    const connectedP = connected.forMessage(req.user, asked).catch(() => []);
     if (!webContext && searchOn && !onScreenAsk && ezerResearch.wantsKnowledge(asked)) {
       const ezVerLabel = /ezer-v3/.test(pickedModel) ? "Ezer v3" : /ezer-v2/.test(pickedModel) ? "Ezer v2" : "Ezer v1";
       send({ status: ultra ? "Ezer Ultra is researching Wikipedia & web sources…" : isV1 ? ezVerLabel + " is checking Wikipedia…" : "Checking Wikipedia…" });
@@ -3487,11 +3488,11 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     // Other connected plugins Sam can use for this message (weather, Wikipedia, calculator…). Council and regenerate use them too.
     let pluginBlock = "";
     {
-      const pl = await plugins.forMessage(req.user, asked, searchOn && !onScreenAsk ? {} : { skip: ["wikipedia"] });
+      const pl = await pluginsP;
       for (const r of pl.results) send({ status: r.failed ? `${r.name} didn't answer, so Sam answered without it.` : `Used ${r.name}`, plugin: r.id });
       for (const h of pl.hints) send({ status: `The ${h.name} plugin could help here. Connect it in Marketplace.`, pluginHint: h.id });
       // Live data from the member's own connected accounts (GitHub repos, Render services, calendar), when the message is about them.
-      const acc = await connected.forMessage(req.user, asked).catch(() => []);
+      const acc = await connectedP;
       for (const r of acc) { send({ status: `Checked ${r.name}` }); pl.results.push({ id: "account", name: r.name, found: true, text: r.text }); }
       pluginBlock = plugins.promptBlock(pl);
     }
