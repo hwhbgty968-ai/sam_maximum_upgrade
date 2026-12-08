@@ -33,3 +33,9 @@ if(!/ezer-shell-v(4[2-9]|[5-9]\d)/.test(sw)){console.error("FAIL - SW cache bump
   const ok=/<table>/.test(h)&&(h.match(/<tr>/g)||[]).length===3&&/<th[^>]*>Evidence<\/th>/.test(h)&&/<b>Fossils<\/b>/.test(h)&&/<i>Mesosaurus<\/i>/.test(h)&&/<i>Glossopteris<\/i>/.test(h)&&!/\|/.test(h)&&!/\*/.test(h)
     &&/<i>it<\/i>/.test(h2)&&/• bullet/.test(h2)&&f("| a | b |").includes("| a | b |")&&!/<table>/.test(f("| a | b |"))&&/text-align:center/.test(f("| a |\n|:---:|\n| x |"))&&!/<script/.test(f("| <script>x</script> |\n|---|\n| y |"))&&f("2 * 3 * 4")==="2 * 3 * 4";
   if(!ok){console.error("FAIL - overlay tables/italics:",h.slice(0,300));process.exitCode=1}else console.log("ok - overlay renders tables and italics, stays safe"); }
+// live view keeps a short rolling memory of the last seconds and shows Sam the motion (scrolling, clicking) with the sharp current frame
+{ const a=js.indexOf("const RING_MAX"),b=js.indexOf("async function tickRing"); const f=new Function(js.slice(a,b)+";return {RING_MAX,RING_MS,STRIP_FRAMES,stripLayout}")();
+  const L=f.stripLayout(5,1600,0.625);
+  const ok=f.RING_MAX>=f.STRIP_FRAMES&&f.RING_MS<=1000&&L.n===5&&L.tw===320&&L.th===200&&f.stripLayout(0,1600).n===1
+    &&/ringTimer = setInterval\(tickRing/.test(js)&&/clearInterval\(ringTimer\)/.test(js)&&/liveShot\(sendText\)/.test(js)&&/oldest on the left/.test(js)&&!/live\.frame \|\| await liveFrame\(true\)/.test(js);
+  if(!ok){console.error("FAIL - live motion strip");process.exitCode=1}else console.log("ok - live view sends a fresh frame plus the last seconds of motion"); }

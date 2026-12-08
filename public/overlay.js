@@ -49,7 +49,7 @@
     const shouldUseLive = !pic && !!live && (forceNextLive || liveMode === 'live' || NEEDS_SCREEN.test(text));
     forceNextLive = false;
     if (live) renderLive();
-    if (shouldUseLive) pic = live.frame || await liveFrame(true);
+    if (shouldUseLive) { const ls = await liveShot(sendText); if (ls) { pic = ls.pic; sendText = ls.text; } }
     lastQ = text; $('in').value = ''; grow(); if (!opts.reuse) add('u', (manualPic && pic ? '<img src="' + pic.url + '" alt="" style="max-width:100%;border-radius:8px;display:block;margin-bottom:6px">' : '') + esc(text)); hideClip();
     if (pic) return askAboutImage(sendText, pic, !manualPic);
     const el = add('s typing', '…'); let answer = '', needScreen = false; setBusy(true); ctrl = new AbortController();
@@ -74,9 +74,9 @@
       }
       if (needScreen || /\[\[NEED_SCREEN\]\]/.test(answer)) { // Sam decided it needs to see the screen: use live stream right away if active, else ask permission
         el.remove(); setBusy(false); ctrl = null;
-        if (live) { const f = live.frame || await liveFrame(true); if (f) return askAboutImage(text, f, true); }
+        if (live) { const ls = await liveShot(text); if (ls) return askAboutImage(ls.text, ls.pic, true); }
         const c = await askShare(text); if (c === 'cancel') return;
-        if (live) { const f = live.frame || await liveFrame(true); if (f) return askAboutImage(text, f, true); }
+        if (live) { const ls = await liveShot(text); if (ls) return askAboutImage(ls.text, ls.pic, true); }
         return ask(text, { reuse: true, noScreenAI: true });
       }
       el.classList.remove('typing');
@@ -143,7 +143,34 @@
   }
 
   // ---- live watching: pick a window/screen once; Sam sees a fresh view every time you ask (the preview updates every few seconds)
-  let liveTimer = null;
+  let liveTimer = null, ringTimer = null;
+  // Motion: while live, a small frame is kept every second (last ~6s). When you ask, Sam gets a fresh sharp picture of the screen
+  // plus a strip of those earlier moments (oldest left), so he can tell what you just scrolled, clicked or changed.
+  const RING_MAX = 6, RING_MS = 1000, STRIP_FRAMES = 5;
+  function stripLayout(count, width, ar) { const n = Math.max(1, count), tw = Math.floor(width / n), th = Math.round(tw * (ar || 0.625)); return { n, tw, th, label: 18 }; }
+  async function tickRing() {
+    if (!live || document.hidden) return; const l = live, f = await liveFrame(false); if (!f || live !== l) return;
+    const r = l.ring || (l.ring = []); r.push({ t: Date.now(), blob: f.blob }); while (r.length > RING_MAX || (r.length && Date.now() - r[0].t > 8000)) r.shift();
+  }
+  async function withMotion(f) { // f = the sharp current frame; returns { pic, note }
+    const ring = live && live.ring ? live.ring.slice(-STRIP_FRAMES) : [];
+    if (ring.length < 2 || !f.blob || !window.createImageBitmap) return { pic: f, note: '' };
+    try {
+      const main = await createImageBitmap(f.blob), W = main.width, L = stripLayout(ring.length, W, main.height / main.width), c = document.createElement('canvas'), x = c.getContext('2d');
+      c.width = W; c.height = main.height + L.th + L.label; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.drawImage(main, 0, 0);
+      x.font = '12px sans-serif'; x.textBaseline = 'middle'; const now = Date.now();
+      for (let i = 0; i < ring.length; i++) {
+        const im = await createImageBitmap(ring[i].blob), px = i * L.tw; x.drawImage(im, px, main.height + L.label, L.tw - 2, L.th);
+        x.fillStyle = '#fff'; x.fillText(Math.max(1, Math.round((now - ring[i].t) / 1000)) + 's ago', px + 4, main.height + L.label / 2);
+      }
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+      return { pic: { blob, url: f.url, name: f.name }, note: '[Live view: the big picture is the screen right now. The small row under it shows the last few seconds before, oldest on the left, so you can tell what the user just scrolled, clicked or changed. Answer about the big picture unless they ask about movement or what just happened.]\n' };
+    } catch { return { pic: f, note: '' }; }
+  }
+  async function liveShot(text) { // fresh frame + recent motion for a live question
+    const f = (await liveFrame(true)) || (live && live.frame); if (!f) return null;
+    const m = await withMotion(f); return { pic: m.pic, text: m.note + text };
+  }
   async function liveFrame(full) {
     if (!live) return null;
     try {
@@ -189,8 +216,8 @@
     if (thumb && $('liveimg')) $('liveimg').src = thumb;
   }
   async function tickLive() { if (!live || document.hidden || busy) return; const f = await liveFrame(true); if (f && live) { live.frame = f; renderLive(f.url); } }
-  function startLive(src) { stopLive(); live = src; forceNextLive = false; renderLive(); tickLive(); liveTimer = setInterval(tickLive, 2500); if (D) D.sharing(true); }
-  function stopLive() { if (liveTimer) clearInterval(liveTimer); liveTimer = null; forceNextLive = false; if (live && live.stream) live.stream.getTracks().forEach(t => t.stop()); live = null; renderLive(); if (D) D.sharing(false); }
+  function startLive(src) { stopLive(); live = src; live.ring = []; forceNextLive = false; renderLive(); tickLive(); liveTimer = setInterval(tickLive, 2500); ringTimer = setInterval(tickRing, RING_MS); if (D) D.sharing(true); }
+  function stopLive() { if (liveTimer) clearInterval(liveTimer); liveTimer = null; if (ringTimer) clearInterval(ringTimer); ringTimer = null; if (live) live.ring = []; forceNextLive = false; if (live && live.stream) live.stream.getTracks().forEach(t => t.stop()); live = null; renderLive(); if (D) D.sharing(false); }
 
   // ---- "Sam wants to look at your screen": asked only when your question is about what you're seeing; Esc stops it any time
   const NEEDS_SCREEN = /\b(my screen|the screen|on screen|on my display|this (page|window|tab|app|error|code|screen|image|site|website|chart|email|message|file|document|question|problem|bug)|what('s| is| am i) (this|that|wrong|happening|on|looking)|what does this say|look(ing)? at (this|that|my|the)|(can|do) you see|take a look|see (this|what)|screenshot|(explain|fix|solve|read|check|summarize|summarise|translate|help with) (this|that|it)|what('s| is| are) the (answer|solution|result|mistake|issue)s?(?! to (life|everything|the universe))|(give me|tell me|show me|what's) the (answer|solution)s?|next (one|question|problem)|(answer|solve|do) (it|that|them|the (next )?(question|problem))|my (next )?questions?)\b|^\s*(solve|answer|fix|explain|read|check|translate|summari[sz]e|continue|next|go)\W*$/i;
