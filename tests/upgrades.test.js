@@ -65,6 +65,18 @@ const up = require(repo + "/lib/self-upgrade.js");
     assert.ok(up.safePath("public/index.html"));
   });
 
+  await t("the whole Arcade is protected: its backend, admin page, and any shared-file edit that mentions it", async () => {
+    assert.equal(up.safePath("lib/arcade-scores.js"), null);
+    assert.equal(up.safePath("public/arcade-admin.html"), null);
+    assert.ok(up.safePath("lib/accounts.js"));
+    const src = { "server.js": 'app.get("/api/arcade/scores", a);\napp.get("/api/ok", b);', "public/index.html": '<button data-tab="arcade">Arcade</button>\n<p>hi</p>' };
+    assert.throws(() => up.applyEdits(r => src[r], [{ path: "server.js", search: 'app.get("/api/arcade/scores", a);', replace: "x" }]), /games Arcade/);
+    assert.throws(() => up.applyEdits(r => src[r], [{ path: "public/index.html", search: "<p>hi</p>", replace: "<p>Arcade</p>" }]), /games Arcade/);
+    assert.ok(up.applyEdits(r => src[r], [{ path: "server.js", search: 'app.get("/api/ok", b);', replace: 'app.get("/api/ok", c);' }])["server.js"]);
+    assert.equal(up.touchesArcade({ payload: { edits: [{ path: "lib/arcade-shop.js" }] } }), true);
+    assert.equal(up.touchesArcade({ payload: { edits: [{ path: "server.js", search: "/api/arcade/x", replace: "y" }] } }), true);
+  });
+
   await t("diagnostics give Sam recent errors and health without secrets", async () => {
     await db.run("INSERT INTO error_log(route, message) VALUES('/api/x', 'boom happened')");
     const d = await up.diagnostics();
