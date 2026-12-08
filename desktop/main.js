@@ -6,6 +6,7 @@
 const { app, BrowserWindow, Menu, Tray, shell, session, globalShortcut, ipcMain, nativeImage, dialog, net, clipboard, screen, desktopCapturer, systemPreferences } = require("electron");
 const path = require("path");
 const fs = require("fs");
+const { spawn } = require("child_process");
 
 const START = (process.env.EZER_URL || "https://ezer.uk").replace(/\/+$/, "");
 const ORIGIN = new URL(START).origin;
@@ -259,17 +260,146 @@ function registerOpenKey() {
 }
 const niceKey = k => k.replace("CommandOrControl", IS_MAC ? "⌘" : "Ctrl").replace("Alt", IS_MAC ? "⌥" : "Alt").replace(/\+/g, " + ");
 
-// ---------------------------------------------------------------- updates (of this small shell only)
+// ---------------------------------------------------------------- automatic background self-updater
 const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+let updating = false, pendingUpdate = null, updateApplied = false;
+
+function platformAssetName() {
+  if (IS_MAC) return "Ezer-mac.dmg";
+  if (process.platform === "win32") return "Ezer-windows-setup.exe";
+  return "Ezer-linux.AppImage";
+}
+
+function runningMacAppBundle() {
+  if (!IS_MAC) return null;
+  const m = String(process.execPath || "").match(/^(.+?\.app)\/Contents\/MacOS\//);
+  return m ? m[1] : null;
+}
+
+async function downloadFile(url, dest) {
+  const r = await net.fetch(url, { headers: { "User-Agent": "EzerDesktop/" + app.getVersion() } });
+  if (!r.ok || !r.body) throw new Error("Download failed (" + r.status + ")");
+  const tmp = dest + ".part";
+  const out = fs.createWriteStream(tmp);
+  const reader = r.body.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) out.write(Buffer.from(value));
+    }
+    await new Promise((res, rej) => { out.end(() => res()); out.on("error", rej); });
+    const st = fs.statSync(tmp);
+    if (!st.size || st.size < 1024 * 1024) throw new Error("Downloaded file too small");
+    fs.renameSync(tmp, dest);
+    return dest;
+  } catch (e) {
+    try { out.destroy(); } catch {}
+    try { fs.unlinkSync(tmp); } catch {}
+    throw e;
+  }
+}
+
+function applyPendingUpdate(relaunch) {
+  if (!pendingUpdate || updateApplied) return false;
+  const { file } = pendingUpdate;
+  if (!file || !fs.existsSync(file)) return false;
+  updateApplied = true;
+  try {
+    if (IS_MAC) {
+      const appBundle = runningMacAppBundle();
+      let writable = false;
+      if (appBundle) {
+        try { fs.accessSync(path.dirname(appBundle), fs.constants.W_OK); writable = true; } catch {}
+      }
+      if (appBundle && writable) {
+        const mnt = path.join(app.getPath("temp"), "ezer-mnt-" + Date.now());
+        const script = [
+          `PID=${process.pid}`,
+          `DMG="$1"`,
+          `APP="$2"`,
+          `MNT="$3"`,
+          `RELAUNCH="$4"`,
+          `while kill -0 "$PID" 2>/dev/null; do sleep 0.3; done`,
+          `mkdir -p "$MNT"`,
+          `if hdiutil attach -nobrowse -noautoopen -mountpoint "$MNT" "$DMG" >/dev/null 2>&1; then`,
+          `  SRC=$(find "$MNT" -maxdepth 2 -name "*.app" | head -n 1)`,
+          `  if [ -n "$SRC" ] && [ -d "$SRC" ]; then`,
+          `    rm -rf "$APP.old"`,
+          `    mv "$APP" "$APP.old" && ditto "$SRC" "$APP" && rm -rf "$APP.old" || ( [ -d "$APP.old" ] && [ ! -d "$APP" ] && mv "$APP.old" "$APP" )`,
+          `  fi`,
+          `  hdiutil detach "$MNT" -force >/dev/null 2>&1 || true`,
+          `fi`,
+          `rmdir "$MNT" 2>/dev/null || true`,
+          `rm -f "$DMG" 2>/dev/null || true`,
+          `if [ "$RELAUNCH" = "1" ]; then open -a "$APP"; fi`
+        ].join("\n");
+        const child = spawn("/bin/sh", ["-c", script, "--", file, appBundle, mnt, relaunch ? "1" : "0"], { detached: true, stdio: "ignore" });
+        child.unref();
+        return true;
+      }
+      shell.openPath(file);
+      return true;
+    }
+    if (process.platform === "win32") {
+      const child = spawn(file, ["/S"], { detached: true, stdio: "ignore" });
+      child.unref();
+      return true;
+    }
+    if (process.platform === "linux") {
+      fs.chmodSync(file, 0o755);
+      const target = process.env.APPIMAGE;
+      if (target) {
+        const script = `PID=${process.pid}; while kill -0 "$PID" 2>/dev/null; do sleep 0.3; done; mv -f "$1" "$2" && chmod +x "$2"; [ "$3" = "1" ] && "$2" >/dev/null 2>&1 &`;
+        const child = spawn("/bin/sh", ["-c", script, "--", file, target, relaunch ? "1" : "0"], { detached: true, stdio: "ignore" });
+        child.unref();
+        return true;
+      }
+      shell.showItemInFolder(file);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
 async function checkUpdates(manual) {
+  if (SMOKE || updating) return;
+  updating = true;
   try {
     const r = await net.fetch(RELEASES, { headers: { Accept: "application/vnd.github+json" } });
     const d = await r.json(), latest = String(d.tag_name || "").replace(/^desktop-v/, "");
-    if (latest && newer(latest, app.getVersion())) {
-      const { response } = await dialog.showMessageBox({ type: "info", buttons: ["Download", "Later"], defaultId: 0, message: `Ezer ${latest} is available`, detail: `You have ${app.getVersion()}. Ezer itself always updates by itself; this updates the desktop app around it (menus, shortcuts and so on).` });
+    if (!latest || !newer(latest, app.getVersion())) {
+      if (manual) dialog.showMessageBox({ type: "info", message: "You're up to date", detail: `Ezer desktop ${app.getVersion()}.` });
+      return;
+    }
+    const want = platformAssetName();
+    const asset = Array.isArray(d.assets) ? d.assets.find(a => a && a.name === want && a.browser_download_url) : null;
+    if (!asset || !app.isPackaged) {
+      const { response } = await dialog.showMessageBox({ type: "info", buttons: ["Download", "Later"], defaultId: 0, message: `Ezer ${latest} is available`, detail: `You have ${app.getVersion()}. Ezer itself always updates live; this updates the desktop app shell.` });
       if (response === 0) shell.openExternal(START + "/download");
-    } else if (manual) dialog.showMessageBox({ type: "info", message: "You're up to date", detail: `Ezer desktop ${app.getVersion()}.` });
-  } catch { if (manual) dialog.showMessageBox({ type: "warning", message: "Couldn't check for updates", detail: "Check your internet connection and try again." }); }
+      return;
+    }
+    const dest = path.join(app.getPath("temp"), `ezer-update-${latest}-${want}`);
+    if (!pendingUpdate || pendingUpdate.version !== latest || !fs.existsSync(dest)) {
+      await downloadFile(asset.browser_download_url, dest);
+      pendingUpdate = { version: latest, file: dest };
+      updateApplied = false;
+    }
+    const { response } = await dialog.showMessageBox({
+      type: "info",
+      buttons: ["Restart & Update", "Install on Quit"],
+      defaultId: 0,
+      message: `Ezer ${latest} is downloaded and ready`,
+      detail: `Ezer automatically downloaded v${latest} in the background. Restart now to apply it, or it will install automatically when you quit.`
+    });
+    if (response === 0) {
+      applyPendingUpdate(true);
+      quitting = true;
+      app.quit();
+    }
+  } catch {
+    if (manual) dialog.showMessageBox({ type: "warning", message: "Couldn't check for updates", detail: "Check your internet connection and try again." });
+  } finally { updating = false; }
 }
 
 // ---------------------------------------------------------------- start
@@ -278,6 +408,7 @@ app.on("activate", showMain);
 app.on("before-quit", () => { quitting = true; });
 app.on("will-quit", () => {
   try { globalShortcut.unregisterAll(); } catch {}
+  if (pendingUpdate && !updateApplied) applyPendingUpdate(false);
 });
 app.on("window-all-closed", () => { if (!IS_MAC && !backgroundOn()) app.quit(); });
 
@@ -448,4 +579,5 @@ ipcMain.handle("ezer:capture-screen", async () => {
   registerOpenKey(); registerOverlayKey(); buildMenu(); buildTray(); createMain();
   try { globalShortcut.register(QUICK_KEY, toggleQuick); } catch {}
   setTimeout(() => checkUpdates(false), 8000);
+  setInterval(() => checkUpdates(false), 4 * 60 * 60 * 1000).unref();
 });
