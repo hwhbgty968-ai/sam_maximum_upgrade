@@ -307,7 +307,7 @@
     const card = add('s', '<b>Working on it…</b><div class="agsteps"></div><span class="hint">Press <kbd>Esc</kbd> any time to stop and remove all access.</span>'), steps = card.querySelector('.agsteps');
     const line = t => { const d = document.createElement('div'); d.className = 'agline'; d.textContent = t; steps.append(d); $('log').scrollTop = $('log').scrollHeight; };
     try {
-      for (let i = 0; i < 40 && agentOn; i++) {
+      for (let i = 0; agentOn; i++) {
         const sh = await D.agent.shot(); if (!agentOn) break; if (!sh || !sh.jpeg) { line('Couldn’t see the screen: ' + ((sh && sh.error) || 'unknown')); break; }
         const fd = new FormData(); fd.append('image', await (await fetch(sh.jpeg)).blob(), 'screen.jpg'); fd.append('task', task); fd.append('step', String(i)); fd.append('history', JSON.stringify(history));
         fd.append('click', cfg.click ? '1' : '0'); fd.append('type', cfg.type ? '1' : '0'); agentCtrl = new AbortController();

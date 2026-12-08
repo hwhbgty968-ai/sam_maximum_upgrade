@@ -3244,10 +3244,10 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
 const AGENT_BLOCKED_TASK = /\b(quiz|homework|exam|test paper|assessment|sparx|coursework|graded|mymaths|seneca)\b/i;
 const AGENT_SYSTEM = `You operate a computer for the user by looking at a screenshot and replying with ONE next action. Reply with ONLY a JSON object, no other text:
 {"say":"<one short sentence telling the user what you are doing>","action":{"type":"click","x":0.5,"y":0.5}}
-Action types: click {x,y}, double_click {x,y}, scroll {dir:"up"|"down", x?, y?}, type {text}, key {key:"return|tab|delete|space|left|right|up|down|pageup|pagedown", mods?:["shift"]} or {key:"a|c|v|x|z|f", mods:["cmd"]}, wait {ms}, and done {} when the task is finished or you cannot continue.
+Action types: click {x,y}, double_click {x,y}, scroll {dir:"up"|"down", x?, y?}, type {text}, key {key:"return|tab|delete|space|left|right|up|down|pageup|pagedown" or any single letter/digit, mods?:["shift"|"cmd"|"option"|"control"]}, wait {ms}, and done {} when the task is finished or you cannot continue.
 x and y are fractions 0 to 1 of the screenshot (0,0 is top-left). Aim for the centre of the thing you want to click.
 Rules: do only what the user's task says, nothing else. Look at the screenshot first and check your last step worked before the next one. Never type or request passwords, card or bank details, or personal identity numbers; never buy, pay, send messages or delete anything unless the task explicitly says to; if you hit a login, a payment page or anything unexpected, use done and explain in "say". If the screen shows a graded school, homework, quiz or exam task, use done and say you can't help with that one. If the task is finished, use done with a short "say" summing it up. Keep "say" under 20 words.`;
-const AGENT_KEYS = new Set(["return", "tab", "delete", "space", "left", "right", "up", "down", "pageup", "pagedown", "a", "c", "v", "x", "z", "f"]);
+const AGENT_KEYS = new Set(["return", "tab", "delete", "space", "left", "right", "up", "down", "pageup", "pagedown"]); // plus any single letter or digit; never Esc (kill switch)
 function cleanAgentAction(a) {
   if (!a || typeof a !== "object") return null; const t = String(a.type || "");
   const frac = v => { const n = Number(v); return n >= 0 && n <= 1 ? n : NaN; };
@@ -3256,7 +3256,7 @@ function cleanAgentAction(a) {
   if (t === "click" || t === "double_click") { const x = frac(a.x), y = frac(a.y); return isFinite(x) && isFinite(y) ? { type: t, x, y } : null; }
   if (t === "scroll") { const o = { type: "scroll", dir: a.dir === "up" ? "up" : "down" }; if (isFinite(frac(a.x)) && isFinite(frac(a.y))) { o.x = frac(a.x); o.y = frac(a.y); } return o; }
   if (t === "type") { const text = String(a.text || "").replace(/[\r\n]+/g, " ").slice(0, 300); return text ? { type: "type", text } : null; }
-  if (t === "key") { const key = String(a.key || "").toLowerCase(); if (!AGENT_KEYS.has(key)) return null; const mods = (Array.isArray(a.mods) ? a.mods : []).map(String).filter(m => m === "shift" || m === "cmd").slice(0, 1); return { type: "key", key, mods }; }
+  if (t === "key") { const key = String(a.key || "").toLowerCase(); if (!AGENT_KEYS.has(key) && !/^[a-z0-9]$/.test(key)) return null; const mods = [...new Set((Array.isArray(a.mods) ? a.mods : []).map(String))].filter(m => ["shift", "cmd", "option", "control"].includes(m)); if (key === "q" && mods.includes("cmd")) return null; return { type: "key", key, mods }; }
   return null;
 }
 app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
@@ -3267,7 +3267,7 @@ app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
     const task = String(req.body.task || "").trim().slice(0, 600);
     if (!task) return res.status(400).json({ error: "Tell Ezer what to do first." });
     if (AGENT_BLOCKED_TASK.test(task)) return res.json({ say: "I can't do graded school work (quizzes, homework, exams) for you. Happy to help with other tasks.", action: { type: "done" }, done: true });
-    const step = Math.max(0, Math.min(200, parseInt(req.body.step, 10) || 0)); if (step > 60) return res.json({ say: "That took too many steps, so I stopped.", action: { type: "done" }, done: true });
+    const step = Math.max(0, Math.min(200, parseInt(req.body.step, 10) || 0));
     const allow = { click: req.body.click === "1", type: req.body.type === "1" };
     let history = []; try { history = JSON.parse(req.body.history || "[]").slice(-8).map(h => String(h).slice(0, 160)); } catch {}
     const userId = req.session.userId;
