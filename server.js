@@ -29,6 +29,7 @@ const ai = require("./lib/ai");
 const search = require("./lib/search");
 const searchMeter = require("./lib/search-meter");
 const ezerResearch = require("./lib/ezer-research");
+const mathCheck = require("./lib/math-check");
 const gameKit = require("./lib/game-kit");
 const uiKit = require("./lib/ui-kit");
 const kitInject=h=>uiKit.inject(gameKit.inject(h)), kitCollapse=h=>gameKit.collapse(uiKit.collapse(h));
@@ -3149,6 +3150,36 @@ app.post("/api/documents/text", requireAuth, chatLimiter, (req, res, next) => do
 }));
 
 // ---------------- Image analysis ----------------
+
+// On-screen maths (Ezer overlay): read the problem from the screenshot, solve it with the strongest reasoning model,
+// then CHECK the answer by substituting numbers into the original equation and retry if it fails.
+async function solveOnScreen({ ai, candidates, solveCandidates, imageUrl, question, system }) {
+  const read = await ai.complete({ candidates, messages: [
+    { role: "system", content: system },
+    { role: "user", content: [{ type: "text", text: "Look at the screen. Find the question that still needs answering (the one with an empty answer box, or the one in focus). Reply in EXACTLY this format, nothing else:\nPROBLEM: <the full question in plain text>\nASK: <what is asked, e.g. make x the subject>\nEQUATION: <only the equation or expression, plain text with * / ^ and brackets, e.g. 7y = 3x/(2a); NONE if it is not maths>" }, { type: "image_url", image_url: { url: imageUrl } }] }] });
+  const g = k => ((new RegExp("^" + k + ":\\s*(.+)$", "im")).exec(read.text || "") || [])[1]?.trim() || "";
+  const problem = g("PROBLEM"), ask = g("ASK"), eq = g("EQUATION");
+  if (!problem || !eq || /^none$/i.test(eq) || !/[0-9a-z]/i.test(eq) || !/[=+\-*\/^]/.test(eq)) return null;
+  const letters = [...new Set((eq.match(/[a-z]/gi) || []))];
+  const m = /subject of(?: the formula)?(?: for)?\s+([a-z])\b/i.exec(ask + " " + problem) || /(?:solve|find|work out) (?:for )?([a-z])\b/i.exec(ask);
+  const v = m ? m[1] : (letters.length === 1 ? letters[0] : null);
+  let note = "", final = "", working = "", checked = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const msgs = [
+      { role: "system", content: "You are a careful maths tutor. Think it through in a WORKING section (every step), double-check by substituting back, then end with one line 'FINAL: <answer in plain text, simplified, e.g. x = 14ay/3>'. Keep every letter and number from the question: never drop or invent terms. Be exact." },
+      { role: "user", content: "Question: " + problem + "\nTask: " + ask + "\nEquation: " + eq + note }];
+    const r = await ai.complete({ candidates: solveCandidates, messages: msgs });
+    working = String(r.text || ""); const f = /^FINAL:\s*(.+)$/im.exec(working); final = f ? f[1].trim().replace(/^\*+|\*+$/g, "") : "";
+    if (!final) { note = "\nYou must end with a line 'FINAL: ...'."; continue; }
+    checked = v ? mathCheck.checkSubject(eq, final, v) : null;
+    if (checked !== false) break;
+    note = "\nA previous attempt gave '" + final + "' but substituting numbers back into " + eq + " shows it is WRONG. Redo it carefully from scratch.";
+  }
+  if (!final) return null;
+  const steps = /\b(explain|why|steps?|working|show|how)\b/i.test(question) && !/no working/i.test(question);
+  const body = working.replace(/^FINAL:.*$/im, "").replace(/^WORKING:?/i, "").trim();
+  return { answer: "**" + final + "**" + (steps && body ? "\n" + body.slice(0, 900) : "") + (checked === false ? "\n⚠️ Couldn't verify this one — double-check it." : checked === true ? "\n✓ Checked by substituting back in." : ""), checked };
+}
 app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
   upload.single("image")(req, res, err => (err ? res.status(400).json({ error: err.message }) : next()));
 }, async (req, res) => {
@@ -3169,6 +3200,18 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
     const route = await planRoute(userId, { feature: "images", candidates: vision });
     if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
     let result;
+    if (req.body.screen === "1" && (ezerResearch.isScreenQuestion(question) || /equation|solve|answer|subject|simplif|calculat|factori|expand|formula|maths?|algebra/i.test(question))) { // on-screen maths: read → solve → verify
+      try {
+        const sys = "You read screenshots accurately. Copy numbers, letters and symbols exactly.";
+        const solveCandidates = ai.routeCandidates({ model: req.body.model, speed: "deep", mode: "chat", message: "solve this maths problem step by step", owner: roles.isOwner(req.user) });
+        const m = await solveOnScreen({ ai, candidates: route.candidates, solveCandidates: solveCandidates.length ? solveCandidates : route.candidates, imageUrl: `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`, question, system: sys });
+        if (m) {
+          const saved = await store.saveExchange(userId, conversationId, mode, "[Screen] " + question, m.answer, "ezer-math");
+          const bill = await settle(route.charge, route, { feature: "images", result: { text: m.answer, model: "ezer-math", provider: "fable" }, req });
+          return res.json({ answer: m.answer, conversationId, mode, title: saved.title, model: "ezer-math", userMessageId: saved.userMessageId, assistantMessageId: saved.assistantMessageId, credits: bill, verified: m.checked });
+        }
+      } catch (e) { logError({ requestId: req.id, userId, route: "/api/analyse-image:math", error: e }); }
+    }
     try { result = await ai.complete({
       candidates: route.candidates,
       messages: [

@@ -82,7 +82,7 @@
   async function askAboutImage(text, pic, silentLive) {
     const el = add('s typing', silentLive ? '…' : ('Looking at ' + esc(pic.name || 'your screen') + '…')); setBusy(true); ctrl = new AbortController();
     try {
-      const fd = new FormData(); fd.append('image', pic.blob, 'screen.jpg'); fd.append('message', text); fd.append('speed', $('speed').value); if (convId) fd.append('conversationId', convId);
+      const fd = new FormData(); fd.append('image', pic.blob, 'screen.jpg'); fd.append('message', text); fd.append('screen', '1'); fd.append('speed', $('speed').value); if (convId) fd.append('conversationId', convId);
       const r = await fetch('/api/analyse-image', { method: 'POST', body: fd, signal: ctrl.signal, credentials: 'same-origin' });
       if (r.status === 401) { el.className = 'm s err'; el.textContent = 'Sign in to Ezer first.'; return; }
       const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Sam couldn\u2019t read that image.');

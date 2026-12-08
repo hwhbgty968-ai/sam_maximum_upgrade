@@ -1,0 +1,15 @@
+const assert = require("assert"), m = require("../lib/math-check");
+const c = m.checkSubject;
+assert.strictEqual(c("7y = 3x/(2a)", "x = 14ay/3", "x"), true);
+assert.strictEqual(c("7y = 3x/(2a)", "x = 3y/4", "x"), false, "the wrong answer from the screenshot must fail");
+assert.strictEqual(c("2x = 5y", "x = 5y/2", "x"), true);
+assert.strictEqual(c("y = mx + c", "x = (y-c)/m", "x"), true);
+assert.strictEqual(c("y = mx + c", "x = y-c/m", "x"), false);
+assert.strictEqual(c("v = u + at", "t = (v-u)/a", "t"), true);
+assert.strictEqual(c("5x = y²", "x = y²/5", "x"), true);
+assert.strictEqual(c("A = pi r^2", "r = sqrt(A/pi)", "r"), null, "functions are not checked");
+assert.strictEqual(c("nonsense", "x = 1", "x"), null);
+assert.strictEqual(c("2x = 6", "x = 3", "x"), true);
+const src = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
+assert(/solveOnScreen/.test(src) && /mathCheck\.checkSubject/.test(src) && /req\.body\.screen === "1"/.test(src), "on-screen maths pipeline is wired");
+console.log("ok - math checker catches wrong rearrangements, pipeline wired");
