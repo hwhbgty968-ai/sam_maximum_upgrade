@@ -17,7 +17,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #cheats{z-index:25}
 .panel.on{display:flex}
 .card{width:min(540px,100%);margin:auto;background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
-h1{font-size:clamp(44px,10vw,74px);line-height:.95;color:var(--accent);text-shadow:3px 3px 0 var(--accent2);cursor:default}
+h1{animation:titleIn .8s cubic-bezier(.2,1.6,.4,1) both,titleFloat 3s ease-in-out .8s infinite;font-size:clamp(44px,10vw,74px);line-height:.95;color:var(--accent);text-shadow:3px 3px 0 var(--accent2);cursor:default}
 h2{font-size:32px;line-height:1;color:var(--accent);margin-bottom:12px}
 .tag{color:var(--muted);margin:8px 0 16px}
 .btn{display:block;width:100%;padding:13px 16px;border-radius:12px;font-weight:700;text-align:left;transition:transform .08s}
@@ -65,6 +65,7 @@ td{padding:5px 2px;border-bottom:1px solid var(--line)}td:last-child{text-align:
 .newb{color:var(--accent);font-weight:800;min-height:1.4em;margin-top:4px}
 .helpb p{margin-bottom:10px}.helpb kbd{display:inline-block;background:var(--soft);border-radius:6px;padding:0 6px;font:800 13px var(--body);border-bottom:2px solid var(--line)}
 .chl{display:grid;gap:6px;margin-bottom:10px}.tog.on{background:var(--accent);color:var(--onaccent)}
+@keyframes titleIn{from{transform:translateY(-60px) scale(.6) rotate(-6deg);opacity:0}}@keyframes titleFloat{50%{transform:translateY(-4px) rotate(-1.5deg)}}
 @media (max-height:520px){.card{padding:14px}h1{font-size:42px}.btn{padding:9px 14px}.btn.mode{margin-bottom:6px}.big{font-size:44px}.tag{margin:4px 0 10px}}
 
 /* ---- the cheat console ---- */
@@ -428,7 +429,8 @@ Pl.dead=true;shake=1;Pl.att=null;burst(Pl.x,Pl.y,26,Kit.skinObj().body,420);Kit.
  Kit.gameOver({title:why,score:Math.round(run.score),coins:run.coins+bonusCoins+lvBonus,delay:1000,
   lines:[['Medal',run.dist>=3000?'Gold':run.dist>=1500?'Silver':run.dist>=500?'Bronze':'None yet (500 m)'],['District',DIST[dIdx][0]],['Distance',fmt(run.dist)+' m'],['Flips',fmt(run.flips)],['Perfect flings',fmt(run.perfect)],['Best combo','x'+run.best],['Rings',fmt(run.rings)],['Missions',run.miss+' / 3'],['Distance coins',fmt(bonusCoins)]].concat(xpLines)})}
 
-function update(dt){const ch=Kit.cheat,gr=1500*(ch.lowg?.55:MODE==='lunar'?.62:1);run.t+=dt;
+let cdT=0,goT=0;
+function update(dt){if(cdT>0){cdT-=dt;if(cdT<=0){goT=.6;Kit.clearPR&&Kit.clearPR()}return}const ch=Kit.cheat,gr=1500*(ch.lowg?.55:MODE==='lunar'?.62:1);run.t+=dt;
  if(MODE==='storm'&&!Pl.dead){gust.next-=dt;if(gust.next<=0){gust.t=2.2;gust.dir=rng()<.6?1:-1;gust.next=7+rng()*5;Kit.pop(gust.dir>0?'Tailwind gust<small>hold on</small>':'Headwind gust<small>fight it</small>');Kit.noise(.6,.06,500)}
   if(gust.t>0){gust.t-=dt;if(!Pl.roof){Pl.vx+=(gust.dir>0?420:-300)*dt;Pl.vy-=50*dt}}
   if(Math.random()<dt*.1){flash=1;Kit.noise(.7,.1,250)}}
@@ -615,6 +617,9 @@ function render(dt){g=g||Kit.canvas.getContext('2d');{const sp0=Pl&&Kit.state===
  for(let i=0;i<(MODE==='storm'?380:MODE==='lunar'?0:160);i++){const sp=700+hsh(i+3)*500,x=((hsh(i)*W*1.3-tt*sp*.25-camX*s*.4)%W+W)%W,y=(hsh(i+9)*H+tt*sp)%H;g.moveTo(x,y);g.lineTo(x-4,y+15)}g.stroke();
  if(MODE==='storm'&&gust.t>0){g.strokeStyle='rgba(255,255,255,.28)';g.lineWidth=1.5;g.beginPath();for(let i=0;i<26;i++){const y=hsh(i+70)*H,x=((hsh(i+9)*W*1.4+(gust.dir>0?1:-1)*tt*1500)%(W*1.4)+W*1.4)%(W*1.4)-W*.2;g.moveTo(x,y);g.lineTo(x-gust.dir*90,y+3)}g.stroke()}
  if(flash>0){g.fillStyle='rgba(235,240,255,'+(flash*.55).toFixed(2)+')';g.fillRect(0,0,W,H)}
+ // 3, 2, 1, GO! like Rooftop Rush
+ if(Kit.state==='play'&&(cdT>0||goT>0)){if(goT>0&&cdT<=0)goT=Math.max(0,goT-dt);let tx=null,f=0;if(cdT>0){tx=String(Math.max(1,Math.ceil(cdT/.7)));f=(cdT%.7)/.7}else if(goT>0){tx='GO!';f=goT/.6}
+  if(tx){const sc=1+f*f*.8;g.save();g.setTransform(d,0,0,d,0,0);g.translate(W/d/2,H/d/2-30);g.scale(sc,sc);g.globalAlpha=tx==='GO!'?Math.min(1,f*2):Math.min(1,.3+f*1.5);g.textAlign='center';g.textBaseline='middle';g.font='900 96px Impact,Arial Black,system-ui,sans-serif';g.fillStyle='#e0455f';g.fillText(tx,6,6);g.fillStyle='#ffc857';g.fillText(tx,0,0);g.restore()}}
  const vg=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,12,.45)');g.fillStyle=vg;g.fillRect(0,0,W,H);if(slowUntil){g.fillStyle='rgba(120,160,255,.12)';g.fillRect(0,0,W,H)}
  if(Kit.state==='play'&&run&&MIS.length){g.textAlign='left';g.textBaseline='middle';g.font='700 12px system-ui,sans-serif';let y=Math.max(138,H*.2);for(const q of MIS){const v=Math.min(q.m.n,Math.floor(q.m.get()));g.fillStyle='rgba(0,0,0,.4)';const lab=q.done?q.m.t:q.m.t+'  '+v+'/'+q.m.n,w=g.measureText(lab).width+34;g.fillRect(10,y-11,w,22);g.fillStyle=q.done?'#7dffb0':'#fff';g.fillText((q.done?'✓ ':'◦ ')+lab,18,y);y+=26}}}
 
@@ -632,7 +637,7 @@ Kit.setup({id:'swing-shift.v1',title:'Swing Shift',tagline:'Fling yourself acros
  saveDefaults:{rec:{dist:0,flips:0,combo:0}},
  records:()=>{const r=Kit.save.rec;return[['Longest swing',fmt(r.dist)+' m'],['Most flips in a run',fmt(r.flips)],['Best combo','x'+r.combo]]},
  onRecord:()=>{const r=Kit.save.rec;r.dist=Math.max(r.dist,Math.round(run.dist));r.flips=Math.max(r.flips,run.flips);r.combo=Math.max(r.combo,run.best)},
- onStart:m=>{reset(m==='daily'?dayKey():0,m);g=null},onMenu:()=>{reset(4242,'endless');camX=0}});
+ onStart:m=>{reset(m==='daily'?dayKey():0,m);g=null;cdT=2.1;goT=0},onMenu:()=>{reset(4242,'endless');camX=0;cdT=0;goT=0}});
 const cvs=Kit.canvas;
 cvs.addEventListener('pointerdown',e=>{if(Kit.state!=='play')return;e.preventDefault();if(!Kit.K.grab)Kit.P.grab=true;Kit.K.grab=true});
 for(const t of['pointerup','pointercancel'])cvs.addEventListener(t,()=>{if(Kit.K.grab)Kit.R.grab=true;Kit.K.grab=false});
