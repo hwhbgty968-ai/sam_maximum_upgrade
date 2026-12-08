@@ -41,7 +41,7 @@ a.game:hover,a.game:focus-visible{transform:translateY(-3px);border-color:var(--
 .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s}
 a.game:hover .art img,a.game:focus-visible .art img{transform:scale(1.06)}
 .art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(5,7,15,.78))}
-.art span{position:absolute;left:12px;bottom:8px;z-index:1;font-size:24px}
+.art > span:not(.lockbadge){position:absolute;left:12px;bottom:8px;z-index:1;font-size:24px}
 /* the photo background, with grey writing and black shadows */
 :root{--ink:#d6d7dc;--muted:#a9aab3;--accent:#c9cad0;--card:rgba(10,10,14,.78)}
 body{background:#08080a}
@@ -80,7 +80,7 @@ a.game{border-color:#2a2a30;-webkit-backdrop-filter:blur(7px);backdrop-filter:bl
 .party .err{margin-top:8px;color:#ff8e96;min-height:1em}
 .party input{min-width:0;flex:1 1 160px;max-width:260px}
 .blog-btn{position:relative}.blog-btn i{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff3fd0;color:#fff;font:800 11px/18px var(--body);text-align:center;font-style:normal;box-shadow:0 0 10px #ff3fd0;text-shadow:none}
-.art .lockbadge{position:absolute;top:8px;right:8px;z-index:2;font:800 11px var(--body);background:rgba(10,10,14,.85);border:1px solid rgba(255,210,63,.65);color:#ffd23f;padding:4px 9px;border-radius:999px;text-shadow:none}a.game.locked .art::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(6,6,12,0),rgba(6,6,12,.45))}.up-modal{position:fixed;inset:0;z-index:50;display:none;place-items:center;background:rgba(4,4,10,.72);padding:20px}.up-modal.on{display:grid}.up-card{max-width:420px;width:100%;background:var(--card);border:2px solid #2a2a30;border-radius:18px;padding:24px;text-align:center}.up-card h3{font:800 24px var(--disp);margin-bottom:8px}.up-card p{color:var(--muted);margin-bottom:16px}.up-card a,.up-card button{display:block;width:100%;margin:8px 0 0;padding:12px;border-radius:12px;font:800 15px var(--body);text-decoration:none;cursor:pointer;border:1px solid #34343c;background:#0e1524;color:var(--ink)}.up-card a.p{background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b;border:0}</style>
+.art .lockbadge{position:absolute;top:8px;right:8px;left:auto;bottom:auto;z-index:2;font:800 11px/1.2 var(--body);background:rgba(10,10,14,.88);border:1px solid rgba(255,210,63,.65);color:#ffd23f;padding:4px 9px;border-radius:999px;text-shadow:none;white-space:nowrap}a.game.locked .art::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(6,6,12,0),rgba(6,6,12,.45))}.up-modal{position:fixed;inset:0;z-index:50;display:none;place-items:center;background:rgba(4,4,10,.72);padding:20px}.up-modal.on{display:grid}.up-card{max-width:420px;width:100%;background:var(--card);border:2px solid #2a2a30;border-radius:18px;padding:24px;text-align:center}.up-card h3{font:800 24px var(--disp);margin-bottom:8px}.up-card p{color:var(--muted);margin-bottom:16px}.up-card a,.up-card button{display:block;width:100%;margin:8px 0 0;padding:12px;border-radius:12px;font:800 15px var(--body);text-decoration:none;cursor:pointer;border:1px solid #34343c;background:#0e1524;color:var(--ink)}.up-card a.p{background:linear-gradient(90deg,#4cc3e6,#8b78ff);color:#06131b;border:0}</style>
 <style id="enh">
 /* ===== enhanced classic: the original look with more depth, colour and life ===== */
 :root{--ea:#8b78ff;--eb:#4cc3e6}
@@ -304,9 +304,9 @@ fetch('arcade.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(
   G.push({f:x.file,n:x.title||x.id,t:x.tagline||'',k:x.saveKey||'',bg:ART[i%ART.length],best:kitBest,own:s=>(s.owned||[]).length,v:x.version})});paint()}).catch(()=>{});
 paint();addEventListener('pageshow',paint);
 let ACCESS=null;
-function applyAccess(){if(!ACCESS)return;const prem=new Set(ACCESS.premium);document.querySelectorAll('a.game').forEach(a=>{const lock=prem.has(a.dataset.game)&&(!ACCESS.paid||ACCESS.partyBlocked);a.classList.toggle('locked',lock);const b=a.querySelector('.lockbadge');if(b)b.hidden=!lock;a.dataset.locked=lock?'1':''})}
+function applyAccess(){if(!ACCESS)return;const prem=new Set(ACCESS.premium);document.querySelectorAll('a.game').forEach(a=>{const lock=prem.has(a.dataset.game)&&!ACCESS.paid;a.classList.toggle('locked',lock);const b=a.querySelector('.lockbadge');if(b)b.hidden=!lock;a.dataset.locked=lock?'1':''})}
 const _paint=paint;paint=function(){_paint();applyAccess()};
-fetch('/api/arcade/access').then(r=>r.ok?r.json():null).then(j=>{if(j){ACCESS=j;applyAccess()}}).catch(()=>{});
+fetch('/api/arcade/access',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j){ACCESS=j;applyAccess()}}).catch(()=>{});
 addEventListener('DOMContentLoaded',()=>{applyAccess();let n=0,iv=setInterval(()=>{applyAccess();if(++n>8)clearInterval(iv)},250)});
 function openSplit(e){const t=e.target.closest&&e.target.closest('[data-split]');if(!t)return false;const a=t.closest('a.game');if(a&&a.dataset.locked==='1')return false;e.preventDefault();e.stopPropagation();location.href='splitscreen.html?game='+encodeURIComponent(t.dataset.split);return true}
 document.addEventListener('click',e=>{openSplit(e)},true);
