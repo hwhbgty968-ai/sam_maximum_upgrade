@@ -13,3 +13,7 @@ const clipText0=eval("("+m[0].replace("async function clipText0","async function
   t("browser mode no longer throws on the removed .opts element",()=>assert(/const o = document\.querySelector\('\.opts'\); if \(o\)/.test(js)));
   console.log(n+" passed");
 })();
+// the overlay must never be served stale: versioned asset URLs
+const h2=fs.readFileSync(__dirname+"/../public/overlay.html","utf8"),sw=fs.readFileSync(__dirname+"/../public/sw.js","utf8");
+if(!/overlay\.css\?v=\d+/.test(h2)||!/overlay\.js\?v=\d+/.test(h2)){console.error("FAIL - overlay assets are versioned");process.exitCode=1}else console.log("ok - overlay assets are versioned");
+if(!/ezer-shell-v(4[2-9]|[5-9]\d)/.test(sw)){console.error("FAIL - SW cache bumped");process.exitCode=1}else console.log("ok - SW cache bumped");
