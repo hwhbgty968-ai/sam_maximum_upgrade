@@ -26,6 +26,14 @@ const wikiReply = { query: { pages: {
     assert.match(seen.u, /generator=search/); assert.match(seen.u, /exintro=1/); assert.match(seen.u, /explaintext=1/); assert.match(seen.ua, /EzerBot/);
     assert.match(w[0].link, /^https:\/\/en\.wikipedia\.org\/wiki\//);
   });
+  await t("slow lookups never hold up the answer: gather and addBackground give up after their time limit", async () => {
+    const hang = () => new Promise(() => {}), t0 = Date.now();
+    assert.equal(await R.gather("Why did the Roman Empire fall?", { fetchImpl: hang, maxMs: 60 }), null);
+    const found = { text: "web", results: [] };
+    assert.equal(await R.addBackground("Why did the Roman Empire fall?", found, { fetchImpl: hang, maxMs: 60 }), found);
+    assert.ok(Date.now() - t0 < 1500, "returned quickly instead of waiting on the hung requests");
+  });
+
   await t("gather: Wikipedia only for timeless questions; adds the free web search for current ones; null when nothing found", async () => {
     let webCalls = 0;
     const fetchImpl = async () => ({ ok: true, json: async () => wikiReply });
