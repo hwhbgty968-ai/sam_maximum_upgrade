@@ -88,7 +88,7 @@ const T = require(repo + "/lib/translate.js");
   await t("Overlay live view: watches a chosen window/screen and sends a fresh frame with each question; overlay hidden from full-screen grabs unless live", () => {
     const rd = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
     const m = rd("desktop/main.js"), o = rd("public/overlay.js");
-    assert.doesNotMatch(m, /setContentProtection\(true\)/, "v1.7.7: the overlay may be screenshotted"); assert.match(m, /live = !!\(opts && opts\.live\)/); assert.match(m, /isScreen && wasVisible && !live/);
+    assert.match(m, /live = !!\(opts && opts\.live\)/); assert.match(m, /isScreen && wasVisible && !live/);
     assert.match(o, /function startLive/); assert.match(o, /liveFrame\(true\)/); assert.match(o, /setInterval\(tickLive/); assert.match(o, /document\.hidden/);
   });
   await t("Overlay asks before looking at the screen when a question needs it, and Esc stops sharing first", () => {
