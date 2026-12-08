@@ -32,6 +32,14 @@ contextBridge.exposeInMainWorld("ezerDesktop", {
     onStopShare: cb => ipcRenderer.on("ezer:ov-stop-share", () => cb()),
     onShown: cb => ipcRenderer.on("ezer:ov-shown", () => cb()),
     listApps: () => ipcRenderer.invoke("ezer:ov-apps"),
-    insertText: (appName, text) => ipcRenderer.invoke("ezer:ov-insert", String(appName || ""), String(text || ""))
+    insertText: (appName, text) => ipcRenderer.invoke("ezer:ov-insert", String(appName || ""), String(text || "")),
+    // Agent mode (Mac): the main process enforces the scope + allowed actions; Esc ends it.
+    agent: {
+      start: req => ipcRenderer.invoke("ezer:ov-agent-start", { app: String((req && req.app) || ""), click: !!(req && req.click), type: !!(req && req.type) }),
+      shot: () => ipcRenderer.invoke("ezer:ov-agent-shot"),
+      act: a => ipcRenderer.invoke("ezer:ov-agent-act", a || {}),
+      stop: () => ipcRenderer.invoke("ezer:ov-agent-stop"),
+      onStopped: cb => ipcRenderer.on("ezer:ov-agent-stopped", () => cb())
+    }
   }
 });

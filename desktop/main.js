@@ -153,7 +153,7 @@ function showOverlay() {
     overlay.on("focus", () => { if (ovCompact) setOverlayCompact(false); });
     const keep = () => { if (!overlay || overlay.isDestroyed() || ovCompact) return; const b = overlay.getBounds(); ovFullBounds = b; savePrefs({ ovW: b.width, ovX: b.x, ovY: b.y }); };
     overlay.on("resized", keep); overlay.on("moved", keep);
-    overlay.on("closed", () => { overlay = null; ovCompact = false; ovFullBounds = null; setSharing(false); });
+    overlay.on("closed", () => { agent = null; overlay = null; ovCompact = false; ovFullBounds = null; setSharing(false); });
     placeOverlay(true);
     overlay.webContents.once("did-finish-load", () => { overlay.show(); overlay.focus(); overlay.webContents.send("ezer:ov-shown"); });
     return;
@@ -181,7 +181,9 @@ function setSharing(on) {
   if (on) { try { globalShortcut.register("Escape", stopSharing); } catch {} } else { try { globalShortcut.unregister("Escape"); } catch {} }
   try { if (tray && IS_MAC) tray.setTitle(on ? " ● Ezer sees your screen · Esc stops" : ""); if (tray) tray.setToolTip(on ? "Ezer can see your screen. Press Esc to stop." : "Ezer"); } catch {}
 }
-function stopSharing() { setSharing(false); try { if (overlay && !overlay.isDestroyed()) overlay.webContents.send("ezer:ov-stop-share"); } catch {} }
+let agent = null; // Agent mode session: { app, name, bounds, allow:{click,type}, steps, started }. Only one at a time; Esc ends it instantly.
+function endAgent() { const was = !!agent; agent = null; try { if (was && overlay && !overlay.isDestroyed()) { overlay.webContents.send("ezer:ov-agent-stopped"); overlay.showInactive(); } } catch {} return was; }
+function stopSharing() { endAgent(); setSharing(false); try { if (overlay && !overlay.isDestroyed()) overlay.webContents.send("ezer:ov-stop-share"); } catch {} }
 
 const fromOverlay = e => overlay && !overlay.isDestroyed() && e.sender === overlay.webContents;
 function registerOverlayKey() {
@@ -622,6 +624,91 @@ ipcMain.handle("ezer:capture-screen", async () => {
       });
     });
   });
+  // ---------- Agent mode: Ezer clicks and types for you, ONLY inside the scope you pick, ONLY the actions you tick ----------
+  // Everything is enforced here in the main process (the page can only ask). Esc ends it at once. Mac only for now.
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const osa = script => new Promise((resolve, reject) => execFile("osascript", ["-e", script], { timeout: 5000 }, (err, out) => err ? reject(err) : resolve(String(out || "").trim())));
+  const SAFE_APP = /^[\w .&()+-]{1,60}$/;
+  const KEYS = { return: 36, tab: 48, delete: 51, space: 49, left: 123, right: 124, down: 125, up: 126, pageup: 116, pagedown: 121 };
+  const LETTER_COMBOS = new Set(["a", "c", "v", "x", "z", "f"]); // ⌘ + these only. No ⌘Q, ⌘W, Esc, etc.
+  const frontApp = () => osa('tell application "System Events" to get name of first application process whose frontmost is true').catch(() => "");
+  async function appBounds(name) {
+    const out = await osa('tell application "System Events" to tell process "' + name + '" to get {position, size} of window 1');
+    const n = out.split(",").map(x => parseInt(x, 10)); if (n.length !== 4 || n.some(x => !isFinite(x)) || n[2] < 80 || n[3] < 80) throw new Error("no window");
+    return { x: n[0], y: n[1], width: n[2], height: n[3] };
+  }
+  ipcMain.handle("ezer:ov-agent-start", async (e, req) => {
+    if (!fromOverlay(e)) return { ok: false, error: "Not allowed." };
+    if (!IS_MAC) return { ok: false, error: "Agent mode is Mac-only for now." };
+    if (!screenOk()) return { ok: false, needsPermission: true, error: "Turn on Screen Recording for Ezer first." };
+    if (!systemPreferences.isTrustedAccessibilityClient(true)) return { ok: false, needsAccessibility: true, error: "Allow Ezer in System Settings → Privacy & Security → Accessibility, then try again." };
+    const allow = { click: !!(req && req.click), type: !!(req && req.type) };
+    if (!allow.click && !allow.type) return { ok: false, error: "Tick at least one thing Ezer may do." };
+    const appName = req && req.app ? String(req.app).trim() : "";
+    let bounds, name;
+    try {
+      if (appName) { if (!SAFE_APP.test(appName)) return { ok: false, error: "Bad app name." }; await osa('tell application "' + appName + '" to activate'); await sleep(500); bounds = await appBounds(appName); name = appName; }
+      else { bounds = screen.getPrimaryDisplay().bounds; name = "your entire screen"; }
+    } catch { return { ok: false, error: "Couldn't find a window for " + appName + ". Open it first." }; }
+    const can = [allow.click && "click", allow.type && "type and press keys"].filter(Boolean).join(" and ");
+    const { response } = await dialog.showMessageBox(overlay && !overlay.isDestroyed() ? overlay : undefined, {
+      type: "warning", buttons: ["Allow", "Cancel"], defaultId: 1, cancelId: 1,
+      message: "Let Ezer control " + name + "?",
+      detail: "Ezer will look at " + name + " and " + can + " there to do the task you gave it.\n\nIt can't leave that area. Press Esc at any time to stop it instantly and remove all its access."
+    });
+    if (response !== 0) return { ok: false, cancelled: true };
+    agent = { app: appName, name, bounds, allow, steps: 0, started: Date.now() };
+    setSharing(true); // registers Esc as the kill switch + shows it in the menu bar
+    return { ok: true, name };
+  });
+  ipcMain.handle("ezer:ov-agent-shot", async e => {
+    if (!fromOverlay(e) || !agent) return { error: "Agent isn't on." };
+    try {
+      if (agent.app) agent.bounds = await appBounds(agent.app);
+      const d = screen.getPrimaryDisplay(), f = d.scaleFactor, wasVisible = overlay.isVisible();
+      if (wasVisible) { overlay.hide(); await sleep(160); }
+      const list = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(d.size.width * f), height: Math.round(d.size.height * f) } });
+      if (wasVisible && agent) overlay.showInactive();
+      const src = list[0]; if (!src || src.thumbnail.isEmpty()) return { error: "Couldn't capture the screen." };
+      const b = agent.bounds; let img = src.thumbnail.crop({ x: Math.max(0, Math.round((b.x - d.bounds.x) * f)), y: Math.max(0, Math.round((b.y - d.bounds.y) * f)), width: Math.round(b.width * f), height: Math.round(b.height * f) });
+      const sz = img.getSize(); if (sz.width > 1400) img = img.resize({ width: 1400 });
+      return { name: agent.name, jpeg: "data:image/jpeg;base64," + img.toJPEG(80).toString("base64") };
+    } catch (err) { return { error: String(err && err.message || err) }; }
+  });
+  ipcMain.handle("ezer:ov-agent-act", async (e, a) => {
+    if (!fromOverlay(e) || !agent) return { ok: false, error: "Agent isn't on." };
+    if (agent.steps >= 80 || Date.now() - agent.started > 20 * 60 * 1000) { endAgent(); setSharing(false); return { ok: false, error: "Reached the step/time limit, so I stopped." }; }
+    a = a || {}; const type = String(a.type || "");
+    try {
+      if (agent.app && (await frontApp()) !== agent.app) { await osa('tell application "' + agent.app + '" to activate'); await sleep(250); if ((await frontApp()) !== agent.app) return { ok: false, error: agent.app + " isn't in front any more, so I stopped." }; }
+      const wasVisible = overlay.isVisible();
+      if (type === "wait") { await sleep(Math.max(200, Math.min(3000, Number(a.ms) || 800))); return { ok: true }; }
+      if (["click", "double_click", "scroll"].includes(type)) {
+        if (!agent.allow.click) return { ok: false, error: "Clicking isn't allowed for this run." };
+        const nx = Number(a.x), ny = Number(a.y);
+        if (type !== "scroll" || isFinite(nx)) { if (!(nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1)) return { ok: false, error: "That point is outside the allowed area." }; }
+        const b = agent.bounds, X = Math.round(b.x + nx * b.width), Y = Math.round(b.y + ny * b.height);
+        if (wasVisible) { overlay.hide(); await sleep(90); }
+        try {
+          if (type === "scroll") { if (isFinite(nx)) await osa('tell application "System Events" to click at {' + X + ", " + Y + "}"); await osa('tell application "System Events" to key code ' + (a.dir === "up" ? 116 : 121)); }
+          else await osa('tell application "System Events" to click at {' + X + ", " + Y + "}" + (type === "double_click" ? "\ndelay 0.08\ntell application \"System Events\" to click at {" + X + ", " + Y + "}" : ""));
+        } finally { if (wasVisible && agent) overlay.showInactive(); }
+      } else if (type === "type") {
+        if (!agent.allow.type) return { ok: false, error: "Typing isn't allowed for this run." };
+        const text = String(a.text || "").replace(/[\r\n]+/g, " ").slice(0, 300); if (!text) return { ok: false, error: "Nothing to type." };
+        if (/^[\x20-\x7e]+$/.test(text)) await osa('tell application "System Events" to keystroke "' + text.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"');
+        else { const old = clipboard.readText(); clipboard.writeText(text); await osa('tell application "System Events" to keystroke "v" using command down'); await sleep(200); clipboard.writeText(old); }
+      } else if (type === "key") {
+        if (!agent.allow.type) return { ok: false, error: "Pressing keys isn't allowed for this run." };
+        const k = String(a.key || "").toLowerCase(), mods = (Array.isArray(a.mods) ? a.mods : []).map(String);
+        if (k in KEYS && mods.every(m => m === "shift")) await osa('tell application "System Events" to key code ' + KEYS[k] + (mods.length ? " using shift down" : ""));
+        else if (k.length === 1 && LETTER_COMBOS.has(k) && mods.length === 1 && mods[0] === "cmd") await osa('tell application "System Events" to keystroke "' + k + '" using command down');
+        else return { ok: false, error: "That key isn't allowed." };
+      } else return { ok: false, error: "Unknown action." };
+      agent.steps++; return { ok: true };
+    } catch (err) { return { ok: false, error: "Couldn't do that (" + String(err && err.message || err).slice(0, 80) + ")." }; }
+  });
+  ipcMain.handle("ezer:ov-agent-stop", e => { if (!fromOverlay(e)) return false; const w = !!agent; agent = null; setSharing(false); return w; });
   ipcMain.handle("ezer:ov-prefs-get", e => { if (!fromOverlay(e)) return {}; const p = loadPrefs(); return { overlayBlurHide: !!p.overlayBlurHide, overlayPinned: p.overlayPinned !== false, speed: ["fast", "balanced", "deep"].includes(p.speed) ? p.speed : "" }; });
   ipcMain.on("ezer:ov-prefs-set", (e, p) => {
     if (!fromOverlay(e) || !p || typeof p !== "object") return;
