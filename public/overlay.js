@@ -8,8 +8,18 @@
   let liveMode = 'live', forceNextLive = false;
   try { if (localStorage.getItem('ezerOvLiveMode') === 'smart') liveMode = 'smart'; } catch {}
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻', 'n': 'ⁿ' };
+  function texPlain(src) { // overlay shows plain text, so turn LaTeX like $$\frac{5y}{2}$$ into x = 5y/2
+    const one = t => { let o = t;
+      for (let i = 0; i < 4; i++) o = o.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_, a, b) => (/^[\w.]+$/.test(a) ? a : '(' + a + ')') + '/' + (/^[\w.]+$/.test(b) ? b : '(' + b + ')'))
+        .replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)');
+      return o.replace(/\\(times|cdot)\b/g, m => m === '\\times' ? '×' : '·').replace(/\\div\b/g, '÷').replace(/\\(le|leq)\b/g, '≤').replace(/\\(ge|geq)\b/g, '≥').replace(/\\neq?\b/g, '≠').replace(/\\pi\b/g, 'π').replace(/\\approx\b/g, '≈').replace(/\\(left|right)\b/g, '').replace(/\\[,;! ]/g, ' ')
+        .replace(/\^\{?(-?\d+|n)\}?/g, (_, e) => e.split('').map(c => SUP[c] || c).join('')).replace(/[{}]/g, '').replace(/\\text\s*/g, '').replace(/\s+/g, ' ').trim(); };
+    return String(src).replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => '\n' + one(t) + '\n').replace(/\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g, (_, a, b) => one(a || b))
+      .replace(/\$([^\s$](?:[^$\n]*?[^\s$])?)\$/g, (m, t) => /^[\d.,]+$/.test(t) ? m : one(t));
+  }
   function md(src) { // small, safe markdown: code blocks, inline code, bold, links, bullets
-    const blocks = []; let t = esc(src).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => { blocks.push('<pre><button class="cc" type="button">Copy</button><code>' + c.replace(/\n$/, '') + '</code></pre>'); return '\u0000' + (blocks.length - 1) + '\u0000'; });
+    const blocks = []; let t = esc(texPlain(src)).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => { blocks.push('<pre><button class="cc" type="button">Copy</button><code>' + c.replace(/\n$/, '') + '</code></pre>'); return '\u0000' + (blocks.length - 1) + '\u0000'; });
     t = t.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
       .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
       .replace(/^#{1,3} +(.+)$/gm, '<b>$1</b>').replace(/^[ \t]*[-*] +/gm, '• ').replace(/\n/g, '<br>');

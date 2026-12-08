@@ -22,3 +22,7 @@ if(!/ezer-shell-v(4[2-9]|[5-9]\d)/.test(sw)){console.error("FAIL - SW cache bump
   const yes=["solve","what is the answer","give me the answer to my next questions","next question","answer it","explain this error","what does this say","fix"],no=["what is the answer to life","how do I solve 2x=5y","what is photosynthesis","write me a poem"];
   const bad=[...yes.filter(q=>!re.test(q)),...no.filter(q=>re.test(q))];
   if(bad.length){console.error("FAIL - NEEDS_SCREEN:",bad.join(" | "));process.exitCode=1}else console.log("ok - NEEDS_SCREEN catches on-screen questions, ignores normal ones"); }
+// overlay is plain text: LaTeX must be converted, prices left alone
+{ const a=js.indexOf("const SUP"),b=js.indexOf("function md(src)"); const f=new Function(js.slice(a,b)+";return texPlain")();
+  const ok=f("x $$\\frac{5y}{2}$$ y")&&/x\s+5y\/2\s+y/.test(f("x $$\\frac{5y}{2}$$ y"))&&f("$x = \\frac{5y}{2}$")==="x = 5y/2"&&f("costs $5 and $6")==="costs $5 and $6"&&!/\$|\\frac/.test(f("$2x = 5y$"));
+  if(!ok){console.error("FAIL - texPlain");process.exitCode=1}else console.log("ok - texPlain converts LaTeX, keeps prices"); }
