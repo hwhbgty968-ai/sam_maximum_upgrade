@@ -433,6 +433,69 @@ process.env.EZER_V1_DISCOVER = "off"; // unit tests never call Cloudflare for re
     fable._resetHealth();
   });
 
+  await t("Ezer v3: scientific calc, unit converter, calendar engine, JS syntax self-verifier, cross-model Deep check, 0 credits", async () => {
+    assert.equal(fable.versionOf("ezer-v3"), 3);
+    assert.equal(fable.versionOf("ezer-v3-deep"), 3);
+    assert.equal(fable.versionOf("ezer-v2"), 2);
+    assert.equal(fable.versionOf("ezer-v1"), 1);
+
+    // Scientific calculator
+    assert.equal(fable.evalSciArith("sqrt(144) + 5!"), 132);
+    assert.ok(fable.calcNoteV3([{ role: "user", content: "What is sqrt(256)?" }]).includes("16"));
+
+    // Unit converter
+    const u1 = fable.unitNote([{ role: "user", content: "Convert 100 km to miles and 20 C to F" }]);
+    assert.ok(u1.includes("62.1371") && u1.includes("68°F"), "got: " + u1);
+
+    // Calendar engine
+    const d1 = fable.dateNote([{ role: "user", content: "What day is 2026-12-25?" }], new Date("2026-12-08T00:00:00Z"));
+    assert.ok(d1.includes("Friday") && d1.includes("17 days from today"), "got: " + d1);
+
+    // JS syntax self-verifier catches broken draft code & passes clean code
+    const badCode = "Here you go:\n```js\nfunction broken( { return 1; }\n```";
+    const goodCode = "Fixed:\n```js\nfunction ok() { return 1; }\n```";
+    assert.equal(fable.verifyDraftCode(badCode).length, 1);
+    assert.equal(fable.verifyDraftCode(goodCode).length, 0);
+
+    // Identity injection for v3 includes exact facts + Ezer v3 identity
+    const sys = fable.injectIdentity([{ role: "user", content: "Convert 10 kg to lbs on 2026-12-25" }], 3, new Date("2026-12-08T00:00:00Z"))[0].content;
+    assert.ok(sys.includes("Ezer v3") && sys.includes("22.0462") && sys.includes("Friday"));
+
+    // Cross-model verification + automatic JS syntax feedback on Ezer v3 Deep
+    fable._resetHealth();
+    const seenModels = [];
+    const seenPrompts = [];
+    const cli = fable.createClient({
+      env: { CLOUDFLARE_API_TOKEN: "cf_secret_tok_9999", CLOUDFLARE_ACCOUNT_ID: "acct_secret_9999", EZER_V1_DISCOVER: "off" },
+      makeClient: () => ({
+        chat: {
+          completions: {
+            async create(body) {
+              seenModels.push(body.model);
+              seenPrompts.push(body.messages[body.messages.length - 1].content);
+              if (seenModels.length === 1) return { choices: [{ message: { content: badCode }, finish_reason: "stop" }] };
+              return { choices: [{ message: { content: goodCode }, finish_reason: "stop" }] };
+            }
+          }
+        }
+      })
+    });
+    const out = await cli.chat.completions.create({
+      model: "ezer-v3-deep",
+      messages: [{ role: "user", content: "Write a JavaScript function to parse CSV rows cleanly with edge cases." }]
+    });
+    assert.equal(out.choices[0].message.content, goodCode);
+    assert.equal(seenModels.length, 2, "draft + cross-model verify");
+    assert.notEqual(seenModels[0], seenModels[1], "Deep v3 uses second specialist model to verify draft");
+    assert.ok(/static JS parser caught real syntax error/i.test(seenPrompts[1]), "exact vm.Script error fed into verifier");
+
+    // 0 Ezer Credits for all v3 tiers
+    const cfg = await credits.config();
+    assert.equal(credits.quote(cfg, { feature: "chat", candidates: [{ provider: "fable", model: "ezer-v3-fast", tier: "fast" }] }), 0);
+    assert.equal(credits.quote(cfg, { feature: "chat", candidates: [{ provider: "fable", model: "ezer-v3", tier: "balanced" }] }), 0);
+    assert.equal(credits.quote(cfg, { feature: "chat", candidates: [{ provider: "fable", model: "ezer-v3-deep", tier: "deep" }] }), 0);
+  });
+
   await db.close();
   done("fable");
 })();
