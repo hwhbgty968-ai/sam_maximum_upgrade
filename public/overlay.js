@@ -43,6 +43,15 @@
     opts = opts || {};
     text = String(text || '').trim(); if (!text && shot) text = 'What is on my screen? Explain it and point out anything important or wrong.';
     if (!text || busy) return;
+    if (D && typeof D.openApp === 'function') {
+      const om = text.match(/^(?:please\s+)?(?:open|launch|switch\s+to|start)\s+([a-z0-9][a-z0-9 ._-]{0,38}?)(?:\s+(?:for\s+me|app|please|now))?[.!?]*$/i);
+      if (om && om[1] && !/^(this|that|it|the|a|an|my\s+screen|a\s+new)/i.test(om[1].trim())) {
+        lastQ = text; $('in').value = ''; grow(); add('u', esc(text)); hideClip();
+        const res = await D.openApp(om[1].trim()).catch(err => ({ ok: false, error: err.message }));
+        if (res && res.ok) { add('s', '<b>Opened ' + esc(res.app || om[1].trim()) + ' ✓</b>'); return; }
+        if (res && res.error) { add('s err', esc(res.error)); return; }
+      }
+    }
     if (!shot && !live && NEEDS_SCREEN.test(text)) { const c = await askShare(text); if (c === 'cancel') return; }
     let sendText = text; if (docs.length) { sendText = docs.map(d => '[File: ' + d.name + ']\n' + d.text.slice(0, 12000)).join('\n\n') + '\n\n' + text; docs = []; }
     let pic = shot; const manualPic = !!pic; shot = null; renderShot(); closePicker();

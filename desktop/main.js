@@ -632,6 +632,29 @@ ipcMain.handle("ezer:capture-screen", async () => {
     overlay.setBounds({ x: b.x, y: Math.min(b.y, wa.y + wa.height - nh - 10), width: b.width, height: nh });
   });
   ipcMain.on("ezer:ov-screen-settings", e => { if (fromOverlay(e) && IS_MAC) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"); });
+  ipcMain.handle("ezer:ov-open-app", async (e, rawName) => {
+    if (!fromOverlay(e)) return { ok: false, error: "Not allowed." };
+    if (!IS_MAC) return { ok: false, error: "Opening apps is supported on Mac." };
+    const clean = String(rawName || "").trim().replace(/[^a-zA-Z0-9 ._-]/g, "").slice(0, 50);
+    if (!clean) return { ok: false, error: "Name an app to open." };
+    const ALIAS = { chrome: "Google Chrome", vscode: "Visual Studio Code", "vs code": "Visual Studio Code", whatsapp: "WhatsApp", imessage: "Messages", mail: "Mail", notes: "Notes", safari: "Safari", finder: "Finder", terminal: "Terminal", spotify: "Spotify", discord: "Discord", slack: "Slack", zoom: "zoom.us", calendar: "Calendar", settings: "System Settings", calculator: "Calculator" };
+    let target = ALIAS[clean.toLowerCase()] || clean;
+    try {
+      const dirs = ["/Applications", "/System/Applications", path.join(app.getPath("home"), "Applications")];
+      const lower = target.toLowerCase();
+      for (const dir of dirs) {
+        if (!fs.existsSync(dir)) continue;
+        const found = fs.readdirSync(dir).find(f => f.endsWith(".app") && f.slice(0, -4).toLowerCase() === lower);
+        if (found) { target = found.slice(0, -4); break; }
+      }
+    } catch {}
+    return new Promise(resolve => {
+      execFile("open", ["-a", target], { timeout: 5000 }, err => {
+        if (err) return resolve({ ok: false, error: "Couldn't find an app called \"" + target + "\" on this Mac." });
+        resolve({ ok: true, app: target });
+      });
+    });
+  });
   ipcMain.handle("ezer:ov-apps", async e => {
     if (!fromOverlay(e)) return { apps: [] };
     if (!IS_MAC) return { apps: [], unsupported: true };
