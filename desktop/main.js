@@ -260,7 +260,7 @@ function registerOpenKey() {
 }
 const niceKey = k => k.replace("CommandOrControl", IS_MAC ? "⌘" : "Ctrl").replace("Alt", IS_MAC ? "⌥" : "Alt").replace(/\+/g, " + ");
 
-// ---------------------------------------------------------------- automatic background self-updater
+// ---------------------------------------------------------------- automatic background self-updater (Mac, Windows & Linux)
 const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let updating = false, pendingUpdate = null, updateApplied = false;
 
