@@ -3237,6 +3237,64 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
   }
 });
 
+
+// ---------------- Agent mode (Ezer overlay): one step at a time ----------------
+// The desktop app sends a screenshot of the scope the user picked; we answer with ONE action. The desktop app enforces the
+// scope, the allowed actions and the Esc kill switch; this route just decides the next move and refuses what it shouldn't do.
+const AGENT_BLOCKED_TASK = /\b(quiz|homework|exam|test paper|assessment|sparx|coursework|graded|mymaths|seneca)\b/i;
+const AGENT_SYSTEM = `You operate a computer for the user by looking at a screenshot and replying with ONE next action. Reply with ONLY a JSON object, no other text:
+{"say":"<one short sentence telling the user what you are doing>","action":{"type":"click","x":0.5,"y":0.5}}
+Action types: click {x,y}, double_click {x,y}, scroll {dir:"up"|"down", x?, y?}, type {text}, key {key:"return|tab|delete|space|left|right|up|down|pageup|pagedown", mods?:["shift"]} or {key:"a|c|v|x|z|f", mods:["cmd"]}, wait {ms}, and done {} when the task is finished or you cannot continue.
+x and y are fractions 0 to 1 of the screenshot (0,0 is top-left). Aim for the centre of the thing you want to click.
+Rules: do only what the user's task says, nothing else. Look at the screenshot first and check your last step worked before the next one. Never type or request passwords, card or bank details, or personal identity numbers; never buy, pay, send messages or delete anything unless the task explicitly says to; if you hit a login, a payment page or anything unexpected, use done and explain in "say". If the screen shows a graded school, homework, quiz or exam task, use done and say you can't help with that one. If the task is finished, use done with a short "say" summing it up. Keep "say" under 20 words.`;
+const AGENT_KEYS = new Set(["return", "tab", "delete", "space", "left", "right", "up", "down", "pageup", "pagedown", "a", "c", "v", "x", "z", "f"]);
+function cleanAgentAction(a) {
+  if (!a || typeof a !== "object") return null; const t = String(a.type || "");
+  const frac = v => { const n = Number(v); return n >= 0 && n <= 1 ? n : NaN; };
+  if (t === "done") return { type: "done" };
+  if (t === "wait") return { type: "wait", ms: Math.max(200, Math.min(3000, Number(a.ms) || 800)) };
+  if (t === "click" || t === "double_click") { const x = frac(a.x), y = frac(a.y); return isFinite(x) && isFinite(y) ? { type: t, x, y } : null; }
+  if (t === "scroll") { const o = { type: "scroll", dir: a.dir === "up" ? "up" : "down" }; if (isFinite(frac(a.x)) && isFinite(frac(a.y))) { o.x = frac(a.x); o.y = frac(a.y); } return o; }
+  if (t === "type") { const text = String(a.text || "").replace(/[\r\n]+/g, " ").slice(0, 300); return text ? { type: "type", text } : null; }
+  if (t === "key") { const key = String(a.key || "").toLowerCase(); if (!AGENT_KEYS.has(key)) return null; const mods = (Array.isArray(a.mods) ? a.mods : []).map(String).filter(m => m === "shift" || m === "cmd").slice(0, 1); return { type: "key", key, mods }; }
+  return null;
+}
+app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
+  upload.single("image")(req, res, err => (err ? res.status(400).json({ error: err.message }) : next()));
+}, async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: "No screenshot." });
+    const task = String(req.body.task || "").trim().slice(0, 600);
+    if (!task) return res.status(400).json({ error: "Tell Ezer what to do first." });
+    if (AGENT_BLOCKED_TASK.test(task)) return res.json({ say: "I can't do graded school work (quizzes, homework, exams) for you. Happy to help with other tasks.", action: { type: "done" }, done: true });
+    const step = Math.max(0, Math.min(200, parseInt(req.body.step, 10) || 0)); if (step > 60) return res.json({ say: "That took too many steps, so I stopped.", action: { type: "done" }, done: true });
+    const allow = { click: req.body.click === "1", type: req.body.type === "1" };
+    let history = []; try { history = JSON.parse(req.body.history || "[]").slice(-8).map(h => String(h).slice(0, 160)); } catch {}
+    const userId = req.session.userId;
+    const cands = ai.routeCandidates({ model: req.body.model, speed: ai.effortForPlan((await credits.planOf(req.user.id)).id, "balanced", { mode: "vision", message: task }).speed, mode: "vision", message: task, needVision: true, owner: roles.isOwner(req.user) });
+    if (!cands.length) return res.status(503).json({ error: "None of your AI providers can read screenshots." });
+    const route = await planRoute(userId, { feature: "images", candidates: cands });
+    if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
+    let result;
+    try {
+      result = await ai.complete({ candidates: route.candidates, messages: [
+        { role: "system", content: AGENT_SYSTEM + "\nThe user allowed: " + [allow.click && "clicking", allow.type && "typing and keys"].filter(Boolean).join(" and ") + ". Do not use any other kind of action." },
+        { role: "user", content: [{ type: "text", text: "TASK: " + task + "\nSTEP: " + (step + 1) + "\nWHAT YOU HAVE DONE SO FAR:\n" + (history.length ? history.map((h, i) => (i + 1) + ". " + h).join("\n") : "(nothing yet)") + "\n\nHere is the current screen. Reply with the JSON for the next action." }, { type: "image_url", image_url: { url: `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}` } }] }] });
+    } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
+    await settle(route.charge, route, { feature: "images", result, req }).catch(() => {});
+    const m = /\{[\s\S]*\}/.exec(String(result.text || "")); let j = null; try { j = m ? JSON.parse(m[0]) : null; } catch {}
+    let action = cleanAgentAction(j && j.action);
+    if (action && ["click", "double_click", "scroll"].includes(action.type) && !allow.click) action = null;
+    if (action && ["type", "key"].includes(action.type) && !allow.type) action = null;
+    const say = String((j && j.say) || "").slice(0, 200);
+    if (!action) return res.json({ say: say || "I couldn't work out a safe next move, so I stopped.", action: { type: "done" }, done: true });
+    res.json({ say, action, done: action.type === "done" });
+  } catch (err) {
+    logError({ requestId: req.id, userId: req.session.userId, route: "/api/agent/step", error: err });
+    res.status(502).json({ error: `${ai.describeFailure(err, { isAdmin: admin.isAdmin(req.user) })} (ref: ${req.id})` });
+  }
+});
+
 // ---------------- Chat (streaming) ----------------
 // Body: { message, conversationId, mode, model, speed,
 //         regenerate?: true            → answer the last user message again

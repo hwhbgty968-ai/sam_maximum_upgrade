@@ -5,6 +5,7 @@ const repo = path.join(__dirname, "..");
 // One test per line: two people adding tests no longer touch the same line, so pull requests stop conflicting here.
 const files = [
   "ai",
+  "agent-mode",
   "math-check",
   "db",
   "chats",

@@ -294,6 +294,48 @@
   ['dragenter', 'dragover'].forEach(n => document.addEventListener(n, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('drop'); } }));
   ['dragleave', 'drop'].forEach(n => document.addEventListener(n, e => { if (n === 'drop' || e.target === document.documentElement) document.body.classList.remove('drop'); }));
   document.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); handleFiles([...e.dataTransfer.files]); } });
+
+  // ---------- Agent mode: "Do it for me" ----------
+  // The user types a task, picks a window or the whole screen, ticks what Ezer may do, then presses Start. The desktop app
+  // enforces all of that (and Esc ends it at once); this just runs the look → decide → act loop.
+  let agentOn = false, agentCtrl = null;
+  function agentStopUI(msg) { agentOn = false; try { agentCtrl && agentCtrl.abort(); } catch {} agentCtrl = null; setBusy(false); if (msg) add('s', '<span class="hint">' + esc(msg) + '</span>'); }
+  async function runAgent(task, cfg) {
+    const st = await D.agent.start(cfg);
+    if (!st || !st.ok) { if (!(st && st.cancelled)) add('s err', esc((st && st.error) || 'Couldn’t start.')); if (st && st.needsPermission) D.screenSettings(); return; }
+    agentOn = true; setBusy(true); const history = [];
+    const card = add('s', '<b>Working on it…</b><div class="agsteps"></div><span class="hint">Press <kbd>Esc</kbd> any time to stop and remove all access.</span>'), steps = card.querySelector('.agsteps');
+    const line = t => { const d = document.createElement('div'); d.className = 'agline'; d.textContent = t; steps.append(d); $('log').scrollTop = $('log').scrollHeight; };
+    try {
+      for (let i = 0; i < 40 && agentOn; i++) {
+        const sh = await D.agent.shot(); if (!agentOn) break; if (!sh || !sh.jpeg) { line('Couldn’t see the screen: ' + ((sh && sh.error) || 'unknown')); break; }
+        const fd = new FormData(); fd.append('image', await (await fetch(sh.jpeg)).blob(), 'screen.jpg'); fd.append('task', task); fd.append('step', String(i)); fd.append('history', JSON.stringify(history));
+        fd.append('click', cfg.click ? '1' : '0'); fd.append('type', cfg.type ? '1' : '0'); agentCtrl = new AbortController();
+        const r = await fetch('/api/agent/step', { method: 'POST', body: fd, signal: agentCtrl.signal, credentials: 'same-origin' });
+        const d = await r.json().catch(() => ({})); if (!agentOn) break;
+        if (!r.ok) { line(d.error || 'Something went wrong.'); break; }
+        if (d.say) line(d.say);
+        if (d.done || !d.action || d.action.type === 'done') break;
+        const res = await D.agent.act(d.action); if (!agentOn) break;
+        if (!res || !res.ok) { line((res && res.error) || 'Couldn’t do that.'); break; }
+        history.push((d.say || d.action.type) + ' [' + d.action.type + ']'); await new Promise(r => setTimeout(r, 700));
+      }
+    } catch (e) { if (e.name !== 'AbortError') line('Stopped: ' + (e.message || 'error')); }
+    finally { const was = agentOn; agentOn = false; try { await D.agent.stop(); } catch {} setBusy(false); card.querySelector('b').textContent = was ? 'Done.' : 'Stopped.'; }
+  }
+  async function openAgent() {
+    const task = $('in').value.trim(); if (busy) return;
+    if (!task) { add('s', 'Type what you want Ezer to do first (for example “play chess as white against the computer”), then press <b>Do it for me</b>.'); return; }
+    const r = await D.listApps().catch(() => ({ apps: [] })), apps = r.apps || [];
+    const el = add('s', '<b>Let Ezer do this?</b><div class="hint" style="margin:4px 0 8px">' + esc(task) + '</div>'
+      + '<label class="agrow">Where may it work <select class="agscope"><option value="">My entire screen</option>' + apps.map(a => '<option>' + esc(a) + '</option>').join('') + '</select></label>'
+      + '<label class="agrow"><input type="checkbox" class="agclick" checked> Click</label><label class="agrow"><input type="checkbox" class="agtype" checked> Type and press keys</label>'
+      + '<div class="hint">It can only act inside that area and only do what’s ticked. Esc stops it instantly.</div><div class="acts"></div>');
+    const a = el.querySelector('.acts'), mk = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.onclick = fn; a.append(b); };
+    mk('Start', () => { const cfg = { app: el.querySelector('.agscope').value, click: el.querySelector('.agclick').checked, type: el.querySelector('.agtype').checked }; el.remove(); $('in').value = ''; grow(); runAgent(task, cfg); });
+    mk('Cancel', () => el.remove());
+  }
+  if (D && D.agent && D.platform !== 'win32' && /Mac/i.test(navigator.platform || navigator.userAgent)) { $('agentBtn').classList.remove('hidden'); $('agentBtn').onclick = openAgent; D.agent.onStopped(() => { if (agentOn) agentStopUI('Stopped (Esc). Ezer has no access to your computer now.'); }); }
   $('send').onclick = () => busy ? ctrl && ctrl.abort() : ask($('in').value);
   function reset() { if (ctrl) ctrl.abort(); convId = null; saveConv(); showStart(false); $('in').focus(); }
   $('newc').onclick = reset;
