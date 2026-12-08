@@ -261,8 +261,10 @@
   $('log').addEventListener('click', e => { const b = e.target.closest && e.target.closest('.cc'); if (!b) return; const c = b.parentElement.querySelector('code'); navigator.clipboard.writeText(c ? c.textContent : '').then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1200); }).catch(() => {}); });
   // ---- clipboard shortcuts
   const ACTIONS = [['Explain', 'Explain this simply:'], ['Summarize', 'Summarize this in a few bullet points:'], ['Fix writing', 'Fix the spelling and grammar, keep my tone, and give only the corrected text:'], ['Translate', 'Translate this into English (or into Spanish if it is already English):'], ['Reply', 'Write a short, friendly reply to this message:']];
+  // Whatever the desktop bridge hands back (string, {text}, even a stray Promise) becomes plain text, never "[object Promise]".
+  async function clipText0(v) { try { v = await v; } catch { return ''; } if (v && typeof v === 'object') v = v.text != null ? v.text : ''; v = typeof v === 'string' ? v : ''; return /^\[object \w+\]$/.test(v.trim()) ? '' : v; }
   function showClip(t) {
-    t = String(t || '').trim(); clipText = t; const box = $('clip'); box.innerHTML = '';
+    t = typeof t === 'string' ? t.trim() : ''; clipText = t; const box = $('clip'); box.innerHTML = '';
     if (!t || t.length < 2) { box.classList.add('hidden'); return; }
     const q = document.createElement('q'); q.textContent = 'Clipboard: ' + t.slice(0, 90).replace(/\s+/g, ' ') + (t.length > 90 ? '…' : ''); box.append(q);
     const ch = document.createElement('div'); ch.className = 'chips';
@@ -270,7 +272,7 @@
     box.append(ch); box.classList.remove('hidden');
   }
   function hideClip() { $('clip').classList.add('hidden'); }
-  async function refreshClip() { try { showClip(D ? await D.clipboard() : ''); } catch { hideClip(); } }
+  async function refreshClip() { try { showClip(D && D.clipboard ? await clipText0(D.clipboard()) : ''); } catch { hideClip(); } }
   // ---- input
   function grow() { const t = $('in'); t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; }
   $('in').addEventListener('input', grow);
@@ -316,7 +318,7 @@
     D.onShown(() => { $('in').focus(); $('in').select(); refreshClip(); refreshShareRow(); });
     refreshClip();
     window.addEventListener('focus', refreshShareRow);
-  } else { $('pin').classList.add('hidden'); document.querySelector('.opts').classList.add('hidden'); $('in').focus(); }
+  } else { $('pin').classList.add('hidden'); { const o = document.querySelector('.opts'); if (o) o.classList.add('hidden'); } $('in').focus(); }
   refreshShareRow();
   showStart(!!convId);
 })();
