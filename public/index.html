@@ -5742,6 +5742,7 @@ function tele(ev,detail){if(guestMode)return;api('/api/telemetry',{method:'POST'
 const TOUR=[
   [null,'Welcome to the tour','A quick look at everything Ezer can do. Skip any time, and restart it from the Guide button.'],
   ['#prompt','Ask Sam anything','Type here and press Enter. Sam works out on his own whether you need homework help, coding, research or just a chat.',()=>showSection('chat')],
+  ['#modelPick','Model picker & Ezer v3','Pick any AI model—including Ezer v3 (0 credits) with built-in scientific calculator, unit converter, calendar engine, JS code syntax self-verification, and cross-model Deep checking.'],
   ['#autoPill','Auto-detect','Sam switches into the right mode for each message: tutor, coder, researcher, web search.'],
   ['#attachImage','Attach files','Send a photo or screenshot and ask about it.'],
   ['#webToggle','Web search','Turn this on for live, up-to-date answers with sources.'],
@@ -9543,7 +9544,7 @@ async function loadUsageView(){
     // 1. Credits & AI Models
     const s1=mk('div','vu-sec');
     s1.append(mk('div','vu-sec-t',`${u.plan.label} Plan · AI Models`));
-    s1.append(vuRow('Ezer v1 (0 credits)',u.ezerV1.limit==null?`Used ${u.ezerV1.used} today · Unlimited`:`${u.ezerV1.left} / ${u.ezerV1.limit} left today · ${fmtResetCountdown(u.ezerV1.resetsAt)}`,u.ezerV1.pctLeft,u.ezerV1.limit==null,false));
+    s1.append(vuRow('Ezer v3 / v2 / v1 (0 credits)',u.ezerV1.limit==null?`Used ${u.ezerV1.used} today · Unlimited`:`${u.ezerV1.left} / ${u.ezerV1.limit} left today · ${fmtResetCountdown(u.ezerV1.resetsAt)}`,u.ezerV1.pctLeft,u.ezerV1.limit==null,false));
     if(u.fairUse){
       s1.append(vuRow('Top-model Deep fair use',`${u.fairUse.left} / ${u.fairUse.limit} left · ${fmtResetCountdown(u.fairUse.resetsAt)}`,u.fairUse.pctLeft,false,false));
     }
@@ -9651,13 +9652,15 @@ async function tryLocalOllamaChat(sendText,forceOffline){
     const spd=res.tokPerSec?(' · '+res.tokPerSec+' tok/s'):'';
     setSamText(el,finalText);
     setVia(el,engLabel+' · '+res.model+spd+' · 0 credits'+(online?' (private)':' (offline)'));
-    // Small on-device models can be wrong on facts: offer a one-tap second opinion from cloud Ezer v1 (free, 0 credits).
+    // Small on-device models can be wrong on facts: offer a one-tap second opinion from cloud Ezer v3 (free, 0 credits).
     if(!/Quick Facts|Instant Offline/.test(String(res.model||''))){
-      const chk=mk('button','secondary','✨ Double-check with Ezer v1');chk.type='button';chk.style.cssText='margin-top:8px;font-size:12px;padding:4px 10px';
+      const chk=mk('button','secondary','✨ Double-check with Ezer v3');chk.type='button';chk.style.cssText='margin-top:8px;font-size:12px;padding:4px 10px';
       chk.onclick=()=>{
         if(navigator.onLine===false||offlineAppActive){chk.textContent='You\'re offline. Tap again when connected.';return}
-        chk.disabled=true;chk.textContent='Asking Ezer v1…';window.__ezerSkipLocal=true;
-        send(sendText).finally(()=>{window.__ezerSkipLocal=false});
+        chk.disabled=true;chk.textContent='Asking Ezer v3…';window.__ezerSkipLocal=true;
+        const prevModel=currentModel;
+        if(samModels&&samModels.some(m=>m.id==='fable:ezer-v3'&&m.available)){currentModel='fable:ezer-v3';if($('modelPick'))$('modelPick').value='fable:ezer-v3'}
+        send(sendText).finally(()=>{window.__ezerSkipLocal=false;if(prevModel&&prevModel!==currentModel){currentModel=prevModel;if($('modelPick'))$('modelPick').value=prevModel}});
       };
       el.append(chk);
     }
