@@ -24,7 +24,8 @@ if(!/ezer-shell-v(4[2-9]|[5-9]\d)/.test(sw)){console.error("FAIL - SW cache bump
   if(bad.length){console.error("FAIL - NEEDS_SCREEN:",bad.join(" | "));process.exitCode=1}else console.log("ok - NEEDS_SCREEN catches on-screen questions, ignores normal ones"); }
 // overlay is plain text: LaTeX must be converted, prices left alone
 { const a=js.indexOf("const SUP"),b=js.indexOf("function md(src)"); const f=new Function(js.slice(a,b)+";return texPlain")();
-  const ok=f("x $$\\frac{5y}{2}$$ y")&&/x\s+5y\/2\s+y/.test(f("x $$\\frac{5y}{2}$$ y"))&&f("$x = \\frac{5y}{2}$")==="x = 5y/2"&&f("costs $5 and $6")==="costs $5 and $6"&&!/\$|\\frac/.test(f("$2x = 5y$"));
+  const ok=f("x $$\\frac{5y}{2}$$ y")&&/x\s+5y\/2\s+y/.test(f("x $$\\frac{5y}{2}$$ y"))&&f("$x = \\frac{5y}{2}$")==="x = 5y/2"&&f("costs $5 and $6")==="costs $5 and $6"&&!/\$|\\frac/.test(f("$2x = 5y$"))
+    &&f("x = \\pm\\sqrt[4]{y}")==="x = ±⁴√y"&&f("x = \\sqrt[3]{y}")==="x = ∛y"&&f("x = \\pm\\sqrt{5y}")==="x = ±√(5y)";
   if(!ok){console.error("FAIL - texPlain");process.exitCode=1}else console.log("ok - texPlain converts LaTeX, keeps prices"); }
 // tables and italics render (they used to show as raw | and * characters)
 { const a=js.indexOf("const esc"),a2=js.indexOf("\n",a),b=js.indexOf("const SUP"),c=js.indexOf("function add(cls"); const f=new Function(js.slice(a,a2)+";"+js.slice(b,c)+";return md")();

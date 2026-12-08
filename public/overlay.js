@@ -24,12 +24,17 @@
   function texPlain(src) { // overlay shows plain text, so turn LaTeX like $$\frac{5y}{2}$$ into x = 5y/2
     const one = t => { let o = t;
       for (let i = 0; i < 4; i++) o = o.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_, a, b) => (/^[\w.]+$/.test(a) ? a : '(' + a + ')') + '/' + (/^[\w.]+$/.test(b) ? b : '(' + b + ')'))
-        .replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)');
+        .replace(/\\sqrt\s*\[([^\]]+)\]\s*\{([^{}]*)\}/g, (_, n, x) => {
+          const ns = n.trim(), xs = x.trim();
+          const idx = ns === '3' ? '∛' : (ns.split('').map(c => SUP[c] || c).join('') + '√');
+          return idx + (/^(?:[a-zA-Z]|\d+(?:\.\d+)?)$/.test(xs) ? xs : '(' + xs + ')');
+        })
+        .replace(/\\sqrt\s*\{([^{}]*)\}/g, (_, x) => { const xs = x.trim(); return '√' + (/^(?:[a-zA-Z]|\d+(?:\.\d+)?)$/.test(xs) ? xs : '(' + xs + ')'); });
       return o.replace(/\\pm\b/g, '±').replace(/\\mp\b/g, '∓').replace(/\\infty\b/g, '∞').replace(/\\(times|cdot)\b/g, m => m === '\\times' ? '×' : '·').replace(/\\div\b/g, '÷').replace(/\\(le|leq)\b/g, '≤').replace(/\\(ge|geq)\b/g, '≥').replace(/\\neq?\b/g, '≠').replace(/\\pi\b/g, 'π').replace(/\\approx\b/g, '≈').replace(/\\(left|right)\b/g, '').replace(/\\[,;! ]/g, ' ')
         .replace(/\^\{?(-?\d+|n)\}?/g, (_, e) => e.split('').map(c => SUP[c] || c).join('')).replace(/[{}]/g, '').replace(/\\text\s*/g, '').replace(/\s+/g, ' ').trim(); };
     let res = String(src).replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => '\n' + one(t) + '\n').replace(/\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g, (_, a, b) => one(a || b))
       .replace(/\$([^\s$](?:[^$\n]*?[^\s$])?)\$/g, (m, t) => /^[\d.,]+$/.test(t) ? m : one(t));
-    // Also clean bare LaTeX commands (e.g. "x = \pm\sqrt{5y}") that weren't wrapped in $...$
+    // Also clean bare LaTeX commands (e.g. "x = \pm\sqrt{5y}" or "\sqrt[4]{y}") that weren't wrapped in $...$
     if (/\\(?:pm|mp|sqrt|[dt]?frac|times|cdot|div|leq?|geq?|neq?|pi|approx|infty)\b/.test(res)) {
       res = res.split('\n').map(l => /\\(?:pm|mp|sqrt|[dt]?frac|times|cdot|div|leq?|geq?|neq?|pi|approx|infty)\b/.test(l) ? one(l) : l).join('\n');
     }
@@ -136,7 +141,10 @@
       if (r.status === 401) { el.className = 'm s err'; el.textContent = 'Sign in to Ezer first.'; return; }
       const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Sam couldn\u2019t read that image.');
       if (d.conversationId) { convId = d.conversationId; saveConv(); } el.classList.remove('typing'); el.innerHTML = md(d.answer || ''); setCompactSummary(d.answer || '');
-      const a = document.createElement('div'); a.className = 'acts'; const cp = document.createElement('button'); cp.textContent = 'Copy'; cp.onclick = () => navigator.clipboard.writeText(d.answer || '').catch(() => {}); a.append(cp); addInsertBtn(a, d.answer || ''); el.append(a);
+      const a = document.createElement('div'); a.className = 'acts';
+      const cp = document.createElement('button'); cp.textContent = 'Copy'; cp.onclick = () => { navigator.clipboard.writeText(d.answer || '').then(() => { cp.textContent = 'Copied'; setTimeout(() => cp.textContent = 'Copy', 1200); }).catch(() => {}); };
+      const rg = document.createElement('button'); rg.textContent = 'Ask again'; rg.onclick = () => ask(text);
+      a.append(cp, rg); addInsertBtn(a, d.answer || ''); el.append(a);
     } catch (e) { if (e.name === 'AbortError') el.remove(); else { el.className = 'm s err'; el.textContent = e.message || 'Something went wrong.'; } }
     finally { el.classList?.remove('typing'); setBusy(false); ctrl = null; $('in').focus(); }
   }

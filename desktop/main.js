@@ -114,7 +114,7 @@ function showMain() { if (!win) createMain(); else { if (win.isMinimized()) win.
 
 // Ezer overlay: a small always-on-top chat with Sam. Works from anywhere, even when the main window is closed
 // (Ezer just has to be running; "Keep Ezer running in the background" does that).
-let ovCompact = false, ovFullBounds = null;
+let ovCompact = false, ovFullBounds = null, ovBlurTimer = null;
 function raiseOverlay() {
   if (!overlay || overlay.isDestroyed()) return;
   const pin = loadPrefs().overlayPinned !== false;
@@ -125,6 +125,7 @@ function raiseOverlay() {
 }
 function setOverlayCompact(on) {
   if (!overlay || overlay.isDestroyed()) return;
+  if (ovBlurTimer) { clearTimeout(ovBlurTimer); ovBlurTimer = null; }
   if (on && !ovCompact) {
     ovFullBounds = overlay.getBounds();
     ovCompact = true;
@@ -146,7 +147,17 @@ function setOverlayCompact(on) {
     overlay.setBounds({ x, y, width: w, height: h }, true);
     overlay.webContents.executeJavaScript("document.body.classList.remove('compact')").catch(() => {});
     raiseOverlay();
+    overlay.focus();
   }
+}
+function scheduleOverlayCompact() {
+  if (ovBlurTimer) clearTimeout(ovBlurTimer);
+  ovBlurTimer = setTimeout(() => {
+    ovBlurTimer = null;
+    if (!overlay || overlay.isDestroyed() || !overlay.isVisible() || ovCompact) return;
+    if (overlay.isFocused() || overlay.webContents.isDevToolsFocused()) return;
+    setOverlayCompact(true);
+  }, 120);
 }
 function toggleOverlay() {
   if (overlay && !overlay.isDestroyed() && overlay.isVisible()) {
@@ -166,8 +177,9 @@ function showOverlay() {
     if (IS_MAC) { try { overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {} }
     if (pin) raiseOverlay();
     overlay.loadURL(START + "/overlay.html");
-    overlay.on("blur", () => { if (overlay && !overlay.isDestroyed() && overlay.isVisible() && !overlay.webContents.isDevToolsFocused()) setOverlayCompact(true); });
-    overlay.on("focus", () => { if (ovCompact) setOverlayCompact(false); });
+    overlay.on("blur", scheduleOverlayCompact);
+    overlay.webContents.on("blur", scheduleOverlayCompact);
+    overlay.on("focus", () => { if (ovBlurTimer) { clearTimeout(ovBlurTimer); ovBlurTimer = null; } if (ovCompact) setOverlayCompact(false); });
     const keep = () => { if (!overlay || overlay.isDestroyed() || ovCompact) return; const b = overlay.getBounds(); ovFullBounds = b; savePrefs({ ovW: b.width, ovX: b.x, ovY: b.y }); };
     overlay.on("resized", keep); overlay.on("moved", keep);
     overlay.on("closed", () => { agent = null; overlay = null; ovCompact = false; ovFullBounds = null; setSharing(false); });

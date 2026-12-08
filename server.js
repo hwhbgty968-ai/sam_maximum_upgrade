@@ -3156,18 +3156,19 @@ app.post("/api/documents/text", requireAuth, chatLimiter, (req, res, next) => do
 async function solveOnScreen({ ai, candidates, solveCandidates, imageUrl, question, system }) {
   const read = await ai.complete({ candidates, messages: [
     { role: "system", content: system },
-    { role: "user", content: [{ type: "text", text: "Look at the screen. Find the question that still needs answering (the one with an empty answer box, or the one in focus). Reply in EXACTLY this format, nothing else:\nPROBLEM: <the full question in plain text>\nASK: <what is asked, e.g. make x the subject>\nEQUATION: <only the equation or expression, plain text with * / ^ and brackets, e.g. 7y = 3x/(2a); NONE if it is not maths>" }, { type: "image_url", image_url: { url: imageUrl } }] }] });
+    { role: "user", content: [{ type: "text", text: "Look carefully at the screen. Find the active question that still needs answering (the one with an empty answer box, or the one in focus). Read every exponent, root, fraction, coefficient and sign accurately (never confuse x^4 with 4x). Reply in EXACTLY this format, nothing else:\nPROBLEM: <the full question in plain text>\nASK: <what is asked, e.g. make x the subject>\nEQUATION: <only the equation or expression, plain text with * / ^ and brackets, e.g. 7y = 3x/(2a); NONE if it is not maths>\nBOX: <any prefix already printed outside the empty answer box, e.g. x = ± ; or NONE>" }, { type: "image_url", image_url: { url: imageUrl } }] }] });
   const g = k => ((new RegExp("^" + k + ":\\s*(.+)$", "im")).exec(read.text || "") || [])[1]?.trim() || "";
-  const problem = g("PROBLEM"), ask = g("ASK"), eq = g("EQUATION");
+  const problem = g("PROBLEM"), ask = g("ASK"), eq = g("EQUATION"), box = g("BOX");
   if (!problem || !eq || /^none$/i.test(eq) || !/[0-9a-z]/i.test(eq) || !/[=+\-*\/^]/.test(eq)) return null;
   const letters = [...new Set((eq.match(/[a-z]/gi) || []))];
   const m = /subject of(?: the formula)?(?: for)?\s+([a-z])\b/i.exec(ask + " " + problem) || /(?:solve|find|work out) (?:for )?([a-z])\b/i.exec(ask);
   const v = m ? m[1] : (letters.length === 1 ? letters[0] : null);
   let note = "", final = "", working = "", checked = null;
+  const boxNote = box && !/^none$/i.test(box) ? "\nPrinted before the answer box: " + box : "";
   for (let attempt = 0; attempt < 3; attempt++) {
     const msgs = [
-      { role: "system", content: "You are a careful maths tutor. Think it through in a WORKING section (every step), double-check by substituting back, then end with one line 'FINAL: <answer in plain text, simplified, e.g. x = 14ay/3>'. Keep every letter and number from the question: never drop or invent terms. Be exact." },
-      { role: "user", content: "Question: " + problem + "\nTask: " + ask + "\nEquation: " + eq + note }];
+      { role: "system", content: "You are a careful maths tutor. Think it through in a WORKING section (every step), double-check by substituting numbers back into the original equation, then end with one line 'FINAL: <answer>'. Rules for FINAL:\n- Keep every letter and number from the question; never drop or invent terms.\n- Always write roots in standard radical notation: √(5y), ∛y, ⁴√y, ⁵√(2y) — NEVER fractional powers like y^(1/2) or y^(1/4) unless the question explicitly asks for index/power form.\n- Include ± when taking an even root (², ⁴, ⁶, …) unless the question restricts the variable to positive values (e.g. a length or x > 0).\n- Use clean Unicode symbols (±, √, ∛, ⁴√, ², ³, /) — NEVER raw LaTeX like \\pm or \\sqrt{...}.\n- Simplify fractions and roots fully." },
+      { role: "user", content: "Question: " + problem + "\nTask: " + ask + "\nEquation: " + eq + boxNote + note }];
     const r = await ai.complete({ candidates: solveCandidates, messages: msgs });
     working = String(r.text || ""); const f = /^FINAL:\s*(.+)$/im.exec(working); final = f ? f[1].trim().replace(/^\*+|\*+$/g, "") : "";
     if (!final) { note = "\nYou must end with a line 'FINAL: ...'."; continue; }
@@ -3195,15 +3196,30 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
     const conversationId = await getOrCreateConversation(userId, idOf(req.body.conversationId), mode, store, req.body.assistant || null);
     if (!conversationId) return res.status(404).json({ error: "Chat not found." });
 
-    const vision = ai.routeCandidates({ model: req.body.model, speed: ai.effortForPlan((await credits.planOf(req.user.id)).id, req.body.speed || "balanced", { mode, message: question }).speed, mode, message: question, needVision: true, owner: roles.isOwner(req.user) });
+    const [fullHistory, settings, convAssistant, plan] = await Promise.all([
+      store.history(userId, conversationId, { limit: 60 }),
+      library.getSettings(userId),
+      store.conversationAssistant(userId, conversationId),
+      credits.planOf(req.user.id)
+    ]);
+    let pickedModel = req.body.model ?? settings.defaultModel;
+    let ultra = false;
+    if (String(pickedModel || "") === "ultra:ezer") {
+      if (roles.isOwner(req.user)) { ultra = true; pickedModel = "gemini-pro:gemini-4-neon"; } else pickedModel = "auto";
+    }
+    const reqSpeed = req.body.speed || settings.defaultSpeed || "balanced";
+    // Screen questions from the overlay shouldn't get stuck on tiny "fast" vision models; bump at least to "balanced".
+    const desiredSpeed = ultra ? "deep" : (req.body.screen === "1" && reqSpeed === "fast" ? "balanced" : reqSpeed);
+    const effSpeed = ai.effortForPlan(plan.id, desiredSpeed, { mode, message: question }).speed;
+    const vision = ai.routeCandidates({ model: pickedModel, speed: effSpeed, mode, message: question, needVision: true, owner: roles.isOwner(req.user) });
     if (!vision.length) return res.status(503).json({ error: "None of your configured AI providers can read images." });
     const route = await planRoute(userId, { feature: "images", candidates: vision });
     if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code, balance: route.charge.balance, quote: route.charge.quote });
     let result;
     if (req.body.screen === "1" && (ezerResearch.isScreenQuestion(question) || /equation|solve|answer|subject|simplif|calculat|factori|expand|formula|maths?|algebra/i.test(question))) { // on-screen maths: read → solve → verify
       try {
-        const sys = "You read screenshots accurately. Copy numbers, letters and symbols exactly.";
-        const solveCandidates = ai.routeCandidates({ model: req.body.model, speed: "deep", mode: "chat", message: "solve this maths problem step by step", owner: roles.isOwner(req.user) });
+        const sys = "You read screenshots accurately. Copy numbers, letters, exponents, fractions and symbols exactly.";
+        const solveCandidates = ai.routeCandidates({ model: pickedModel, speed: "deep", mode: "chat", message: "solve this maths problem step by step", owner: roles.isOwner(req.user) });
         const m = await solveOnScreen({ ai, candidates: route.candidates, solveCandidates: solveCandidates.length ? solveCandidates : route.candidates, imageUrl: `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`, question, system: sys });
         if (m) {
           const saved = await store.saveExchange(userId, conversationId, mode, "[Screen] " + question, m.answer, "ezer-math");
@@ -3212,10 +3228,17 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
         }
       } catch (e) { logError({ requestId: req.id, userId, route: "/api/analyse-image:math", error: e }); }
     }
+    const { recent: history } = context.condense(fullHistory);
+    const priorMsgs = history.slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 4000) }));
+    let sysPrompt = await buildSystemPrompt(userId, mode, { message: question, privateMode: priv, assistant: await library.resolveAssistant(userId, convAssistant) });
+    if (req.body.screen === "1") {
+      sysPrompt += "\n\nWhen answering from a screenshot in the Ezer overlay: read every number, symbol, exponent and detail carefully before answering. For maths, write roots in standard radical notation (√(5y), ∛y, ⁴√y) rather than fractional exponents like y^(1/4) unless index form is asked for, and never output raw LaTeX commands like \\pm or \\sqrt{...}.";
+    }
     try { result = await ai.complete({
       candidates: route.candidates,
       messages: [
-        { role: "system", content: await buildSystemPrompt(userId, mode, { message: question, privateMode: priv, assistant: await library.resolveAssistant(userId, await store.conversationAssistant(userId, conversationId)) }) },
+        { role: "system", content: sysPrompt },
+        ...priorMsgs,
         { role: "user", content: [
           { type: "text", text: question },
           { type: "image_url", image_url: { url: `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}` } }
