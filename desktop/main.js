@@ -834,7 +834,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
   const jxa = script => new Promise((resolve, reject) => execFile("osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 }, (err, out) => err ? reject(err) : resolve(String(out || "").trim())));
   async function realClick(x, y, count) {
     x = Math.round(Number(x)); y = Math.round(Number(y)); count = count === 2 ? 2 : 1; if (!isFinite(x) || !isFinite(y)) throw new Error("bad point");
-    await jxa("ObjC.import('ApplicationServices'); var p=$.CGPointMake(" + x + "," + y + "); $.CGWarpMouseCursorPosition(p); var post=function(t,n){var e=$.CGEventCreateMouseEvent(null,t,p,$.kCGMouseButtonLeft); $.CGEventSetIntegerValueField(e,$.kCGMouseEventClickState,n); $.CGEventPost($.kCGHIDEventTap,e);}; post($.kCGEventMouseMoved,0); delay(0.08); for (var i=1;i<=" + count + ";i++){post($.kCGEventLeftMouseDown,i); delay(0.05); post($.kCGEventLeftMouseUp,i); delay(0.07);} 'ok'");
+    await jxa("ObjC.import('ApplicationServices'); var p=$.CGPointMake(" + x + "," + y + "); $.CGWarpMouseCursorPosition(p); var post=function(t,n){var e=$.CGEventCreateMouseEvent(null,t,p,$.kCGMouseButtonLeft); $.CGEventSetIntegerValueField(e,$.kCGMouseEventClickState,n); $.CGEventPost($.kCGHIDEventTap,e);}; post($.kCGEventMouseMoved,0); delay(0.03); for (var i=1;i<=" + count + ";i++){post($.kCGEventLeftMouseDown,i); delay(0.03); post($.kCGEventLeftMouseUp,i); delay(0.04);} 'ok'");
   }
   const SAFE_APP = /^[\w .&()+-]{1,60}$/;
   const KEYS = { return: 36, tab: 48, delete: 51, space: 49, left: 123, right: 124, down: 125, up: 126, pageup: 116, pagedown: 121 };
@@ -894,8 +894,8 @@ ipcMain.handle("ezer:capture-screen", async () => {
       const cw = Math.max(16, Math.min(tsz.width - cx, Math.round(b.width * sx)));
       const ch = Math.max(16, Math.min(tsz.height - cy, Math.round(b.height * sy)));
       let img = thumb.crop({ x: cx, y: cy, width: cw, height: ch });
-      const sz = img.getSize(); if (sz.width > 1400) img = img.resize({ width: 1400 });
-      return { name: agent.name, jpeg: "data:image/jpeg;base64," + img.toJPEG(80).toString("base64") };
+      const sz = img.getSize(); if (sz.width > 1024) img = img.resize({ width: 1024 });
+      return { name: agent.name, jpeg: "data:image/jpeg;base64," + img.toJPEG(72).toString("base64") };
     } catch (err) { return { error: String(err && err.message || err) }; }
   });
   ipcMain.handle("ezer:ov-agent-act", async (e, a) => {
@@ -910,7 +910,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
         await sleep(Math.max(200, Math.min(3000, Number(a.ms) || 800)));
         return { ok: true };
       }
-      if (["click", "double_click", "scroll"].includes(type)) {
+      if (["click", "click_pair", "double_click", "scroll"].includes(type)) {
         if (!agent.allow.click) return { ok: false, error: "Clicking isn't allowed for this run." };
         const nx = Number(a.x), ny = Number(a.y);
         if (type !== "scroll" || isFinite(nx)) { if (!(nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1)) return { ok: false, error: "That point is outside the allowed area." }; }
@@ -919,14 +919,24 @@ ipcMain.handle("ezer:capture-screen", async () => {
         let Y = Math.round(b.y + (isFinite(ny) ? ny : 0.5) * b.height);
         // Never click the bottom 10px edge where macOS reveals the Dock.
         if (!agent.app) Y = Math.min(Y, d0.bounds.y + d0.bounds.height - 10);
-        agent.lastX = X; agent.lastY = Y;
-        showAgentHud(X, Y, type === "scroll" ? ("Ezer · Scrolling " + (a.dir === "up" ? "up" : "down")) : type === "double_click" ? "Ezer · Double-clicking…" : "Ezer · Clicking…", true);
+        let X2 = null, Y2 = null;
+        if (type === "click_pair") {
+          const nx2 = Number(a.x2), ny2 = Number(a.y2);
+          if (!(nx2 >= 0 && nx2 <= 1 && ny2 >= 0 && ny2 <= 1)) return { ok: false, error: "Second point is outside the allowed area." };
+          X2 = Math.round(b.x + nx2 * b.width);
+          Y2 = Math.round(b.y + ny2 * b.height);
+          if (!agent.app) Y2 = Math.min(Y2, d0.bounds.y + d0.bounds.height - 10);
+        }
+        agent.lastX = X2 != null ? X2 : X; agent.lastY = Y2 != null ? Y2 : Y;
+        showAgentHud(X, Y, type === "scroll" ? ("Ezer · Scrolling " + (a.dir === "up" ? "up" : "down")) : type === "double_click" ? "Ezer · Double-clicking…" : type === "click_pair" ? "Ezer · Moving…" : "Ezer · Clicking…", true);
         // Only hide the overlay when the click point is actually underneath the overlay window (eliminates constant flickering).
         const ob = wasVisible ? overlay.getBounds() : null;
-        const coversClick = !!(ob && X >= ob.x - 4 && X <= ob.x + ob.width + 4 && Y >= ob.y - 4 && Y <= ob.y + ob.height + 4);
-        if (coversClick) { suppressActivate = Date.now() + 3000; overlay.hide(); await sleep(80); }
+        const hitsOv = (px, py) => !!(ob && px >= ob.x - 4 && px <= ob.x + ob.width + 4 && py >= ob.y - 4 && py <= ob.y + ob.height + 4);
+        const coversClick = hitsOv(X, Y) || (X2 != null && hitsOv(X2, Y2));
+        if (coversClick) { suppressActivate = Date.now() + 3000; overlay.hide(); await sleep(60); }
         try {
           if (type === "scroll") { if (isFinite(nx)) await realClick(X, Y, 1); await osa('tell application "System Events" to key code ' + (a.dir === "up" ? 116 : 121)); }
+          else if (type === "click_pair") { await realClick(X, Y, 1); await sleep(160); showAgentHud(X2, Y2, "Ezer · Moving…", true); await realClick(X2, Y2, 1); }
           else await realClick(X, Y, type === "double_click" ? 2 : 1);
         } finally { if (coversClick && agent && overlay && !overlay.isDestroyed()) overlay.showInactive(); }
       } else if (type === "type") {

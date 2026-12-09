@@ -3335,7 +3335,7 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
 // scope, the allowed actions and the Esc kill switch; this route just decides the next move and refuses what it shouldn't do.
 const AGENT_SYSTEM = `You operate a computer for the user by looking at a screenshot and replying with ONE next action. Reply with ONLY a JSON object, no other text:
 {"say":"<one short sentence telling the user what you are doing>","action":{"type":"click","x":0.5,"y":0.5}}
-Action types: click {x,y}, double_click {x,y}, scroll {dir:"up"|"down", x?, y?}, type {text}, key {key:"return|tab|delete|space|left|right|up|down|pageup|pagedown", mods?:["shift"]} or {key:"a|c|v|x|z|f", mods:["cmd"]}, wait {ms}, and done {} when the task is finished or you cannot continue.
+Action types: click {x,y}, click_pair {x,y,x2,y2} (clicks x,y then x2,y2 in one fast step — ideal for moving a chess piece or clicking two targets in a row), double_click {x,y}, scroll {dir:"up"|"down", x?, y?}, type {text}, key {key:"return|tab|delete|space|left|right|up|down|pageup|pagedown", mods?:["shift"]} or {key:"a|c|v|x|z|f", mods:["cmd"]}, wait {ms}, and done {} when the task is finished or you cannot continue.
 x and y are fractions 0 to 1 of the screenshot (0,0 is top-left). The screenshot has a faint 0.1–0.9 coordinate grid labeled along the top and left edges (x increases left→right, y increases top→bottom): READ x and y directly from those grid lines so your clicks land dead-centre on the target.
 Rules: do only what the user's task says, nothing else. Look at the screenshot first and check your last step worked before the next one. Never click the OS Dock or menu bar unless the task explicitly asks. For board games (like chess), first click the piece you want to move, then on the next step click one of the highlighted legal destination squares—play smart, legal moves and check the board carefully. Never type or request passwords, card or bank details, or personal identity numbers; never buy, pay, send messages or delete anything unless the task explicitly says to; if you hit a login, a payment page or anything unexpected, use done and explain in "say". Do the work yourself: if the task is to answer a question shown on screen, work out the answer from the screenshot, click the answer box, type the answer, then click the submit button; never say you will hand it to someone else. If the screenshot shows Ezer itself instead of the page you need, use wait once, and if it is still Ezer use done and say so. If the task is finished, use done with a short "say" summing it up. Only use done for success when the CURRENT screenshot clearly shows the goal achieved (for a game: your move is on the board and it is the opponent's turn; a pause or menu screen means it is NOT done). If your history says an action changed nothing, try once more at the centre of the target, then use done and honestly say it didn't work. Dismiss pause menus or popups that block the task first. Keep "say" under 20 words.`;
 const AGENT_KEYS = new Set(["return", "tab", "delete", "space", "left", "right", "up", "down", "pageup", "pagedown", "a", "c", "v", "x", "z", "f"]);
@@ -3373,6 +3373,7 @@ function cleanAgentAction(a, dims) {
   if (t === "done") return { type: "done" };
   if (t === "wait") return { type: "wait", ms: Math.max(200, Math.min(3000, Number(a.ms) || 800)) };
   if (t === "click" || t === "double_click") { const x = fx(a.x), y = fy(a.y); return isFinite(x) && isFinite(y) ? { type: t, x, y } : null; }
+  if (t === "click_pair") { const x = fx(a.x), y = fy(a.y), x2 = fx(a.x2), y2 = fy(a.y2); return isFinite(x) && isFinite(y) && isFinite(x2) && isFinite(y2) ? { type: t, x, y, x2, y2 } : null; }
   if (t === "scroll") { const o = { type: "scroll", dir: a.dir === "up" ? "up" : "down" }; if (isFinite(fx(a.x)) && isFinite(fy(a.y))) { o.x = fx(a.x); o.y = fy(a.y); } return o; }
   if (t === "type") { const text = String(a.text || "").replace(/[\r\n]+/g, " ").slice(0, 300); return text ? { type: "type", text } : null; }
   if (t === "key") { const key = String(a.key || "").toLowerCase(); if (!AGENT_KEYS.has(key) && !/^[a-z0-9]$/.test(key)) return null; const mods = [...new Set((Array.isArray(a.mods) ? a.mods : []).map(String))].filter(m => ["shift", "cmd", "option", "control"].includes(m)); if (key === "q" && mods.includes("cmd")) return null; return { type: "key", key, mods }; }
@@ -3390,8 +3391,9 @@ app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
     let history = []; try { history = JSON.parse(req.body.history || "[]").slice(-8).map(h => String(h).slice(0, 160)); } catch {}
     const userId = req.session.userId;
     const plan = await credits.planOf(req.user.id);
-    // Agent steps need fast, accurate vision (1-2s per click) rather than slow "deep" thinking models.
-    const cands = ai.routeCandidates({ model: req.body.model, speed: ai.effortForPlan(plan.id, "balanced", { mode: "vision", message: task }).speed, mode: "vision", message: task, needVision: true, owner: roles.isOwner(req.user) });
+    // Agent steps need fast vision responses (~1s per step); honour user's speed selector, defaulting to "fast".
+    const wantSpeed = req.body.speed === "balanced" ? "balanced" : "fast";
+    const cands = ai.routeCandidates({ model: req.body.model, speed: ai.effortForPlan(plan.id, wantSpeed, { mode: "vision", message: task }).speed, mode: "vision", message: task, needVision: true, owner: roles.isOwner(req.user) });
     if (!cands.length) return res.status(503).json({ error: "None of your AI providers can read screenshots." });
     const route = await planRoute(userId, { feature: "images", candidates: cands });
     if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
@@ -3408,7 +3410,7 @@ app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
       if (!attempt) await settle(route.charge, route, { feature: "images", result, req }).catch(() => {});
       raw = String(result.text || ""); const m = firstJsonObject(raw); j = parseLooseJson(m);
       action = cleanAgentAction(j && (j.action || (j.type ? j : null)), dims);
-      if (action && ["click", "double_click", "scroll"].includes(action.type) && !allow.click) action = null;
+      if (action && ["click", "click_pair", "double_click", "scroll"].includes(action.type) && !allow.click) action = null;
       if (action && ["type", "key"].includes(action.type) && !allow.type) action = null;
     }
     const say = String((j && j.say) || "").slice(0, 200);

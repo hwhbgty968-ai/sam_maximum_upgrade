@@ -573,7 +573,7 @@
         prevSig = sig;
         const gridBlob = await withAgentGrid(sh.jpeg);
         const fd = new FormData(); fd.append('image', gridBlob, 'screen.jpg'); fd.append('task', task); fd.append('step', String(i)); fd.append('history', JSON.stringify(history));
-        fd.append('click', cfg.click ? '1' : '0'); fd.append('type', cfg.type ? '1' : '0'); agentCtrl = new AbortController();
+        fd.append('speed', $('speed').value || 'fast'); fd.append('click', cfg.click ? '1' : '0'); fd.append('type', cfg.type ? '1' : '0'); agentCtrl = new AbortController();
         const r = await fetch('/api/agent/step', { method: 'POST', body: fd, signal: agentCtrl.signal, credentials: 'same-origin' });
         const d = await r.json().catch(() => ({})); if (!agentOn) break;
         if (!r.ok) { line(d.error || 'Something went wrong.'); break; }
@@ -582,7 +582,7 @@
         const res = await D.agent.act(d.action); if (!agentOn) break;
         if (!res || !res.ok) { line((res && res.error) || 'Couldn’t do that.'); break; }
         const coords = d.action.x != null && d.action.y != null ? (' ' + Number(d.action.x).toFixed(2) + ',' + Number(d.action.y).toFixed(2)) : '';
-        history.push((d.say || d.action.type) + ' [' + d.action.type + coords + ']'); await new Promise(r => setTimeout(r, 700));
+        history.push((d.say || d.action.type) + ' [' + d.action.type + coords + ']'); await new Promise(r => setTimeout(r, 320));
       }
     } catch (e) { if (e.name !== 'AbortError') line('Stopped: ' + (e.message || 'error')); }
     finally { const was = agentOn; agentOn = false; try { await D.agent.stop(); } catch {} setBusy(false); card.querySelector('b').textContent = was ? 'Done.' : 'Stopped.'; }
