@@ -328,7 +328,7 @@
   const RING_MAX = 12, RING_MS = 500, STRIP_FRAMES = 8; // two small frames a second: the strip covers the last ~4s in half-second steps
   function stripLayout(count, width, ar) { const n = Math.max(1, count), tw = Math.floor(width / n), th = Math.round(tw * (ar || 0.625)); return { n, tw, th, label: 18 }; }
   async function tickRing() {
-    if (!live || document.hidden) return; const l = live, f = await liveFrame(false); if (!f || live !== l) return;
+    if (!live || document.hidden || capBusy) return; const l = live, f = await liveFrame(false); if (!f || live !== l) return;
     const g = await frameGrid(f.blob);
     const r = l.ring || (l.ring = []);
     const changed = !l.lastRingGrid || !g || maxBlockDiff(g, l.lastRingGrid) >= 4;
@@ -360,8 +360,10 @@
     if (noMotion) return { pic: f, text, grid };
     const m = await withMotion(f); return { pic: m.pic, text: m.note + text, grid };
   }
+  let capBusy = 0; // a capture is running: the half-second ticks wait so they never collide with it
   async function liveFrame(full, quiet) {
     if (!live) return null;
+    capBusy++;
     try {
       if (live.stream) { const v = live.video, c = document.createElement('canvas'), sc = Math.min(1, (full ? 1600 : 320) / (v.videoWidth || 1)); c.width = Math.max(1, v.videoWidth * sc); c.height = Math.max(1, v.videoHeight * sc);
         c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', full ? 0.82 : 0.6)); return { blob, url: URL.createObjectURL(blob), name: live.name, screen: !!live.screen }; }
@@ -370,6 +372,7 @@
       if (c.error || !c.jpeg) { if (full && !quiet) add('s err', esc(c.error || 'Couldn\u2019t see that window any more. Pick it again.')); return null; }
       return { blob: dataUrlToBlob(c.jpeg), url: c.jpeg, name: live.name, screen: !!c.screen || !!live.screen };
     } catch { return null; }
+    finally { capBusy--; }
   }
   function renderLive(thumb) {
     const b = $('livebar'); if (!live) { b.classList.add('hidden'); b.innerHTML = ''; return; }

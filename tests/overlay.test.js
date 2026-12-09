@@ -40,3 +40,8 @@ if(!/ezer-shell-v(4[2-9]|[5-9]\d)/.test(sw)){console.error("FAIL - SW cache bump
   const ok=f.RING_MAX>=f.STRIP_FRAMES&&f.RING_MS<=500&&f.STRIP_FRAMES===8&&L.n===8&&L.tw===200&&L.th===125&&f.stripLayout(0,1600).n===1
     &&/ringTimer = setInterval\(tickRing/.test(js)&&/clearInterval\(ringTimer\)/.test(js)&&/liveShot\(sendText\)/.test(js)&&/oldest on the left/.test(js)&&!/live\.frame \|\| await liveFrame\(true\)/.test(js);
   if(!ok){console.error("FAIL - live motion strip");process.exitCode=1}else console.log("ok - live view sends a fresh frame plus the last seconds of motion"); }
+
+// captures take turns: the half-second ticks wait for a running capture, and the desktop app serialises + retries once
+{ const m=fs.readFileSync(__dirname+"/../desktop/main.js","utf8");
+  const ok=/capBusy\+\+/.test(js)&&/finally \{ capBusy--; \}/.test(js)&&/capBusy\) return; const l = live/.test(js)&&/const capLock = fn =>/.test(m)&&/capLock\(async \(\) => \(await grab\(\)\) \|\| \(await sleep\(180\), await grab\(\)\)\)/.test(m);
+  if(!ok){console.error("FAIL - capture serialisation");process.exitCode=1}else console.log("ok - screen captures take turns and retry once"); }
