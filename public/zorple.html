@@ -331,6 +331,8 @@
   .dstat{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--box);text-align:center}
   .dstat b{display:block;font:800 24px var(--display);color:var(--text)}.dstat small{color:var(--muted);font-size:12px}
   #community .line-form{margin-top:4px}#community .links{margin-top:6px;display:flex;gap:8px;flex-wrap:wrap}
+  .also{margin:22px 0 4px}.also h3{margin:0 0 8px;font-size:14px;color:var(--muted);font-weight:600}
+  .also .chips button{max-width:100%}.also .ccard{padding:12px 14px;gap:4px}
   .crow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.cname{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.cname b{font-weight:600;overflow-wrap:anywhere}.cname a{color:var(--muted);font-size:13px}
   #submit .links{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}#submit .links a{padding:8px 14px;border:1px solid var(--line);border-radius:10px;color:var(--text);text-decoration:none;font-size:14px}
   .panel.news,#submit .panel,#about .panel{display:block}.news div+div{margin-top:14px}.news b{display:block;margin-bottom:5px;color:var(--text)}.news ul{margin:0;padding-left:18px;color:var(--muted);line-height:1.55}.news strong{color:var(--text);font-weight:600;margin-right:4px}
@@ -870,7 +872,7 @@
     <footer class="homefoot"><span>Zorple · Powered by Ezer</span><a href="/">Open Ezer</a><a href="/privacy">Privacy</a><a href="https://www.tiktok.com/@ezer.ai007" rel="noopener">TikTok</a></footer>
   </div>
   <div id="stick">
-  <div id="kinds" role="group" aria-label="Type of results" hidden><button type="button" data-kind="web">Web</button><button type="button" data-kind="news">News</button><button type="button" data-kind="images">Images</button><button type="button" data-kind="videos">Videos</button><button type="button" data-kind="shopping">Shopping</button><button type="button" data-kind="research">Research</button></div>
+  <div id="kinds" role="group" aria-label="Type of results" hidden><button type="button" data-kind="web">All</button><button type="button" data-kind="news">News</button><button type="button" data-kind="images">Images</button><button type="button" data-kind="videos">Videos</button><button type="button" data-kind="shopping">Shopping</button><button type="button" data-kind="research">Research</button></div>
   <div id="filters" hidden><label>Date<select id="fFresh"><option value="">Any time</option><option value="day">Past day</option><option value="week">Past week</option><option value="month">Past month</option><option value="year">Past year</option></select></label><label>Region<select id="fRegion"><option value="">Default</option><option value="uk">United Kingdom</option><option value="us">United States</option><option value="world">Anywhere</option></select></label><label>Language<select id="fLang"><option value="">Any</option><option value="en">English</option><option value="fr">French</option><option value="de">German</option><option value="es">Spanish</option></select></label></div>
   <p id="privacyNote" hidden><b>Private tab.</b> Searches here aren’t kept on this device. Brave, Ezer’s servers, your network and websites you open can still see what you do.</p>
   <p id="notice" role="status" hidden></p>
@@ -1016,7 +1018,7 @@
     if(t.q||t.page)closePane();document.body.classList.toggle('searched',!!t.q);$('q').value=t.q;drawClear();hideSuggest();drawRecent();document.title=(t.private?'Private tab':t.q||'Search')+' · Zorple';
     $('privacyNote').hidden=!t.private;$('instant').hidden=true;$('instant').textContent='';
     say('');$('results').textContent='';$('credit').textContent=CREDIT;
-    $('kinds').hidden=!t.q;$('modeName').textContent=news?'News':({images:'Images',videos:'Videos',shopping:'Shopping',research:'Research'})[t.kind]||'Web';
+    $('kinds').hidden=!t.q;$('modeName').textContent=news?'News':({images:'Images',videos:'Videos',shopping:'Shopping',research:'Research'})[t.kind]||'All';
     var fb=$('filters');fb.hidden=!t.q;$('fFresh').value=t.fresh||'';$('fRegion').value=t.region||'';$('fLang').value=t.lang||'';$('fFresh').disabled=t.kind==='images';
     $('kinds').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.kind===(t.kind||'web')))});
     $('tools').hidden=true;$('answer').hidden=true;
@@ -1089,6 +1091,25 @@
       if(t.kind==='shopping'&&(x.price||x.shop)){var tag=el('div','shopline');if(x.price)tag.append(el('strong',null,x.price));if(x.shop)tag.append(el('span','chip','Shop'));box.append(site,a,tag,marked(el('p'),x.snippet,t.q),acts)}
       else box.append(site,a,marked(el('p'),x.snippet,t.q),acts);$('results').append(box);
     });
+    if(!t.kind||t.kind==='web')alsoTry(t);
+  }
+
+  // The "All" view: web results plus, for free, what the Community has made on the same topic and quick jumps to the other tabs.
+  function alsoTry(t){
+    var box=el('div','also'),row=el('div','chips');box.append(el('h3',null,'Also try'),row);
+    [['images','Images'],['videos','Videos'],['news','News'],['shopping','Shopping'],['research','Research']].forEach(function(k){
+      var b=el('button',null,k[1]+' for \u201c'+(t.q.length>24?t.q.slice(0,24)+'\u2026':t.q)+'\u201d');b.type='button';
+      b.onclick=function(){t.kind=k[0];t.answer=null;t.loading=false;t.error='';render()};row.append(b)});
+    $('results').append(box);
+    json('/api/explore?sort=trending&q='+encodeURIComponent(t.q)).then(function(d){
+      if(tab()!==t||!d.apps||!d.apps.length||!document.body.contains(box))return;
+      var wrap=el('div','also'),g=el('div','cgrid');wrap.append(el('h3',null,'From Community Creations'),g);
+      d.apps.slice(0,3).forEach(function(a){
+        var c=el('div','ccard'),o=el('a',null,a.title);o.href='/a/'+encodeURIComponent(a.slug);o.rel='noopener';
+        c.append(el('b',null,a.title),el('small',null,(a.username?'by @'+a.username+' \u00b7 ':'')+(a.views||0)+' views \u00b7 '+(a.likes||0)+' likes'),(function(){var r=el('div','acts');r.append(Object.assign(o,{textContent:'Open'}));return r})());
+        g.append(c)});
+      box.before(wrap);
+    }).catch(function(){});
   }
 
   // Recent searches stay in this browser only and power the suggestions, as in Google and Safari.
@@ -1959,7 +1980,16 @@
             .catch(function(e){mix.disabled=false;if(e.status===401)lock();note.textContent=e.message})};
         var sh=el('button',null,'🔗');sh.type='button';sh.title='Copy share link';
         sh.onclick=function(){copyShareUrl(a.slug)};
-        var r=el('div','acts');r.append(play,see,mix,sh);
+        var rep=el('button',null,'⚑');rep.type='button';rep.title='Report this creation';rep.setAttribute('aria-label','Report');
+        rep.onclick=function(){
+          var sel=el('select');sel.setAttribute('aria-label','Why are you reporting this?');
+          [['','Why report?'],['spam','Spam'],['inappropriate','Inappropriate'],['broken','Broken'],['stolen','Stolen'],['other','Other']].forEach(function(o){var op=el('option',null,o[1]);op.value=o[0];sel.append(op)});
+          sel.onchange=function(){if(!sel.value)return;var v=sel.value;sel.disabled=true;
+            json('/api/explore/'+encodeURIComponent(a.slug)+'/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:v})})
+              .then(function(){sel.replaceWith(el('small',null,'Reported. Thanks.'))})
+              .catch(function(e){sel.replaceWith(rep);if(e.status===401)lock();note.textContent=e.message})};
+          rep.replaceWith(sel);sel.focus()};
+        var r=el('div','acts');r.append(play,see,mix,sh,rep);
         body.append(top);
         if(a.parent&&a.parent.slug){
           var rb=el('button','cremix-src','🔀 Remix of "'+a.parent.title+'"');rb.type='button';

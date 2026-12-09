@@ -66,6 +66,7 @@ const zorpleTools = require("./lib/zorple-tools");
 const zorpleConfig = require("./lib/zorple-config");
 const zorpleStats = require("./lib/zorple-stats");
 const zorpleFeed = require("./lib/zorple-feed");
+const creationMod = require("./lib/creation-mod").createCreationMod({ db });
 const lastActive = require("./lib/last-active");
 const advice = require("./lib/advice");
 const connected = require("./lib/connected");
@@ -2778,6 +2779,13 @@ app.get("/api/admin/overview", adminView, wrap(async (req, res) => res.json({ ..
 // Zorple on the admin dashboard. Admins manage the site lists; the limits decide spending, so only the Creator changes them.
 const zorpleNumbers = days => zorpleStats.stats(db, { days, braveReady: !!(process.env.BRAVE_SEARCH_API_KEY || process.env.BRAVE_API_KEY || "").trim() });
 const zorpleAdmin = async () => ({ ...(await zorpleNumbers(14)), config: zorpleConfig.describe() });
+app.post("/api/explore/:slug/report", requireAuth, zorpleSaveLimiter, api(async (req, res) => {
+  const src = await appdata.bySlug(req.params.slug);
+  if (!src) return res.status(404).json({ error: "That creation wasn't found." });
+  res.json(await creationMod.report(src.id, req.user.id, (req.body || {}).reason));
+}));
+app.get("/api/admin/creations/reports", adminView, wrap(async (req, res) => res.json({ items: await creationMod.queue() })));
+app.post("/api/admin/creations/:id/decide", requireAdmin, wrap(async (req, res) => res.json(await creationMod.decide(Number(req.params.id), String((req.body || {}).action || "")))));
 app.get("/api/admin/zorple", adminView, wrap(async (req, res) => res.json(await zorpleAdmin())));
 app.put("/api/admin/zorple/sites", adminOnly, api(async (req, res) => {
   await zorpleConfig.saveSites(db, req.body || {});

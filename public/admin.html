@@ -136,6 +136,8 @@ body.view-only #app input:disabled,body.view-only #app select:disabled,body.view
     </section>
 
     <section id="s-zorple" class="section">
+      <div class="fieldset"><h3>Reported creations</h3><p class="muted">Hidden from the gallery automatically at 3 reports. Keep it (clear) or take it down for good (remove).</p>
+        <div class="panel"><table id="zReports"></table></div><div class="msg" id="zReportsMsg"></div></div>
       <p class="muted"><a href="/zorple" target="_blank" rel="noopener">Open Zorple</a> · Searches are counted as daily totals. What people searched for is never kept.</p>
       <div id="zNotice" class="notice" hidden></div>
       <div id="zCards" class="cards"></div>
@@ -677,7 +679,25 @@ function drawZorple(d) {
   $("zLimitsSave").disabled = !iAmOwner;
   $("zBlocked").value = d.config.blocked.join("\n"); $("zTrusted").value = d.config.trusted.join("\n");
 }
-async function loadZorple() { $("zLimitsMsg").textContent = $("zSitesMsg").textContent = ""; drawZorple(await api("/api/admin/zorple")); }
+async function loadReported() {
+  const t = $("zReports"); t.textContent = "";
+  let d; try { d = await api("/api/admin/creations/reports"); } catch (e) { $("zReportsMsg").textContent = e.message; return; }
+  if (!d.items.length) { t.innerHTML = '<tr><td class="muted">Nothing reported.</td></tr>'; return; }
+  for (const it of d.items) {
+    const tr = document.createElement("tr"), td = k => { const c = document.createElement("td"); c.textContent = k; tr.append(c); return c; };
+    const a = document.createElement("a"); a.href = "/a/" + encodeURIComponent(it.slug); a.target = "_blank"; a.rel = "noopener"; a.textContent = it.title;
+    td("").append(a);
+    td("@" + (it.username || "?")); td(it.reports + " report" + (it.reports === 1 ? "" : "s") + (it.hidden ? " · hidden" : "")); td(Object.entries(it.reasons).map(([k, v]) => k + " ×" + v).join(", "));
+    const c = document.createElement("td");
+    for (const [label, action] of [["Keep", "clear"], ["Remove", "remove"]]) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "small"; b.textContent = label;
+      b.onclick = async () => { b.disabled = true; try { await api("/api/admin/creations/" + it.id + "/decide", { method: "POST", body: JSON.stringify({ action }) }); loadReported(); } catch (e) { b.disabled = false; $("zReportsMsg").textContent = e.message; } };
+      c.append(b, " ");
+    }
+    tr.append(c); t.append(tr);
+  }
+}
+async function loadZorple() { loadReported(); $("zLimitsMsg").textContent = $("zSitesMsg").textContent = ""; drawZorple(await api("/api/admin/zorple")); }
 async function saveZorple(path, body, msg, button) {
   button.disabled = true; $(msg).textContent = "Saving…";
   try { drawZorple(await api("/api/admin/zorple/" + path, { method: "PUT", body: JSON.stringify(body) })); $(msg).textContent = "Saved. Applies straight away."; button.disabled = false; }
