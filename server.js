@@ -3389,13 +3389,9 @@ app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
     const allow = { click: req.body.click === "1", type: req.body.type === "1" };
     let history = []; try { history = JSON.parse(req.body.history || "[]").slice(-8).map(h => String(h).slice(0, 160)); } catch {}
     const userId = req.session.userId;
-    const [settings, plan] = await Promise.all([library.getSettings(userId), credits.planOf(req.user.id)]);
-    let pickedModel = req.body.model ?? settings.defaultModel;
-    let ultra = false;
-    if (String(pickedModel || "") === "ultra:ezer") {
-      if (roles.isOwner(req.user)) { ultra = true; pickedModel = "gemini-pro:gemini-4-neon"; } else pickedModel = "auto";
-    }
-    const cands = ai.routeCandidates({ model: pickedModel, speed: ai.effortForPlan(plan.id, ultra ? "deep" : "balanced", { mode: "vision", message: task }).speed, mode: "vision", message: task, needVision: true, owner: roles.isOwner(req.user) });
+    const plan = await credits.planOf(req.user.id);
+    // Agent steps need fast, accurate vision (1-2s per click) rather than slow "deep" thinking models.
+    const cands = ai.routeCandidates({ model: req.body.model, speed: ai.effortForPlan(plan.id, "balanced", { mode: "vision", message: task }).speed, mode: "vision", message: task, needVision: true, owner: roles.isOwner(req.user) });
     if (!cands.length) return res.status(503).json({ error: "None of your AI providers can read screenshots." });
     const route = await planRoute(userId, { feature: "images", candidates: cands });
     if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });

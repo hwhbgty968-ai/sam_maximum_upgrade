@@ -857,7 +857,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
     let bounds, name;
     try {
       if (appName) { if (!SAFE_APP.test(appName)) return { ok: false, error: "Bad app name." }; await osa('tell application "' + appName + '" to activate'); await sleep(500); bounds = await appBounds(appName); name = appName; }
-      else { bounds = screen.getPrimaryDisplay().workArea; name = "your screen (excluding Dock & menu bar)"; }
+      else { bounds = screen.getPrimaryDisplay().bounds; name = "your entire screen"; }
     } catch { return { ok: false, error: "Couldn't find a window for " + appName + ". Open it first." }; }
     const can = [allow.click && "click", allow.type && "type and press keys"].filter(Boolean).join(" and ");
     const { response } = await dialog.showMessageBox(overlay && !overlay.isDestroyed() ? overlay : undefined, {
@@ -914,7 +914,11 @@ ipcMain.handle("ezer:capture-screen", async () => {
         if (!agent.allow.click) return { ok: false, error: "Clicking isn't allowed for this run." };
         const nx = Number(a.x), ny = Number(a.y);
         if (type !== "scroll" || isFinite(nx)) { if (!(nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1)) return { ok: false, error: "That point is outside the allowed area." }; }
-        const b = agent.bounds, X = Math.round(b.x + (isFinite(nx) ? nx : 0.5) * b.width), Y = Math.round(b.y + (isFinite(ny) ? ny : 0.5) * b.height);
+        const b = agent.bounds, d0 = screen.getPrimaryDisplay();
+        const X = Math.round(b.x + (isFinite(nx) ? nx : 0.5) * b.width);
+        let Y = Math.round(b.y + (isFinite(ny) ? ny : 0.5) * b.height);
+        // Never click the bottom 10px edge where macOS reveals the Dock.
+        if (!agent.app) Y = Math.min(Y, d0.bounds.y + d0.bounds.height - 10);
         agent.lastX = X; agent.lastY = Y;
         showAgentHud(X, Y, type === "scroll" ? ("Ezer · Scrolling " + (a.dir === "up" ? "up" : "down")) : type === "double_click" ? "Ezer · Double-clicking…" : "Ezer · Clicking…", true);
         // Only hide the overlay when the click point is actually underneath the overlay window (eliminates constant flickering).
