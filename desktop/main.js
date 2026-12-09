@@ -834,7 +834,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
   const jxa = script => new Promise((resolve, reject) => execFile("osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 }, (err, out) => err ? reject(err) : resolve(String(out || "").trim())));
   async function realClick(x, y, count) {
     x = Math.round(Number(x)); y = Math.round(Number(y)); count = count === 2 ? 2 : 1; if (!isFinite(x) || !isFinite(y)) throw new Error("bad point");
-    await jxa("ObjC.import('ApplicationServices'); var p=$.CGPointMake(" + x + "," + y + "); var post=function(t,n){var e=$.CGEventCreateMouseEvent(null,t,p,$.kCGMouseButtonLeft); $.CGEventSetIntegerValueField(e,$.kCGMouseEventClickState,n); $.CGEventPost($.kCGHIDEventTap,e);}; post($.kCGEventMouseMoved,0); delay(0.12); for (var i=1;i<=" + count + ";i++){post($.kCGEventLeftMouseDown,i); delay(0.05); post($.kCGEventLeftMouseUp,i); delay(0.08);} 'ok'");
+    await jxa("ObjC.import('ApplicationServices'); var p=$.CGPointMake(" + x + "," + y + "); $.CGWarpMouseCursorPosition(p); var post=function(t,n){var e=$.CGEventCreateMouseEvent(null,t,p,$.kCGMouseButtonLeft); $.CGEventSetIntegerValueField(e,$.kCGMouseEventClickState,n); $.CGEventPost($.kCGHIDEventTap,e);}; post($.kCGEventMouseMoved,0); delay(0.08); for (var i=1;i<=" + count + ";i++){post($.kCGEventLeftMouseDown,i); delay(0.05); post($.kCGEventLeftMouseUp,i); delay(0.07);} 'ok'");
   }
   const SAFE_APP = /^[\w .&()+-]{1,60}$/;
   const KEYS = { return: 36, tab: 48, delete: 51, space: 49, left: 123, right: 124, down: 125, up: 126, pageup: 116, pagedown: 121 };
@@ -874,12 +874,26 @@ ipcMain.handle("ezer:capture-screen", async () => {
     if (!fromOverlay(e) || !agent) return { error: "Agent isn't on." };
     try {
       if (agent.app) agent.bounds = await appBounds(agent.app);
-      const d = screen.getPrimaryDisplay(), f = d.scaleFactor, wasVisible = overlay.isVisible();
-      if (wasVisible) { suppressActivate = Date.now() + 3000; overlay.hide(); await sleep(160); }
-      const list = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(d.size.width * f), height: Math.round(d.size.height * f) } });
-      if (wasVisible && agent) overlay.showInactive();
+      const d = screen.getPrimaryDisplay(), f = d.scaleFactor, wasVisible = overlay && !overlay.isDestroyed() && overlay.isVisible();
+      // Make overlay transparent during capture instead of hide()/showInactive() to avoid macOS WindowServer flickering.
+      if (wasVisible) { try { overlay.setOpacity(0); } catch {} await sleep(60); }
+      const capW = Math.min(1920, Math.round(d.size.width * f));
+      const capH = Math.round(capW * (d.size.height / d.size.width));
+      let list = [];
+      try {
+        list = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: capW, height: capH } });
+      } finally {
+        if (wasVisible && overlay && !overlay.isDestroyed()) { try { overlay.setOpacity(1); } catch {} }
+      }
       const src = list[0]; if (!src || src.thumbnail.isEmpty()) return { error: "Couldn't capture the screen." };
-      const b = agent.bounds; let img = src.thumbnail.crop({ x: Math.max(0, Math.round((b.x - d.bounds.x) * f)), y: Math.max(0, Math.round((b.y - d.bounds.y) * f)), width: Math.round(b.width * f), height: Math.round(b.height * f) });
+      const thumb = src.thumbnail, tsz = thumb.getSize();
+      const sx = tsz.width / d.size.width, sy = tsz.height / d.size.height;
+      const b = agent.bounds;
+      const cx = Math.max(0, Math.min(tsz.width - 16, Math.round((b.x - d.bounds.x) * sx)));
+      const cy = Math.max(0, Math.min(tsz.height - 16, Math.round((b.y - d.bounds.y) * sy)));
+      const cw = Math.max(16, Math.min(tsz.width - cx, Math.round(b.width * sx)));
+      const ch = Math.max(16, Math.min(tsz.height - cy, Math.round(b.height * sy)));
+      let img = thumb.crop({ x: cx, y: cy, width: cw, height: ch });
       const sz = img.getSize(); if (sz.width > 1400) img = img.resize({ width: 1400 });
       return { name: agent.name, jpeg: "data:image/jpeg;base64," + img.toJPEG(80).toString("base64") };
     } catch (err) { return { error: String(err && err.message || err) }; }
@@ -890,7 +904,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
     a = a || {}; const type = String(a.type || "");
     try {
       if (agent.app && (await frontApp()) !== agent.app) { await osa('tell application "' + agent.app + '" to activate'); await sleep(250); if ((await frontApp()) !== agent.app) return { ok: false, error: agent.app + " isn't in front any more, so I stopped." }; }
-      const wasVisible = overlay.isVisible();
+      const wasVisible = overlay && !overlay.isDestroyed() && overlay.isVisible();
       if (type === "wait") {
         if (agent.lastX != null) showAgentHud(agent.lastX, agent.lastY, "Ezer · Waiting…", false);
         await sleep(Math.max(200, Math.min(3000, Number(a.ms) || 800)));
@@ -903,11 +917,14 @@ ipcMain.handle("ezer:capture-screen", async () => {
         const b = agent.bounds, X = Math.round(b.x + (isFinite(nx) ? nx : 0.5) * b.width), Y = Math.round(b.y + (isFinite(ny) ? ny : 0.5) * b.height);
         agent.lastX = X; agent.lastY = Y;
         showAgentHud(X, Y, type === "scroll" ? ("Ezer · Scrolling " + (a.dir === "up" ? "up" : "down")) : type === "double_click" ? "Ezer · Double-clicking…" : "Ezer · Clicking…", true);
-        if (wasVisible) { suppressActivate = Date.now() + 3000; overlay.hide(); await sleep(90); }
+        // Only hide the overlay when the click point is actually underneath the overlay window (eliminates constant flickering).
+        const ob = wasVisible ? overlay.getBounds() : null;
+        const coversClick = !!(ob && X >= ob.x - 4 && X <= ob.x + ob.width + 4 && Y >= ob.y - 4 && Y <= ob.y + ob.height + 4);
+        if (coversClick) { suppressActivate = Date.now() + 3000; overlay.hide(); await sleep(80); }
         try {
           if (type === "scroll") { if (isFinite(nx)) await realClick(X, Y, 1); await osa('tell application "System Events" to key code ' + (a.dir === "up" ? 116 : 121)); }
           else await realClick(X, Y, type === "double_click" ? 2 : 1);
-        } finally { if (wasVisible && agent) overlay.showInactive(); }
+        } finally { if (coversClick && agent && overlay && !overlay.isDestroyed()) overlay.showInactive(); }
       } else if (type === "type") {
         if (!agent.allow.type) return { ok: false, error: "Typing isn't allowed for this run." };
         const text = String(a.text || "").replace(/[\r\n]+/g, " ").slice(0, 300); if (!text) return { ok: false, error: "Nothing to type." };
