@@ -735,7 +735,7 @@ window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFIT
    var h=K.hud,g=K.gameOver,st=K.start;
    K.hud=function(sc){var a=[].slice.call(arguments);a[0]=adj(a[0]);return h.apply(K,a)};
    K.start=function(){off=0;raw=null;hasNum=false;return st.apply(K,arguments)};
-   K.gameOver=function(o){if(o&&off&&K.state==='play'){var n=Number(o.score)||0,nn=n+off;o.score=nn;o.noBest=true;if(typeof o.scoreText==='string')o.scoreText=o.scoreText.replace(/\d[\d,]*(?:\.\d+)?/,function(x){return fmtLike(nn,x)})}off=0;return g.call(K,o)}}
+   K.gameOver=function(o){if(o&&off&&K.state==='play'){var n=Number(o.score)||0,nn=n+off;o.score=nn;if(typeof o.scoreText==='string')o.scoreText=o.scoreText.replace(/\d[\d,]*(?:\.\d+)?/,function(x){return fmtLike(nn,x)})}off=0;return g.call(K,o)}}
   function setScore(t){var K=KK();
    if(typeof window.__ezSetScore==='function'){return window.__ezSetScore(t)!==false}
    wrap();if(!K||K.state!=='play'&&K.state!=='pause')return false;
@@ -748,7 +748,7 @@ window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFIT
    function go(){var v=parseFloat(inp.value);if(!isFinite(v))return;var ok=setScore(v);try{if(K&&K.toast)K.toast(ok?'Score set to '+v:'Start a run first')}catch(e){}if(ok)close()}
    pop.querySelector('[data-a=ok]').onclick=go;pop.querySelector('[data-a=x]').onclick=close;inp.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter')go();if(e.key==='Escape')close()}}
   function closeBtn(cx){return cx.querySelector('#chX,#cheatClose,[data-back]')||[].slice.call(cx.querySelectorAll('button')).reverse().find(function(b){return /close|back/i.test(b.textContent)})}
-  function tick(){var cx=document.getElementById('cheats'),admin=true,cb=cx&&closeBtn(cx),shown=!!(cx&&admin&&cx.getBoundingClientRect().width>0&&getComputedStyle(cx).visibility!=='hidden'&&!cx.hidden&&(cx.classList.contains('on')||getComputedStyle(cx).display!=='none'&&parseFloat(getComputedStyle(cx).opacity)>0.5));
+  function tick(){wrap();var cx=document.getElementById('cheats'),admin=true,cb=cx&&closeBtn(cx),shown=!!(cx&&admin&&cx.getBoundingClientRect().width>0&&getComputedStyle(cx).visibility!=='hidden'&&!cx.hidden&&(cx.classList.contains('on')||getComputedStyle(cx).display!=='none'&&parseFloat(getComputedStyle(cx).opacity)>0.5));
    if(cb&&shown){var par=cb.parentElement;if(getComputedStyle(par).position==='static')par.style.position='relative';
     if(!btn||btn.parentElement!==par){if(btn)btn.remove();wrap();btn=document.createElement('i');btn.id='ezScoreSet';btn.setAttribute('aria-hidden','true');btn.style.cssText='position:absolute;width:22px;height:22px;border-radius:50%;background:currentColor;opacity:.6;cursor:pointer;z-index:5;padding:8px;margin:-8px;box-sizing:content-box;background-clip:content-box';btn.onclick=function(e){e.stopPropagation();open()};par.appendChild(btn)}
     var narrow=cb.offsetWidth<220;btn.style.left=(narrow?cb.offsetLeft-32:cb.offsetLeft+cb.offsetWidth-34)+'px';btn.style.top=(cb.offsetTop+cb.offsetHeight/2-11)+'px'}
