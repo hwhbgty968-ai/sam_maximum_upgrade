@@ -2785,7 +2785,7 @@ app.post("/api/explore/:slug/report", requireAuth, zorpleSaveLimiter, api(async 
   res.json(await creationMod.report(src.id, req.user.id, (req.body || {}).reason));
 }));
 app.get("/api/admin/creations/reports", adminView, wrap(async (req, res) => res.json({ items: await creationMod.queue() })));
-app.post("/api/admin/creations/:id/decide", requireAdmin, wrap(async (req, res) => res.json(await creationMod.decide(Number(req.params.id), String((req.body || {}).action || "")))));
+app.post("/api/admin/creations/:id/decide", adminOnly, wrap(async (req, res) => res.json(await creationMod.decide(Number(req.params.id), String((req.body || {}).action || "")))));
 app.get("/api/admin/zorple", adminView, wrap(async (req, res) => res.json(await zorpleAdmin())));
 app.put("/api/admin/zorple/sites", adminOnly, api(async (req, res) => {
   await zorpleConfig.saveSites(db, req.body || {});
