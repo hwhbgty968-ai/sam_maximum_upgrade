@@ -45,7 +45,7 @@
       .replace(/```[\s\S]*?```/g, '[code]')
       .replace(/\*\*|__|`/g, '')
       .split(/\n+/)
-      .map(s => s.replace(/^[-*•#\s]+/, '').trim())
+      .map(s => s.replace(/^(?:[-*•]\s+|#+\s*|\s+)/, '').trim())
       .filter(Boolean)[0] || '';
     if (!clean) { el.textContent = ''; el.classList.add('hidden'); return; }
     el.textContent = clean.length > 72 ? clean.slice(0, 72) + '…' : clean;
@@ -360,14 +360,14 @@
     if (noMotion) return { pic: f, text, grid };
     const m = await withMotion(f); return { pic: m.pic, text: m.note + text, grid };
   }
-  async function liveFrame(full) {
+  async function liveFrame(full, quiet) {
     if (!live) return null;
     try {
       if (live.stream) { const v = live.video, c = document.createElement('canvas'), sc = Math.min(1, (full ? 1600 : 320) / (v.videoWidth || 1)); c.width = Math.max(1, v.videoWidth * sc); c.height = Math.max(1, v.videoHeight * sc);
         c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', full ? 0.82 : 0.6)); return { blob, url: URL.createObjectURL(blob), name: live.name, screen: !!live.screen }; }
       const c = await D.capture(live.id, { live: true, width: full ? 1600 : 320 });
       if (c.needsPermission) { stopLive(); add('s err', 'Turn on Screen Recording for Ezer in System Settings, then reopen Ezer.'); return null; }
-      if (c.error || !c.jpeg) { if (full) add('s err', esc(c.error || 'Couldn\u2019t see that window any more. Pick it again.')); return null; }
+      if (c.error || !c.jpeg) { if (full && !quiet) add('s err', esc(c.error || 'Couldn\u2019t see that window any more. Pick it again.')); return null; }
       return { blob: dataUrlToBlob(c.jpeg), url: c.jpeg, name: live.name, screen: !!c.screen || !!live.screen };
     } catch { return null; }
   }
@@ -404,7 +404,7 @@
     }
     if (thumb && $('liveimg')) $('liveimg').src = thumb;
   }
-  async function tickLive() { if (!live || document.hidden || busy) return; const f = await liveFrame(true); if (f && live) { live.frame = f; renderLive(f.url); } }
+  async function tickLive() { if (!live || document.hidden || busy) return; const f = await liveFrame(true, true); if (f && live) { live.frame = f; renderLive(f.url); } }
   function startLive(src) { stopLive(); live = src; live.ring = []; forceNextLive = false; renderLive(); renderSmartChips(); tickLive(); liveTimer = setInterval(tickLive, 6000); ringTimer = setInterval(tickRing, RING_MS); if (D) D.sharing(true); }
   function stopLive() { if (liveTimer) clearInterval(liveTimer); liveTimer = null; if (ringTimer) clearInterval(ringTimer); ringTimer = null; if (live) live.ring = []; forceNextLive = false; if (live && live.stream) live.stream.getTracks().forEach(t => t.stop()); live = null; renderLive(); renderSmartChips(); if (D) D.sharing(false); }
 
