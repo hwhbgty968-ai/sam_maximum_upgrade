@@ -632,6 +632,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
       return { needsPermission: !screenOk(), sources: mapped };
     } catch (err) { return { sources: [], error: String(err && err.message || err) }; }
   });
+  let capChain = Promise.resolve(); const capLock = fn => { const p = capChain.then(fn, fn); capChain = p.catch(() => {}); return p; };
   ipcMain.handle("ezer:ov-capture", async (e, id, opts) => {
     if (!fromOverlay(e) || !/^(screen|window):[\w:.-]{1,80}$/.test(String(id))) return { error: "Bad source." };
     if (!screenOk()) return { needsPermission: true };
@@ -641,9 +642,10 @@ ipcMain.handle("ezer:capture-screen", async () => {
     const maxW = crop ? Math.round(d.size.width * d.scaleFactor) : Math.min(Math.max(160, Math.min(2560, Number(opts && opts.width) || 1920)), Math.round(d.size.width * d.scaleFactor));
     try {
       if (isScreen && wasVisible && !live) { overlay.hide(); await new Promise(r => setTimeout(r, 260)); } // keep the overlay out of the screenshot
-      const list = await desktopCapturer.getSources({ types: [isScreen ? "screen" : "window"], thumbnailSize: { width: maxW, height: Math.round(maxW * 0.75) }, fetchWindowIcons: false });
-      const src = list.find(x => x.id === id);
-      if (!src || src.thumbnail.isEmpty()) return { error: "Couldn't capture that. Try another window." };
+      // One capture at a time (overlapping desktopCapturer calls come back empty), and one quick retry before giving up.
+      const grab = async () => { const list = await desktopCapturer.getSources({ types: [isScreen ? "screen" : "window"], thumbnailSize: { width: maxW, height: Math.round(maxW * 0.75) }, fetchWindowIcons: false }); const f = list.find(x => x.id === id); return f && !f.thumbnail.isEmpty() ? f : null; };
+      const src = await capLock(async () => (await grab()) || (await sleep(180), await grab()));
+      if (!src) return { error: "Couldn't capture that. Try another window." };
       let img = src.thumbnail;
       if (crop) {
         const sz0 = img.getSize();
