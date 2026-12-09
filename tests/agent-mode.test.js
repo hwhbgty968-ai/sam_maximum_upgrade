@@ -31,3 +31,7 @@ console.log("ok - agent mode: Esc kills it, scope/permissions enforced in main p
 assert(/CGEventCreateMouseEvent/.test(main) && /async function realClick/.test(main) && !/click at \{/.test(main), "clicks must be real mouse events");
 assert(/openAgent\(text, true\)/.test(ov) && /fromChat/.test(ov), "'play chess' typed in chat opens Do it for me");
 console.log("ok - agent clicks are real mouse events; chat commands open the agent card");
+// "play chess" in chat opens the agent even while a screen is shared; the agent notices when a click changed nothing and doesn't claim success on a pause menu
+assert(!/!opts\.reuse && !shot && D && D\.agent/.test(ov), "an active screen share must not stop the agent card");
+assert(/NOTHING CHANGED on screen/.test(ov) && /a pause or menu screen means it is NOT done/.test(srv));
+console.log("ok - agent notices unchanged screens and verifies before claiming done");
