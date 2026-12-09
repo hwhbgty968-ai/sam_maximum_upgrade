@@ -857,7 +857,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
     let bounds, name;
     try {
       if (appName) { if (!SAFE_APP.test(appName)) return { ok: false, error: "Bad app name." }; await osa('tell application "' + appName + '" to activate'); await sleep(500); bounds = await appBounds(appName); name = appName; }
-      else { bounds = screen.getPrimaryDisplay().bounds; name = "your entire screen"; }
+      else { bounds = screen.getPrimaryDisplay().workArea; name = "your screen (excluding Dock & menu bar)"; }
     } catch { return { ok: false, error: "Couldn't find a window for " + appName + ". Open it first." }; }
     const can = [allow.click && "click", allow.type && "type and press keys"].filter(Boolean).join(" and ");
     const { response } = await dialog.showMessageBox(overlay && !overlay.isDestroyed() ? overlay : undefined, {

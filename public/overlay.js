@@ -539,6 +539,26 @@
   // enforces all of that (and Esc ends it at once); this just runs the look → decide → act loop.
   let agentOn = false, agentCtrl = null;
   function agentStopUI(msg) { agentOn = false; try { agentCtrl && agentCtrl.abort(); } catch {} agentCtrl = null; setBusy(false); if (msg) add('s', '<span class="hint">' + esc(msg) + '</span>'); }
+  async function withAgentGrid(dataUrl) { // draw a faint 0.1..0.9 coordinate grid for the AI model (never shown to the user)
+    try {
+      const blob = dataUrlToBlob(dataUrl);
+      if (!window.createImageBitmap) return blob;
+      const bm = await createImageBitmap(blob), c = document.createElement('canvas'), x = c.getContext('2d');
+      c.width = bm.width; c.height = bm.height; x.drawImage(bm, 0, 0); if (bm.close) bm.close();
+      x.save();
+      x.strokeStyle = 'rgba(249,115,22,0.34)'; x.lineWidth = 1; x.setLineDash([4, 4]);
+      x.font = 'bold 12px -apple-system,sans-serif'; x.textBaseline = 'middle';
+      for (let k = 1; k <= 9; k++) {
+        const f = k / 10, px = Math.round(c.width * f), py = Math.round(c.height * f), lbl = '0.' + k;
+        x.beginPath(); x.moveTo(px, 0); x.lineTo(px, c.height); x.stroke();
+        x.beginPath(); x.moveTo(0, py); x.lineTo(c.width, py); x.stroke();
+        x.fillStyle = 'rgba(15,17,23,0.82)'; x.fillRect(px - 13, 2, 26, 15); x.fillRect(2, py - 8, 26, 15);
+        x.fillStyle = '#fb923c'; x.textAlign = 'center'; x.fillText(lbl, px, 10); x.fillText(lbl, 15, py);
+      }
+      x.restore();
+      return (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.84))) || blob;
+    } catch { return dataUrlToBlob(dataUrl); }
+  }
   async function runAgent(task, cfg) {
     const st = await D.agent.start(cfg);
     if (!st || !st.ok) { if (!(st && st.cancelled)) add('s err', esc((st && st.error) || 'Couldn’t start.')); if (st && st.needsPermission) D.screenSettings(); return; }
@@ -551,7 +571,8 @@
         const sig = sh.jpeg.length + ':' + [0.2, 0.4, 0.6, 0.8].map(f => sh.jpeg.substr(Math.floor(sh.jpeg.length * f), 40)).join('');
         if (prevSig && sig === prevSig && history.length) history[history.length - 1] += ' → NOTHING CHANGED on screen after this, so it probably did not work';
         prevSig = sig;
-        const fd = new FormData(); fd.append('image', await (await fetch(sh.jpeg)).blob(), 'screen.jpg'); fd.append('task', task); fd.append('step', String(i)); fd.append('history', JSON.stringify(history));
+        const gridBlob = await withAgentGrid(sh.jpeg);
+        const fd = new FormData(); fd.append('image', gridBlob, 'screen.jpg'); fd.append('task', task); fd.append('step', String(i)); fd.append('history', JSON.stringify(history));
         fd.append('click', cfg.click ? '1' : '0'); fd.append('type', cfg.type ? '1' : '0'); agentCtrl = new AbortController();
         const r = await fetch('/api/agent/step', { method: 'POST', body: fd, signal: agentCtrl.signal, credentials: 'same-origin' });
         const d = await r.json().catch(() => ({})); if (!agentOn) break;
@@ -560,7 +581,8 @@
         if (d.done || !d.action || d.action.type === 'done') break;
         const res = await D.agent.act(d.action); if (!agentOn) break;
         if (!res || !res.ok) { line((res && res.error) || 'Couldn’t do that.'); break; }
-        history.push((d.say || d.action.type) + ' [' + d.action.type + ']'); await new Promise(r => setTimeout(r, 700));
+        const coords = d.action.x != null && d.action.y != null ? (' ' + Number(d.action.x).toFixed(2) + ',' + Number(d.action.y).toFixed(2)) : '';
+        history.push((d.say || d.action.type) + ' [' + d.action.type + coords + ']'); await new Promise(r => setTimeout(r, 700));
       }
     } catch (e) { if (e.name !== 'AbortError') line('Stopped: ' + (e.message || 'error')); }
     finally { const was = agentOn; agentOn = false; try { await D.agent.stop(); } catch {} setBusy(false); card.querySelector('b').textContent = was ? 'Done.' : 'Stopped.'; }
