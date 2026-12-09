@@ -3347,6 +3347,17 @@ function firstJsonObject(t) { // the first balanced {...} in the text (models li
   for (let i = st; i < s.length; i++) { const c = s[i]; if (q) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') q = false; continue; } if (c === '"') q = true; else if (c === "{") d++; else if (c === "}" && --d === 0) return s.slice(st, i + 1); }
   return null;
 }
+function parseLooseJson(s) { // tolerate common LLM JSON typos: unquoted keys (y:0.476), single-quoted keys, trailing commas
+  if (!s) return null;
+  try { return JSON.parse(s); } catch {}
+  try {
+    const fixed = String(s)
+      .replace(/"(?:\\.|[^"\\])*"|([{,]\s*)([A-Za-z_]\w*)\s*:/g, (m, p, k) => (k ? p + '"' + k + '":' : m))
+      .replace(/"(?:\\.|[^"\\])*"|'([^'\\]*)'\s*:/g, (m, k) => (k != null ? '"' + k + '":' : m))
+      .replace(/,\s*([}\]])/g, "$1");
+    return JSON.parse(fixed);
+  } catch { return null; }
+}
 function cleanAgentAction(a, dims) {
   if (!a || typeof a !== "object") return null; const t = String(a.type || "");
   // 0.5, "0.5", "50%", 50 (percent) and real pixels (e.g. 640 on a 1400px-wide screenshot) all mean a spot on the screen
@@ -3386,7 +3397,7 @@ app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
         result = await ai.complete({ candidates: route.candidates, messages: msgs });
       } catch (e) { if (!attempt) await route.charge.cancel().catch(() => {}); throw e; }
       if (!attempt) await settle(route.charge, route, { feature: "images", result, req }).catch(() => {});
-      raw = String(result.text || ""); const m = firstJsonObject(raw); j = null; try { j = m ? JSON.parse(m) : null; } catch {}
+      raw = String(result.text || ""); const m = firstJsonObject(raw); j = parseLooseJson(m);
       action = cleanAgentAction(j && (j.action || (j.type ? j : null)), dims);
       if (action && ["click", "double_click", "scroll"].includes(action.type) && !allow.click) action = null;
       if (action && ["type", "key"].includes(action.type) && !allow.type) action = null;
