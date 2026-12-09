@@ -212,6 +212,7 @@ function setSharing(on) {
   if (on) { try { globalShortcut.register("Escape", stopSharing); } catch {} } else { try { globalShortcut.unregister("Escape"); } catch {} }
   try { if (tray && IS_MAC) tray.setTitle(on ? " ● Ezer sees your screen · Esc stops" : ""); if (tray) tray.setToolTip(on ? "Ezer can see your screen. Press Esc to stop." : "Ezer"); } catch {}
 }
+let suppressActivate = 0; // timestamp: ignore app 'activate' until then (agent mode hides/shows the overlay)
 let agent = null, agentHud = null; // Agent mode session: { app, name, bounds, allow:{click,type}, steps, started, lastX, lastY }. Only one at a time; Esc ends it instantly.
 function hideAgentHud() {
   try { if (agentHud && !agentHud.isDestroyed()) agentHud.destroy(); } catch {}
@@ -505,7 +506,8 @@ async function checkUpdates(manual) {
 
 // ---------------------------------------------------------------- start
 app.on("second-instance", showMain);
-app.on("activate", showMain);
+// While Ezer is driving your screen (or has just hidden its overlay for a clean look), macOS "activates" the app: do not pop the main Ezer window over the page being worked on.
+app.on("activate", () => { if (agent || Date.now() < suppressActivate) return; showMain(); });
 app.on("before-quit", () => { quitting = true; });
 app.on("will-quit", () => {
   try { globalShortcut.unregisterAll(); } catch {}
@@ -833,6 +835,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
     if (!systemPreferences.isTrustedAccessibilityClient(true)) return { ok: false, needsAccessibility: true, error: "Allow Ezer in System Settings → Privacy & Security → Accessibility, then try again." };
     const allow = { click: !!(req && req.click), type: !!(req && req.type) };
     if (!allow.click && !allow.type) return { ok: false, error: "Tick at least one thing Ezer may do." };
+    suppressActivate = Date.now() + 60000;
     const appName = req && req.app ? String(req.app).trim() : "";
     let bounds, name;
     try {
@@ -845,7 +848,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
       message: "Let Ezer control " + name + "?",
       detail: "Ezer will look at " + name + " and " + can + " there to do the task you gave it.\n\nIt can't leave that area. Press Esc at any time to stop it instantly and remove all its access."
     });
-    if (response !== 0) return { ok: false, cancelled: true };
+    if (response !== 0) { suppressActivate = Date.now() + 1500; return { ok: false, cancelled: true }; }
     agent = { app: appName, name, bounds, allow, steps: 0, started: Date.now() };
     setSharing(true); // registers Esc as the kill switch + shows it in the menu bar
     return { ok: true, name };
@@ -855,7 +858,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
     try {
       if (agent.app) agent.bounds = await appBounds(agent.app);
       const d = screen.getPrimaryDisplay(), f = d.scaleFactor, wasVisible = overlay.isVisible();
-      if (wasVisible) { overlay.hide(); await sleep(160); }
+      if (wasVisible) { suppressActivate = Date.now() + 3000; overlay.hide(); await sleep(160); }
       const list = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(d.size.width * f), height: Math.round(d.size.height * f) } });
       if (wasVisible && agent) overlay.showInactive();
       const src = list[0]; if (!src || src.thumbnail.isEmpty()) return { error: "Couldn't capture the screen." };
@@ -883,7 +886,7 @@ ipcMain.handle("ezer:capture-screen", async () => {
         const b = agent.bounds, X = Math.round(b.x + (isFinite(nx) ? nx : 0.5) * b.width), Y = Math.round(b.y + (isFinite(ny) ? ny : 0.5) * b.height);
         agent.lastX = X; agent.lastY = Y;
         showAgentHud(X, Y, type === "scroll" ? ("Ezer · Scrolling " + (a.dir === "up" ? "up" : "down")) : type === "double_click" ? "Ezer · Double-clicking…" : "Ezer · Clicking…", true);
-        if (wasVisible) { overlay.hide(); await sleep(90); }
+        if (wasVisible) { suppressActivate = Date.now() + 3000; overlay.hide(); await sleep(90); }
         try {
           if (type === "scroll") { if (isFinite(nx)) await osa('tell application "System Events" to click at {' + X + ", " + Y + "}"); await osa('tell application "System Events" to key code ' + (a.dir === "up" ? 116 : 121)); }
           else await osa('tell application "System Events" to click at {' + X + ", " + Y + "}" + (type === "double_click" ? "\ndelay 0.08\ntell application \"System Events\" to click at {" + X + ", " + Y + "}" : ""));
