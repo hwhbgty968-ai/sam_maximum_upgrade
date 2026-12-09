@@ -422,6 +422,8 @@ function update(dt){tNow+=dt;const K=Kit.K,m=S.mode;if(S.over)return;
  if(P.dead)return end('WRECKED');S.shake=Math.max(0,S.shake-dt*2.5);
  const sp=Math.hypot(P.vx,P.vy);Kit.amb.lvl=.07+sp/36*.14+(boost?.06:0);Kit.amb.f=110+sp*9;Kit.amb.q=2;if(S.wanted&&S.seen&&Math.floor(tNow*2.4)!==Math.floor((tNow-dt)*2.4))Kit.sfx(Math.floor(tNow*2.4)%2?760:620,.2,'sine',.022);
  Kit.hud('$'+fmt(S.cash),m==='smash'?`${S.wrecked} wrecked · ${Math.ceil(S.time)} s`:`${S.wanted?(S.seen?'They see you':'Out of sight: keep going'):'Head for the job'}${m==='daily'?' · '+Math.ceil(S.time)+' s':''}`,S.busted>.3?'GET MOVING!':'',fmt(Kit.save.coins))}
+// admin 'Set my score': sets the run's real score (cash, or cop cars wrecked in Smash), so the run counts like any other
+window.__ezSetScore=function(v){if((Kit.state!=='play'&&Kit.state!=='pause')||!S||S.over||!isFinite(v))return false;v=Math.max(0,Math.round(v));if(S.mode==='smash')S.wrecked=v;else S.cash=v;return true};
 function end(title){S.over=true;const m=S.mode;Kit.noise(.6,.25,500);setTimeout(()=>Kit.gameOver({title,score:m==='smash'?S.wrecked:S.cash,scoreText:m==='smash'?S.wrecked+' wrecked':'$'+fmt(S.cash),coins:Math.floor(S.cash/40)+S.wrecked*3,lines:[['Cash','$'+fmt(S.cash)],['Jobs pulled',String(S.jobs)],['Escapes',String(S.escapes)],['Cop cars wrecked',String(S.wrecked)]]}),700)}
 
 const GLS={};function glowSp(k,stops){let c=GLS[k];if(c)return c;c=GLS[k]=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d'),gr=x.createRadialGradient(48,48,0,48,48,48);for(const[o,col]of stops)gr.addColorStop(o,col);x.fillStyle=gr;x.fillRect(0,0,96,96);return c}

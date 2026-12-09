@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-09 · Ryder's Claude** · GETAWAY set-score runs count. getaway.html only. Added window.__ezSetScore (writes S.cash, or S.wrecked in Smash) so avatar-hud.js's 'Set my score' picker uses the real score instead of its generic HUD offset, which forced noBest. Cheat runs already counted (d7355f0). Tested: setter false outside a run, sets cash in a run, run ends as best, no errors.
+
 **2026-12-08 · Ryder's Claude** · SWING SHIFT start like Rooftop Rush. swing-shift.html only. cdT/goT globals: onStart sets cdT=2.1 (3 steps of 0.7 s), update() returns early while cdT>0 (run frozen), render draws big red-shadowed 3/2/1/GO! at the end of render; onMenu zeroes it. h1 gets Rooftop Rush's titleIn/titleFloat animation. Tested: run.t stays 0 during countdown, resumes after, no errors.
 
 **2026-12-08 · Ryder's Claude** · SWING SHIFT buildings (Ryder: 'enhance the buildings'). swing-shift.html only. layer() rewritten: per-building roof types (aerial with blinker, water tank, pitched+chimney, slanted, crown/spire, stepped), edge shading, batched window paths (dim/warm/pale/TV-blue, flicker), far layer gets sparse lights; shared RP palette per district + _lw scratch arrays. Foreground rooftops rewritten: district tint from roof x ((x-120)/10 = metres), brick courses (Southwark/City) or glass panels (Wharf/Soho), cornice+dentils, framed windows with halos/curtains/plants/TV flicker, shopfront, drainpipe, chimney+smoke, aerial, AC, water tank, string lights, Soho neon billboard. Collision untouched (roof top is still r.y). Tested: syntax, 5 district screenshots (synthetic roofs), unit checks; ~5.5 ms/frame in the software renderer; long bot run did not finish in time.
