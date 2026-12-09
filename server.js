@@ -30,6 +30,7 @@ const search = require("./lib/search");
 const searchMeter = require("./lib/search-meter");
 const ezerResearch = require("./lib/ezer-research");
 const mathCheck = require("./lib/math-check");
+const chessEngine = require("./lib/chess-engine");
 const gameKit = require("./lib/game-kit");
 const uiKit = require("./lib/ui-kit");
 const kitInject=h=>uiKit.inject(gameKit.inject(h)), kitCollapse=h=>gameKit.collapse(uiKit.collapse(h));
@@ -3402,8 +3403,55 @@ app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
     const route = await planRoute(userId, { feature: "images", candidates: cands });
     if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
     const dims = jpegSize(req.file.buffer);
+    const imgDataUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+    // Fast precision chess solver for the ⌘⇧J shortcut agent: read board bounds + move list via vision,
+    // compute the strongest legal move in <120ms with lib/chess-engine.js, and click exact square centers.
+    if (allow.click && /\bchess\b/i.test(task)) {
+      try {
+        const chessSys = `You read a chess screenshot that has a faint 0.1–0.9 coordinate grid along its edges (x left→right, y top→bottom). Reply with ONLY one JSON object, no other text:
+{"paused":false,"resume":{"x":0.5,"y":0.5},"gameOver":false,"board":{"x":0.05,"y":0.05,"w":0.55,"h":0.90},"flip":false,"moves":"1. e4 Nc6 2. Nf3 e5","fen":""}
+Rules:
+- "paused": true if a Pause/Start/Menu overlay is covering the board; put the Resume/Play button centre in "resume".
+- "gameOver": true if Checkmate/Draw/Game Over is shown.
+- "board": the EXACT bounding box of the 8×8 checkered squares ONLY (exclude outer wooden frame, menus, side panels): x=left edge, y=top edge, w=width, h=height, all 0..1 read from the grid.
+- "flip": true if Black pieces are at the bottom (rank 1 at top), false if White is at the bottom.
+- "moves": copy the exact algebraic move list shown beside the board (e.g. "1. e4 Nc6 2. Nf3 e5"), or "" if no moves have been played yet.
+- "fen": only if no move list is visible and pieces have moved, give the FEN; otherwise "".`;
+        const cr = await ai.complete({
+          candidates: route.candidates,
+          messages: [
+            { role: "system", content: chessSys },
+            { role: "user", content: [{ type: "text", text: "Read the chess screen now." }, { type: "image_url", image_url: { url: imgDataUrl } }] }
+          ]
+        });
+        await settle(route.charge, route, { feature: "images", result: cr, req }).catch(() => {});
+        const cj = parseLooseJson(firstJsonObject(String(cr.text || "")));
+        if (cj && typeof cj === "object") {
+          if (cj.gameOver) return res.json({ say: "Chess game finished!", action: { type: "done" }, done: true });
+          if (cj.paused && cj.resume) {
+            const act = cleanAgentAction({ type: "click", x: cj.resume.x, y: cj.resume.y }, dims);
+            if (act) return res.json({ say: "Clicking Resume…", action: act, done: false });
+          }
+          const bd = cj.board && typeof cj.board === "object" ? { x: Number(cj.board.x), y: Number(cj.board.y), w: Number(cj.board.w), h: Number(cj.board.h) } : null;
+          if (bd && bd.w > 0.15 && bd.h > 0.15 && bd.x >= 0 && bd.y >= 0 && bd.x + bd.w <= 1.02 && bd.y + bd.h <= 1.02) {
+            const flip = !!cj.flip;
+            const st = (cj.moves ? chessEngine.replayMoves(cj.moves) : null) || (cj.fen ? chessEngine.parseFen(cj.fen) : null) || chessEngine.replayMoves("");
+            if (st) {
+              const wantW = /\bblack\b/i.test(task) ? false : (/\bwhite\b/i.test(task) ? true : !flip);
+              if (st.w !== wantW) return res.json({ say: "Waiting for opponent's move…", action: { type: "wait", ms: 450 }, done: false });
+              const best = chessEngine.bestMove(st, 120);
+              if (!best) return res.json({ say: "No legal moves left — game over.", action: { type: "done" }, done: true });
+              const p1 = chessEngine.squareToPoint(best.from, bd, flip);
+              const p2 = chessEngine.squareToPoint(best.to, bd, flip);
+              const act = p1 && p2 ? cleanAgentAction({ type: "click_pair", x: p1.x, y: p1.y, x2: p2.x, y2: p2.y }, dims) : null;
+              if (act) return res.json({ say: "Playing " + best.from + " → " + best.to, action: act, done: false });
+            }
+          }
+        }
+      } catch (e) { logError({ requestId: req.id, userId, route: "/api/agent/step:chess", error: e }); }
+    }
     const allowTxt = (dims.w ? "\nThe screenshot is " + dims.w + " by " + dims.h + " pixels. Give x and y as decimals between 0 and 1 (fraction of width and height)." : "") + "\nThe user allowed: " + [allow.click && "clicking", allow.type && "typing and keys"].filter(Boolean).join(" and ") + ". Do not use any other kind of action.";
-    const userMsg = { role: "user", content: [{ type: "text", text: "TASK: " + task + "\nSTEP: " + (step + 1) + "\nWHAT YOU HAVE DONE SO FAR:\n" + (history.length ? history.map((h, i) => (i + 1) + ". " + h).join("\n") : "(nothing yet)") + "\n\nHere is the current screen. Reply with the JSON for the next action." }, { type: "image_url", image_url: { url: `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}` } }] };
+    const userMsg = { role: "user", content: [{ type: "text", text: "TASK: " + task + "\nSTEP: " + (step + 1) + "\nWHAT YOU HAVE DONE SO FAR:\n" + (history.length ? history.map((h, i) => (i + 1) + ". " + h).join("\n") : "(nothing yet)") + "\n\nHere is the current screen. Reply with the JSON for the next action." }, { type: "image_url", image_url: { url: imgDataUrl } }] };
     let result, j = null, action = null, raw = "";
     for (let attempt = 0; attempt < 2 && !action; attempt++) { // small models often fumble the JSON once: ask again, firmly
       try {
