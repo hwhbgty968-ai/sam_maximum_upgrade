@@ -100,7 +100,7 @@
     text = String(text || '').trim(); if (!text && shot) text = 'What is on my screen? Explain it and point out anything important or wrong.';
     if (!text || busy) return;
     // "play chess", "click ...", "open ...": offer to do it with Do it for me instead of a reply that says it can't click
-    if (!opts.noAgent && !opts.reuse && !shot && D && D.agent && !$('agentBtn').classList.contains('hidden') && /^\s*(?:please\s+)?(?:(?:can|could|will|would) you\s+)?(?:play|click|open|type|press|scroll|drag|fill in|fill out|go to|navigate to|switch to|move)\b/i.test(text)) { $('in').value = ''; grow(); openAgent(text, true); return; }
+    if (!opts.noAgent && !opts.reuse && D && D.agent && !$('agentBtn').classList.contains('hidden') && /^\s*(?:please\s+)?(?:(?:can|could|will|would) you\s+)?(?:play|click|open|type|press|scroll|drag|fill in|fill out|go to|navigate to|switch to|move)\b/i.test(text)) { $('in').value = ''; grow(); openAgent(text, true); return; }
     if (D && typeof D.openApp === 'function') {
       const om = text.match(/^(?:please\s+)?(?:open|launch|switch\s+to|start)\s+([a-z0-9][a-z0-9 ._-]{0,30}?)(?:\s+(?:for\s+me|app|please|now))?(?:\s+(?:and|then)\s+(.+))?[.!?]*$/i);
       if (om && om[1] && !/^(this|that|it|the|a|an|my\s+screen|a\s+new)/i.test(om[1].trim())) {
@@ -542,12 +542,15 @@
   async function runAgent(task, cfg) {
     const st = await D.agent.start(cfg);
     if (!st || !st.ok) { if (!(st && st.cancelled)) add('s err', esc((st && st.error) || 'Couldn’t start.')); if (st && st.needsPermission) D.screenSettings(); return; }
-    agentOn = true; setBusy(true); const history = [];
+    agentOn = true; setBusy(true); const history = []; let prevSig = '';
     const card = add('s', '<b>Working on it…</b><div class="agsteps"></div><span class="hint">Press <kbd>Esc</kbd> any time to stop and remove all access.</span>'), steps = card.querySelector('.agsteps');
     const line = t => { const d = document.createElement('div'); d.className = 'agline'; d.textContent = t; steps.append(d); $('log').scrollTop = $('log').scrollHeight; };
     try {
       for (let i = 0; i < 40 && agentOn; i++) {
         const sh = await D.agent.shot(); if (!agentOn) break; if (!sh || !sh.jpeg) { line('Couldn’t see the screen: ' + ((sh && sh.error) || 'unknown')); break; }
+        const sig = sh.jpeg.length + ':' + [0.2, 0.4, 0.6, 0.8].map(f => sh.jpeg.substr(Math.floor(sh.jpeg.length * f), 40)).join('');
+        if (prevSig && sig === prevSig && history.length) history[history.length - 1] += ' → NOTHING CHANGED on screen after this, so it probably did not work';
+        prevSig = sig;
         const fd = new FormData(); fd.append('image', await (await fetch(sh.jpeg)).blob(), 'screen.jpg'); fd.append('task', task); fd.append('step', String(i)); fd.append('history', JSON.stringify(history));
         fd.append('click', cfg.click ? '1' : '0'); fd.append('type', cfg.type ? '1' : '0'); agentCtrl = new AbortController();
         const r = await fetch('/api/agent/step', { method: 'POST', body: fd, signal: agentCtrl.signal, credentials: 'same-origin' });
