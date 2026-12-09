@@ -50,6 +50,7 @@ assert.deepStrictEqual(fj.parseLooseJson('{"say":"Clicking Resume, x:1","action"
 assert.deepStrictEqual(fj.parseLooseJson('{"say":"Moving e2 to e4","action":{"type":"click","x":0.422,y":807/911}}'), { say: "Moving e2 to e4", action: { type: "click", x: 0.422, y: 0.8858 } }, "half-quoted keys and fraction values must parse");
 assert.deepStrictEqual(fn({ type: "click", x: "1/2", y: "3/4" }), { type: "click", x: 0.5, y: 0.75 }, "quoted fraction coords must parse");
 assert.deepStrictEqual(fn({ type: "click_pair", x: 0.2, y: 0.8, x2: 0.2, y2: 0.6 }), { type: "click_pair", x: 0.2, y: 0.8, x2: 0.2, y2: 0.6 }, "click_pair moves piece in one fast step");
+assert.deepStrictEqual(fj.parseLooseJson('{"say":"e2 to e4","action":{"type":"click_pair","x":0.419,y:0.846,"x2":0.419,"y":0.686}}'), { say: "e2 to e4", action: { type: "click_pair", x: 0.419, y: 0.846, x2: 0.419, y2: 0.686 } }, "duplicate y in click_pair becomes y2");
 console.log("ok - agent accepts pixel coordinates, unquoted keys, and extracts JSON from chatter");
 { const js = new Function(srv.slice(srv.indexOf("function jpegSize"), srv.indexOf("function firstJsonObject")) + ";return jpegSize")();
   // minimal JPEG header with SOF0 1400x900

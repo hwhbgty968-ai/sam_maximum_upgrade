@@ -3349,13 +3349,17 @@ function firstJsonObject(t) { // the first balanced {...} in the text (models li
 }
 function parseLooseJson(s) { // tolerate common LLM JSON typos: unquoted/half-quoted keys (y:0.476, y":0.5), fraction values (807/911), single-quoted keys, trailing commas
   if (!s) return null;
-  try { return JSON.parse(s); } catch {}
+  if (!/"click_pair"/.test(String(s))) { try { return JSON.parse(s); } catch {} }
   try {
-    const fixed = String(s)
+    let fixed = String(s)
       .replace(/"(?:\\.|[^"\\])*"|([{,]\s*)([A-Za-z_]\w*)"?\s*:/g, (m, p, k) => (k ? p + '"' + k + '":' : m))
       .replace(/"(?:\\.|[^"\\])*"|'([^'\\]*)'\s*:/g, (m, k) => (k != null ? '"' + k + '":' : m))
       .replace(/"(?:\\.|[^"\\])*"|(:\s*)(-?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/g, (m, p, a, b) => (p ? p + (Number(b) ? (Number(a) / Number(b)).toFixed(4) : "0") : m))
       .replace(/,\s*([}\]])/g, "$1");
+    if (/"click_pair"/.test(fixed)) {
+      let sx = 0, sy = 0;
+      fixed = fixed.replace(/"(x|y)"\s*:/g, (m, k) => (k === "x" ? (++sx === 2 ? '"x2":' : m) : (++sy === 2 ? '"y2":' : m)));
+    }
     return JSON.parse(fixed);
   } catch { return null; }
 }
