@@ -37,6 +37,10 @@ h2{font-size:32px;line-height:1;color:var(--accent);margin-bottom:12px}
 #hC{font-size:22px;text-align:center;flex:1;padding-top:4px}
 .hr{display:flex;align-items:center;gap:6px;font-size:20px}
 #pauseB{pointer-events:auto;width:44px;height:44px;border-radius:12px;background:rgba(0,0,0,.32);color:#fff;font:800 15px var(--body);margin-left:6px}
+#ezerBtn{pointer-events:auto;height:44px;padding:0 14px;border-radius:12px;background:rgba(15,17,23,.78);border:1.5px solid rgba(249,115,22,.65);color:#fff;font:800 13px var(--body);display:inline-flex;align-items:center;gap:6px;margin-left:6px;backdrop-filter:blur(6px);transition:transform .1s,background .15s,box-shadow .15s;white-space:nowrap}
+#ezerBtn:active{transform:scale(.96)}
+#ezerBtn.on{background:linear-gradient(135deg,#f97316,#fb923c);border-color:#fff;color:#fff;box-shadow:0 0 18px rgba(249,115,22,.55)}
+#ezerBtn.hidden{display:none}
 #pops{position:fixed;left:0;right:0;top:22%;z-index:6;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 .pop{font:800 26px var(--disp);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.4);text-align:center;animation:pop 1.5s ease-out forwards}
 .pop small{display:block;font:800 15px var(--body);color:var(--accent)}
@@ -163,7 +167,7 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
  skinObj(){return Kit.cfg.skins.find(k=>k.id===Kit.save.skin)||Kit.cfg.skins[0]},
  build(){const c=Kit.cfg;document.body.insertAdjacentHTML('beforeend',`
 <canvas id="c"></canvas>
-<div id="hud"><div class="hl"><b id="hS">0</b><small id="hS2"></small></div><div id="hC" class="disp"></div><div class="hr"><span class="coin"></span><b id="hK">0</b><button id="pauseB" aria-label="Pause">II</button></div></div>
+<div id="hud"><div class="hl"><b id="hS">0</b><small id="hS2"></small></div><div id="hC" class="disp"></div><div class="hr"><span class="coin"></span><b id="hK">0</b><button id="ezerBtn" type="button" title="Connect Ezer to play chess for you (press E)">⚡ Connect Ezer</button><button id="pauseB" aria-label="Pause">II</button></div></div>
 <div id="pops"></div><div id="toast" role="status"></div>
 <div id="pad"><div class="pz l"></div><div class="pz r"></div></div>
 <div id="menu" class="panel"><div class="card">
@@ -175,7 +179,7 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
 <div id="records" class="panel"><div class="card"><h2 class="disp">Records</h2><div id="recB"></div><button class="btn s back">Back</button></div></div>
 <div id="help" class="panel"><div class="card"><h2 class="disp">How to play</h2><div class="helpb">${c.help}</div><button class="btn s back">Back</button></div></div>
 <div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div id="olb" class="olb"></div><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button><a class="btn s exitA" style="margin-top:8px" href="./">← Exit to Arcade</a></div></div>
-<div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button><a class="btn s exitA" href="./">← Exit to Arcade</a></div></div></div>
+<div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="ezerPauseB" type="button">⚡ Connect Ezer to play</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button><a class="btn s exitA" href="./">← Exit to Arcade</a></div></div></div>
 <div id="cheats" class="panel"><div class="card"><div class="cx-title">CHEAT//CONSOLE</div><div class="cx-sub">// ${esc(c.title)} · cheat runs count like normal runs: bests, records, achievements and the leaderboard</div><div id="chL"></div><div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX">[ close ]</button></div></div></div><div id="cxBadge">CHEATS ON</div><canvas id="fxc"></canvas><div id="fps"></div>`);
   for(const b of $$('[data-mode]'))b.onclick=()=>{Kit.audio();Kit.start(b.dataset.mode)};
   for(const b of $$('[data-go]'))b.onclick=()=>Kit.open(b.dataset.go);
@@ -421,10 +425,27 @@ function think(st,level,budget){const ms=legal(st);if(!ms.length)return null;
  return best}
 
 // ---------------- game state ----------------
-let G=null;
+let G=null,ezerAuto=false;
+function syncEzerBtns(){const b=$('#ezerBtn'),pb=$('#ezerPauseB');const ok=G&&G.mode!=='online';
+ if(b){b.classList.toggle('hidden',!ok);b.classList.toggle('on',!!(ok&&ezerAuto));b.textContent=ezerAuto?'⚡ Ezer Playing':'⚡ Connect Ezer'}
+ if(pb){pb.style.display=ok?'':'none';pb.textContent=ezerAuto?'⚡ Disconnect Ezer':'⚡ Connect Ezer to play'}}
+function toggleEzerPlay(fromPause){if(!G||G.mode==='online'){Kit.toast&&Kit.toast('Ezer Play is for solo/local games');return}
+ ezerAuto=!ezerAuto;syncEzerBtns();Kit.toast&&Kit.toast(ezerAuto?'⚡ Ezer connected — playing for you':'Ezer disconnected — your turn');
+ if(fromPause&&ezerAuto&&Kit.state==='pause')Kit.pause(false);
+ if(ezerAuto&&humanTurn()&&Kit.state==='play')scheduleEzerMove()}
+function scheduleEzerMove(){if(!G||G.over||!ezerAuto||G.mode==='online'||G.ezerThinking||!humanTurn()||Kit.state!=='play')return;
+ G.ezerThinking=true;
+ setTimeout(()=>{if(!G||G.over||!ezerAuto||!humanTurn()||Kit.state!=='play'){if(G)G.ezerThinking=false;return}
+  const m=think(G.st,2,1000);
+  if(!m||!G||G.over||!ezerAuto||!humanTurn()||Kit.state!=='play'){if(G)G.ezerThinking=false;return}
+  const mvSan=san(G.st,m,legal(G.st));
+  G.hint={f:m.f,t:m.t};
+  setTimeout(()=>{if(!G||G.over||!ezerAuto||!humanTurn()||Kit.state!=='play'){if(G)G.ezerThinking=false;return}
+   G.ezerThinking=false;doMove(m);Kit.toast&&Kit.toast('⚡ Ezer played '+mvSan)},180)},320)}
 function newGame(mode){const lvl={cpu1:0,cpu2:1,cpu3:2}[mode];let side='w';if(mode!=='pass'&&mode!=='online'){const pref=Kit.save.side||'w';side=pref==='r'?(Math.random()<.5?'w':'b'):pref}
- G={mode,lvl,human:mode==='pass'?'both':mode==='online'?null:side,nonce:1+Math.floor(Math.random()*4900),mv:0,promoCode:0,opp:'',oppNonce:0,st:startPos(),hist:[],sans:[],keys:[],sel:-1,targets:[],last:null,anim:null,promo:null,over:false,thinking:false,takebacks:0,hint:null,flip:mode!=='pass'&&mode!=='online'&&side==='b',caps:{w:[],b:[]},t0:performance.now()};
- G.keys.push(posKey(G.st));if(mode!=='pass'&&mode!=='online'&&side==='b')setTimeout(cpuMove,500)}
+ if(mode==='online')ezerAuto=false;
+ G={mode,lvl,human:mode==='pass'?'both':mode==='online'?null:side,nonce:1+Math.floor(Math.random()*4900),mv:0,promoCode:0,opp:'',oppNonce:0,st:startPos(),hist:[],sans:[],keys:[],sel:-1,targets:[],last:null,anim:null,promo:null,over:false,thinking:false,ezerThinking:false,takebacks:0,hint:null,flip:mode!=='pass'&&mode!=='online'&&side==='b',caps:{w:[],b:[]},t0:performance.now()};
+ G.keys.push(posKey(G.st));syncEzerBtns();if(mode!=='pass'&&mode!=='online'&&side==='b')setTimeout(cpuMove,500);else if(ezerAuto)setTimeout(scheduleEzerMove,450)}
 const humanTurn=()=>G&&!G.over&&G.human&&(G.human==='both'||(G.human==='w')===G.st.w);
 function doMove(m){if(G.mode==='online'&&(G.human==='w')===G.st.w){G.mv=m.f*64+m.t;G.promoCode=m.pr?('qrbn'.indexOf(m.pr.toLowerCase())+1):0}const st=G.st,all=legal(st),s=san(st,m,all);G.hist.push({st,last:G.last,caps:{w:G.caps.w.slice(),b:G.caps.b.slice()}});G.sans.push(s);
  if(m.cap)(st.w?G.caps.w:G.caps.b).push(m.cap);
@@ -434,7 +455,7 @@ function doMove(m){if(G.mode==='online'&&(G.human==='w')===G.st.w){G.mv=m.f*64+m
 function checkEnd(){const st=G.st,ms=legal(st);let res=null;
  if(!ms.length)res=inCheck(st)?(st.w?'b':'w'):'draw-stalemate';
  else if(st.h>=100)res='draw-50';else if(insufficient(st.b))res='draw-material';else if(G.keys.filter(k=>k===G.keys[G.keys.length-1]).length>=3)res='draw-repetition';
- if(!res){if(!humanTurn())setTimeout(cpuMove,280);return}
+ if(!res){if(!humanTurn())setTimeout(cpuMove,280);else if(ezerAuto)setTimeout(scheduleEzerMove,260);return}
  G.over=true;const why={'draw-stalemate':'Stalemate','draw-50':'Draw by the 50-move rule','draw-material':'Draw: not enough pieces to mate','draw-repetition':'Draw by repetition'}[res];
  const moves=Math.ceil(G.sans.length/2);
  setTimeout(()=>{if(G.mode==='online'){const w=res===G.human,d=!!why;Kit.sfx(w?660:240,.15,'triangle',.08,w?990:120);Kit.gameOver({title:d?why:w?'Checkmate! You win':'Checkmate. @'+(G.opp||'your friend')+' wins',scoreText:d?'½–½':res==='w'?'1–0':'0–1',score:0,noBest:true,coins:w?100:d?30:15,lines:[['Moves',String(moves)],['Opponent','@'+(G.opp||'friend')]]});return}if(G.mode==='pass'){Kit.gameOver({title:why||(res==='w'?'White wins':'Black wins'),scoreText:why?'½–½':res==='w'?'1–0':'0–1',score:0,noBest:true,coins:25,lines:[['Moves',String(moves)]]});return}
@@ -477,8 +498,9 @@ function net(){const L=window.EzerLive;G.netMsg='';
 function update(dt){if(!G)return;if(G.anim){G.anim.k+=dt/.16;if(G.anim.k>=1)G.anim=null}
  if(G.mode==='online')net();
  if(G.pendingCpu&&Kit.state==='play'){G.pendingCpu=false;cpuMove()}
- if(Kit.P.undo)undo();if(Kit.P.flip)G.flip=!G.flip;if(Kit.P.hint&&Kit.cheat.hints)showHint();
- const turn=G.st.w?'White':'Black',who=G.mode==='pass'?turn+' to move':G.mode==='online'?(G.netMsg||(!G.human?'Pairing…':humanTurn()?'Your move':'@'+G.opp+' is thinking…')):humanTurn()?'Your move':'Computer is thinking…';
+ if(ezerAuto&&humanTurn()&&!G.ezerThinking&&!G.over&&Kit.state==='play')scheduleEzerMove();
+ if(Kit.P.undo)undo();if(Kit.P.flip)G.flip=!G.flip;if(Kit.P.hint&&Kit.cheat.hints)showHint();if(Kit.P.ezer)toggleEzerPlay(false);
+ const turn=G.st.w?'White':'Black',who=G.mode==='pass'?(ezerAuto?'⚡ Ezer playing ('+turn+')':turn+' to move'):G.mode==='online'?(G.netMsg||(!G.human?'Pairing…':humanTurn()?'Your move':'@'+G.opp+' is thinking…')):humanTurn()?(ezerAuto?'⚡ Ezer is thinking…':'Your move'):'Computer is thinking…';
  Kit.hud(G.sans.length?`Move ${Math.ceil(G.sans.length/2)}`:'New game',G.over?'Game over':(inCheck(G.st)?'Check! ':'')+who,'',fmt(Kit.save.coins))}
 
 function render(){const g=Kit.canvas.getContext('2d'),W=Kit.W,H=Kit.H,dp=Kit.dpr;g.setTransform(dp,0,0,dp,0,0);const sk=Kit.skinObj();
@@ -501,7 +523,7 @@ function render(){const g=Kit.canvas.getContext('2d'),W=Kit.W,H=Kit.H,dp=Kit.dpr
    G.promo.opts.forEach((m,k)=>drawPiece(g,sk,m.pr,cx+k*sq+sq/2,cy+sq/2,sq))}
   // side panel: players, captured pieces, moves
   const P=L,fs=Math.max(12,Math.min(16,P.pw/20));g.textAlign='left';
-  const name=c=>G.mode==='pass'?(c==='w'?'White':'Black'):(G.human===c?'You':G.mode==='online'?'@'+(G.opp||'friend'):['Beginner','Club','Master'][G.lvl]+' computer');
+  const name=c=>G.mode==='pass'?(ezerAuto?'⚡ Ezer ('+(c==='w'?'White':'Black')+')':(c==='w'?'White':'Black')):(G.human===c?(ezerAuto?'⚡ Ezer (You)':'You'):G.mode==='online'?'@'+(G.opp||'friend'):['Beginner','Club','Master'][G.lvl]+' computer');
   const row=(c,y)=>{const on=(c==='w')===G.st.w&&!G.over;g.fillStyle=on?'rgba(226,177,83,.22)':'rgba(255,255,255,.06)';g.fillRect(P.px,y,P.pw,fs*2.6);
    g.fillStyle=c==='w'?sk.w:sk.b;g.strokeStyle='#000';g.lineWidth=1;g.fillRect(P.px+8,y+fs*.6,fs*1.3,fs*1.3);g.strokeRect(P.px+8,y+fs*.6,fs*1.3,fs*1.3);
    g.fillStyle='#f3ead8';g.font=`800 ${fs}px var(--body)`;g.fillText(name(c)+(on&&G.thinking?'  …':''),P.px+fs*2.2,y+fs*1.65);
@@ -523,7 +545,7 @@ Kit.setup({id:'chess.v1',title:'Chess',tagline:'Real chess against the computer,
   {id:'pass',label:'Two players',sub:'pass the device between moves'},
   {id:'online',label:'Online: play a friend',sub:'same party, leader picks Chess as the party game, then both pick this'}],
  menuExtra:[{label:()=>'Play as: '+({w:'White',b:'Black',r:'Random'}[Kit.save.side||'w']),fn:()=>{const o=['w','b','r'];Kit.save.side=o[(o.indexOf(Kit.save.side||'w')+1)%3];Kit.persist()}}],
- keys:{KeyU:'undo',KeyF:'flip',KeyH:'hint',KeyR:'none'},
+ keys:{KeyU:'undo',KeyF:'flip',KeyH:'hint',KeyE:'ezer',KeyR:'none'},
  pad:{r:[{k:'undo',label:'UNDO'},{k:'flip',label:'FLIP'}]},
  help:'<p><b>Online:</b> start a party on the Arcade (or join a friend’s), the party leader picks <b>Chess</b> as the party game, then both of you open Chess and pick <b>Online: play a friend</b>. The game pairs you up and gives one of you White. Leaving the game counts as resigning.</p><p>Tap or click one of your pieces to see where it can go, then tap the square you want. All the real rules are here: castling, en passant, promotion (you choose the piece), check, checkmate, stalemate and draws.</p><p><b>Undo</b> (U) takes your last move back. Against the computer each takeback costs you 100 points. <b>Flip</b> (F) turns the board round.</p><p>Win against the computer for coins and a score: harder levels and quicker wins score more. Choose White, Black or Random from the menu.</p>',
  cheats:[{id:'hints',label:'Hint key (H shows the best move)'},{id:'weak',label:'Computer plays like a beginner'}],
@@ -531,7 +553,9 @@ Kit.setup({id:'chess.v1',title:'Chess',tagline:'Real chess against the computer,
  onStart:m=>newGame(m),
  onMenu:()=>{if(G&&G.mode==='online'&&!G.over&&G.human&&window.EzerLive&&EzerLive.active){const n=G.sans.length,v=G.nonce,k=G.mv;[0,150,300,450].forEach(d=>setTimeout(()=>{try{EzerLive.send({mode:'chess',x:n,y:k,vx:9,vy:v,a:0})}catch(e){}},d))}G=null}});
 Kit.loop(update,render);
-window.__chess={startPos,legal,make,think,san,inCheck,attacked};
+window.__chess={startPos,legal,make,think,san,inCheck,attacked,toggleEzerPlay};
+if($('#ezerBtn'))$('#ezerBtn').onclick=()=>{Kit.audio();toggleEzerPlay(false)};
+if($('#ezerPauseB'))$('#ezerPauseB').onclick=()=>{Kit.audio();toggleEzerPlay(true)};
 Kit.canvas.addEventListener('pointerdown',e=>{if(Kit.state!=='play')return;e.preventDefault();const r=Kit.canvas.getBoundingClientRect();tap(e.clientX-r.left,e.clientY-r.top)});
 
 </script>
