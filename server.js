@@ -3438,8 +3438,8 @@ Rules:
             const st = (cj.moves ? chessEngine.replayMoves(cj.moves) : null) || (cj.fen ? chessEngine.parseFen(cj.fen) : null) || chessEngine.replayMoves("");
             if (st) {
               const wantW = /\bblack\b/i.test(task) ? false : (/\bwhite\b/i.test(task) ? true : !flip);
-              if (st.w !== wantW) return res.json({ say: "Waiting for opponent's move…", action: { type: "wait", ms: 450 }, done: false });
-              const best = chessEngine.bestMove(st, 120);
+              if (st.w !== wantW) return res.json({ say: "Waiting for opponent's move…", action: { type: "wait", ms: 300 }, done: false });
+              const best = chessEngine.bestMove(st, 350);
               if (!best) return res.json({ say: "No legal moves left — game over.", action: { type: "done" }, done: true });
               const p1 = chessEngine.squareToPoint(best.from, bd, flip);
               const p2 = chessEngine.squareToPoint(best.to, bd, flip);

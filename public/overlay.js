@@ -566,7 +566,7 @@
     const card = add('s', '<b>Working on it…</b><div class="agsteps"></div><span class="hint">Press <kbd>Esc</kbd> any time to stop and remove all access.</span>'), steps = card.querySelector('.agsteps');
     const line = t => { const d = document.createElement('div'); d.className = 'agline'; d.textContent = t; steps.append(d); $('log').scrollTop = $('log').scrollHeight; };
     try {
-      for (let i = 0; i < 40 && agentOn; i++) {
+      for (let i = 0; i < 80 && agentOn; i++) {
         const sh = await D.agent.shot(); if (!agentOn) break; if (!sh || !sh.jpeg) { line('Couldn’t see the screen: ' + ((sh && sh.error) || 'unknown')); break; }
         const sig = sh.jpeg.length + ':' + [0.2, 0.4, 0.6, 0.8].map(f => sh.jpeg.substr(Math.floor(sh.jpeg.length * f), 40)).join('');
         if (prevSig && sig === prevSig && history.length) history[history.length - 1] += ' → NOTHING CHANGED on screen after this, so it probably did not work';
@@ -582,7 +582,7 @@
         const res = await D.agent.act(d.action); if (!agentOn) break;
         if (!res || !res.ok) { line((res && res.error) || 'Couldn’t do that.'); break; }
         const coords = d.action.x != null && d.action.y != null ? (' ' + Number(d.action.x).toFixed(2) + ',' + Number(d.action.y).toFixed(2)) : '';
-        history.push((d.say || d.action.type) + ' [' + d.action.type + coords + ']'); await new Promise(r => setTimeout(r, 320));
+        history.push((d.say || d.action.type) + ' [' + d.action.type + coords + ']'); await new Promise(r => setTimeout(r, 200));
       }
     } catch (e) { if (e.name !== 'AbortError') line('Stopped: ' + (e.message || 'error')); }
     finally { const was = agentOn; agentOn = false; try { await D.agent.stop(); } catch {} setBusy(false); card.querySelector('b').textContent = was ? 'Done.' : 'Stopped.'; }

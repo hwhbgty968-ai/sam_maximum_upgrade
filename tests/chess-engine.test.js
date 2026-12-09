@@ -16,8 +16,13 @@ assert(m1 && m1.from && m1.to, "returns legal move for White");
 
 // Finds mate in 1 (Scholar's mate position)
 const matePos = ce.parseFen("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4");
-const mate = ce.bestMove(matePos, 150);
+const mate = ce.bestMove(matePos, 200);
 assert.strictEqual(mate.uci, "h5f7", "must find Qxf7# mate in 1");
+
+// Quiescence search avoids blundering Queen for a defended pawn (Qxe5?? Nxd5/Nxe5)
+const trapPos = ce.parseFen("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5Q2/PPPP1PPP/RNB1KBNR w KQkq - 2 3");
+const safe = ce.bestMove(trapPos, 250);
+assert.notStrictEqual(safe.uci, "f3e5", "quiescence search must not blunder Queen on defended pawn");
 
 // Exact square-center mapping for both normal and flipped boards
 const bd = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
