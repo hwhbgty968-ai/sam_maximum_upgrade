@@ -3339,15 +3339,25 @@ Action types: click {x,y}, double_click {x,y}, scroll {dir:"up"|"down", x?, y?},
 x and y are fractions 0 to 1 of the screenshot (0,0 is top-left). Aim for the centre of the thing you want to click.
 Rules: do only what the user's task says, nothing else. Look at the screenshot first and check your last step worked before the next one. Never type or request passwords, card or bank details, or personal identity numbers; never buy, pay, send messages or delete anything unless the task explicitly says to; if you hit a login, a payment page or anything unexpected, use done and explain in "say". Do the work yourself: if the task is to answer a question shown on screen, work out the answer from the screenshot, click the answer box, type the answer, then click the submit button; never say you will hand it to someone else. If the screenshot shows Ezer itself instead of the page you need, use wait once, and if it is still Ezer use done and say so. If the task is finished, use done with a short "say" summing it up. Only use done for success when the CURRENT screenshot clearly shows the goal achieved (for a game: your move is on the board and it is the opponent's turn; a pause or menu screen means it is NOT done). If your history says an action changed nothing, try once more at the centre of the target, then use done and honestly say it didn't work. Dismiss pause menus or popups that block the task first. Keep "say" under 20 words.`;
 const AGENT_KEYS = new Set(["return", "tab", "delete", "space", "left", "right", "up", "down", "pageup", "pagedown", "a", "c", "v", "x", "z", "f"]);
-function cleanAgentAction(a) {
+function jpegSize(buf) { // width/height from a JPEG's SOF marker (0 if unknown)
+  try { let i = 2; while (i + 9 < buf.length) { if (buf[i] !== 0xff) { i++; continue; } const m = buf[i + 1]; if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return { w: buf.readUInt16BE(i + 7), h: buf.readUInt16BE(i + 5) }; i += 2 + buf.readUInt16BE(i + 2); } } catch {} return { w: 0, h: 0 };
+}
+function firstJsonObject(t) { // the first balanced {...} in the text (models like to add chatter around it)
+  const s = String(t || ""), st = s.indexOf("{"); if (st < 0) return null; let d = 0, q = false, esc = false;
+  for (let i = st; i < s.length; i++) { const c = s[i]; if (q) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') q = false; continue; } if (c === '"') q = true; else if (c === "{") d++; else if (c === "}" && --d === 0) return s.slice(st, i + 1); }
+  return null;
+}
+function cleanAgentAction(a, dims) {
   if (!a || typeof a !== "object") return null; const t = String(a.type || "");
-  const frac = v => { let n = typeof v === "string" ? parseFloat(v) / (/%/.test(v) ? 100 : 1) : Number(v); if (n >= 2 && n <= 100) n /= 100; return n >= 0 && n <= 1 ? n : NaN; }; // 0.5, "0.5", "50%" and 50 all mean the middle
+  // 0.5, "0.5", "50%", 50 (percent) and real pixels (e.g. 640 on a 1400px-wide screenshot) all mean a spot on the screen
+  const frac = (v, dim) => { let n = typeof v === "string" ? parseFloat(v) / (/%/.test(v) ? 100 : 1) : Number(v); if (n > 100 && dim && n <= dim) n /= dim; else if (n >= 2 && n <= 100) n /= 100; return n >= 0 && n <= 1 ? n : NaN; };
+  const fx = v => frac(v, dims && dims.w), fy = v => frac(v, dims && dims.h);
   if (t === "done") return { type: "done" };
   if (t === "wait") return { type: "wait", ms: Math.max(200, Math.min(3000, Number(a.ms) || 800)) };
-  if (t === "click" || t === "double_click") { const x = frac(a.x), y = frac(a.y); return isFinite(x) && isFinite(y) ? { type: t, x, y } : null; }
-  if (t === "scroll") { const o = { type: "scroll", dir: a.dir === "up" ? "up" : "down" }; if (isFinite(frac(a.x)) && isFinite(frac(a.y))) { o.x = frac(a.x); o.y = frac(a.y); } return o; }
+  if (t === "click" || t === "double_click") { const x = fx(a.x), y = fy(a.y); return isFinite(x) && isFinite(y) ? { type: t, x, y } : null; }
+  if (t === "scroll") { const o = { type: "scroll", dir: a.dir === "up" ? "up" : "down" }; if (isFinite(fx(a.x)) && isFinite(fy(a.y))) { o.x = fx(a.x); o.y = fy(a.y); } return o; }
   if (t === "type") { const text = String(a.text || "").replace(/[\r\n]+/g, " ").slice(0, 300); return text ? { type: "type", text } : null; }
-  if (t === "key") { const key = String(a.key || "").toLowerCase(); if (!AGENT_KEYS.has(key)) return null; const mods = (Array.isArray(a.mods) ? a.mods : []).map(String).filter(m => m === "shift" || m === "cmd").slice(0, 1); return { type: "key", key, mods }; }
+  if (t === "key") { const key = String(a.key || "").toLowerCase(); if (!AGENT_KEYS.has(key) && !/^[a-z0-9]$/.test(key)) return null; const mods = [...new Set((Array.isArray(a.mods) ? a.mods : []).map(String))].filter(m => ["shift", "cmd", "option", "control"].includes(m)); if (key === "q" && mods.includes("cmd")) return null; return { type: "key", key, mods }; }
   return null;
 }
 app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
@@ -3365,7 +3375,8 @@ app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
     if (!cands.length) return res.status(503).json({ error: "None of your AI providers can read screenshots." });
     const route = await planRoute(userId, { feature: "images", candidates: cands });
     if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
-    const allowTxt = "\nThe user allowed: " + [allow.click && "clicking", allow.type && "typing and keys"].filter(Boolean).join(" and ") + ". Do not use any other kind of action.";
+    const dims = jpegSize(req.file.buffer);
+    const allowTxt = (dims.w ? "\nThe screenshot is " + dims.w + " by " + dims.h + " pixels. Give x and y as decimals between 0 and 1 (fraction of width and height)." : "") + "\nThe user allowed: " + [allow.click && "clicking", allow.type && "typing and keys"].filter(Boolean).join(" and ") + ". Do not use any other kind of action.";
     const userMsg = { role: "user", content: [{ type: "text", text: "TASK: " + task + "\nSTEP: " + (step + 1) + "\nWHAT YOU HAVE DONE SO FAR:\n" + (history.length ? history.map((h, i) => (i + 1) + ". " + h).join("\n") : "(nothing yet)") + "\n\nHere is the current screen. Reply with the JSON for the next action." }, { type: "image_url", image_url: { url: `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}` } }] };
     let result, j = null, action = null, raw = "";
     for (let attempt = 0; attempt < 2 && !action; attempt++) { // small models often fumble the JSON once: ask again, firmly
@@ -3375,13 +3386,13 @@ app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
         result = await ai.complete({ candidates: route.candidates, messages: msgs });
       } catch (e) { if (!attempt) await route.charge.cancel().catch(() => {}); throw e; }
       if (!attempt) await settle(route.charge, route, { feature: "images", result, req }).catch(() => {});
-      raw = String(result.text || ""); const m = /\{[\s\S]*\}/.exec(raw); j = null; try { j = m ? JSON.parse(m[0]) : null; } catch {}
-      action = cleanAgentAction(j && (j.action || (j.type ? j : null)));
+      raw = String(result.text || ""); const m = firstJsonObject(raw); j = null; try { j = m ? JSON.parse(m) : null; } catch {}
+      action = cleanAgentAction(j && (j.action || (j.type ? j : null)), dims);
       if (action && ["click", "double_click", "scroll"].includes(action.type) && !allow.click) action = null;
       if (action && ["type", "key"].includes(action.type) && !allow.type) action = null;
     }
     const say = String((j && j.say) || "").slice(0, 200);
-    if (!action) return res.json({ say: (say ? say + " — " : "") + "I couldn't get a usable move from the model (" + (raw.replace(/\s+/g, " ").slice(0, 90) || "no reply") + "). Try again, or pick a stronger model.", action: { type: "done" }, done: true });
+    if (!action) return res.json({ say: (say ? say + " — " : "") + "I couldn't get a usable move from the model (" + (raw.replace(/\s+/g, " ").slice(0, 220) || "no reply") + "). Try again, or pick a stronger model.", action: { type: "done" }, done: true });
     res.json({ say, action, done: action.type === "done" });
   } catch (err) {
     logError({ requestId: req.id, userId: req.session.userId, route: "/api/agent/step", error: err });
