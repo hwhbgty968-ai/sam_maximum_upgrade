@@ -99,6 +99,8 @@
     opts = opts || {};
     text = String(text || '').trim(); if (!text && shot) text = 'What is on my screen? Explain it and point out anything important or wrong.';
     if (!text || busy) return;
+    // "play chess", "click ...", "open ...": offer to do it with Do it for me instead of a reply that says it can't click
+    if (!opts.noAgent && !opts.reuse && !shot && D && D.agent && !$('agentBtn').classList.contains('hidden') && /^\s*(?:please\s+)?(?:(?:can|could|will|would) you\s+)?(?:play|click|open|type|press|scroll|drag|fill in|fill out|go to|navigate to|switch to|move)\b/i.test(text)) { $('in').value = ''; grow(); openAgent(text, true); return; }
     if (D && typeof D.openApp === 'function') {
       const om = text.match(/^(?:please\s+)?(?:open|launch|switch\s+to|start)\s+([a-z0-9][a-z0-9 ._-]{0,30}?)(?:\s+(?:for\s+me|app|please|now))?(?:\s+(?:and|then)\s+(.+))?[.!?]*$/i);
       if (om && om[1] && !/^(this|that|it|the|a|an|my\s+screen|a\s+new)/i.test(om[1].trim())) {
@@ -560,8 +562,8 @@
     } catch (e) { if (e.name !== 'AbortError') line('Stopped: ' + (e.message || 'error')); }
     finally { const was = agentOn; agentOn = false; try { await D.agent.stop(); } catch {} setBusy(false); card.querySelector('b').textContent = was ? 'Done.' : 'Stopped.'; }
   }
-  async function openAgent() {
-    const task = $('in').value.trim() || lastQ; if (busy) return;
+  async function openAgent(taskArg, fromChat) {
+    const task = (typeof taskArg === 'string' && taskArg) || $('in').value.trim() || lastQ; if (busy) return;
     if (!task) { add('s', '<span class="hint">Type what you want Ezer to do first (for example “play chess as white against the computer”), then press <strong>🤖 Do it for me</strong>.</span>'); return; }
     const r = await D.listApps().catch(() => ({ apps: [] })), apps = r.apps || [];
     const lowTask = task.toLowerCase();
@@ -572,7 +574,7 @@
       + '<div class="hint">It can only act inside that area and only do what’s ticked. Esc stops it instantly.</div><div class="acts"></div>');
     const a = el.querySelector('.acts'), mk = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.onclick = fn; a.append(b); };
     mk('Start', () => { const cfg = { app: el.querySelector('.agscope').value, click: el.querySelector('.agclick').checked, type: el.querySelector('.agtype').checked }; el.remove(); $('in').value = ''; grow(); runAgent(task, cfg); });
-    mk('Cancel', () => el.remove());
+    mk('Cancel', () => { el.remove(); if (fromChat) ask(task, { noAgent: true }); }); // not an agent job after all: just answer it as a normal question
   }
   async function doSnip() {
     if (!D || typeof D.snip !== 'function' || busy) return;

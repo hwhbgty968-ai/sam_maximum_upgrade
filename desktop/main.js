@@ -829,6 +829,13 @@ ipcMain.handle("ezer:capture-screen", async () => {
   // Everything is enforced here in the main process (the page can only ask). Esc ends it at once. Mac only for now.
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const osa = script => new Promise((resolve, reject) => execFile("osascript", ["-e", script], { timeout: 5000 }, (err, out) => err ? reject(err) : resolve(String(out || "").trim())));
+  // A real mouse click (move, press, release) at screen point X,Y. AppleScript's "click at" often does nothing on web pages and
+  // canvases (chess boards, games), so post genuine mouse events instead. Needs the Accessibility permission, which Ezer already asks for.
+  const jxa = script => new Promise((resolve, reject) => execFile("osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 }, (err, out) => err ? reject(err) : resolve(String(out || "").trim())));
+  async function realClick(x, y, count) {
+    x = Math.round(Number(x)); y = Math.round(Number(y)); count = count === 2 ? 2 : 1; if (!isFinite(x) || !isFinite(y)) throw new Error("bad point");
+    await jxa("ObjC.import('ApplicationServices'); var p=$.CGPointMake(" + x + "," + y + "); var post=function(t,n){var e=$.CGEventCreateMouseEvent(null,t,p,$.kCGMouseButtonLeft); $.CGEventSetIntegerValueField(e,$.kCGMouseEventClickState,n); $.CGEventPost($.kCGHIDEventTap,e);}; post($.kCGEventMouseMoved,0); delay(0.12); for (var i=1;i<=" + count + ";i++){post($.kCGEventLeftMouseDown,i); delay(0.05); post($.kCGEventLeftMouseUp,i); delay(0.08);} 'ok'");
+  }
   const SAFE_APP = /^[\w .&()+-]{1,60}$/;
   const KEYS = { return: 36, tab: 48, delete: 51, space: 49, left: 123, right: 124, down: 125, up: 126, pageup: 116, pagedown: 121 };
   const LETTER_COMBOS = new Set(["a", "c", "v", "x", "z", "f"]); // ⌘ + these only. No ⌘Q, ⌘W, Esc, etc.
@@ -898,8 +905,8 @@ ipcMain.handle("ezer:capture-screen", async () => {
         showAgentHud(X, Y, type === "scroll" ? ("Ezer · Scrolling " + (a.dir === "up" ? "up" : "down")) : type === "double_click" ? "Ezer · Double-clicking…" : "Ezer · Clicking…", true);
         if (wasVisible) { suppressActivate = Date.now() + 3000; overlay.hide(); await sleep(90); }
         try {
-          if (type === "scroll") { if (isFinite(nx)) await osa('tell application "System Events" to click at {' + X + ", " + Y + "}"); await osa('tell application "System Events" to key code ' + (a.dir === "up" ? 116 : 121)); }
-          else await osa('tell application "System Events" to click at {' + X + ", " + Y + "}" + (type === "double_click" ? "\ndelay 0.08\ntell application \"System Events\" to click at {" + X + ", " + Y + "}" : ""));
+          if (type === "scroll") { if (isFinite(nx)) await realClick(X, Y, 1); await osa('tell application "System Events" to key code ' + (a.dir === "up" ? 116 : 121)); }
+          else await realClick(X, Y, type === "double_click" ? 2 : 1);
         } finally { if (wasVisible && agent) overlay.showInactive(); }
       } else if (type === "type") {
         if (!agent.allow.type) return { ok: false, error: "Typing isn't allowed for this run." };

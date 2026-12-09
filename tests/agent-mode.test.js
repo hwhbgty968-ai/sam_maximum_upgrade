@@ -27,3 +27,7 @@ assert(/never type or request passwords/i.test(srv), "prompt forbids passwords/p
 assert(/app\.on\("activate", \(\) => \{ if \(agent \|\| Date\.now\(\) < suppressActivate\) return; showMain\(\); \}\)/.test(main), "no main-window pop-up while the agent runs");
 assert(/suppressActivate = Date\.now\(\) \+ 3000; overlay\.hide\(\)/.test(main));
 console.log("ok - agent mode: Esc kills it, scope/permissions enforced in main process, server validates actions");
+// real mouse events (AppleScript "click at" does nothing on web pages / chess boards) + commands in chat open the agent card
+assert(/CGEventCreateMouseEvent/.test(main) && /async function realClick/.test(main) && !/click at \{/.test(main), "clicks must be real mouse events");
+assert(/openAgent\(text, true\)/.test(ov) && /fromChat/.test(ov), "'play chess' typed in chat opens Do it for me");
+console.log("ok - agent clicks are real mouse events; chat commands open the agent card");
