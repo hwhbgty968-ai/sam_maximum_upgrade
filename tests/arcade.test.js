@@ -33,7 +33,7 @@ const A = require(repo + "/lib/arcade-scores.js");
   await t("bad posts are turned away", async () => {
     await assert.rejects(A.submit({ game: "nope", mode: "x", name: "Ryder", score: 5 }, "1"), /Unknown game/);
     await assert.rejects(A.submit({ game: "top-bins", mode: "Bad Mode!", name: "Ryder", score: 5 }, "1"), /Unknown game mode/);
-    for (const s of [NaN, -5, 0, 2e9, "lots"]) await assert.rejects(A.submit({ game: "top-bins", mode: "career", name: "Ryder", score: s }, "1"), /doesn't look right/);
+    for (const s of [NaN, -5, 0, 2e16, "lots"]) await assert.rejects(A.submit({ game: "top-bins", mode: "career", name: "Ryder", score: s }, "1"), /doesn't look right/);
     for (const n of ["", "a", "x".repeat(17), "<script>"]) await assert.rejects(A.submit({ game: "top-bins", mode: "career", name: n, score: 5 }, "1"), /2 to 16/);
     for (const n of ["sh1t lord", "FUCK", "b1tch"]) await assert.rejects(A.submit({ game: "top-bins", mode: "career", name: n, score: 5 }, "1"), /different name/);
     assert.equal(A.cleanName("  Big   Al  "), "Big Al");

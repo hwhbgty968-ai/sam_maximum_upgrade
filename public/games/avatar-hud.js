@@ -727,19 +727,19 @@ window.Avatar={build:buildAvatar,poseMesh,poseOf,snapshot,Turntable,SKINS,OUTFIT
   try{Object.defineProperty(window,'__ARCADE_ADMIN',{configurable:true,get:function(){return raw&&play!==false},set:function(v){raw=!!v}})}catch(e){return}
   try{fetch('/api/arcade/can-play?game='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(j&&typeof j.allowed==='boolean')play=j.allowed}).catch(function(){})}catch(e){}})();
 // admin score picker: admins can set what their score is during a run
- (function(){var off=0,raw=null,hasNum=false,wrapped=false,pop=null,btn=null,KK=function(){try{return typeof Kit!=='undefined'?Kit:null}catch(e){return null}};
+ (function(){var off=0,forced=null,raw=null,hasNum=false,wrapped=false,pop=null,btn=null,KK=function(){try{return typeof Kit!=='undefined'?Kit:null}catch(e){return null}};
   var RX=/^(\D*?)(-?\d[\d,]*(?:\.\d+)?)(\D*)$/;
   function fmtLike(n,orig){var d=(orig.split('.')[1]||'').length,t=d?n.toFixed(d):String(Math.round(n));return orig.indexOf(',')>=0||Math.abs(n)>=10000&&!d?Number(t).toLocaleString('en-GB',{maximumFractionDigits:d}):t}
   function adj(v){if(v==null||(typeof v!=='string'&&typeof v!=='number'))return v;var m=RX.exec(String(v));if(!m)return v;var n=parseFloat(m[2].replace(/,/g,''));raw=n;hasNum=true;return off?m[1]+fmtLike(n+off,m[2])+m[3]:v}
   function wrap(){var K=KK();if(wrapped||!K||!K.hud||!K.gameOver||!K.start)return;wrapped=true;
    var h=K.hud,g=K.gameOver,st=K.start;
    K.hud=function(sc){var a=[].slice.call(arguments);a[0]=adj(a[0]);return h.apply(K,a)};
-   K.start=function(){off=0;raw=null;hasNum=false;return st.apply(K,arguments)};
-   K.gameOver=function(o){if(o&&off&&K.state==='play'){var n=Number(o.score)||0,nn=n+off;o.score=nn;if(typeof o.scoreText==='string')o.scoreText=o.scoreText.replace(/\d[\d,]*(?:\.\d+)?/,function(x){return fmtLike(nn,x)})}off=0;return g.call(K,o)}}
+   K.start=function(){off=0;forced=null;raw=null;hasNum=false;return st.apply(K,arguments)};
+   K.gameOver=function(o){if(o&&forced!=null&&K.state==='play'){var fn=forced;o.score=fn;if(typeof o.scoreText==='string')o.scoreText=o.scoreText.replace(/\d[\d,]*(?:\.\d+)?/,function(x){return fmtLike(fn,x)});forced=null;off=0}if(o&&off&&K.state==='play'){var n=Number(o.score)||0,nn=n+off;o.score=nn;if(typeof o.scoreText==='string')o.scoreText=o.scoreText.replace(/\d[\d,]*(?:\.\d+)?/,function(x){return fmtLike(nn,x)})}off=0;return g.call(K,o)}}
   function setScore(t){var K=KK();
    if(typeof window.__ezSetScore==='function'){return window.__ezSetScore(t)!==false}
    wrap();if(!K||K.state!=='play'&&K.state!=='pause')return false;
-   if(!hasNum){return false}off=t-raw;return true}
+   if(!hasNum){forced=t;return true}forced=null;off=t-raw;return true}
   function close(){if(pop){pop.remove();pop=null}}
   function open(){if(pop){close();return}var K=KK();
    pop=document.createElement('div');pop.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9500;background:#0e1222;border:1px solid rgba(120,160,255,.5);border-radius:14px;padding:16px;font:600 17px system-ui,sans-serif;color:#e8edf5;box-shadow:0 8px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:10px;min-width:340px';
