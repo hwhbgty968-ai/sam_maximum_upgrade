@@ -110,7 +110,7 @@ function createMain() {
   win.loadURL(START + "/?source=desktop");
   return win;
 }
-function showMain() { if (!win) createMain(); else { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } }
+function showMain() { try { if (IS_MAC && app.dock) app.dock.show(); } catch {} if (!win) createMain(); else { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } }
 
 // Ezer overlay: a small always-on-top chat with Sam. Works from anywhere, even when the main window is closed
 // (Ezer just has to be running; "Keep Ezer running in the background" does that).
@@ -122,6 +122,15 @@ function raiseOverlay() {
     try { overlay.setAlwaysOnTop(true, "screen-saver", 1); } catch { try { overlay.setAlwaysOnTop(true, "pop-up-menu"); } catch {} }
     try { overlay.moveTop(); } catch {}
   }
+}
+// macOS forgets "show on every desktop / over full-screen apps" when another app is active, so the overlay would only appear
+// on Ezer's own desktop. Re-assert it (and hide the Dock icon, which is what lets a panel sit over other apps) every time it shows.
+function overlayEverywhere() {
+  if (!IS_MAC || !overlay || overlay.isDestroyed()) return;
+  try { if (app.dock) app.dock.hide(); } catch {}
+  try { overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {}
+  try { overlay.setAlwaysOnTop(true, "screen-saver", 1); } catch {}
+  try { overlay.moveTop(); } catch {}
 }
 function setOverlayCompact(on) {
   if (!overlay || overlay.isDestroyed()) return;
@@ -177,6 +186,7 @@ function showOverlay() {
     if (IS_MAC) { try { overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {} }
     if (pin) raiseOverlay();
     overlay.loadURL(START + "/overlay.html");
+    overlay.on("hide", () => { try { if (IS_MAC && app.dock && win && !win.isDestroyed() && win.isVisible()) app.dock.show(); } catch {} });
     overlay.on("blur", scheduleOverlayCompact);
     overlay.webContents.on("blur", scheduleOverlayCompact);
     overlay.on("focus", () => { if (ovBlurTimer) { clearTimeout(ovBlurTimer); ovBlurTimer = null; } if (ovCompact) setOverlayCompact(false); });
@@ -184,12 +194,12 @@ function showOverlay() {
     overlay.on("resized", keep); overlay.on("moved", keep);
     overlay.on("closed", () => { agent = null; overlay = null; ovCompact = false; ovFullBounds = null; setSharing(false); });
     placeOverlay(true);
-    overlay.webContents.once("did-finish-load", () => { overlay.show(); overlay.focus(); overlay.webContents.send("ezer:ov-shown"); });
+    overlay.webContents.once("did-finish-load", () => { overlayEverywhere(); overlay.show(); overlayEverywhere(); overlay.focus(); overlay.webContents.send("ezer:ov-shown"); });
     return;
   }
   if (ovCompact) setOverlayCompact(false);
   else placeOverlay(false);
-  overlay.show(); overlay.focus(); overlay.webContents.send("ezer:ov-shown");
+  overlayEverywhere(); overlay.show(); overlayEverywhere(); overlay.focus(); overlay.webContents.send("ezer:ov-shown");
 }
 // Open on the screen the mouse is on: where you left it last time if that spot is still on screen, otherwise top-centre.
 function placeOverlay(first) {

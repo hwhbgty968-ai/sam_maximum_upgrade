@@ -49,3 +49,7 @@ if(!/ezer-shell-v(4[2-9]|[5-9]\d)/.test(sw)){console.error("FAIL - SW cache bump
 // no blind answers: if the live frame can't be taken, the question is kept and Sam is not asked to guess
 { const ok=/if \(!ls && \(forcedLive \|\| liveMode === 'live' \|\| NEEDS_SCREEN\.test\(text\)\)\) \{ add\('s err', 'I couldn[^\n]*so I won[^\n]*guess/.test(js);
   if(!ok){console.error("FAIL - no blind screen answers");process.exitCode=1}else console.log("ok - a failed capture never turns into a guessed answer"); }
+// the overlay must come up over other apps and desktops every time (macOS forgets it when Ezer isn't the active app)
+{ const m = require("fs").readFileSync(require("path").join(__dirname, "..", "desktop", "main.js"), "utf8");
+  const ok = /function overlayEverywhere/.test(m) && /visibleOnFullScreen: true/.test(m) && (m.match(/overlayEverywhere\(\)/g) || []).length >= 4 && /app\.dock\.show\(\)/.test(m);
+  if (!ok) { console.error("FAIL - overlay not re-asserted on every show"); process.exitCode = 1; } else console.log("ok - overlay re-asserts all-desktops/on-top each time it shows"); }
