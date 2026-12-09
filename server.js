@@ -3341,7 +3341,7 @@ Rules: do only what the user's task says, nothing else. Look at the screenshot f
 const AGENT_KEYS = new Set(["return", "tab", "delete", "space", "left", "right", "up", "down", "pageup", "pagedown", "a", "c", "v", "x", "z", "f"]);
 function cleanAgentAction(a) {
   if (!a || typeof a !== "object") return null; const t = String(a.type || "");
-  const frac = v => { const n = Number(v); return n >= 0 && n <= 1 ? n : NaN; };
+  const frac = v => { let n = typeof v === "string" ? parseFloat(v) / (/%/.test(v) ? 100 : 1) : Number(v); if (n >= 2 && n <= 100) n /= 100; return n >= 0 && n <= 1 ? n : NaN; }; // 0.5, "0.5", "50%" and 50 all mean the middle
   if (t === "done") return { type: "done" };
   if (t === "wait") return { type: "wait", ms: Math.max(200, Math.min(3000, Number(a.ms) || 800)) };
   if (t === "click" || t === "double_click") { const x = frac(a.x), y = frac(a.y); return isFinite(x) && isFinite(y) ? { type: t, x, y } : null; }
@@ -3365,19 +3365,23 @@ app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
     if (!cands.length) return res.status(503).json({ error: "None of your AI providers can read screenshots." });
     const route = await planRoute(userId, { feature: "images", candidates: cands });
     if (!route.charge.ok) return res.status(route.charge.status).json({ error: route.charge.message, code: route.charge.code });
-    let result;
-    try {
-      result = await ai.complete({ candidates: route.candidates, messages: [
-        { role: "system", content: AGENT_SYSTEM + "\nThe user allowed: " + [allow.click && "clicking", allow.type && "typing and keys"].filter(Boolean).join(" and ") + ". Do not use any other kind of action." },
-        { role: "user", content: [{ type: "text", text: "TASK: " + task + "\nSTEP: " + (step + 1) + "\nWHAT YOU HAVE DONE SO FAR:\n" + (history.length ? history.map((h, i) => (i + 1) + ". " + h).join("\n") : "(nothing yet)") + "\n\nHere is the current screen. Reply with the JSON for the next action." }, { type: "image_url", image_url: { url: `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}` } }] }] });
-    } catch (e) { await route.charge.cancel().catch(() => {}); throw e; }
-    await settle(route.charge, route, { feature: "images", result, req }).catch(() => {});
-    const m = /\{[\s\S]*\}/.exec(String(result.text || "")); let j = null; try { j = m ? JSON.parse(m[0]) : null; } catch {}
-    let action = cleanAgentAction(j && j.action);
-    if (action && ["click", "double_click", "scroll"].includes(action.type) && !allow.click) action = null;
-    if (action && ["type", "key"].includes(action.type) && !allow.type) action = null;
+    const allowTxt = "\nThe user allowed: " + [allow.click && "clicking", allow.type && "typing and keys"].filter(Boolean).join(" and ") + ". Do not use any other kind of action.";
+    const userMsg = { role: "user", content: [{ type: "text", text: "TASK: " + task + "\nSTEP: " + (step + 1) + "\nWHAT YOU HAVE DONE SO FAR:\n" + (history.length ? history.map((h, i) => (i + 1) + ". " + h).join("\n") : "(nothing yet)") + "\n\nHere is the current screen. Reply with the JSON for the next action." }, { type: "image_url", image_url: { url: `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}` } }] };
+    let result, j = null, action = null, raw = "";
+    for (let attempt = 0; attempt < 2 && !action; attempt++) { // small models often fumble the JSON once: ask again, firmly
+      try {
+        const msgs = [{ role: "system", content: AGENT_SYSTEM + allowTxt }, userMsg];
+        if (attempt) msgs.push({ role: "assistant", content: raw.slice(0, 400) }, { role: "user", content: "That was not usable. Reply with ONLY one JSON object like {\"say\":\"Clicking Resume\",\"action\":{\"type\":\"click\",\"x\":0.5,\"y\":0.5}} with x and y as decimals between 0 and 1." });
+        result = await ai.complete({ candidates: route.candidates, messages: msgs });
+      } catch (e) { if (!attempt) await route.charge.cancel().catch(() => {}); throw e; }
+      if (!attempt) await settle(route.charge, route, { feature: "images", result, req }).catch(() => {});
+      raw = String(result.text || ""); const m = /\{[\s\S]*\}/.exec(raw); j = null; try { j = m ? JSON.parse(m[0]) : null; } catch {}
+      action = cleanAgentAction(j && (j.action || (j.type ? j : null)));
+      if (action && ["click", "double_click", "scroll"].includes(action.type) && !allow.click) action = null;
+      if (action && ["type", "key"].includes(action.type) && !allow.type) action = null;
+    }
     const say = String((j && j.say) || "").slice(0, 200);
-    if (!action) return res.json({ say: say || "I couldn't work out a safe next move, so I stopped.", action: { type: "done" }, done: true });
+    if (!action) return res.json({ say: (say ? say + " — " : "") + "I couldn't get a usable move from the model (" + (raw.replace(/\s+/g, " ").slice(0, 90) || "no reply") + "). Try again, or pick a stronger model.", action: { type: "done" }, done: true });
     res.json({ say, action, done: action.type === "done" });
   } catch (err) {
     logError({ requestId: req.id, userId: req.session.userId, route: "/api/agent/step", error: err });
