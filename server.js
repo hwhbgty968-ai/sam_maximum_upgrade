@@ -3391,7 +3391,7 @@ app.post("/api/agent/step", requireAuth, chatLimiter, (req, res, next) => {
     if (!req.file) return res.status(400).json({ error: "No screenshot." });
     const task = String(req.body.task || "").trim().slice(0, 600);
     if (!task) return res.status(400).json({ error: "Tell Ezer what to do first." });
-    const step = Math.max(0, Math.min(200, parseInt(req.body.step, 10) || 0)); if (step > 60) return res.json({ say: "That took too many steps, so I stopped.", action: { type: "done" }, done: true });
+    const step = Math.max(0, Math.min(200, parseInt(req.body.step, 10) || 0)); if (step > 120) return res.json({ say: "That took too many steps, so I stopped.", action: { type: "done" }, done: true });
     const allow = { click: req.body.click === "1", type: req.body.type === "1" };
     let history = []; try { history = JSON.parse(req.body.history || "[]").slice(-8).map(h => String(h).slice(0, 160)); } catch {}
     const userId = req.session.userId;
@@ -3435,11 +3435,16 @@ Rules:
           const bd = cj.board && typeof cj.board === "object" ? { x: Number(cj.board.x), y: Number(cj.board.y), w: Number(cj.board.w), h: Number(cj.board.h) } : null;
           if (bd && bd.w > 0.15 && bd.h > 0.15 && bd.x >= 0 && bd.y >= 0 && bd.x + bd.w <= 1.02 && bd.y + bd.h <= 1.02) {
             const flip = !!cj.flip;
-            const st = (cj.moves ? chessEngine.replayMoves(cj.moves) : null) || (cj.fen ? chessEngine.parseFen(cj.fen) : null) || chessEngine.replayMoves("");
+            const rawMoves = String(cj.moves || "").trim();
+            const rawFen = String(cj.fen || "").trim();
+            // CRITICAL: NEVER silently fall back to START_FEN if moves were visible on screen (that made it play Move 1 clicks mid-game!).
+            let st = rawMoves ? chessEngine.replayMoves(rawMoves) : null;
+            if (!st && rawFen) st = chessEngine.parseFen(rawFen);
+            if (!st && !rawMoves && !rawFen) st = chessEngine.replayMoves("");
             if (st) {
               const wantW = /\bblack\b/i.test(task) ? false : (/\bwhite\b/i.test(task) ? true : !flip);
               if (st.w !== wantW) return res.json({ say: "Waiting for opponent's move…", action: { type: "wait", ms: 300 }, done: false });
-              const best = chessEngine.bestMove(st, 350);
+              const best = chessEngine.bestMove(st, 600);
               if (!best) return res.json({ say: "No legal moves left — game over.", action: { type: "done" }, done: true });
               const p1 = chessEngine.squareToPoint(best.from, bd, flip);
               const p2 = chessEngine.squareToPoint(best.to, bd, flip);

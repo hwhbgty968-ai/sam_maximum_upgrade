@@ -24,6 +24,12 @@ const trapPos = ce.parseFen("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5Q2/PPPP1PPP/RNB1KBNR
 const safe = ce.bestMove(trapPos, 250);
 assert.notStrictEqual(safe.uci, "f3e5", "quiescence search must not blunder Queen on defended pawn");
 
+// Real 25-move game from screenshot (including fuzzy OCR recovery on 0-0-0 / missing disambiguation)
+const real25 = ce.replayMoves("1. d4 Nf6 2. Nc3 d5 3. e4 dxe4 4. Nge2 Nc6 5. Be3 e5 6. d5 Nb4 7. f3 Nbxd5 8. Bg5 exf3 9. Nxd5 fxe2 10. Nxc7+ Qxc7 11. Bxe2 Bb4+ 12. Bd2 Qb6 13. Bxb4 Qxb4+ 14. Qd2 Qxb2 15. Qd4 exd4 16. Kd2 Qc3+ 17. Kc1 Qxa1+ 18. Kd2 Qxh1 19. Bf3 Bg4 20. Bxg4 Nxg4 21. h4 Qxg2+ 22. Kd3 0-0-0 23. Kc4 Qxc2+ 24. Kb4 d3 25. h5 d2");
+assert(real25 && real25.w === true, "must replay full 25-move game cleanly");
+const m25 = ce.bestMove(real25, 300);
+assert(m25 && m25.from && m25.to, "must produce a legal move on move 26");
+
 // Exact square-center mapping for both normal and flipped boards
 const bd = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
 assert.deepStrictEqual(ce.squareToPoint("a8", bd, false), { x: 0.15, y: 0.15 });
