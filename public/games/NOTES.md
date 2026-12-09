@@ -5,6 +5,8 @@ Read this before any games work. When you finish, add a short entry at the TOP: 
 
 ---
 
+**2026-12-09 · Ryder's Claude** · CHEAT RUNS COUNT EVERYWHERE (Ryder). Removed every cheat-based exclusion in 37 Kit games plus index.html: the `!ch&&` guard in both injected record wrappers (daily/achievement/season recording), `!Kit.cheated` on ghost saves (kart-rush, kerb, pier-jumper, throttle) and cube-rush best %, `if(Kit.cheated)return false` in gOK() of apex-gp, gate-runner, send-it, sideways, throttle; cheat console subtitle reworded. Kit.gameOver and Kit.online never checked cheated (only noBest). Untouched on purpose: Easy/Rookie difficulty runs still set noBest (that is difficulty, not cheating). Rooftop Rush and Cock Peak had no cheat exclusion. Tested: syntax on all files, every game loads with no errors, a cheat run saves a best in each Kit game (Oche test hit my synthetic gameOver, not the change).
+
 **2026-12-09 · Ryder's Claude** · GETAWAY set-score runs count. getaway.html only. Added window.__ezSetScore (writes S.cash, or S.wrecked in Smash) so avatar-hud.js's 'Set my score' picker uses the real score instead of its generic HUD offset, which forced noBest. Cheat runs already counted (d7355f0). Tested: setter false outside a run, sets cash in a run, run ends as best, no errors.
 
 **2026-12-08 · Ryder's Claude** · SWING SHIFT start like Rooftop Rush. swing-shift.html only. cdT/goT globals: onStart sets cdT=2.1 (3 steps of 0.7 s), update() returns early while cdT>0 (run frozen), render draws big red-shadowed 3/2/1/GO! at the end of render; onMenu zeroes it. h1 gets Rooftop Rush's titleIn/titleFloat animation. Tested: run.t stays 0 during countdown, resumes after, no errors.

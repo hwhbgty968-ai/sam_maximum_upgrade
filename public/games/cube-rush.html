@@ -175,7 +175,7 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
 <div id="help" class="panel"><div class="card"><h2 class="disp">How to play</h2><div class="helpb">${c.help}</div><button class="btn s back">Back</button></div></div>
 <div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div id="olb" class="olb"></div><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button><a class="btn s exitA" style="margin-top:8px" href="./">← Exit to Arcade</a></div></div>
 <div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button><a class="btn s exitA" href="./">← Exit to Arcade</a></div></div></div>
-<div id="cheats" class="panel"><div class="card"><div class="cx-title">CHEAT//CONSOLE</div><div class="cx-sub">// ${esc(c.title)} · scores don't count as bests while anything here is on</div><div id="chL"></div><div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX">[ close ]</button></div></div></div><div id="cxBadge">CHEATS ON</div><canvas id="fxc"></canvas><div id="fps"></div>`);
+<div id="cheats" class="panel"><div class="card"><div class="cx-title">CHEAT//CONSOLE</div><div class="cx-sub">// ${esc(c.title)} · cheat runs count like normal runs: bests, records, achievements and the leaderboard</div><div id="chL"></div><div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX">[ close ]</button></div></div></div><div id="cxBadge">CHEATS ON</div><canvas id="fxc"></canvas><div id="fps"></div>`);
   for(const b of $$('[data-mode]'))b.onclick=()=>{Kit.audio();Kit.start(b.dataset.mode)};
   for(const b of $$('[data-go]'))b.onclick=()=>Kit.open(b.dataset.go);
   for(const b of $$('.back'))b.onclick=()=>Kit.menu();
@@ -446,7 +446,7 @@ function pct(){const r=run;return r.endless?0:clamp(Math.floor(r.p.x/r.lv.len*10
 function die(){const r=run,p=r.p;shake=.35;Kit.noise(.35,.14,900);Kit.sfx(160,.25,'sawtooth',.07,60);
  const sk=Kit.skinObj();for(let i=0;i<34;i++){const a=Math.random()*TAU,v=3+Math.random()*9;parts.push({x:p.x+.5,y:p.y+.5,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.7+Math.random()*.5,c:i%2?sk.a:sk.b,s:.12+Math.random()*.18})}
  if(r.endless){const dist=Math.floor(p.x);Kit.gameOver({title:'Crashed',score:dist,scoreText:fmt(dist)+' m',coins:Math.floor(dist/12)+r.coinsGot.size*20,lines:[['Distance',fmt(dist)+' m'],['Coins grabbed',String(r.coinsGot.size)]],delay:900});return}
- const pc=pct();if(r.mode!=='practice'&&!Kit.cheated&&pc>(Kit.save.best[r.mode]||0)){Kit.save.best[r.mode]=pc;Kit.persist();Kit.pop(`<b>New best: ${pc}%</b>`)}
+ const pc=pct();if(r.mode!=='practice'&&pc>(Kit.save.best[r.mode]||0)){Kit.save.best[r.mode]=pc;Kit.persist();Kit.pop(`<b>New best: ${pc}%</b>`)}
  r.bestPct=Math.max(r.bestPct,pc);r.deadT=.75}
 function win(){const r=run;Kit.sfx(660,.12,'triangle',.08,990);setTimeout(()=>Kit.sfx(990,.25,'triangle',.08,1320),130);
  const c=r.coinsGot.size,base={lv1:120,lv2:220,lv3:360,daily:250,practice:40}[r.mode]||100;
@@ -752,7 +752,7 @@ fetch("/api/status").then(function(r){return r.ok?r.json():null}).then(function(
  // ---- wiring into the game page ----
  function install(){var k=K();if(!k||!k.cfg||typeof k.gameOver!=="function"||k.__apx)return;k.__apx=1;
   var og=k.gameOver;k.gameOver=function(o){var was=k.state,ch=k.cheated,mode=k.mode,r=og.apply(k,arguments);
-   if(was==="play"&&o&&!ch&&!guest){try{record(k,mode,o)}catch(e){console.error(e)}}return r};
+   if(was==="play"&&o&&!guest){try{record(k,mode,o)}catch(e){console.error(e)}}return r};
   for(var p in og)k.gameOver[p]=og[p]}
  function ensure(){var k=K();if(!k||!k.cfg)return;
   if(k.state==="menu"&&!guest){var snd=document.getElementById("sndB"),b=document.getElementById("achB");
@@ -903,7 +903,7 @@ fetch("/api/status").then(function(r){return r.ok?r.json():null}).then(function(
  // ---- wiring into the game page ----
  function install(){var k=K();if(!k||!k.cfg||typeof k.gameOver!=="function"||k.__apx2)return;k.__apx2=1;
   var og=k.gameOver;k.gameOver=function(o){var was=k.state,ch=k.cheated,mode=k.mode,r=og.apply(k,arguments);
-   if(was==="play"&&o&&!ch&&!guest){try{record2(k,mode,o)}catch(e){console.error(e)}}return r};
+   if(was==="play"&&o&&!guest){try{record2(k,mode,o)}catch(e){console.error(e)}}return r};
   for(var p in og)k.gameOver[p]=og[p]}
  function ensure(){var k=K();if(!k||!k.cfg)return;
   if(k.state==="menu"&&!guest){var ref=document.getElementById("achB")||document.getElementById("sndB");

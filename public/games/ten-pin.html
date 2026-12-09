@@ -173,7 +173,7 @@ const Kit={K:{},P:{},R:{},cheat:{},speedMul:1,fx:'none',sl:{},party:false,state:
 <div id="help" class="panel"><div class="card"><h2 class="disp">How to play</h2><div class="helpb">${c.help}</div><button class="btn s back">Back</button></div></div>
 <div id="over" class="panel"><div class="card"><h2 class="disp" id="oT"></h2><div class="big disp" id="oS"></div><p id="oB" class="newb"></p><table id="oL"></table><div id="olb" class="olb"></div><div class="grid2"><button class="btn p" id="retryB">Again</button><button class="btn s" id="menuB">Menu</button></div><button class="btn s" id="shareB" style="margin-top:8px;text-align:center">Share score card</button><a class="btn s exitA" style="margin-top:8px" href="./">← Exit to Arcade</a></div></div>
 <div id="pause" class="panel"><div class="card"><h2 class="disp">Paused</h2><div class="stack"><button class="btn p" id="resB">Resume</button><button class="btn s" id="rstB">Restart</button><button class="btn s" id="quitB">Quit to menu</button><a class="btn s exitA" href="./">← Exit to Arcade</a></div></div></div>
-<div id="cheats" class="panel"><div class="card"><div class="cx-title">CHEAT//CONSOLE</div><div class="cx-sub">// ${esc(c.title)} · scores don't count as bests while anything here is on</div><div id="chL"></div><div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX">[ close ]</button></div></div></div><div id="cxBadge">CHEATS ON</div><canvas id="fxc"></canvas><div id="fps"></div>`);
+<div id="cheats" class="panel"><div class="card"><div class="cx-title">CHEAT//CONSOLE</div><div class="cx-sub">// ${esc(c.title)} · cheat runs count like normal runs: bests, records, achievements and the leaderboard</div><div id="chL"></div><div class="cx-foot"><span>Ctrl/Cmd + Shift + C · Esc to close</span><button class="cx-btn" id="chX">[ close ]</button></div></div></div><div id="cxBadge">CHEATS ON</div><canvas id="fxc"></canvas><div id="fps"></div>`);
   for(const b of $$('[data-mode]'))b.onclick=()=>{Kit.audio();Kit.start(b.dataset.mode)};
   for(const b of $$('[data-go]'))b.onclick=()=>Kit.open(b.dataset.go);
   for(const b of $$('.back'))b.onclick=()=>Kit.menu();
@@ -847,7 +847,7 @@ setInterval(function(){var k=K(),show=!active&&k&&k.state==="play"&&k.canvas,pb=
  // ---- wiring into the game page ----
  function install(){var k=K();if(!k||!k.cfg||typeof k.gameOver!=="function"||k.__apx)return;k.__apx=1;
   var og=k.gameOver;k.gameOver=function(o){var was=k.state,ch=k.cheated,mode=k.mode,r=og.apply(k,arguments);
-   if(was==="play"&&o&&!ch&&!guest){try{record(k,mode,o)}catch(e){console.error(e)}}return r};
+   if(was==="play"&&o&&!guest){try{record(k,mode,o)}catch(e){console.error(e)}}return r};
   for(var p in og)k.gameOver[p]=og[p]}
  function ensure(){var k=K();if(!k||!k.cfg)return;
   if(k.state==="menu"&&!guest){var snd=document.getElementById("sndB"),b=document.getElementById("achB");
@@ -998,7 +998,7 @@ setInterval(function(){var k=K(),show=!active&&k&&k.state==="play"&&k.canvas,pb=
  // ---- wiring into the game page ----
  function install(){var k=K();if(!k||!k.cfg||typeof k.gameOver!=="function"||k.__apx2)return;k.__apx2=1;
   var og=k.gameOver;k.gameOver=function(o){var was=k.state,ch=k.cheated,mode=k.mode,r=og.apply(k,arguments);
-   if(was==="play"&&o&&!ch&&!guest){try{record2(k,mode,o)}catch(e){console.error(e)}}return r};
+   if(was==="play"&&o&&!guest){try{record2(k,mode,o)}catch(e){console.error(e)}}return r};
   for(var p in og)k.gameOver[p]=og[p]}
  function ensure(){var k=K();if(!k||!k.cfg)return;
   if(k.state==="menu"&&!guest){var ref=document.getElementById("achB")||document.getElementById("sndB");
