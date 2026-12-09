@@ -128,6 +128,8 @@
     let skipRedundantImg = false;
     if (shouldUseLive) {
       const ls = opts.factCheck ? await liveShot(sendText, true) : await liveShot(sendText);
+      // Never answer a screen question blind: with no picture Sam would guess (and get it wrong), so say so and keep the question.
+      if (!ls && (forcedLive || liveMode === 'live' || NEEDS_SCREEN.test(text))) { add('s err', 'I couldn’t see your screen just now, so I won’t guess. Try again in a second, or press <b>Snip</b> / <b>Share screen or window</b>.'); $('in').value = text; try { grow(); } catch {} return; }
       if (ls) {
         // Performance & cost efficiency: if the screen hasn't changed at all since our last uploaded frame in this chat,
         // skip re-uploading the high-res image on pure follow-up questions (text-only /api/chat already has full memory!).

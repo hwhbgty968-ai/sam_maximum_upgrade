@@ -45,3 +45,7 @@ if(!/ezer-shell-v(4[2-9]|[5-9]\d)/.test(sw)){console.error("FAIL - SW cache bump
 { const m=fs.readFileSync(__dirname+"/../desktop/main.js","utf8");
   const ok=/capBusy\+\+/.test(js)&&/finally \{ capBusy--; \}/.test(js)&&/capBusy\) return; const l = live/.test(js)&&/const capLock = fn =>/.test(m)&&/capLock\(async \(\) => \(await grab\(\)\) \|\| \(await sleep\(180\), await grab\(\)\)\)/.test(m);
   if(!ok){console.error("FAIL - capture serialisation");process.exitCode=1}else console.log("ok - screen captures take turns and retry once"); }
+
+// no blind answers: if the live frame can't be taken, the question is kept and Sam is not asked to guess
+{ const ok=/if \(!ls && \(forcedLive \|\| liveMode === 'live' \|\| NEEDS_SCREEN\.test\(text\)\)\) \{ add\('s err', 'I couldn[^\n]*so I won[^\n]*guess/.test(js);
+  if(!ok){console.error("FAIL - no blind screen answers");process.exitCode=1}else console.log("ok - a failed capture never turns into a guessed answer"); }
