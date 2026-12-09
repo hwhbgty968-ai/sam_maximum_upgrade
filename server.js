@@ -3347,21 +3347,28 @@ function firstJsonObject(t) { // the first balanced {...} in the text (models li
   for (let i = st; i < s.length; i++) { const c = s[i]; if (q) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') q = false; continue; } if (c === '"') q = true; else if (c === "{") d++; else if (c === "}" && --d === 0) return s.slice(st, i + 1); }
   return null;
 }
-function parseLooseJson(s) { // tolerate common LLM JSON typos: unquoted keys (y:0.476), single-quoted keys, trailing commas
+function parseLooseJson(s) { // tolerate common LLM JSON typos: unquoted/half-quoted keys (y:0.476, y":0.5), fraction values (807/911), single-quoted keys, trailing commas
   if (!s) return null;
   try { return JSON.parse(s); } catch {}
   try {
     const fixed = String(s)
-      .replace(/"(?:\\.|[^"\\])*"|([{,]\s*)([A-Za-z_]\w*)\s*:/g, (m, p, k) => (k ? p + '"' + k + '":' : m))
+      .replace(/"(?:\\.|[^"\\])*"|([{,]\s*)([A-Za-z_]\w*)"?\s*:/g, (m, p, k) => (k ? p + '"' + k + '":' : m))
       .replace(/"(?:\\.|[^"\\])*"|'([^'\\]*)'\s*:/g, (m, k) => (k != null ? '"' + k + '":' : m))
+      .replace(/"(?:\\.|[^"\\])*"|(:\s*)(-?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/g, (m, p, a, b) => (p ? p + (Number(b) ? (Number(a) / Number(b)).toFixed(4) : "0") : m))
       .replace(/,\s*([}\]])/g, "$1");
     return JSON.parse(fixed);
   } catch { return null; }
 }
 function cleanAgentAction(a, dims) {
   if (!a || typeof a !== "object") return null; const t = String(a.type || "");
-  // 0.5, "0.5", "50%", 50 (percent) and real pixels (e.g. 640 on a 1400px-wide screenshot) all mean a spot on the screen
-  const frac = (v, dim) => { let n = typeof v === "string" ? parseFloat(v) / (/%/.test(v) ? 100 : 1) : Number(v); if (n > 100 && dim && n <= dim) n /= dim; else if (n >= 2 && n <= 100) n /= 100; return n >= 0 && n <= 1 ? n : NaN; };
+  // 0.5, "0.5", "50%", "807/911", 50 (percent) and real pixels (e.g. 640 on a 1400px-wide screenshot) all mean a spot on the screen
+  const frac = (v, dim) => {
+    let n;
+    if (typeof v === "string" && /^\s*-?\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?\s*$/.test(v)) { const [p, q] = v.split("/"); n = Number(q) ? Number(p) / Number(q) : NaN; }
+    else n = typeof v === "string" ? parseFloat(v) / (/%/.test(v) ? 100 : 1) : Number(v);
+    if (n > 100 && dim && n <= dim) n /= dim; else if (n >= 2 && n <= 100) n /= 100;
+    return n >= 0 && n <= 1 ? n : NaN;
+  };
   const fx = v => frac(v, dims && dims.w), fy = v => frac(v, dims && dims.h);
   if (t === "done") return { type: "done" };
   if (t === "wait") return { type: "wait", ms: Math.max(200, Math.min(3000, Number(a.ms) || 800)) };
