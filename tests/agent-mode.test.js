@@ -35,3 +35,9 @@ console.log("ok - agent clicks are real mouse events; chat commands open the age
 assert(!/!opts\.reuse && !shot && D && D\.agent/.test(ov), "an active screen share must not stop the agent card");
 assert(/NOTHING CHANGED on screen/.test(ov) && /a pause or menu screen means it is NOT done/.test(srv));
 console.log("ok - agent notices unchanged screens and verifies before claiming done");
+// sloppy-but-clear model replies are accepted: "50%", 50, "0.5", and the action at the top level
+assert.deepStrictEqual(fn({ type: "click", x: "50%", y: 30 }), { type: "click", x: 0.5, y: 0.3 });
+assert.deepStrictEqual(fn({ type: "click", x: "0.25", y: "0.75" }), { type: "click", x: 0.25, y: 0.75 });
+assert.strictEqual(fn({ type: "click", x: 400, y: 0.5 }), null, "pixel-sized numbers are still rejected");
+assert(/attempt < 2 && !action/.test(srv) && /j\.action \|\| \(j\.type \? j : null\)/.test(srv), "agent retries once and accepts a top-level action");
+console.log("ok - agent accepts sloppy coordinates, retries once, explains failures");
