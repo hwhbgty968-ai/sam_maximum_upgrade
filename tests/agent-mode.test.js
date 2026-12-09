@@ -41,3 +41,13 @@ assert.deepStrictEqual(fn({ type: "click", x: "0.25", y: "0.75" }), { type: "cli
 assert.strictEqual(fn({ type: "click", x: 400, y: 0.5 }), null, "pixel-sized numbers are still rejected");
 assert(/attempt < 2 && !action/.test(srv) && /j\.action \|\| \(j\.type \? j : null\)/.test(srv), "agent retries once and accepts a top-level action");
 console.log("ok - agent accepts sloppy coordinates, retries once, explains failures");
+// pixel coordinates (what vision models often return) and chatter around the JSON
+assert.deepStrictEqual(fn({ type: "click", x: 700, y: 450 }, { w: 1400, h: 900 }), { type: "click", x: 0.5, y: 0.5 });
+assert.strictEqual(fn({ type: "click", x: 5000, y: 450 }, { w: 1400, h: 900 }), null, "outside the screenshot is rejected");
+const fj = new Function(srv.slice(srv.indexOf("function firstJsonObject"), srv.indexOf("function cleanAgentAction")) + ";return firstJsonObject")();
+assert.strictEqual(fj('Sure! {"say":"hi {x}","action":{"type":"done"}} hope that helps {not json}'), '{"say":"hi {x}","action":{"type":"done"}}');
+console.log("ok - agent accepts pixel coordinates and extracts the JSON from chatter");
+{ const js = new Function(srv.slice(srv.indexOf("function jpegSize"), srv.indexOf("function firstJsonObject")) + ";return jpegSize")();
+  // minimal JPEG header with SOF0 1400x900
+  const b = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x03, 0x84, 0x05, 0x78, 0x01, 0x01, 0x11, 0x00]);
+  assert.deepStrictEqual(js(b), { w: 1400, h: 900 }); console.log("ok - jpeg size read for pixel coordinates"); }
