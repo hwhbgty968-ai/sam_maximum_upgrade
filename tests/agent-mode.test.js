@@ -23,4 +23,7 @@ assert.strictEqual(fn({ type: "key", key: "q", mods: ["cmd"] }), null, "no cmd+Q
 assert.strictEqual(fn({ type: "run", cmd: "rm -rf /" }), null);
 assert.deepStrictEqual(fn({ type: "type", text: "e4\nx" }), { type: "type", text: "e4 x" });
 assert(/never type or request passwords/i.test(srv), "prompt forbids passwords/payments");
+// the main Ezer window must not pop up over the page while the agent works
+assert(/app\.on\("activate", \(\) => \{ if \(agent \|\| Date\.now\(\) < suppressActivate\) return; showMain\(\); \}\)/.test(main), "no main-window pop-up while the agent runs");
+assert(/suppressActivate = Date\.now\(\) \+ 3000; overlay\.hide\(\)/.test(main));
 console.log("ok - agent mode: Esc kills it, scope/permissions enforced in main process, server validates actions");
