@@ -32,6 +32,11 @@ a{color:var(--accent)}
 .ezer-trace .et-badge.ok{background:rgba(63,214,143,.16);color:var(--green)}
 .ezer-trace .et-badge.warn{background:rgba(242,193,78,.18);color:var(--warnc)}
 .ezer-trace ul{margin:0;padding:4px 12px 8px 22px;border-top:1px solid var(--line);display:grid;gap:3px;font-size:11.5px;color:var(--muted)}
+.mode-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 auto 8px;width:min(820px,100%);padding:0 4px}
+.mode-pill{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;transition:border-color .15s,color .15s,background .15s}
+.mode-pill:hover{border-color:var(--accent);color:var(--text)}
+.mode-pill.on{background:rgba(249,115,22,.16);border-color:var(--accent);color:var(--text)}
+body.free-no-models label[for="modelPick"],body.free-no-models #modelPick,body.free-no-models #councilToggle,body.free-no-models [data-tab="models"],body.free-no-models label[for="setModel"],body.free-no-models #setModel{display:none!important}
 .hidden{display:none!important}
 .ic{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .muted{color:var(--muted);font-size:13px}
@@ -1060,6 +1065,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .ezer-trace .et-badge.ok{background:rgba(63,214,143,.16);color:var(--green)}
 .ezer-trace .et-badge.warn{background:rgba(242,193,78,.18);color:var(--warnc)}
 .ezer-trace ul{margin:0;padding:4px 12px 8px 22px;border-top:1px solid var(--line);display:grid;gap:3px;font-size:11.5px;color:var(--muted)}
+.mode-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 auto 8px;width:min(820px,100%);padding:0 4px}
+.mode-pill{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;transition:border-color .15s,color .15s,background .15s}
+.mode-pill:hover{border-color:var(--accent);color:var(--text)}
+.mode-pill.on{background:rgba(249,115,22,.16);border-color:var(--accent);color:var(--text)}
+body.free-no-models label[for="modelPick"],body.free-no-models #modelPick,body.free-no-models #councilToggle,body.free-no-models [data-tab="models"],body.free-no-models label[for="setModel"],body.free-no-models #setModel{display:none!important}
 .hidden{display:none!important}
 .topmore-menu button,.topmore-menu a{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:var(--text);font:500 13.5px inherit;text-align:left;text-decoration:none;cursor:pointer}
 .topmore-menu button:hover,.topmore-menu a:hover{background:var(--panel2)}
@@ -1591,6 +1601,13 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <div id="councilPick" class="council-pick hidden"></div>
 <div id="guestBar" class="guest-bar" role="status"><span><b>Guest mode</b> · <span id="guestLeft"></span> · chats aren't saved</span><span class="grow"></span><button id="guestSignup" class="primary">Create free account</button><button id="guestLogin" class="secondary">Log in</button><button id="guestLeave" class="secondary">Leave &amp; delete chat</button></div>
 <div id="editBanner" class="edit-banner hidden"><span>Editing your message — sending replaces it and everything after it.</span><button id="cancelEdit" class="secondary">Cancel</button></div>
+<div id="modePills" class="mode-pills" role="toolbar" aria-label="Quick modes">
+  <button type="button" class="mode-pill on" data-qmode="auto">⚡ Auto-Frontier</button>
+  <button type="button" class="mode-pill" data-qmode="fast">Fast</button>
+  <button type="button" class="mode-pill" data-qmode="research">Deep Research</button>
+  <button type="button" class="mode-pill" data-qmode="coder">Coder</button>
+  <button type="button" class="mode-pill" data-qmode="teacher">Teacher</button>
+</div>
 <div class="composer compose">
 <input type="file" id="imageUpload" accept="image/*,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv" hidden>
 <div id="docChip" class="doc-chip" hidden><span id="docName"></span><button type="button" id="removeDoc" title="Remove file" aria-label="Remove file">×</button></div>
@@ -3180,7 +3197,9 @@ $('login').onclick=async()=>{if(registering){setAuthMode(false);return}try{const
 let samCredits=null;
 const fmtN=n=>Number(n||0).toLocaleString('en-GB');
 function planLine(p){if(!p)return 'Personal account';if(p.fullAccess)return 'Full access';return p.unlimited?`${p.label} · Unlimited ${p.creditName}`:`${p.label} · ${fmtN(p.balance)} ${p.creditName}`}
-async function loadCredits(){try{samCredits=await api('/api/credits');renderPlan();updateCreditHint()}catch(e){}loadLimits()}
+function isFreeNoModels(){return !!(samCredits&&samCredits.plan&&samCredits.plan.id==='free'&&!samCredits.plan.fullAccess)}
+function applyFreeModelLock(){const lock=isFreeNoModels();document.body.classList.toggle('free-no-models',lock);if(lock){if($('modelPick'))$('modelPick').value='auto';if(typeof updateAutoLabel==='function')updateAutoLabel();}}
+async function loadCredits(){try{samCredits=await api('/api/credits');applyFreeModelLock();renderPlan();updateCreditHint()}catch(e){}loadLimits()}
 // ---- Daily limits (better plan = more a day) ----
 let samLimits=null;
 async function loadLimits(){if(guestMode||!myUsername)return;try{samLimits=await api('/api/limits');renderLimits();if(typeof e44Quota==='function')e44Quota()}catch(e){}}
@@ -3400,7 +3419,7 @@ function renderMarkdown(src){
   });
   return html;
 }
-function setVia(el,model){let v=el.querySelector('.via');if(!v){v=document.createElement('span');v.className='via';const a=el.querySelector('.msg-actions,.council-answers');a?el.insertBefore(v,a):el.append(v)}v.textContent='via '+model}
+function setVia(el,model){let v=el.querySelector('.via');if(!v){v=document.createElement('span');v.className='via';const a=el.querySelector('.msg-actions,.council-answers');a?el.insertBefore(v,a):el.append(v)}v.textContent='via '+(isFreeNoModels()?'Ezer':model)}
 let chartUid=0;
 function renderInlineChart(host,spec){
   if(!host||!spec||!Array.isArray(spec.labels)||!Array.isArray(spec.values))return;
@@ -3619,6 +3638,11 @@ async function streamChat(body){
         if(d.error){const ae=Error(d.error);ae.api=true;if(clientId)obDrop(clientId);throw ae}
         if(d.fairUse)fairNote=d.status;if(d.task||d.plugin||d.pluginHint)routeNotes.push(d.status);
         if(d.status&&!answer){md().innerHTML='';const sp=document.createElement('span');sp.className='status-line';sp.textContent=d.status;md().append(sp)}
+        if(d.traceStep){
+          if(!meta.liveTrace)meta.liveTrace={domain:d.domain||'general',complexity:d.complexity||0,verified:null,steps:[]};
+          if(d.domain)meta.liveTrace.domain=d.domain;if(d.complexity!=null)meta.liveTrace.complexity=d.complexity;
+          meta.liveTrace.steps.push(d.traceStep);showTrace(el,meta.liveTrace);
+        }
         if(d.model)setVia(el,d.model);
         if(d.final!=null){answer=d.final;setSamText(el,answer)} // the server rewrote the answer (e.g. started a Sam Upgrade)
         if(d.delta){answer+=d.delta;if(body.voiceMode&&window.ezerVoiceDelta)window.ezerVoiceDelta(answer);setSamText(el,answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/,''));md().classList.add('typing');$('chatScroll').scrollTop=$('chatScroll').scrollHeight}
@@ -5417,7 +5441,9 @@ $('searchPower').onclick=()=>saveSearch({searchEnabled:!searchState.enabled});
 document.addEventListener('click',()=>$('engineMenu').classList.add('hidden'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('engineMenu').classList.add('hidden')});
 $('councilToggle').onclick=()=>{if(currentMode==='council')return;councilToggleOn=!councilToggleOn;syncToggles();if(councilToggleOn)addMsg('**Council is on**: each question goes to several AI models, then Sam combines the best answer. It\'s slower and uses more AI credit, so turn it off for everyday chat.','sam')};
-function updateAutoLabel(){const m=$('modelPick'),sp=$('speedPick');const opt=m.options[m.selectedIndex];let t=m.value==='auto'?'Auto':(opt?opt.textContent.split('·').pop().trim():'Auto');$('autoLabel').textContent=t;if(typeof renderEffort==='function')renderEffort()}
+function updateAutoLabel(){const m=$('modelPick'),ap=$('assistantPick');if(isFreeNoModels()){const aOpt=ap&&ap.options[ap.selectedIndex];$('autoLabel').textContent=(aOpt&&aOpt.textContent)||'Sam';if(typeof renderEffort==='function')renderEffort();return}const opt=m.options[m.selectedIndex];let t=m.value==='auto'?'Auto':(opt?opt.textContent.split('·').pop().trim():'Auto');$('autoLabel').textContent=t;if(typeof renderEffort==='function')renderEffort()}
+// One-click Mode Pills (Auto-Frontier, Fast, Deep Research, Coder, Teacher) — works for Free & Paid plans
+if($('modePills')){$('modePills').addEventListener('click',e=>{const b=e.target.closest('.mode-pill');if(!b)return;const qm=b.dataset.qmode;$('modePills').querySelectorAll('.mode-pill').forEach(x=>x.classList.toggle('on',x===b));const ap=$('assistantPick'),sp=$('speedPick');const pickAsst=re=>{if(!ap)return;const hit=[...ap.options].find(o=>re.test(o.value+' '+o.textContent));if(hit){ap.value=hit.value;ap.dispatchEvent(new Event('change'))}};if(qm==='auto'){if(sp)sp.value='auto';pickAsst(/^sam\b/i);if(typeof setSearchPower==='function')setSearchPower(true);}else if(qm==='fast'){if(sp)sp.value='fast';pickAsst(/^sam\b/i);}else if(qm==='research'){if(sp)sp.value='deep';if(typeof setSearchPower==='function')setSearchPower(true);pickAsst(/research|sam/i);}else if(qm==='coder'){if(sp)sp.value='balanced';pickAsst(/cod|dev|program/i);}else if(qm==='teacher'){if(sp)sp.value='balanced';pickAsst(/teach|tutor|study/i);}if(typeof updateAutoLabel==='function')updateAutoLabel();if(typeof refreshEffort==='function')refreshEffort(0);$('prompt')?.focus();})}
 $('autoBtn').onclick=e=>{e.stopPropagation();$('autoMenu').classList.toggle('hidden')};
 // ---- Effort: how hard Sam works on a message. The price of each level comes from the server. ----
 var EFFORTS=[['auto','Auto','Sam matches the effort to the question'],['fast','Low','Quickest answers'],['balanced','Medium','Everyday questions'],['deep','High','Harder problems, stronger model']];

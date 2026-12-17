@@ -1532,6 +1532,7 @@ app.post("/api/creator/eval", requireAuth, requireOwner, authLimiter, api(async 
 }));
 app.get("/api/creator/eval", requireAuth, requireOwner, api(async (req, res) => res.json({ job: evalJob ? { state: evalJob.state, startedAt: evalJob.startedAt, report: evalJob.report, rows: evalJob.rows, error: evalJob.error } : null })));
 app.get("/api/admin/csp", requireAuth, requireAdminView, (req, res) => res.json(csp.summary()));
+app.get("/api/admin/frontier-stats", requireAuth, requireAdminView, (req, res) => res.json(frontier.getStats()));
 // Routing v2: every few minutes, look at the last 24 hours of real attempts and demote providers that mostly fail.
 async function learnRouting() {
   try { ai.setLearned(await db.all("SELECT provider, COUNT(*) AS n, SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS f FROM usage_log WHERE provider IS NOT NULL AND mode NOT LIKE 'image-%' AND created_at >= datetime('now', '-1 day') GROUP BY provider")); } catch (e) { logError({ route: "learnRouting", error: e }); }
@@ -3228,7 +3229,8 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
       conversationId ? store.conversationAssistant(userId, conversationId).catch(() => null) : Promise.resolve(null),
       credits.planOf(req.user.id)
     ]);
-    let pickedModel = req.body.model ?? settings.defaultModel;
+    const hideModels = plan.id === "free" && !roles.isOwner(req.user) && !admin.isAdmin(req.user) && !roles.isInvestor(req.user);
+    let pickedModel = hideModels ? "auto" : (req.body.model ?? settings.defaultModel);
     let ultra = false;
     if (String(pickedModel || "") === "ultra:ezer") {
       if (roles.isOwner(req.user)) { ultra = true; pickedModel = "gemini-pro:gemini-4-neon"; } else pickedModel = "auto";
@@ -3319,7 +3321,7 @@ app.post("/api/analyse-image", requireAuth, chatLimiter, (req, res, next) => {
     if (!priv) checkReferralReward(userId).catch(() => {});
     const bill = await settle(route.charge, route, { feature: "images", result, req });
     const outSources = liveSources.map(({ n, title, url, host }) => ({ n, title, url, host }));
-    reply({ answer, conversationId, mode, title: saved.title, model: result.model, provider: result.provider, userMessageId: saved.userMessageId, assistantMessageId: saved.assistantMessageId, credits: bill, sources: outSources.length ? outSources : undefined, ephemeral: zeroRetention || undefined, notice: route.fairUseNote || undefined });
+    reply({ answer, conversationId, mode, title: saved.title, model: hideModels ? "Ezer" : result.model, provider: hideModels ? undefined : result.provider, userMessageId: saved.userMessageId, assistantMessageId: saved.assistantMessageId, credits: bill, sources: outSources.length ? outSources : undefined, ephemeral: zeroRetention || undefined, notice: route.fairUseNote || undefined });
   } catch (err) {
     logError({ requestId: req.id, userId: req.session.userId, route: "/api/analyse-image", error: err });
     recordAttempts(req.session.userId, "vision", err.attempts);
@@ -3548,7 +3550,9 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   // (Nothing is kept if the answer fails. Max: nothing is deducted for included features.)
   const feature = baseFeature;
   const planId = (await credits.planOf(userId)).id;
-  let pickedModel = req.body.model ?? settings.defaultModel;
+  // Free plan users cannot pick or view raw AI model names (they can change Mode/Assistant and Effort only).
+  const hideModels = planId === "free" && !roles.isOwner(req.user) && !admin.isAdmin(req.user) && !roles.isInvestor(req.user);
+  let pickedModel = hideModels ? "auto" : (req.body.model ?? settings.defaultModel);
   let fableDeepCapped = false;
   // "Ezer Ultra" (Creator only): expanded Ezer research + Gemini 4 Neon (with flagship Gemini Plus fallbacks) + deep token budget.
   let ultra = false;
@@ -3559,7 +3563,15 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     pickedModel = String(pickedModel).replace(/-deep$/, "");
     fableDeepCapped = true;
   }
-  const effort = ai.effortForPlan(planId, ultra ? "deep" : (req.body.speed ?? settings.defaultSpeed), { mode: effMode, message });
+  const requestedSpeed = req.body.speed ?? settings.defaultSpeed;
+  const intent = frontier.classifyIntent(asked, effMode, requestedSpeed);
+  // Smart complexity auto-routing: when on Auto model & Auto effort, send simple lookups to fast and escalate complex coding/research.
+  let smartSpeed = requestedSpeed;
+  if (!ultra && String(pickedModel || "auto") === "auto" && (!smartSpeed || smartSpeed === "auto")) {
+    if (intent.complexity <= 0.30 && intent.domain === "quick_lookup") smartSpeed = "fast";
+    else if (intent.complexity >= 0.70) smartSpeed = "deep";
+  }
+  const effort = ai.effortForPlan(planId, ultra ? "deep" : smartSpeed, { mode: effMode, message });
   if (fableDeepCapped) effort.capped = true;
   // Ezer v1 costs no credits but runs on the shared free Cloudflare allowance (also used for pictures + the chat backup),
   // so each plan gets a daily message count. Past it, pick another model or wait for tomorrow.
@@ -3626,8 +3638,9 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   const TASK_SAYS = { coding: "a coding task", writing: "a writing task", reasoning: "a maths/reasoning task", longdoc: "a long document", research: "research" };
   const pickedSpeed = effort.speed;
   if (effort.capped && !useCouncil) send({ status: "High effort is on Premium and Max, so Sam used Medium." });
-  if (!useCouncil && route.candidates?.task && TASK_SAYS[route.candidates.task] && ((req.body.model ?? settings.defaultModel) || "auto") === "auto")
+  if (!hideModels && !useCouncil && route.candidates?.task && TASK_SAYS[route.candidates.task] && ((req.body.model ?? settings.defaultModel) || "auto") === "auto")
     send({ status: `${pickedSpeed === "best" ? "Best available" : "Auto"}: treated as ${TASK_SAYS[route.candidates.task]}, so Sam tried ${route.candidates[0]?.model || "the best model"} first.`, task: route.candidates.task });
+  send({ traceStep: { label: `Intent routed: ${intent.domain} (${Math.round(intent.complexity * 100)}% complexity)`, status: "passed" }, domain: intent.domain, complexity: intent.complexity });
 
   // Old messages are only replaced once there's a new answer to save (atomic, inside chats.*).
   const save = (answer, modelLabel, meta) => regenerate
@@ -3638,7 +3651,6 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   let started = null;
   try {
     let webContext = null, sanitizedCount = 0;
-    const intent = frontier.classifyIntent(asked, effMode, pickedSpeed);
     if (wantsSearch) {
       const metered = await searchMeter.meteredSearch(userId, engineId, settings);
       const engine = search.PROVIDERS[metered.id === "news" && metered.capped ? "news" : engineId].label;
@@ -3697,7 +3709,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
       ...history,
       { role: "user", content: message }
     ];
-    const onStart = c => { started = c; send({ model: c.model, provider: c.provider }); };
+    const onStart = c => { started = c; send({ model: hideModels ? "Ezer" : c.model, provider: hideModels ? undefined : c.provider }); };
     const onDelta = d => { partial += d; send({ delta: d }); };
 
     let result, meta = null;
@@ -3797,8 +3809,40 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     }
     if (req.body.screenAware && /\[\[NEED_SCREEN\]\]/.test(answer)) { answer = "(Sam asked to see your screen.)"; meta = { ...(meta || {}), needScreen: true }; send({ needScreen: true }); }
     { const v = verify.check({ answer, webContext, searched: wantsSearch }); if (v) meta = { ...(meta || {}), verification: v }; }
-    { const f = frontier.verifyAnswer({ question: asked, answer, intent, searched: !!webContext, webContext, sanitizedCount }); if (f && f.steps.length) meta = { ...(meta || {}), frontier: f }; }
-    const modelLabel = useCouncil ? `council → ${result.model}` : result.model + (auto ? ` · auto: ${auto.label}` : "") + (assistant?.id && assistant.id !== "sam" ? ` · ${assistant.name}` : "");
+    {
+      let f = frontier.verifyAnswer({ question: asked, answer, intent, searched: !!webContext, webContext, sanitizedCount });
+      let autoRepaired = false;
+      // Silent Auto-Fix Loop: if static code syntax or algebra verification flagged an issue, run 1 silent self-repair pass.
+      if (f && f.verified === false && !useCouncil && !req.body.screenAware && !req.body.voiceMode && !controller.signal.aborted && route.candidates?.length) {
+        const warns = f.steps.filter(s => s.status === "warn").map(s => s.label).join("; ");
+        send({ traceStep: { label: "Issue detected — running silent self-repair…", status: "running" } });
+        try {
+          const fixRes = await ai.complete({
+            candidates: route.candidates,
+            messages: [
+              { role: "system", content: "You are Ezer's silent self-verification repair pass. Fix the flagged issue cleanly and return the complete, corrected final answer only (no apology or meta commentary)." },
+              { role: "user", content: `Original request:\n${asked.slice(0, 3000)}\n\nDraft answer:\n${answer.slice(0, 6000)}\n\nVerification warning:\n${warns}\n\nReturn the fixed answer.` }
+            ],
+            signal: controller.signal
+          });
+          if (fixRes && fixRes.text && fixRes.text.trim().length > 10) {
+            const f2 = frontier.verifyAnswer({ question: asked, answer: fixRes.text, intent, searched: !!webContext, webContext, sanitizedCount });
+            if (f2.verified !== false) {
+              answer = fixRes.text;
+              autoRepaired = true;
+              f2.steps.push({ label: "Auto-repaired and re-verified cleanly", status: "passed" });
+              f = f2;
+              send({ final: answer });
+            }
+          }
+        } catch (err) { logError({ requestId: req.id, userId, route: "/api/chat (auto-repair)", error: err }); }
+      }
+      if (f && f.steps.length) meta = { ...(meta || {}), frontier: f };
+      frontier.recordMetric({ domain: intent.domain, complexity: intent.complexity, verified: f ? f.verified : null, autoRepaired, sanitizedCount, model: result.model });
+    }
+    const modelLabel = hideModels
+      ? ("Ezer" + (assistant?.id && assistant.id !== "sam" ? ` · ${assistant.name}` : ""))
+      : (useCouncil ? `council → ${result.model}` : result.model + (auto ? ` · auto: ${auto.label}` : "") + (assistant?.id && assistant.id !== "sam" ? ` · ${assistant.name}` : ""));
     const saved = await save(answer, modelLabel, meta);
     funnel.recordStage(userId, "first_message", mode).catch(() => {});
     if (!priv) checkReferralReward(userId).catch(() => {});

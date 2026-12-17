@@ -48,4 +48,12 @@ const vMath = f.verifyAnswer({
 });
 assert.strictEqual(vMath.verified, true);
 
-console.log("ok - frontier orchestrator: intent routing, prompt-injection sanitizer, static code & math verification");
+// 4. Metrics & Admin stats
+f.recordMetric({ domain: "coding", complexity: 0.85, verified: true, autoRepaired: true, sanitizedCount: 2, model: "gemini-3.5-flash" });
+const st = f.getStats();
+assert.strictEqual(st.total, 1);
+assert.strictEqual(st.passRate, 100);
+assert.strictEqual(st.autoRepaired, 1);
+assert.strictEqual(st.injectionsBlocked, 2);
+
+console.log("ok - frontier orchestrator: intent routing, prompt-injection sanitizer, static code & math verification, admin stats");

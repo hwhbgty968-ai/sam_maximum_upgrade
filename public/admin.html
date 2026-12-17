@@ -360,7 +360,7 @@ const bytes = b => b == null ? "—" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : 
 const card = (k, v, s) => el("div", { class: "card" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v), s ? el("div", { class: "s" }, s) : null);
 
 async function loadOverview() {
-  const o = await api("/api/admin/overview");
+  const [o, fr] = await Promise.all([api("/api/admin/overview"), api("/api/admin/frontier-stats").catch(() => null)]);
   const c = $("cards"); c.innerHTML = "";
   const provs = Object.values(o.providers);
   c.append(
@@ -369,6 +369,7 @@ async function loadOverview() {
     card("AI requests today", n(o.usageToday.requests), `${n(o.usageToday.input_tokens + o.usageToday.output_tokens)} tokens · ${n(o.usageToday.failures)} failed`),
     card("AI requests (30 days)", n(o.usage30d.requests), `${n(o.usage30d.input_tokens + o.usage30d.output_tokens)} tokens`),
     card("Errors (24h)", el("span", { class: o.errors24h ? "warn" : "ok" }, n(o.errors24h))),
+    ...(fr ? [card("Frontier Verification", fr.passRate != null ? `${fr.passRate}% pass` : `${n(fr.total)} routed`, `${n(fr.autoRepaired)} auto-repaired · ${n(fr.injectionsBlocked)} injections blocked · avg complexity ${Math.round((fr.avgComplexity || 0) * 100)}%`)] : []),
     ...(o.credits ? [card("Credits used this month", n(o.credits.creditsUsed), `${n(o.credits.plans.free || 0)} Free · ${n(o.credits.plans.premium || 0)} Premium · ${n(o.credits.plans.max || 0)} Max · ${n(o.credits.includedAnswers)} Max answers included`)] : []),
     ...(o.guests ? [card("Guest messages today", o.guests.enabled ? `${n(o.guests.messagesToday)} of ${n(o.guests.dailyTotal)}` : "off", o.guests.enabled ? `${o.guests.perGuest} per guest, ${o.guests.perNetwork} per network · ${n(o.guests.openChats)} open guest chats` : "GUEST_MODE=0")] : []),
     ...(o.zorple ? [card("Zorple searches today", n(o.zorple.today.total), `${n(o.zorple.today.answers)} Ezer answers · ${n(o.zorple.month.used)} of ${n(o.zorple.month.cap)} web searches this month`)] : []),
