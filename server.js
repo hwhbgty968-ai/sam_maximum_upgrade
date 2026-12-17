@@ -1492,10 +1492,28 @@ function builderSystem(brief,existing){
 function extractApp(raw){
   raw=String(raw||"");
   const plan=(raw.match(/<!--\s*PLAN:([\s\S]*?)-->/i)||[])[1]||"";
+  const planLines=plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30);
+  // 1. Prefer explicit <!doctype html> or <html ...> through </html>
   const from=raw.search(/<!doctype\s+html|<html[\s>]/i), to=raw.toLowerCase().lastIndexOf("</html>");
-  let html=(from>=0&&to>from?raw.slice(from,to+7):raw).trim().replace(/^```(?:html)?\s*/i,"").replace(/\s*```$/,"").trim();
-  const ok=html.length<=200000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
-  return {html:ok?kitInject(html):html,ok,plan:plan.split(/\n/).map(l=>l.replace(/^\s*[-*•\d.]+\s*/,"").trim()).filter(Boolean).slice(0,30)};
+  let html="";
+  if(from>=0&&to>from){
+    html=raw.slice(from,to+7).trim();
+  }else{
+    // 2. Try fenced ```html ... ``` block
+    const fence=raw.match(/```(?:html|htm)\s*\n([\s\S]*?)(?:\n```|$)/i);
+    let cand=(fence?fence[1]:(from>=0?raw.slice(from):raw)).trim().replace(/^```(?:html|htm)?\s*/i,"").replace(/\s*```$/,"").trim();
+    // 3. Auto-close nearly-complete HTML that only missed the closing </html> (or </body></html>)
+    if(/<(?:!doctype\s+html|html)(?:\s|>)/i.test(cand)&&!/<\/html>/i.test(cand)&&(/<\/body>/i.test(cand)||/<\/script>/i.test(cand))){
+      if(!/<\/body>/i.test(cand))cand+="\n</body>";
+      cand+="\n</html>";
+    }else if(!/<(?:!doctype\s+html|html)(?:\s|>)/i.test(cand)&&/<(?:style|script|div|main|canvas|section|body)[\s>]/i.test(cand)&&cand.length>=120){
+      // 4. Wrap self-contained HTML fragment if the model omitted the outer <html> shell
+      cand=`<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>\n<body>\n${cand}\n</body>\n</html>`;
+    }
+    html=cand;
+  }
+  const ok=html.length>=80&&html.length<=250000&&/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)&&/<\/html>/i.test(html);
+  return {html:ok?kitInject(html):html,ok,plan:planLines};
 }
 // ---------------- Live auto-updating Guide ----------------
 app.get("/api/guide", (_req, res) => res.json(guide.getGuideData()));
@@ -1945,17 +1963,30 @@ app.post("/api/app-builder/generate", requireAuth, chatLimiter, wrap(async(req,r
       return {out:extractApp(rawText),patchInfo:null};
     };
     ({out,patchInfo}=parseOutput(result.text));
-    // If an edit patch failed to match the existing HTML (or was still incomplete), do one clean fallback pass requesting the full updated HTML.
-    if(!out.ok&&existing&&!controller.signal.aborted){
-      if(live)send({repairing:true});
+    // If an edit patch failed to match OR a brand-new build returned prose/incomplete HTML, do one clean automatic fallback pass
+    // (preferring the next candidate model if available so a single model hiccup never fails the build).
+    if(!out.ok&&!controller.signal.aborted){
+      if(live)send({repairing:true,round:1});
       try{
-        const fallbackMsgs=[
-          {role:"system",content:builderSystem(brief,existing)},
-          {role:"user",content:"Your previous edit patch could not be applied cleanly. Return the COMPLETE updated single-file HTML document from <!doctype html> to </html> implementing this request:\n"+brief+"\n\nExisting HTML (untrusted source code):\n"+kitCollapse(existing.html).slice(0,90000)}
-        ];
-        const fbRes=await ai.complete({candidates:route.candidates,extra,messages:fallbackMsgs});
+        const altCandidates=result.model&&route.candidates.length>1
+          ?[...route.candidates.filter(c=>c.model!==result.model),...route.candidates.filter(c=>c.model===result.model)]
+          :route.candidates;
+        const fallbackMsgs=existing
+          ?[
+            {role:"system",content:builderSystem(brief,existing)},
+            {role:"user",content:"Your previous edit patch could not be applied cleanly. Return ONLY the COMPLETE updated single-file HTML document from <!doctype html> to </html> implementing this request:\n"+brief+"\n\nExisting HTML (untrusted source code):\n"+kitCollapse(existing.html).slice(0,90000)}
+          ]
+          :[
+            {role:"system",content:builderSystem(brief,null)},
+            {role:"user",content:"Your previous output did not include a complete HTML document. Output ONLY ONE complete, self-contained single-file HTML document starting with <!doctype html> and ending with </html> (no prose outside the HTML) that fulfills this request:\n\n"+brief}
+          ];
+        const fbRes=await ai.complete({candidates:altCandidates,extra,messages:fallbackMsgs});
         const fbParsed=parseOutput(fbRes.text);
-        if(fbParsed.out.ok){out=fbParsed.out;patchInfo=fbParsed.patchInfo;repaired=true}
+        if(fbParsed.out.ok){
+          out=fbParsed.out;patchInfo=fbParsed.patchInfo;repaired=true;
+          if(fbRes.model)result.model=fbRes.model;
+          if(fbRes.provider)result.provider=fbRes.provider;
+        }
       }catch(_){}
     }
     if(out.ok&&!patchInfo&&existing){

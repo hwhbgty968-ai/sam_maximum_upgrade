@@ -510,6 +510,7 @@ body.light #appbuilderSection .primary{background:#16140f;color:#fff}body.light 
 #appbuilderSection.e44-work .e44-step{display:flex;align-items:center;gap:7px;color:#94a3b8}
 #appbuilderSection.e44-work .e44-step.done{color:#4ade80}
 #appbuilderSection.e44-work .e44-step.active{color:#38bdf8;font-weight:600}
+#appbuilderSection.e44-work .e44-step.fail{color:#f87171;font-weight:700}
 #appbuilderSection.e44-work .e44-change-bar{display:flex;align-items:center;gap:8px;margin-top:8px;padding:5px 9px;border-radius:9px;background:#0d111a;border:1px solid #222a3a;font-size:11.5px;color:#94a3b8}
 #appbuilderSection.e44-work .e44-diff-add{color:#4ade80;font-weight:700;font-family:ui-monospace,monospace}
 #appbuilderSection.e44-work .e44-diff-del{color:#f87171;font-weight:700;font-family:ui-monospace,monospace}
@@ -7458,44 +7459,59 @@ async function builderRun(body,said){
   bcAdd('me',said||body.prompt);const bubble=bcAdd('sam','On it…'),bText=bubble.lastChild,bStat=mk('div','bc-status live','Connecting…');
   const bSteps=mk('div','e44-steps','');
   const stepEls=['Architect & plan','Write live code','Studio polish & audit','Launch live preview'].map(lbl=>{const s=mk('div','e44-step','○ '+lbl);bSteps.append(s);return {el:s,lbl}});
-  const setStep=idx=>{stepEls.forEach((s,i)=>{s.el.className='e44-step'+(i<idx?' done':i===idx?' active':'');s.el.textContent=(i<idx?'✓ ':i===idx?'⚡ ':'○ ')+s.lbl})};
+  const setStep=(idx,failedIdx=-1)=>{stepEls.forEach((s,i)=>{const fail=i===failedIdx;s.el.className='e44-step'+(fail?' fail':i<idx?' done':i===idx?' active':'');s.el.textContent=(fail?'✗ ':i<idx?'✓ ':i===idx?'⚡ ':'○ ')+s.lbl})};
   setStep(0);
   bubble.append(bSteps,bStat);
   const bPlan=t=>{let ul=bubble.querySelector('ul');if(!ul){bText.textContent=currentBuilderApp&&body.appId?'Here\'s what I\'m changing:':'Here\'s my plan:';ul=document.createElement('ul');bubble.insertBefore(ul,bSteps)}ul.innerHTML='';t.forEach(l=>ul.append(mk('li',null,l)));bcScroll()};
   const msg=$('builderMsg');msg.textContent='';builderClearErrors();builderSetBusy(true);
   builderCtl=new AbortController();const code=$('builderCode');code.textContent='';code.classList.add('typing');
   builderTab('split');builderStatus('Connecting to Sam…');const _bs=builderStatus;builderStatus=t=>{_bs(t);if(t)bStat.textContent=t};
-  let text='',lastRender=0,shownPreview=false,done=null,err=null,errCode=null;
+  let text='',lastRender=0,shownPreview=false,done=null,err=null,errCode=null,curStep=0;
   try{
     const r=await fetch('/api/app-builder/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true,speed:E44.speed,theme:E44.theme}),signal:builderCtl.signal});
     if(!r.ok||!r.body){const d=await r.json().catch(()=>({}));if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);const e2=Error(d.error||'Something went wrong');e2.code=d.code;throw e2}
     const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
-    for(;;){
-      const {value,done:end}=await reader.read();if(end)break;
-      buf+=dec.decode(value,{stream:true});let k;
-      while((k=buf.indexOf('\n\n'))>=0){
-        const line=buf.slice(0,k);buf=buf.slice(k+2);if(!line.startsWith('data: '))continue;
+    const handleChunk=chunk=>{
+      const lines=chunk.split(/\r?\n/);
+      for(const line of lines){
+        if(!line.startsWith('data: '))continue;
         let ev;try{ev=JSON.parse(line.slice(6))}catch{continue}
-        if(ev.model){setStep(1);builderStatus('Sam is coding live with '+ev.model+'…')}
+        if(ev.model){curStep=1;setStep(1);builderStatus('Sam is coding live with '+ev.model+'…')}
         if(ev.delta){
           text+=ev.delta;code.textContent=text;code.scrollTop=code.scrollHeight;
-          const lines=text.split('\n').length;
-          builderStatus('⚡ '+builderPhase(text)+' · '+lines+' lines · '+Math.round(text.length/100)/10+'k chars');
+          const lineCount=text.split('\n').length;
+          builderStatus('⚡ '+builderPhase(text)+' · '+lineCount+' lines · '+Math.round(text.length/100)/10+'k chars');
           const p=planFrom(text);if(p){builderShowPlan(p);bPlan(p)}
           // Render the live preview side-by-side as Sam codes once the page body has started.
           const now=Date.now();if(now-lastRender>900&&/<body/i.test(text)){lastRender=now;previewBuilderHtml(text.slice(Math.max(0,text.search(/<!doctype|<html/i))));if(!shownPreview&&/<script/i.test(text)){shownPreview=true}}
         }
         if(ev.continuing)builderStatus(`Continuing seamlessly (part ${(ev.round||1)+1})…`);
-        if(ev.polishing){setStep(2);builderStatus('✨ Running Studio Polish pass for maximum quality…')}
-        if(ev.repairing){setStep(2);builderStatus('🔧 Auto-repairing syntax/code issue'+(ev.round?' (pass '+ev.round+'/2)':'')+'…')}
+        if(ev.polishing){curStep=2;setStep(2);builderStatus('✨ Running Studio Polish pass for maximum quality…')}
+        if(ev.repairing){curStep=2;setStep(2);builderStatus('🔧 Auto-repairing / retrying build'+(ev.round?' (pass '+ev.round+')':'')+'…')}
         if(ev.done)done=ev.done;if(ev.error)err=ev.error;
       }
+    };
+    for(;;){
+      const {value,done:end}=await reader.read();
+      if(end){if(buf.trim())handleChunk(buf);break}
+      buf+=dec.decode(value,{stream:true});
+      const chunks=buf.split(/\r?\n\r?\n/);buf=chunks.pop();
+      for(const ch of chunks)handleChunk(ch);
     }
   }catch(e){if(e.name==='AbortError'){err='Stopped. Nothing was saved; your last version is unchanged.'}else{err=e.message;errCode=e.code||null}}
   code.classList.remove('typing');builderStatus=_bs;builderSetBusy(false);builderStatus('');bStat.classList.remove('live');
   if(!done){
+    setStep(-1,Math.max(1,typeof curStep==='number'?curStep:1));
     if(body&&body.prompt&&body.prompt.trim().length>=8)window._lastFailedBuilderPrompt=body.prompt;
-    msg.textContent=err||'The build stopped before the app was finished. Nothing was saved.';bStat.textContent='✗ '+msg.textContent;appendUpgradeNudge(bubble,errCode);bcScroll();
+    const failText=err||'The build stopped before the app was finished. Nothing was saved.';
+    msg.textContent='';
+    bStat.textContent='✗ '+failText;
+    if(errCode!=='NO_CREDITS'&&errCode!=='NOT_INCLUDED'&&body&&body.prompt){
+      const retryBtn=mk('button','secondary','🔄 Retry Build');retryBtn.type='button';retryBtn.style.cssText='margin-top:8px;padding:6px 12px;border-radius:10px;font-size:12.5px';
+      retryBtn.onclick=()=>{retryBtn.disabled=true;builderRun(body,said||'Retry build')};
+      bubble.append(retryBtn);
+    }
+    appendUpgradeNudge(bubble,errCode);bcScroll();
     if(currentBuilderApp){code.textContent=currentBuilderApp.html;builderTab(builderViewMode==='code'?'code':'preview');previewBuilderHtml(currentBuilderApp.html)}
     return false;
   }
