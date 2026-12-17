@@ -5,7 +5,7 @@
   const EMBED = /[?&]embed=1/.test(location.search);
   if (EMBED || !D) document.body.classList.add('embed');
   let convId = null, busy = false, ctrl = null, lastQ = '', clipText = '', shot = null, live = null, docs = []; // live = { id?, name, stream?, screen? } // shot = { blob, url, name }
-  let zeroRetention = false, lastSentGrid = null, lastSentConv = null;
+  let zeroRetention = false, lastSentGrid = null, lastSentConv = null, voiceCoPilot = false, voiceRec = null;
   try { zeroRetention = localStorage.getItem('ezerOvZeroRet') === '1'; } catch {}
   async function frameGrid(blob) { // 8x5 block luminance grid (40 values) for fast change detection
     if (!blob || !window.createImageBitmap) return null;
@@ -39,7 +39,19 @@
       return (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.84))) || blob;
     } catch { return blob; }
   }
+  function speakCoPilot(raw) {
+    if (!voiceCoPilot || !window.speechSynthesis) return;
+    try {
+      window.speechSynthesis.cancel();
+      const txt = texPlain(String(raw || '')).replace(/```[\s\S]*?```/g, 'code snippet').replace(/\*\*|__|`/g, '').replace(/\[(\d+)\]/g, '').trim().slice(0, 420);
+      if (!txt) return;
+      const u = new SpeechSynthesisUtterance(txt);
+      u.rate = 1.06;
+      window.speechSynthesis.speak(u);
+    } catch {}
+  }
   function setCompactSummary(raw) {
+    speakCoPilot(raw);
     const el = $('compactAns'); if (!el) return;
     const clean = texPlain(String(raw || ''))
       .replace(/```[\s\S]*?```/g, '[code]')
@@ -610,6 +622,35 @@
     setShot(dataUrlToBlob(res.jpeg), res.name || 'Selected region');
   }
   if (D && typeof D.snip === 'function' && $('snipBtn')) { $('snipBtn').classList.remove('hidden'); $('snipBtn').onclick = doSnip; }
+  function stopVoiceCoPilot() {
+    voiceCoPilot = false;
+    try { voiceRec && voiceRec.stop(); } catch {}
+    voiceRec = null;
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch {}
+    if ($('voiceBtn')) { $('voiceBtn').classList.remove('on'); $('voiceBtn').textContent = '🎙️ Voice'; }
+  }
+  function toggleVoiceCoPilot() {
+    if (voiceCoPilot) { stopVoiceCoPilot(); add('s', '<span class="hint">Voice Co-Pilot stopped.</span>'); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { add('s err', 'Voice recognition is not supported in this browser window.'); return; }
+    voiceCoPilot = true;
+    if ($('voiceBtn')) { $('voiceBtn').classList.add('on'); $('voiceBtn').textContent = '🎙️ Listening…'; }
+    const r = new SR(); r.continuous = true; r.interimResults = false; r.lang = 'en-GB';
+    r.onresult = ev => {
+      const last = ev.results[ev.results.length - 1];
+      if (!last || !last.isFinal) return;
+      const said = String(last[0].transcript || '').trim();
+      if (!said) return;
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch {}
+      if (!busy) ask(said);
+    };
+    r.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { stopVoiceCoPilot(); add('s err', 'Microphone permission is needed for Voice Co-Pilot.'); } };
+    r.onend = () => { if (voiceCoPilot) { try { r.start(); } catch { stopVoiceCoPilot(); } } };
+    voiceRec = r;
+    try { r.start(); add('s', '<span class="hint">🎙️ Hands-free Voice Co-Pilot active — speak naturally while Ezer watches your screen.</span>'); }
+    catch (e) { stopVoiceCoPilot(); add('s err', esc(e.message || 'Could not start microphone.')); }
+  }
+  if ($('voiceBtn')) $('voiceBtn').onclick = toggleVoiceCoPilot;
   function renderPriv() {
     const b = $('privBtn'); if (!b) return;
     b.classList.toggle('on', zeroRetention);

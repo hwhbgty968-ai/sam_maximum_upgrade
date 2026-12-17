@@ -37,6 +37,14 @@ a{color:var(--accent)}
 .mode-pill:hover{border-color:var(--accent);color:var(--text)}
 .mode-pill.on{background:rgba(249,115,22,.16);border-color:var(--accent);color:var(--text)}
 body.free-no-models label[for="modelPick"],body.free-no-models #modelPick,body.free-no-models #councilToggle,body.free-no-models [data-tab="models"],body.free-no-models label[for="setModel"],body.free-no-models #setModel{display:none!important}
+.free-upg-btn{display:none;width:100%;margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:linear-gradient(135deg,#f97316,#fb923c);color:#fff;font-size:12.5px;font-weight:700;text-align:center;border:0;cursor:pointer}
+body.free-no-models .free-upg-btn{display:block}
+.canvas-code{position:absolute;top:8px;right:108px;background:rgba(249,115,22,.18);border:1px solid rgba(249,115,22,.45);color:var(--text);border-radius:6px;font-size:11.5px;padding:3px 8px;cursor:pointer}
+.canvas-code:hover{background:var(--accent);color:#fff}
+.pm-tabs{display:flex;gap:6px;margin-bottom:10px}.pm-tabs button{flex:1;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font-size:12.5px;font-weight:700}.pm-tabs button.on{border-color:var(--accent);color:var(--text);background:rgba(249,115,22,.14)}
+.pm-item{padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);margin-bottom:8px;display:flex;align-items:flex-start;gap:8px}
+.pm-item.active{border-color:var(--accent);background:rgba(249,115,22,.09)}
+.pm-item b{display:block;font-size:13px}.pm-item small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;white-space:pre-wrap}
 .hidden{display:none!important}
 .ic{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .muted{color:var(--muted);font-size:13px}
@@ -1070,6 +1078,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .mode-pill:hover{border-color:var(--accent);color:var(--text)}
 .mode-pill.on{background:rgba(249,115,22,.16);border-color:var(--accent);color:var(--text)}
 body.free-no-models label[for="modelPick"],body.free-no-models #modelPick,body.free-no-models #councilToggle,body.free-no-models [data-tab="models"],body.free-no-models label[for="setModel"],body.free-no-models #setModel{display:none!important}
+.free-upg-btn{display:none;width:100%;margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:linear-gradient(135deg,#f97316,#fb923c);color:#fff;font-size:12.5px;font-weight:700;text-align:center;border:0;cursor:pointer}
+body.free-no-models .free-upg-btn{display:block}
+.canvas-code{position:absolute;top:8px;right:108px;background:rgba(249,115,22,.18);border:1px solid rgba(249,115,22,.45);color:var(--text);border-radius:6px;font-size:11.5px;padding:3px 8px;cursor:pointer}
+.canvas-code:hover{background:var(--accent);color:#fff}
+.pm-tabs{display:flex;gap:6px;margin-bottom:10px}.pm-tabs button{flex:1;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font-size:12.5px;font-weight:700}.pm-tabs button.on{border-color:var(--accent);color:var(--text);background:rgba(249,115,22,.14)}
+.pm-item{padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);margin-bottom:8px;display:flex;align-items:flex-start;gap:8px}
+.pm-item.active{border-color:var(--accent);background:rgba(249,115,22,.09)}
+.pm-item b{display:block;font-size:13px}.pm-item small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;white-space:pre-wrap}
 .hidden{display:none!important}
 .topmore-menu button,.topmore-menu a{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:var(--text);font:500 13.5px inherit;text-align:left;text-decoration:none;cursor:pointer}
 .topmore-menu button:hover,.topmore-menu a:hover{background:var(--panel2)}
@@ -1607,6 +1623,8 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
   <button type="button" class="mode-pill" data-qmode="research">Deep Research</button>
   <button type="button" class="mode-pill" data-qmode="coder">Coder</button>
   <button type="button" class="mode-pill" data-qmode="teacher">Teacher</button>
+  <button type="button" class="mode-pill" id="openPrjMemBtn" title="Manage Project Workspaces & Sam's Memories">📁 Projects &amp; Memory</button>
+  <span id="activePrjChip" class="mode-pill on hidden" title="Active project workspace"></span>
 </div>
 <div class="composer compose">
 <input type="file" id="imageUpload" accept="image/*,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv" hidden>
@@ -1621,6 +1639,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <div id="autoMainPane">
 <label for="assistantPick">ASSISTANT</label><select id="assistantPick" class="pick" title="Specialist assistant for this chat"><option value="sam">Sam</option></select>
 <label for="modelPick">AI MODEL</label><select id="modelPick" class="pick" data-no-tr title="Which AI model answers"><option value="auto">Auto (Sam picks)</option></select>
+<button id="freeUpgradeBtn" class="free-upg-btn" type="button">⚡ Upgrade to unlock AI models &amp; Council</button>
 <select id="speedPick" class="pick hidden" aria-hidden="true" tabindex="-1"><option value="auto">Auto</option><option value="fast">Low</option><option value="balanced">Medium</option><option value="deep">High</option><option value="best">High</option></select>
 <button id="openUsageView" class="vu-btn" type="button"><span>View Usage</span><span>›</span></button>
 <button id="autoDone" class="secondary" type="button" style="margin-top:6px">Done</button>
@@ -3391,7 +3410,8 @@ function renderMarkdown(src){
     if(i%2===1&&/^ezer-chart\s*\n/.test(part)){html+='<div class="ezer-chart" data-c="'+esc(part.replace(/^ezer-chart\s*\n/,'').trim())+'"></div>';return}
     if(i%2===1){const nl=part.indexOf('\n');const lang=(nl>-1?part.slice(0,nl):'').trim().replace(/[^\w+#.-]/g,'').slice(0,20);const code=(nl>-1?part.slice(nl+1):part).replace(/\n$/,'');const n=code.split('\n').length;
       const run=/^(html|javascript|js|css|python|py)$/i.test(lang)?'<button class="run-code" type="button" data-lang="'+(lang.toLowerCase()==='js'?'javascript':lang.toLowerCase()==='py'?'python':lang.toLowerCase())+'">Run</button>':'';
-      const pre='<pre>'+run+'<button class="copy">Copy</button><code>'+esc(code)+'</code></pre>';
+      const cvBtn=/^(html|javascript|js|css)$/i.test(lang)?'<button class="canvas-code" type="button" data-lang="'+esc(lang.toLowerCase())+'">Canvas</button>':'';
+      const pre='<pre>'+cvBtn+run+'<button class="copy">Copy</button><code>'+esc(code)+'</code></pre>';
       // Long code folds away so it doesn't fill the chat: tap to open, tap again to close.
       html+=n>12?'<details class="codefold"><summary>'+(lang?esc(lang)+' · ':'')+n+' lines of code <span class="muted">(tap to show)</span></summary>'+pre+'</details>':pre;return}
     // Extract display math blocks ($$...$$ and \[...\]) before line splitting
@@ -3605,7 +3625,7 @@ async function streamChat(body){
   activeController=new AbortController();
   let r;
   const url=guestMode?'/api/guest/chat':'/api/chat';
-  const payload=guestMode?{message:body.message}:{...body,...(pvOpen?{private:true}:{}),model:$('modelPick').value,speed:$('speedPick').value,...(body.mode==='council'||body.council?{councilModels:councilSelection()}:{})};
+  const payload=guestMode?{message:body.message}:{...body,...(pvOpen?{private:true}:{}),...(window.__activeProjectId?{projectId:window.__activeProjectId}:{}),model:$('modelPick').value,speed:$('speedPick').value,...(body.mode==='council'||body.council?{councilModels:councilSelection()}:{})};
   // Plain new messages are kept in the outbox first (not edits or regenerates), so nothing is lost if the connection drops.
   const safe=!guestMode&&!body.regenerate&&!body.editMessageId;
   let clientId=null;
@@ -5443,7 +5463,47 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('engineMenu').clas
 $('councilToggle').onclick=()=>{if(currentMode==='council')return;councilToggleOn=!councilToggleOn;syncToggles();if(councilToggleOn)addMsg('**Council is on**: each question goes to several AI models, then Sam combines the best answer. It\'s slower and uses more AI credit, so turn it off for everyday chat.','sam')};
 function updateAutoLabel(){const m=$('modelPick'),ap=$('assistantPick');if(isFreeNoModels()){const aOpt=ap&&ap.options[ap.selectedIndex];$('autoLabel').textContent=(aOpt&&aOpt.textContent)||'Sam';if(typeof renderEffort==='function')renderEffort();return}const opt=m.options[m.selectedIndex];let t=m.value==='auto'?'Auto':(opt?opt.textContent.split('·').pop().trim():'Auto');$('autoLabel').textContent=t;if(typeof renderEffort==='function')renderEffort()}
 // One-click Mode Pills (Auto-Frontier, Fast, Deep Research, Coder, Teacher) — works for Free & Paid plans
-if($('modePills')){$('modePills').addEventListener('click',e=>{const b=e.target.closest('.mode-pill');if(!b)return;const qm=b.dataset.qmode;$('modePills').querySelectorAll('.mode-pill').forEach(x=>x.classList.toggle('on',x===b));const ap=$('assistantPick'),sp=$('speedPick');const pickAsst=re=>{if(!ap)return;const hit=[...ap.options].find(o=>re.test(o.value+' '+o.textContent));if(hit){ap.value=hit.value;ap.dispatchEvent(new Event('change'))}};if(qm==='auto'){if(sp)sp.value='auto';pickAsst(/^sam\b/i);if(typeof setSearchPower==='function')setSearchPower(true);}else if(qm==='fast'){if(sp)sp.value='fast';pickAsst(/^sam\b/i);}else if(qm==='research'){if(sp)sp.value='deep';if(typeof setSearchPower==='function')setSearchPower(true);pickAsst(/research|sam/i);}else if(qm==='coder'){if(sp)sp.value='balanced';pickAsst(/cod|dev|program/i);}else if(qm==='teacher'){if(sp)sp.value='balanced';pickAsst(/teach|tutor|study/i);}if(typeof updateAutoLabel==='function')updateAutoLabel();if(typeof refreshEffort==='function')refreshEffort(0);$('prompt')?.focus();})}
+if($('modePills')){$('modePills').addEventListener('click',e=>{const b=e.target.closest('.mode-pill[data-qmode]');if(!b)return;const qm=b.dataset.qmode;$('modePills').querySelectorAll('.mode-pill[data-qmode]').forEach(x=>x.classList.toggle('on',x===b));const ap=$('assistantPick'),sp=$('speedPick');const pickAsst=re=>{if(!ap)return;const hit=[...ap.options].find(o=>re.test(o.value+' '+o.textContent));if(hit){ap.value=hit.value;ap.dispatchEvent(new Event('change'))}};if(qm==='auto'){if(sp)sp.value='auto';pickAsst(/^sam\b/i);if(typeof setSearchPower==='function')setSearchPower(true);}else if(qm==='fast'){if(sp)sp.value='fast';pickAsst(/^sam\b/i);}else if(qm==='research'){if(sp)sp.value='deep';if(typeof setSearchPower==='function')setSearchPower(true);pickAsst(/research|sam/i);}else if(qm==='coder'){if(sp)sp.value='balanced';pickAsst(/cod|dev|program/i);}else if(qm==='teacher'){if(sp)sp.value='balanced';pickAsst(/teach|tutor|study/i);}if(typeof updateAutoLabel==='function')updateAutoLabel();if(typeof refreshEffort==='function')refreshEffort(0);$('prompt')?.focus();})}
+if($('freeUpgradeBtn'))$('freeUpgradeBtn').addEventListener('click',()=>{if($('autoMenu'))$('autoMenu').classList.add('hidden');if(typeof showSection==='function')showSection('plans');});
+// 1-Click "Run in Canvas" sandboxed live preview for HTML/CSS/JS code blocks in chat
+document.addEventListener('click',e=>{const btn=e.target.closest&&e.target.closest('.canvas-code');if(!btn)return;const pre=btn.closest('pre');const codeEl=pre&&pre.querySelector('code');if(!codeEl)return;const code=codeEl.textContent||'';const lang=btn.dataset.lang||'html';const wb=$('workbench'),wbT=$('wbTitle'),wbS=$('wbSub'),wbB=$('wbBody');if(!wb||!wbB)return;wb.classList.remove('hidden');if($('wbOpen'))$('wbOpen').classList.add('hidden');if(wbT)wbT.textContent='Live Canvas Preview';if(wbS)wbS.textContent=lang.toUpperCase()+' · sandboxed';wbB.innerHTML='';const bar=document.createElement('div');bar.className='pm-tabs';const bPrev=document.createElement('button');bPrev.type='button';bPrev.textContent='Live Preview';bPrev.className='on';const bCode=document.createElement('button');bCode.type='button';bCode.textContent='Code';const bDl=document.createElement('button');bDl.type='button';bDl.textContent='⬇ .html';bar.append(bPrev,bCode,bDl);const docHtml=lang==='html'?code:lang==='css'?'<!doctype html><meta charset="utf-8"><style>'+code+'</style><body><p>CSS preview ready.</p></body>':'<!doctype html><meta charset="utf-8"><body style="font:14px system-ui;padding:16px"><pre id="out"></pre><script>const log=(...a)=>{document.getElementById("out").textContent+=a.join(" ")+"\\n"};console.log=log;try{'+code+'}catch(e){log("Error: "+e.message)}<\\/script></body>';const ifr=document.createElement('iframe');ifr.sandbox='allow-scripts';ifr.srcdoc=docHtml;ifr.style.cssText='width:100%;height:70vh;border:1px solid var(--line);border-radius:10px;background:#fff';const preBox=document.createElement('pre');preBox.style.cssText='display:none;white-space:pre-wrap;font-size:12px;padding:12px;background:var(--panel2);border-radius:10px;max-height:70vh;overflow:auto';preBox.textContent=code;bPrev.onclick=()=>{bPrev.classList.add('on');bCode.classList.remove('on');ifr.style.display='block';preBox.style.display='none'};bCode.onclick=()=>{bCode.classList.add('on');bPrev.classList.remove('on');ifr.style.display='none';preBox.style.display='block'};bDl.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([docHtml],{type:'text/html'}));a.download='ezer-canvas.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};wbB.append(bar,ifr,preBox);});
+// Project Workspaces & Visual Memory Manager in Workbench
+function setActiveProject(prj){window.__activeProjectId=prj?prj.id:null;const chip=$('activePrjChip');if(!chip)return;if(!prj){chip.classList.add('hidden');chip.textContent='';return}chip.textContent='📁 '+prj.name+' ×';chip.classList.remove('hidden');chip.onclick=()=>setActiveProject(null);}
+async function openProjectsMemory(tab){
+  const wb=$('workbench'),wbT=$('wbTitle'),wbS=$('wbSub'),wbB=$('wbBody');if(!wb||!wbB)return;
+  wb.classList.remove('hidden');if($('wbOpen'))$('wbOpen').classList.add('hidden');
+  if(wbT)wbT.textContent='Projects & Memory';if(wbS)wbS.textContent='Workspace context & saved notes';
+  wbB.innerHTML='';
+  const tabs=document.createElement('div');tabs.className='pm-tabs';
+  const tP=document.createElement('button');tP.type='button';tP.textContent='📁 Projects';tP.className=tab!=='mem'?'on':'';
+  const tM=document.createElement('button');tM.type='button';tM.textContent='🧠 Memories';tM.className=tab==='mem'?'on':'';
+  tabs.append(tP,tM);wbB.append(tabs);
+  const body=document.createElement('div');wbB.append(body);
+  tP.onclick=()=>openProjectsMemory('prj');tM.onclick=()=>openProjectsMemory('mem');
+  if(tab==='mem'){
+    const form=document.createElement('div');form.style.cssText='display:flex;gap:6px;margin-bottom:10px';
+    const inp=document.createElement('input');inp.className='field';inp.placeholder='Add a memory for Sam…';
+    const addB=document.createElement('button');addB.type='button';addB.className='primary';addB.textContent='Save';
+    addB.onclick=async()=>{if(!inp.value.trim())return;await api('/api/memories',{method:'POST',body:JSON.stringify({content:inp.value.trim()})});openProjectsMemory('mem')};
+    form.append(inp,addB);body.append(form);
+    const list=document.createElement('div');list.textContent='Loading…';body.append(list);
+    try{const d=await api('/api/memories');list.innerHTML='';if(!d.memories||!d.memories.length){list.innerHTML='<p class="muted">No memories saved yet. Tell Sam “Remember that…” or add one above.</p>';return}
+      d.memories.forEach(m=>{const row=document.createElement('div');row.className='pm-item';const txt=document.createElement('div');txt.style.flex='1';txt.innerHTML='<b>'+esc(m.content)+'</b>';const del=document.createElement('button');del.type='button';del.className='secondary';del.style.padding='3px 8px';del.textContent='✕';del.onclick=async()=>{await api('/api/memories/'+encodeURIComponent(m.id),{method:'DELETE'});openProjectsMemory('mem')};row.append(txt,del);list.append(row)});
+    }catch(e){list.textContent=e.message}
+    return;
+  }
+  const form=document.createElement('div');form.style.cssText='display:grid;gap:6px;margin-bottom:12px';
+  const nIn=document.createElement('input');nIn.className='field';nIn.placeholder='New project name (e.g. GCSE Maths, SaaS App)…';
+  const iIn=document.createElement('textarea');iIn.className='field';iIn.rows=2;iIn.placeholder='Custom instructions for Sam in this project…';
+  const cB=document.createElement('button');cB.type='button';cB.className='primary';cB.textContent='Create Project';
+  cB.onclick=async()=>{if(!nIn.value.trim())return;const prj=await api('/api/projects',{method:'POST',body:JSON.stringify({name:nIn.value.trim(),instructions:iIn.value.trim()})});setActiveProject(prj);openProjectsMemory('prj')};
+  form.append(nIn,iIn,cB);body.append(form);
+  const list=document.createElement('div');list.textContent='Loading…';body.append(list);
+  try{const d=await api('/api/projects');list.innerHTML='';if(!d.projects||!d.projects.length){list.innerHTML='<p class="muted">No projects yet. Create one above to keep custom instructions per topic.</p>';return}
+    d.projects.forEach(p=>{const row=document.createElement('div');row.className='pm-item'+(window.__activeProjectId===p.id?' active':'');const txt=document.createElement('div');txt.style.flex='1';txt.innerHTML='<b>'+esc(p.name)+'</b>'+(p.instructions?'<small>'+esc(p.instructions.slice(0,180))+'</small>':'');const use=document.createElement('button');use.type='button';use.className='secondary';use.style.padding='4px 9px';use.textContent=window.__activeProjectId===p.id?'Active':'Use';use.onclick=()=>{setActiveProject(window.__activeProjectId===p.id?null:p);openProjectsMemory('prj')};const del=document.createElement('button');del.type='button';del.className='secondary';del.style.padding='4px 8px';del.textContent='✕';del.onclick=async()=>{await api('/api/projects/'+encodeURIComponent(p.id),{method:'DELETE'});if(window.__activeProjectId===p.id)setActiveProject(null);openProjectsMemory('prj')};row.append(txt,use,del);list.append(row)});
+  }catch(e){list.textContent=e.message}
+}
+if($('openPrjMemBtn'))$('openPrjMemBtn').addEventListener('click',()=>openProjectsMemory('prj'));
 $('autoBtn').onclick=e=>{e.stopPropagation();$('autoMenu').classList.toggle('hidden')};
 // ---- Effort: how hard Sam works on a message. The price of each level comes from the server. ----
 var EFFORTS=[['auto','Auto','Sam matches the effort to the question'],['fast','Low','Quickest answers'],['balanced','Medium','Everyday questions'],['deep','High','Harder problems, stronger model']];
