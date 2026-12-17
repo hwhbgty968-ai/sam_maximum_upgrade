@@ -32,6 +32,20 @@ a{color:var(--accent)}
 .ezer-trace .et-badge.ok{background:rgba(63,214,143,.16);color:var(--green)}
 .ezer-trace .et-badge.warn{background:rgba(242,193,78,.18);color:var(--warnc)}
 .ezer-trace ul{margin:0;padding:4px 12px 8px 22px;border-top:1px solid var(--line);display:grid;gap:3px;font-size:11.5px;color:var(--muted)}
+.ezer-work{margin:0 0 8px;display:inline-flex;flex-direction:column;max-width:100%}
+.ezer-work .ew-head{display:inline-flex;align-items:center;gap:8px;padding:3px 2px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;user-select:none;background:none;border:0;text-align:left}
+.ezer-work .ew-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(249,115,22,.65);animation:ewPulse 1.3s ease-in-out infinite;flex:none}
+.ezer-work.done .ew-dot{animation:none;background:var(--green);box-shadow:none}
+.ezer-work .ew-lbl{background:linear-gradient(90deg,var(--muted) 0%,var(--text) 45%,var(--muted) 90%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ewShimmer 1.75s linear infinite}
+.ezer-work.done .ew-lbl{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--muted);animation:none}
+.ezer-work .ew-time{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.ezer-work .ew-chev{font-size:11px;color:var(--dim);transition:transform .15s}
+.ezer-work.open .ew-chev{transform:rotate(90deg)}
+.ezer-work .ew-steps{display:none;margin:4px 0 2px 3px;padding:6px 10px;border-left:2px solid var(--line2);font-size:12px;color:var(--muted);gap:4px}
+.ezer-work.open .ew-steps{display:grid}
+@keyframes ewShimmer{0%{background-position:120% 0}100%{background-position:-120% 0}}
+@keyframes ewPulse{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.ezer-work .ew-lbl,.ezer-work .ew-dot{animation:none!important;background:none!important;color:var(--muted)!important}}
 .mode-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 auto 8px;width:min(820px,100%);padding:0 4px}
 .mode-pill{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;transition:border-color .15s,color .15s,background .15s}
 .mode-pill:hover{border-color:var(--accent);color:var(--text)}
@@ -1073,6 +1087,20 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .ezer-trace .et-badge.ok{background:rgba(63,214,143,.16);color:var(--green)}
 .ezer-trace .et-badge.warn{background:rgba(242,193,78,.18);color:var(--warnc)}
 .ezer-trace ul{margin:0;padding:4px 12px 8px 22px;border-top:1px solid var(--line);display:grid;gap:3px;font-size:11.5px;color:var(--muted)}
+.ezer-work{margin:0 0 8px;display:inline-flex;flex-direction:column;max-width:100%}
+.ezer-work .ew-head{display:inline-flex;align-items:center;gap:8px;padding:3px 2px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;user-select:none;background:none;border:0;text-align:left}
+.ezer-work .ew-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(249,115,22,.65);animation:ewPulse 1.3s ease-in-out infinite;flex:none}
+.ezer-work.done .ew-dot{animation:none;background:var(--green);box-shadow:none}
+.ezer-work .ew-lbl{background:linear-gradient(90deg,var(--muted) 0%,var(--text) 45%,var(--muted) 90%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ewShimmer 1.75s linear infinite}
+.ezer-work.done .ew-lbl{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--muted);animation:none}
+.ezer-work .ew-time{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.ezer-work .ew-chev{font-size:11px;color:var(--dim);transition:transform .15s}
+.ezer-work.open .ew-chev{transform:rotate(90deg)}
+.ezer-work .ew-steps{display:none;margin:4px 0 2px 3px;padding:6px 10px;border-left:2px solid var(--line2);font-size:12px;color:var(--muted);gap:4px}
+.ezer-work.open .ew-steps{display:grid}
+@keyframes ewShimmer{0%{background-position:120% 0}100%{background-position:-120% 0}}
+@keyframes ewPulse{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.ezer-work .ew-lbl,.ezer-work .ew-dot{animation:none!important;background:none!important;color:var(--muted)!important}}
 .mode-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 auto 8px;width:min(820px,100%);padding:0 4px}
 .mode-pill{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;transition:border-color .15s,color .15s,background .15s}
 .mode-pill:hover{border-color:var(--accent);color:var(--text)}
@@ -3644,7 +3672,31 @@ async function streamChat(body){
 
   if(!r.ok||!r.body){if(clientId)obDrop(clientId);const d=await r.json().catch(()=>({}));if(guestMode&&d.code==='GUEST_REQUIRED'){guestEnded();throw Error(d.error)}if(guestMode&&d.code==='GUEST_LIMIT'){guestInfo={...guestInfo,remaining:0};renderGuestBar()}if(d.code==='NO_CREDITS'||d.code==='NOT_INCLUDED')loadCredits();if(r.status===401)throw authExpired(d);const err=Error(d.error||'Something went wrong');err.code=d.code;throw err}
   const el=addMsg('','sam');const md=()=>el.querySelector('.md');
-  md().classList.add('typing');md().innerHTML='<span class="status-line">Thinking…</span>';
+  md().classList.add('typing');md().innerHTML='';
+  // Claude / Antigravity-style live shimmering "Working" status indicator with elapsed timer & expandable steps
+  const workT0=performance.now();
+  const workEl=document.createElement('div');workEl.className='ezer-work';
+  const workHead=document.createElement('button');workHead.type='button';workHead.className='ew-head';
+  const workDot=document.createElement('span');workDot.className='ew-dot';
+  const workLbl=document.createElement('span');workLbl.className='ew-lbl';workLbl.textContent='Working';
+  const workTime=document.createElement('span');workTime.className='ew-time';workTime.textContent='0.0s';
+  const workChev=document.createElement('span');workChev.className='ew-chev';workChev.textContent='›';
+  workHead.append(workDot,workLbl,workTime,workChev);
+  const workSteps=document.createElement('div');workSteps.className='ew-steps';
+  workHead.onclick=()=>workEl.classList.toggle('open');
+  workEl.append(workHead,workSteps);
+  el.insertBefore(workEl,md());
+  const addWorkStep=(txt,done)=>{if(!txt)return;const r=document.createElement('div');r.textContent=(done?'✓ ':'• ')+txt;workSteps.append(r)};
+  const workTimer=setInterval(()=>{workTime.textContent=((performance.now()-workT0)/1000).toFixed(1)+'s'},100);
+  const finishWork=(stopped)=>{
+    clearInterval(workTimer);
+    const secs=((performance.now()-workT0)/1000).toFixed(1)+'s';
+    workEl.classList.add('done');
+    const ver=meta.frontier&&meta.frontier.verified;
+    workLbl.textContent=stopped?'Stopped':(ver===true?'Thought for '+secs+' · Verified':'Thought for '+secs);
+    workTime.textContent=workSteps.childElementCount?(workSteps.childElementCount+' step'+(workSteps.childElementCount===1?'':'s')):'';
+    if(!workSteps.childElementCount)workChev.style.display='none';
+  };
   const reader=r.body.getReader();const dec=new TextDecoder();let buf='',answer='',meta={},fairNote=null,routeNotes=[];
   try{
     while(true){
@@ -3657,15 +3709,17 @@ async function streamChat(body){
         if(guestMode&&d.remaining!==undefined){guestInfo={...guestInfo,remaining:d.remaining,limit:d.limit??guestInfo?.limit,hasChat:true};renderGuestBar()}
         if(d.error){const ae=Error(d.error);ae.api=true;if(clientId)obDrop(clientId);throw ae}
         if(d.fairUse)fairNote=d.status;if(d.task||d.plugin||d.pluginHint)routeNotes.push(d.status);
-        if(d.status&&!answer){md().innerHTML='';const sp=document.createElement('span');sp.className='status-line';sp.textContent=d.status;md().append(sp)}
+        if(d.status){workLbl.textContent=d.status;addWorkStep(d.status,false);}
         if(d.traceStep){
+          workLbl.textContent=d.traceStep.label||'Working';
+          addWorkStep(d.traceStep.label,d.traceStep.status==='passed');
           if(!meta.liveTrace)meta.liveTrace={domain:d.domain||'general',complexity:d.complexity||0,verified:null,steps:[]};
           if(d.domain)meta.liveTrace.domain=d.domain;if(d.complexity!=null)meta.liveTrace.complexity=d.complexity;
           meta.liveTrace.steps.push(d.traceStep);showTrace(el,meta.liveTrace);
         }
         if(d.model)setVia(el,d.model);
         if(d.final!=null){answer=d.final;setSamText(el,answer)} // the server rewrote the answer (e.g. started a Sam Upgrade)
-        if(d.delta){answer+=d.delta;if(body.voiceMode&&window.ezerVoiceDelta)window.ezerVoiceDelta(answer);setSamText(el,answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/,''));md().classList.add('typing');$('chatScroll').scrollTop=$('chatScroll').scrollHeight}
+        if(d.delta){if(!answer)workLbl.textContent='Writing response…';answer+=d.delta;if(body.voiceMode&&window.ezerVoiceDelta)window.ezerVoiceDelta(answer);setSamText(el,answer.replace(/\[\[SAM-UPGRADE:[\s\S]*$/,''));md().classList.add('typing');$('chatScroll').scrollTop=$('chatScroll').scrollHeight}
         if(d.conversationId)meta={...meta,conversationId:d.conversationId,mode:d.mode};
         if(d.start&&clientId)obPatch(clientId,{phase:'sent',conversationId:d.conversationId});
         if(d.done&&clientId)obDrop(clientId);
@@ -3673,6 +3727,7 @@ async function streamChat(body){
       }
     }
   }catch(e){
+    finishWork(true);
     if(e.name==='AbortError'){if(clientId)obDrop(clientId);if(!answer)el.remove();else{answer+='\n\n_(stopped)_';setSamText(el,answer)}return {...meta,answer,streamed:true,stopped:true,el}}
     if(clientId&&!e.api&&meta.conversationId){ // the connection dropped but the server has the message and keeps working
       el.remove();activeClientId=null;setTimeout(outboxFlush,3000);
@@ -3680,7 +3735,7 @@ async function streamChat(body){
     if(clientId&&!e.api){el.remove();throw queuedErr()}
     if(!answer)el.remove();throw e;
 
-  }finally{md()&&md().classList.remove('typing');activeController=null;activeClientId=null}
+  }finally{clearInterval(workTimer);if(!workEl.classList.contains('done'))finishWork(false);md()&&md().classList.remove('typing');activeController=null;activeClientId=null}
   if(meta.model)setVia(el,meta.model+creditNote(meta.credits));
   showVerify(el,meta.verification);
   showTrace(el,meta.frontier);

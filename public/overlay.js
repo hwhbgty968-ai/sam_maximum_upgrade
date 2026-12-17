@@ -156,7 +156,7 @@
     }
     lastQ = text; $('in').value = ''; grow(); if (!opts.reuse) add('u', (manualPic && pic ? '<img src="' + pic.url + '" alt="" style="max-width:100%;border-radius:8px;display:block;margin-bottom:6px">' : '') + esc(text)); hideClip();
     if (pic && !skipRedundantImg) return askAboutImage(sendText, pic, !manualPic, { factCheck: !!opts.factCheck });
-    const el = add('s typing', '…'); let answer = '', needScreen = false; setBusy(true); ctrl = new AbortController();
+    const el = add('s typing', '<span class="ov-work"><span class="wlbl">Working</span></span>'); let answer = '', needScreen = false; setBusy(true); ctrl = new AbortController();
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, credentials: 'same-origin',
         body: JSON.stringify({ message: sendText, conversationId: convId || undefined, speed: $('speed').value, mode: 'chat', screenAware: !opts.noScreenAI }) });
@@ -207,7 +207,7 @@
   }
   async function askAboutImage(text, pic, silentLive, opts) {
     opts = opts || {};
-    const el = add('s typing', silentLive ? '<span class="hint">Reading screen…</span>' : ('Looking at ' + esc(pic.name || 'your screen') + '…')); setBusy(true); ctrl = new AbortController();
+    const el = add('s typing', '<span class="ov-work"><span class="wlbl">' + (silentLive ? 'Working' : ('Looking at ' + esc(pic.name || 'your screen') + '…')) + '</span></span>'); setBusy(true); ctrl = new AbortController();
     try {
       const uploadBlob = pic.screen ? await maskNotifZone(pic.blob) : pic.blob;
       const fd = new FormData();
