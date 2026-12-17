@@ -31,6 +31,7 @@ const searchMeter = require("./lib/search-meter");
 const ezerResearch = require("./lib/ezer-research");
 const mathCheck = require("./lib/math-check");
 const chessEngine = require("./lib/chess-engine");
+const frontier = require("./lib/frontier-orchestrator");
 const gameKit = require("./lib/game-kit");
 const uiKit = require("./lib/ui-kit");
 const kitInject=h=>uiKit.inject(gameKit.inject(h)), kitCollapse=h=>gameKit.collapse(uiKit.collapse(h));
@@ -3636,7 +3637,8 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   let partial = "";
   let started = null;
   try {
-    let webContext = null;
+    let webContext = null, sanitizedCount = 0;
+    const intent = frontier.classifyIntent(asked, effMode, pickedSpeed);
     if (wantsSearch) {
       const metered = await searchMeter.meteredSearch(userId, engineId, settings);
       const engine = search.PROVIDERS[metered.id === "news" && metered.capped ? "news" : engineId].label;
@@ -3645,7 +3647,11 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
       let found = await search.buildWebContext(asked, { provider: metered.provider });
       if (found.failed) await metered.release();
       if (!metered.provider) found = await ezerResearch.addBackground(asked, found); // free search only
-      webContext = found.text;
+      if (found.text) {
+        const clean = frontier.sanitizeRetrieved(found.text, engine);
+        webContext = clean.text;
+        sanitizedCount += clean.stripped;
+      }
       send({ status: found.failed ? `${engine} search didn't return results.` : `Searched with ${engine}`, plugin: "web-search" });
       const keep = !priv && settings.saveSearchHistory !== false; // never in Private Mode, never when switched off
       if (!priv) plugins.logWebSearch(userId, keep ? asked : "").catch(() => {});
@@ -3663,7 +3669,12 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
       const ezVerLabel = /ezer-v3/.test(pickedModel) ? "Ezer v3" : /ezer-v2/.test(pickedModel) ? "Ezer v2" : "Ezer v1";
       send({ status: ultra ? "Ezer Ultra is researching Wikipedia & web sources…" : isV1 ? ezVerLabel + " is checking Wikipedia…" : "Checking Wikipedia…" });
       const rn = await ezerResearch.gather(asked, { deep: ultra, webSearch: q => search.buildWebContext(q, {}) }).catch(() => null);
-      if (rn) { webContext = rn.text; send({ status: (ultra ? "Ezer Ultra" : isV1 ? ezVerLabel : "Ezer") + " read " + rn.sources.length + " source" + (rn.sources.length === 1 ? "" : "s"), plugin: "web-search" }); }
+      if (rn) {
+        const clean = frontier.sanitizeRetrieved(rn.text, "wikipedia-web");
+        webContext = clean.text;
+        sanitizedCount += clean.stripped;
+        send({ status: (ultra ? "Ezer Ultra" : isV1 ? ezVerLabel : "Ezer") + " read " + rn.sources.length + " source" + (rn.sources.length === 1 ? "" : "s"), plugin: "web-search" });
+      }
     }
     // Other connected plugins Sam can use for this message (weather, Wikipedia, calculator…). Council and regenerate use them too.
     let pluginBlock = "";
@@ -3786,6 +3797,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     }
     if (req.body.screenAware && /\[\[NEED_SCREEN\]\]/.test(answer)) { answer = "(Sam asked to see your screen.)"; meta = { ...(meta || {}), needScreen: true }; send({ needScreen: true }); }
     { const v = verify.check({ answer, webContext, searched: wantsSearch }); if (v) meta = { ...(meta || {}), verification: v }; }
+    { const f = frontier.verifyAnswer({ question: asked, answer, intent, searched: !!webContext, webContext, sanitizedCount }); if (f && f.steps.length) meta = { ...(meta || {}), frontier: f }; }
     const modelLabel = useCouncil ? `council → ${result.model}` : result.model + (auto ? ` · auto: ${auto.label}` : "") + (assistant?.id && assistant.id !== "sam" ? ` · ${assistant.name}` : "");
     const saved = await save(answer, modelLabel, meta);
     funnel.recordStage(userId, "first_message", mode).catch(() => {});
