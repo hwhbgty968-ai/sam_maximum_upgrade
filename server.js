@@ -3699,6 +3699,14 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
   if (effort.capped && !useCouncil) send({ status: "High effort is on Premium and Max, so Sam used Medium." });
   if (!hideModels && !useCouncil && route.candidates?.task && TASK_SAYS[route.candidates.task] && ((req.body.model ?? settings.defaultModel) || "auto") === "auto")
     send({ status: `${pickedSpeed === "best" ? "Best available" : "Auto"}: treated as ${TASK_SAYS[route.candidates.task]}, so Sam tried ${route.candidates[0]?.model || "the best model"} first.`, task: route.candidates.task });
+  const willResearch = wantsSearch || (searchOn && ezerResearch.wantsKnowledge(asked));
+  const liveSteps = [
+    { id: "route", title: `Analyze ${intent.domain.replace("_", " ")} request`, status: "done" },
+    ...(willResearch ? [{ id: "search", title: "Search & sanitize live web sources", status: "in_progress" }] : []),
+    { id: "write", title: "Think through & draft response", status: willResearch ? "pending" : "in_progress" },
+    ...(intent.requiresVerification ? [{ id: "verify", title: "Verify code, maths & accuracy", status: "pending" }] : [])
+  ];
+  send({ planSteps: liveSteps, focus: willResearch ? "Searching live web sources…" : "Working" });
   send({ traceStep: { label: `Intent routed: ${intent.domain} (${Math.round(intent.complexity * 100)}% complexity)`, status: "passed" }, domain: intent.domain, complexity: intent.complexity });
 
   // Old messages are only replaced once there's a new answer to save (atomic, inside chats.*).
@@ -3773,7 +3781,12 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
       ...history,
       { role: "user", content: message }
     ];
-    const onStart = c => { started = c; send({ model: hideModels ? "Ezer" : c.model, provider: hideModels ? undefined : c.provider }); };
+    const onStart = c => {
+      started = c;
+      if (willResearch) send({ stepUpdate: { id: "search", status: "done" } });
+      send({ stepUpdate: { id: "write", status: "in_progress", focus: "Writing response…" } });
+      send({ model: hideModels ? "Ezer" : c.model, provider: hideModels ? undefined : c.provider });
+    };
     const onDelta = d => { partial += d; send({ delta: d }); };
 
     let result, meta = null;
@@ -3874,6 +3887,8 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     if (req.body.screenAware && /\[\[NEED_SCREEN\]\]/.test(answer)) { answer = "(Sam asked to see your screen.)"; meta = { ...(meta || {}), needScreen: true }; send({ needScreen: true }); }
     { const v = verify.check({ answer, webContext, searched: wantsSearch }); if (v) meta = { ...(meta || {}), verification: v }; }
     {
+      send({ stepUpdate: { id: "write", status: "done", focus: intent.requiresVerification ? "Verifying response…" : "Finishing up…" } });
+      if (intent.requiresVerification) send({ stepUpdate: { id: "verify", status: "in_progress", focus: "Verifying code, maths & accuracy…" } });
       let f = frontier.verifyAnswer({ question: asked, answer, intent, searched: !!webContext, webContext, sanitizedCount });
       let autoRepaired = false;
       // Silent Auto-Fix Loop: if static code syntax or algebra verification flagged an issue, run 1 silent self-repair pass.
@@ -3902,6 +3917,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
         } catch (err) { logError({ requestId: req.id, userId, route: "/api/chat (auto-repair)", error: err }); }
       }
       if (f && f.steps.length) meta = { ...(meta || {}), frontier: f };
+      if (intent.requiresVerification) send({ stepUpdate: { id: "verify", status: f && f.verified === false ? "warn" : "done", focus: f && f.verified === true ? "Verified" : "Done" } });
       frontier.recordMetric({ domain: intent.domain, complexity: intent.complexity, verified: f ? f.verified : null, autoRepaired, sanitizedCount, model: result.model });
     }
     const modelLabel = hideModels
