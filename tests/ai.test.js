@@ -114,7 +114,7 @@ const quiet = { warn: () => {} };
     const r = await ai.council({ messages: [{ role: "system", content: "You are Sam" }, { role: "user", content: "2+2?" }], question: "2+2?", onStatus: s => statuses.push(s), onDelta: d => out += d });
     console.warn = origWarn;
     assert.equal(out, "COMBINED"); assert.equal(r.members.length, 2);
-    assert.match(statuses[0], /Consulting 3 models/); assert.match(statuses[1], /Combining 2 answers/);
+    assert.match(statuses[0], /Consulting 3 models/); assert.equal(statuses[1], "Combining the answers…", "nothing says that a member failed");
     const chairCall = CALLS.find(c => c.body.stream);
     assert.match(chairCall.body.messages[1].content, /gemini says 4[\s\S]*claude says 4/);
   });
@@ -257,6 +257,27 @@ const quiet = { warn: () => {} };
     init({ GEMINI_API_KEY: "g" }); ai.loadTestResults(JSON.parse(JSON.stringify(run)));
     assert.equal(ai.routeCandidates({ speed: "deep", message: "x" })[0].model, "gemini-2.5-pro");
     assert.equal(ai.providerStatus().gemini.switched.deep.to, "gemini-2.5-pro");
+  });
+
+  await t("out of credits: the model leaves routing and the pickers until a recheck finds it answering again; council never mentions failed members", async () => {
+    global.FAKE = { [G]: {}, [A]: { fail: "402 credit balance is too low", status: 402 } };
+    const w = console.warn; console.warn = () => {};
+    init({ GEMINI_API_KEY: "g", ANTHROPIC_API_KEY: "a" });
+    assert.ok(ai.listModels(false).some(m => m.provider === "anthropic"), "listed before it runs out");
+    await ai.complete({ candidates: [{ provider: "anthropic", model: "claude-sonnet-5-5", tier: "balanced" }, { provider: "gemini", model: "gemini-3.5-flash", tier: "balanced" }], messages: [{ role: "user", content: "hi" }] });
+    assert.ok(!ai.listModels(false).some(m => m.id === "anthropic:claude-sonnet-5-5"), "out of credits → not offered to users");
+    assert.equal(ai.listModels(true).find(m => m.id === "anthropic:claude-sonnet-5-5").available, false, "the Creator still sees it, greyed out");
+    assert.ok(!ai.routeCandidates({ speed: "balanced", message: "x" }).some(c => c.model === "claude-sonnet-5-5"), "and it is not tried again");
+    assert.ok(!ai.councilPlan(null).members.some(m => m.provider === "anthropic") && !ai.ultraMembers().some(m => m.model === "claude-sonnet-5-5"));
+    // still no credits: stays hidden
+    assert.deepEqual(await ai.recheckQuotaBlocked({ timeoutMs: 1000 }), []);
+    assert.ok(!ai.listModels(false).some(m => m.id === "anthropic:claude-sonnet-5-5"));
+    // credits are back
+    global.FAKE = { [G]: {}, [A]: { reply: () => "ok" } };
+    const back = await ai.recheckQuotaBlocked({ timeoutMs: 1000 });
+    console.warn = w;
+    assert.ok(back.includes("anthropic:claude-sonnet-5-5"), JSON.stringify(back));
+    assert.ok(ai.listModels(false).some(m => m.id === "anthropic:claude-sonnet-5-5"), "usable again as soon as it answers");
   });
 
   await t("Ezer Ultra: best working model of every provider answers, a Gemini Plus flagship chairs, broken ones are left out", async () => {
