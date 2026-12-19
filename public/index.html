@@ -1477,7 +1477,6 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <label for="password">Password</label><input id="password" class="field" type="password" autocomplete="current-password" placeholder="At least 10 characters">
 <label id="keepGuestRow" class="keep-guest hidden"><input type="checkbox" id="keepGuest"> <span>Save my guest chat to this account (otherwise it's deleted)</span></label>
 <div class="row"><button id="login" class="primary">Log in</button><button id="register" class="secondary">Create account</button></div>
-<div id="regCodeBox" class="hidden" style="margin-top:10px"><p id="regCodeText" class="muted" style="font-size:13px;margin:0 0 6px"></p><label for="regCode">6-digit code from the email</label><input id="regCode" class="field code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"><div class="row"><button id="regCodeGo" class="primary" type="button">Verify and create my account</button><button id="regCodeResend" class="secondary" type="button">Send the email again</button></div><button id="regCodeBack" class="link-btn" type="button" style="margin-top:4px">Use a different email</button><p id="regCodeMsg" class="muted" style="font-size:13px;margin:6px 0 0"></p></div>
 <button id="forgotBtn" class="link-btn" type="button" style="margin-top:6px">Forgot password?</button>
 <div id="forgotBox" class="hidden" style="margin-top:8px"><label for="forgotId">Your username or email</label><div class="row"><input id="forgotId" class="field" maxlength="254" autocomplete="username"><button id="forgotSend" class="secondary" type="button">Email me a code</button></div><p id="forgotMsg" class="muted" style="font-size:13px"></p>
 <div id="forgotCodeBox" class="hidden"><label for="forgotCode">6-digit code from the email</label><input id="forgotCode" class="field code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"><label for="forgotPw">New password</label><input id="forgotPw" class="field" type="password" autocomplete="new-password" placeholder="At least 10 characters"><button id="forgotReset" class="primary" type="button" style="margin-top:8px">Reset password</button></div></div>
@@ -1486,6 +1485,16 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
 <p class="muted" style="font-size:12px;margin-top:10px">By using Ezer you agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a> · <a href="/features">Features</a> · <a href="/pricing">Pricing</a></p>
 </div>
 </section>
+
+<section id="verifyView" class="auth hidden"><div class="auth-card" style="max-width:440px;margin:0 auto">
+<div class="brand-row"><div class="logo">E</div><div><div class="brand-name">EZER</div><div class="brand-sub">ENDLESS POSSIBILITIES</div></div></div>
+<h2 style="margin:18px 0 6px">Check your email</h2>
+<p id="regCodeText" class="muted" style="font-size:14px;margin:0 0 12px"></p>
+<label for="regCode">6-digit code</label><input id="regCode" class="field code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456">
+<div class="row"><button id="regCodeGo" class="primary" type="button">Verify and create my account</button><button id="regCodeResend" class="secondary" type="button">Send the email again</button></div>
+<p id="regCodeMsg" class="notice" style="margin-top:10px"></p>
+<button id="regCodeBack" class="link-btn" type="button">← Use a different email</button>
+</div></section>
 
 <div id="appView" class="app hidden" role="application" aria-label="Ezer">
 <aside class="sidebar" id="sidebar">
@@ -3264,8 +3273,8 @@ if($('refCopyBtn'))$('refCopyBtn').onclick=async()=>{const inp=$('refLink');if(!
 $('register').onclick=async()=>{if(!registering){setAuthMode(true);return}$('nameSugg').innerHTML='';try{const ref=getStoredRef();const d=await api('/api/register',{method:'POST',body:JSON.stringify({username:$('username').value,email:$('regEmail').value,password:$('password').value,age:$('age').value,keepGuestChat:keepGuestChoice(),ref:ref||undefined})});if(d.pending){showRegCode(d);return}try{sessionStorage.removeItem('ezer.ref')}catch{}afterAuth(d);if(d.emailSent)setTimeout(()=>openCodeModal(d.email),700)}catch(e){$('authMessage').textContent=e.message;if(e.data?.suggestions?.length)showSuggestions($('nameSugg'),e.data.suggestions,n=>{$('username').value=n;$('nameSugg').innerHTML='';$('authMessage').textContent=`"${n}" is free. Press Sign up to take it.`})}};
 let regCodeEmail='',regCodeTimer=null;
 function regCodeWait(sec){clearInterval(regCodeTimer);const b=$('regCodeResend');let n=Math.max(0,Math.ceil(sec||0));const tick=()=>{if(n<=0){clearInterval(regCodeTimer);b.disabled=false;b.textContent='Send the email again';return}b.disabled=true;b.textContent='Send again in '+n+'s';n--};tick();if(n>0)regCodeTimer=setInterval(tick,1000)}
-function showRegCode(d){regCodeEmail=d.email;$('regCodeText').textContent=`We emailed a 6-digit code to ${d.email}. Your account is only created once you enter it. It expires in ${d.expiresMinutes||15} minutes. Check your spam folder if it isn't there.`;$('regCode').value='';$('regCodeMsg').textContent='';$('regCodeBox').classList.remove('hidden');$('register').disabled=true;$('login').disabled=true;regCodeWait(d.resendIn||30);setTimeout(()=>$('regCode').focus(),50);$('authMessage').textContent='Check your email for the code.'}
-function hideRegCode(){clearInterval(regCodeTimer);$('regCodeBox').classList.add('hidden');$('register').disabled=false;$('login').disabled=false}
+function showRegCode(d){regCodeEmail=d.email;$('regCodeText').textContent=`We emailed a 6-digit code to ${d.email}. Your account is only created once you enter it. It expires in ${d.expiresMinutes||15} minutes. Check your spam folder if it isn't there.`;$('regCode').value='';$('regCodeMsg').textContent='';$('authView').classList.add('hidden');$('verifyView').classList.remove('hidden');regCodeWait(d.resendIn||30);setTimeout(()=>$('regCode').focus(),50);}
+function hideRegCode(){clearInterval(regCodeTimer);$('verifyView').classList.add('hidden');$('authView').classList.remove('hidden')}
 $('regCodeBack').onclick=()=>{hideRegCode();$('authMessage').textContent='';$('regEmail').focus()};
 $('regCodeResend').onclick=async()=>{$('regCodeMsg').textContent='';try{const d=await api('/api/register/resend',{method:'POST',body:JSON.stringify({email:regCodeEmail})});$('regCodeMsg').textContent='New email sent. The old code no longer works.';regCodeWait(d.resendIn||30)}catch(e){$('regCodeMsg').textContent=e.message;if(e.data?.retryAfter)regCodeWait(e.data.retryAfter)}};
 $('regCodeGo').onclick=async()=>{$('regCodeGo').disabled=true;try{const d=await api('/api/register/verify',{method:'POST',body:JSON.stringify({email:regCodeEmail,code:$('regCode').value})});try{sessionStorage.removeItem('ezer.ref')}catch{}hideRegCode();afterAuth(d)}catch(e){$('regCodeMsg').textContent=e.message;if(e.data?.code==='USERNAME_TAKEN'||e.data?.code==='EMAIL_TAKEN')hideRegCode();else $('regCode').select()}finally{$('regCodeGo').disabled=false}};
