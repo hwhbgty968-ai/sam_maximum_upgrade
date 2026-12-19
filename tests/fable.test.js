@@ -333,6 +333,22 @@ process.env.EZER_V1_DISCOVER = "off"; // unit tests never call Cloudflare for re
     fable._resetHealth();
   });
 
+  await t("Ezer v3 Deep: a bare 403 on a partner model (deepseek-v4-pro) skips it and answers with gpt-oss-120b; a token that 403s everywhere still gets the token message", async () => {
+    fable._resetHealth(); fable._resetDiscovery();
+    const env = { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), EZER_V1_REFINE: "off" };
+    const list = { ok: true, json: async () => ({ result: [{ name: "@cf/deepseek-ai/deepseek-v4-pro" }, { name: "@cf/openai/gpt-oss-120b" }] }) };
+    const tried = [];
+    let f = mkFakeFactory(async (o, body) => { tried.push(body.model); if (/deepseek-v4-pro/.test(body.model)) throw Object.assign(new Error("Forbidden"), { status: 403 }); return { choices: [{ message: { content: "deep ok" } }] }; });
+    const d = fable.createClient({ env, makeClient: f, fetchImpl: async () => list });
+    const r = await d.chat.completions.create({ model: "ezer-v3-deep", messages: [{ role: "user", content: "think hard about this" }] });
+    assert.equal(r.choices[0].message.content, "deep ok"); assert.ok(tried.some(m => /gpt-oss-120b/.test(m)), tried.join());
+    assert.ok(fable.isDead("@cf/deepseek-ai/deepseek-v4-pro"), "remembered, not retried every message");
+    fable._resetHealth(); fable._resetDiscovery();
+    const bad = fable.createClient({ env, makeClient: mkFakeFactory(async () => { throw Object.assign(new Error("Forbidden"), { status: 403 }); }), fetchImpl: async () => list });
+    await assert.rejects(() => bad.chat.completions.create({ model: "ezer-v3-deep", messages: [{ role: "user", content: "hi" }] }), e => e.status === 403 && /Workers AI/.test(e.message));
+    fable._resetHealth(); fable._resetDiscovery();
+  });
+
   await t("Ezer v1 hardening: daily free-allowance guard (default 7000 of 10,000 neurons) stops it before it starves pictures; 0 turns it off", async () => {
     fable._resetHealth();
     const env = { CLOUDFLARE_API_TOKEN: "cf-token-123456", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), EZER_V1_REFINE: "off", EZER_V1_NEURON_BUDGET: "100" };
