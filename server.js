@@ -3801,6 +3801,17 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
       result = await ai.council({ messages, question: message, memberList: route.members, signal: controller.signal, onStatus: s => send({ status: s }), onStart, onDelta });
       for (const m of result.members) record(userId, "council-member", m);
       meta = { council: result.members.map(m => ({ provider: m.provider, model: m.model, text: m.text })), councilFailed: result.failed };
+    } else if (ultra && ai.ultraMembers().length >= 2) {
+      // Ezer Ultra: best working model from every provider answers, the top Gemini combines them (falls back to the single flagship model if that fails).
+      try {
+        result = await ai.council({ messages, question: message, memberList: ai.ultraMembers(), chairCandidates: ai.ultraChair(), chairNote: ai.ULTRA_CHAIR_NOTE, signal: controller.signal, onStatus: s => send({ status: s }), onStart, onDelta });
+        for (const m of result.members) record(userId, "council-member", m);
+        meta = { council: result.members.map(m => ({ provider: m.provider, model: m.model, text: m.text })), councilFailed: result.failed };
+      } catch (e) {
+        if (controller.signal.aborted || partial) throw e;
+        send({ status: "Ultra's group answer failed, so Sam is using the flagship model on its own." });
+        result = await ai.stream({ messages, candidates: route.candidates, signal: controller.signal, onStart, onStatus: s => send({ status: s }), onDelta });
+      }
     } else {
       result = await ai.stream({ messages, candidates: route.candidates, signal: controller.signal, onStart, onStatus: s => send({ status: s }), onDelta });
       // The model the user picked wasn't usable: say so, instead of silently answering with another one.
@@ -3929,7 +3940,7 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     }
     const modelLabel = hideModels
       ? ("Ezer" + (assistant?.id && assistant.id !== "sam" ? ` · ${assistant.name}` : ""))
-      : (useCouncil ? `council → ${result.model}` : result.model + (auto ? ` · auto: ${auto.label}` : "") + (assistant?.id && assistant.id !== "sam" ? ` · ${assistant.name}` : ""));
+      : (useCouncil ? `council → ${result.model}` : (ultra && meta?.council) ? `Ezer Ultra → ${result.model}` : result.model + (auto ? ` · auto: ${auto.label}` : "") + (assistant?.id && assistant.id !== "sam" ? ` · ${assistant.name}` : ""));
     const saved = await save(answer, modelLabel, meta);
     funnel.recordStage(userId, "first_message", mode).catch(() => {});
     if (!priv) checkReferralReward(userId).catch(() => {});

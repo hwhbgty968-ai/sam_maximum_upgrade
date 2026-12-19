@@ -259,6 +259,28 @@ const quiet = { warn: () => {} };
     assert.equal(ai.providerStatus().gemini.switched.deep.to, "gemini-2.5-pro");
   });
 
+  await t("Ezer Ultra: best working model of every provider answers, a Gemini Plus flagship chairs, broken ones are left out", async () => {
+    global.FAKE = { [G]: { reply: b => /Ezer Ultra/.test(b.messages[0].content) ? "ULTRA-COMBINED" : "gemini says 4" }, [A]: { reply: () => "claude says 4" }, [D]: { fail: "down", status: 500 } };
+    global.CALLS = []; const origWarn = console.warn; console.warn = () => {};
+    init({ GEMINI_API_KEY: "g", CREATOR_GEMINI_API_KEY: "gp", ANTHROPIC_API_KEY: "a", DEEPSEEK_API_KEY: "d" });
+    const mem = ai.ultraMembers();
+    assert.ok(mem.length >= 3 && mem[0].provider === "gemini-pro", "Gemini Plus leads: " + JSON.stringify(mem));
+    assert.equal(new Set(mem.map(m => m.model)).size, mem.length, "one voice per model");
+    assert.ok(mem.some(m => m.provider === "anthropic") && mem.some(m => m.provider === "gemini"));
+    assert.equal(ai.ultraChair()[0].provider, "gemini-pro"); assert.equal(ai.ultraChair()[0].model, "gemini-4-neon");
+    let out = ""; const statuses = [];
+    const r = await ai.council({ messages: [{ role: "system", content: "You are Sam" }, { role: "user", content: "2+2?" }], question: "2+2?", memberList: mem, chairCandidates: ai.ultraChair(), chairNote: ai.ULTRA_CHAIR_NOTE, onStatus: s => statuses.push(s), onDelta: d => out += d });
+    console.warn = origWarn;
+    assert.equal(out, "ULTRA-COMBINED"); assert.ok(r.members.length >= 3);
+    assert.equal(r.provider, "gemini-pro", "the chair is the flagship Gemini Plus model");
+    assert.match(statuses[0], /Consulting \d+ models/);
+    // a model that the test found unusable is not invited
+    init({ GEMINI_API_KEY: "g", CREATOR_GEMINI_API_KEY: "gp", ANTHROPIC_API_KEY: "a" });
+    global.FAKE = { [G]: { failModels: { "claude-opus-5-5": { status: 402, message: "402" } } }, [A]: { fail: "402 Payment required", status: 402 } };
+    await ai.testProviders({ only: "anthropic", retryDelayMs: 5, log: { warn() {} } });
+    assert.ok(!ai.ultraMembers().some(m => m.provider === "anthropic"), "anthropic is out of quota, so it is not asked");
+  });
+
   await t("a replaced API key clears the old test verdicts (402/quota no longer sticks after a restart); same key keeps them", async () => {
     global.FAKE = { "https://api.mistral.ai/v1": { fail: "402 Payment required", status: 402 } };
     init({ MISTRAL_API_KEY: "old-key" });
