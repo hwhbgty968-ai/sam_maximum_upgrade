@@ -1968,6 +1968,7 @@ body[data-layout=focus] .welcome,body[data-layout=focus] .home-head,body[data-la
         <label style="font-size:12px">Shape<select id="imageSize" class="pick"><option value="1024x1024">Square 1:1</option><option value="1536x1024">Landscape 3:2</option><option value="1024x1536">Portrait 2:3</option></select></label>
         <label style="font-size:12px">Style<select id="imageStyle" class="pick"><option value="auto">Auto</option><option value="photo">Photorealistic</option><option value="logo">Logo &amp; Vector</option><option value="illustration">Illustration</option><option value="3d">3D Render</option><option value="anime">Anime</option><option value="cinematic">Cinematic</option><option value="minimal">Minimalist</option></select></label>
         <label style="font-size:12px">Speed &amp; Quality<select id="imageQuality" class="pick"><option value="fast">Fast (2–4s)</option><option value="hd">HD Quality</option></select></label>
+        <label id="imageEngineWrap" class="hidden" style="font-size:12px">Studio Engine<select id="imageEngine" class="pick"><option value="auto">Auto (Recommended)</option><option value="gemini">Google AI Studio</option></select></label>
       </div>
       <button type="button" id="imageGenerate" class="primary">Generate image</button>
       <div id="imageGenerateMsg" class="studio-message" role="status"></div>
@@ -5759,10 +5760,17 @@ async function loadImageStudio(){
   try{
     const [s,g]=await Promise.all([api('/api/images/status'),api('/api/images')]);
     imageStudioData=g.images||[];
-    status.textContent=s.configured?'Connected: '+s.model+' · Fast 2–4s creation & editing · Images saved to your private gallery.':'Image generation is not connected. The Ezer Creator needs to add EZER_IMAGE_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, or CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID.';
+    const gasTag=s.googleAiStudio?' · Google AI Studio ready':'';
+    status.textContent=s.configured?'Connected'+(s.plan&&s.plan.id!=='free'?': '+s.model:'')+gasTag+' · Fast 2–4s creation & editing · Images saved to your private gallery.':'Image generation is not connected. The Ezer Creator needs to add GEMINI_API_KEY (Google AI Studio), OPENAI_API_KEY, EZER_IMAGE_API_KEY, or CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID.';
     // Plan rules: what this member's plan includes (enforced on the server too).
     const R=s.rules||{},sz=R.sizes||[];
     imageStudioCanEdit=!!R.edit;
+    const engWrap=$('imageEngineWrap'),engSel=$('imageEngine');
+    if(engWrap&&engSel){
+      const showGas=!!s.googleAiStudio&&!!R.generate;
+      engWrap.classList.toggle('hidden',!showGas);
+      if(!showGas)engSel.value='auto';
+    }
     [...$('imageSize').options].forEach(o=>{o.disabled=!sz.includes(o.value);if(o.disabled&&!/Max/.test(o.textContent))o.textContent=o.textContent.replace(/ \(.*\)$/,'')+' (Max)'});
     if(sz.length&&!sz.includes($('imageSize').value))$('imageSize').value=sz[0];
     ['imageQuality','imageEditQuality'].forEach(selId=>{
@@ -5816,9 +5824,10 @@ $('imageGenerate').addEventListener('click',async()=>{
   const msg=$('imageGenerateMsg'),button=$('imageGenerate');msg.textContent='';
   if(!$('imagePrompt').value.trim()){msg.textContent='Describe the image first.';return}
   const q=$('imageQuality').value||'fast';
+  const eng=$('imageEngine')?$('imageEngine').value:'auto';
   button.disabled=true;button.textContent=q==='hd'?'Creating HD…':'Creating…';
   try{
-    const d=await api('/api/images/generate',{method:'POST',body:JSON.stringify({prompt:$('imagePrompt').value,size:$('imageSize').value,style:$('imageStyle').value,quality:q})});
+    const d=await api('/api/images/generate',{method:'POST',body:JSON.stringify({prompt:$('imagePrompt').value,size:$('imageSize').value,style:$('imageStyle').value,quality:q,...(eng&&eng!=='auto'?{provider:eng}:{})})});
     const sec=d.image&&d.image.elapsed_ms?' in '+fmtSec(d.image.elapsed_ms):'';
     msg.textContent=d.image&&d.image.kept===false?'Picture made, but picture storage is full. Download it now: it will be lost when the server restarts.':'Done'+sec+' — saved to your gallery.';
     if(d.image)renderStudioResultPreview('imageGenPreview',d.image);
@@ -5833,9 +5842,11 @@ $('imageEdit').addEventListener('click',async()=>{
   if(!file&&!imageEditSourceId){msg.textContent='Choose, drop, paste, or pick an image to edit first.';return}
   if(!$('imageEditPrompt').value.trim()){msg.textContent='Describe the changes you want.';return}
   const q=$('imageEditQuality').value||'fast';
+  const eng=$('imageEngine')?$('imageEngine').value:'auto';
   const fd=new FormData();
   if(file){const optFile=await optimizeUploadImage(file);fd.append('image',optFile)}else fd.append('sourceId',imageEditSourceId);
   fd.append('prompt',$('imageEditPrompt').value);fd.append('size',$('imageSize').value);fd.append('quality',q);
+  if(eng&&eng!=='auto')fd.append('provider',eng);
   button.disabled=true;button.textContent=q==='hd'?'Editing HD…':'Editing…';
   try{
     const r=await fetch('/api/images/edit',{method:'POST',body:fd});
@@ -8552,11 +8563,11 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     const useCartoon=(visualMode==='cartoon')||(visualMode==='auto'&&!!sb.actor&&!d.aiVisuals);
     if(useHybrid){sb._hybrid=true}
     else if(useCartoon){sb._cartoon=true;if(!sb.actor)sb.actor='dancer'}
-    // Tier 1: Try native frame-by-frame AI video (OpenAI Sora 2 -> Google Veo 3 Fast/2 -> HuggingFace Wan2.1/LTX)
+    // Tier 1: Try native frame-by-frame AI video (Google AI Studio Gemini Omni 1.2 Flash -> Google Veo 3 -> OpenAI Sora 2 -> HuggingFace)
     if(!useCartoon&&!useHybrid&&(visualMode==='ai'||visualMode==='auto')&&d.veoAvailable){
       try{
-        vpSay('Checking native AI video engines (Sora 2 / Veo 3 / Wan2.1)…');
-        const vs=await fetch('/api/video/veo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,shape:shapeVal})});
+        vpSay('Starting native AI video (Google AI Studio / Veo 3 / Sora 2)…');
+        const vs=await fetch('/api/video/veo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,shape:shapeVal,duration:durVal})});
         const vd=await vs.json().catch(()=>({}));
         const showNative=async(uri,label)=>{
           const vr=await fetch('/api/video/veo/download?uri='+encodeURIComponent(uri),{credentials:'same-origin'});
@@ -8572,7 +8583,7 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
           return true;
         };
         if(vs.ok&&vd.available){
-          const label=vd.provider==='sora'?'OpenAI Sora 2':vd.provider==='hf'?'HuggingFace '+vd.model:'Google Veo';
+          const label=vd.provider==='google-ai-studio'?'Google AI Studio ('+(vd.model||'Gemini Omni 1.2 Flash')+')':vd.provider==='sora'?'OpenAI Sora 2':vd.provider==='hf'?'HuggingFace '+vd.model:'Google AI Studio (Veo)';
           if(vd.done&&vd.uri&&await showNative(vd.uri,label))return;
           if(vd.operation){
             vpSay(`Generating native AI video with ${label}… (this takes ~30–60s)`);

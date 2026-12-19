@@ -2196,8 +2196,8 @@ app.post("/api/creations/:kind/generate", requireAuth, chatLimiter, wrap(async (
 
 // ---------------- Ezer Image Generation Studio ----------------
 const imageLimiter=rateLimit({windowMs:15*60*1000,skip:req=>limits.imageBurst(req.user,credits.adminFullAccessNow()).skip,limit:req=>limits.imageBurst(req.user,credits.adminFullAccessNow()).limit,keyGenerator:req=>"image:"+req.session.userId,standardHeaders:true,legacyHeaders:false,message:{error:"You have made several image requests recently. Try again later."}});
-app.get("/api/images/status",requireAuth,wrap(async(req,res)=>{const cfg=await credits.config(),plan=await credits.planOf(req.user.id,cfg),r=limits.imageRules(plan);
-  res.json({configured:imageStudio.configured(),model:imageStudio.activeModel(),plan:{id:plan.id,label:plan.label},rules:{generate:r.generate,edit:r.edit,sizes:r.sizes,hd:!!r.hd},styles:Object.entries(imageStudio.STYLES).map(([id,s])=>({id,label:s.label})),limit:limits.limitFor(cfg,plan,"images"),usedToday:await limits.usedToday(req.user.id,"images"),creditsEach:plan.unlimited?0:cfg.costs.imageGeneration})}));
+app.get("/api/images/status",requireAuth,wrap(async(req,res)=>{const cfg=await credits.config(),plan=await credits.planOf(req.user.id,cfg),r=limits.imageRules(plan),provs=imageStudio.providers();
+  res.json({configured:imageStudio.configured(),model:imageStudio.activeModel(),providers:provs,googleAiStudio:!!provs.gemini,plan:{id:plan.id,label:plan.label},rules:{generate:r.generate,edit:r.edit,sizes:r.sizes,hd:!!r.hd},styles:Object.entries(imageStudio.STYLES).map(([id,s])=>({id,label:s.label})),limit:limits.limitFor(cfg,plan,"images"),usedToday:await limits.usedToday(req.user.id,"images"),creditsEach:plan.unlimited?0:cfg.costs.imageGeneration})}));
 app.get("/api/images",requireAuth,wrap(async(req,res)=>res.json({images:await imageStudio.list(req.user.id)})));
 async function imageRequest(req,res,operation,after){
   const prompt=String((req.body&&req.body.prompt)||"").trim().slice(0,2000);
@@ -2215,10 +2215,12 @@ async function imageRequest(req,res,operation,after){
   const charge=await credits.begin(req.user.id,{feature:"image_generation",quoteCredits:cfg.costs.imageGeneration,description:operation==="edit"?"Image edit":"Image generation"});
   if(!charge.ok){await use.release();return res.status(charge.status).json({error:charge.message,code:charge.code,balance:charge.balance,quote:charge.quote})}
   {const c0=charge.cancel;charge.cancel=async()=>{await use.release();return c0()}}
+  const reqProvider=String((req.body&&req.body.provider)||"").trim().toLowerCase();
+  const provider=(reqProvider==="gemini"||reqProvider==="google"||reqProvider==="google-ai-studio")?"gemini":undefined;
   try{
     const asset=operation==="edit"
-      ?await imageStudio.edit({userId:req.user.id,prompt,size:sz,file:req.file,quality})
-      :await imageStudio.generate({userId:req.user.id,prompt,size:req.body.size,quality,style});
+      ?await imageStudio.edit({userId:req.user.id,prompt,size:sz,file:req.file,quality,provider})
+      :await imageStudio.generate({userId:req.user.id,prompt,size:req.body.size,quality,style,provider});
     const bill=await charge.finish({charged:cfg.costs.imageGeneration,model:asset.via_model||imageStudio.model(),tier:"image",description:operation==="edit"?"Edited image":"Generated image"});
     logUsage({userId:req.user.id,provider:asset.provider||"openai",model:asset.via_model||imageStudio.model(),mode:"image-"+operation,estimated:true,ok:true});
     res.status(201).json({image:asset,credits:bill,...(after?await after(asset,prompt):{})});
@@ -2284,7 +2286,10 @@ app.post("/api/voice/speak", requireAuth, chatLimiter, api(async (req, res) => {
 }));
 
 // ---------------- Prompt-to-Video Studio ----------------
-app.get("/api/video/presets", requireAuth, (req, res) => res.json({ styles: videoStudio.STYLES, shapes: videoStudio.SHAPES, durations: videoStudio.DURATIONS, ideas: videoStudio.PROMPT_IDEAS, aiVisuals: imageStudio.configured(), veoAvailable: videoVeo.available() }));
+app.get("/api/video/presets", requireAuth, (req, res) => {
+  const vp = videoVeo.providers();
+  res.json({ styles: videoStudio.STYLES, shapes: videoStudio.SHAPES, durations: videoStudio.DURATIONS, ideas: videoStudio.PROMPT_IDEAS, aiVisuals: imageStudio.configured(), veoAvailable: videoVeo.available(), videoProviders: vp, googleAiStudio: !!vp.googleAiStudio });
+});
 app.post("/api/video/storyboard", requireAuth, chatLimiter, api(async (req, res) => {
   const b = req.body || {};
   const cfg = await credits.config();
@@ -2302,7 +2307,9 @@ app.post("/api/video/storyboard", requireAuth, chatLimiter, api(async (req, res)
 app.post("/api/video/veo/start", requireAuth, plans.requirePlan("max", "video_native_ai"), chatLimiter, api(async (req, res) => {
   const prompt = String(req.body?.prompt || "").trim().slice(0, 800);
   if (prompt.length < 3) return res.status(400).json({ error: "Describe the video first." });
-  res.json(await videoVeo.start({ prompt, shape: req.body?.shape || "16:9" }));
+  const duration = Number(req.body?.duration) || 10;
+  const resolution = typeof req.body?.resolution === "string" ? req.body.resolution : "720p";
+  res.json(await videoVeo.start({ prompt, shape: req.body?.shape || "16:9", duration, resolution }));
 }));
 app.get("/api/video/veo/status", requireAuth, chatLimiter, api(async (req, res) => {
   res.json(await videoVeo.poll(req.query.op));
