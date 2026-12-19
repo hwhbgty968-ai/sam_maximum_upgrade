@@ -259,6 +259,17 @@ const quiet = { warn: () => {} };
     assert.equal(ai.providerStatus().gemini.switched.deep.to, "gemini-2.5-pro");
   });
 
+  await t("backup discovery never picks a safety classifier / speech / OCR model as a chat model (Groq prompt-guard bug)", async () => {
+    const bad = ["meta-llama/llama-prompt-guard-2-86m", "meta-llama/llama-guard-4-12b", "openai/gpt-oss-safeguard-20b", "canopylabs/orpheus-v1-english", "mistral-ocr-latest", "voxtral-small-latest", "codestral-latest"];
+    global.FAKE = { [G]: { models: ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.1-pro-preview"] } };
+    init({ GEMINI_API_KEY: "g" });
+    // NOT_CHAT is what discovery filters on; every one of these must be excluded
+    const src = require("fs").readFileSync(require("path").join(__dirname, "../lib/ai.js"), "utf8");
+    const re = new RegExp(src.match(/const NOT_CHAT = \/(.*)\/i;/)[1], "i");
+    for (const id of bad) assert.ok(re.test(id), id + " should not count as a chat model");
+    for (const id of ["llama-3.3-70b-versatile", "mistral-small-latest", "mistral-medium-latest", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]) assert.ok(!re.test(id), id + " is a chat model");
+  });
+
   await t("live test runs providers and tiers at the same time: same results, a fraction of the wait", async () => {
     global.FAKE = { [G]: { delay: 120 }, openai: { delay: 120 }, anthropic: { delay: 120 } };
     init({ GEMINI_API_KEY: "g", OPENAI_API_KEY: "o", ANTHROPIC_API_KEY: "a" });
