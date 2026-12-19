@@ -259,6 +259,15 @@ const quiet = { warn: () => {} };
     assert.equal(ai.providerStatus().gemini.switched.deep.to, "gemini-2.5-pro");
   });
 
+  await t("live test runs providers and tiers at the same time: same results, a fraction of the wait", async () => {
+    global.FAKE = { [G]: { delay: 120 }, openai: { delay: 120 }, anthropic: { delay: 120 } };
+    init({ GEMINI_API_KEY: "g", OPENAI_API_KEY: "o", ANTHROPIC_API_KEY: "a" });
+    const t0 = Date.now(); const run = await ai.testProviders({ retryDelayMs: 5, log: { warn() {} } }); const took = Date.now() - t0;
+    for (const n of ["gemini", "openai", "anthropic"]) assert.deepEqual(run.results[n].models.map(m => [m.tier, m.ok]), [["fast", true], ["balanced", true], ["deep", true]], n);
+    // 9 models at 120ms each would be ~1080ms one after the other; first model, then the other two together, all providers side by side = ~2 steps
+    assert.ok(took < 600, "took " + took + "ms");
+  });
+
   await t("your admin page's case: Pro answers '429 (no body)' even after a retry → switched; backups are only models on the key's list", async () => {
     global.FAKE = { [G]: { models: ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.1-pro-preview"], failModels: { "gemini-3.1-pro-preview": { status: 429, message: "429 status code (no body)" } } } };
     global.CALLS = []; const w = console.warn; console.warn = () => {};
