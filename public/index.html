@@ -8395,43 +8395,50 @@ function drawHybridAiScene(ctx,w,h,sb,t,total,captionMode='none'){
   const cx=w/2+slideX,groundY=h*0.86;
   const shScale=Math.max(0.42,1-jump/(h*0.32));
   ctx.save();
-  ctx.fillStyle='rgba(0,0,0,0.44)';
-  ctx.beginPath();ctx.ellipse(cx,groundY,Math.min(w,h)*0.16*shScale,Math.min(w,h)*0.036*shScale,0,0,Math.PI*2);ctx.fill();
+  { // soft contact shadow: a feathered pool under the feet that shrinks and fades as the character leaves the ground
+    const sr=Math.min(w,h)*0.17*shScale;
+    ctx.translate(cx,groundY);ctx.scale(1,0.2);
+    const sg=ctx.createRadialGradient(0,0,0,0,0,sr);
+    sg.addColorStop(0,'rgba(18,32,58,'+(0.34*shScale).toFixed(3)+')');sg.addColorStop(0.55,'rgba(18,32,58,'+(0.14*shScale).toFixed(3)+')');sg.addColorStop(1,'rgba(18,32,58,0)');
+    ctx.fillStyle=sg;ctx.fillRect(-sr,-sr,sr*2,sr*2);
+  }
   ctx.restore();
 
   // Layer 3: Pixar-Grade AI Character Cutout with Real 2.5D Multi-Zone Puppet Physics + Pose Switching
   const poses=sb._poses||[];
   if(poses.length){
     const poseIdx=Math.floor(t/0.9)%poses.length;
-    const sprite=poses[poseIdx];
-    const targetH=h*0.64,targetW=targetH*(sprite.width/Math.max(1,sprite.height));
+    const poseT=t-Math.floor(t/0.9)*0.9;
+    const targetH=h*0.64;
     const squash=Math.sin(t*Math.PI*4)*0.045;
     const sx=1-squash,sy=1+squash;
     const rot=move===3?Math.sin(t*Math.PI*4)*0.14:Math.sin(t*Math.PI*2)*0.07;
     const flipX=(move===3&&Math.sin(t*Math.PI*2)<0)?-1:1;
-
-    ctx.save();
-    ctx.translate(cx,groundY-jump);
-    ctx.rotate(rot);
-    ctx.scale(sx*flipX,sy);
-    // 28-strip multi-zone skeletal mesh warp: head bobs, hips sway, feet kick independently!
-    const strips=28,sh=sprite.height/strips,dsh=targetH/strips;
-    for(let s=0;s<strips;s++){
-      const norm=s/strips; // 0=top of head, 0.45=torso/arms, 1=feet
-      let xOff=0;
-      if(norm<0.32){
-        // Head bob & lean
-        xOff=Math.sin(t*Math.PI*4)*(0.32-norm)*targetW*0.16;
-      }else if(norm<0.68){
-        // Torso & hip groove sway
-        xOff=Math.sin(t*Math.PI*2-norm*2.2)*targetW*0.075;
-      }else{
-        // Alternating leg kick / step sway
-        xOff=Math.sin(t*Math.PI*4+norm*3.5)*(norm-0.68)*targetW*0.24;
+    const drawPuppet=(sprite,alpha)=>{
+      const targetW=targetH*(sprite.width/Math.max(1,sprite.height));
+      ctx.save();
+      ctx.globalAlpha=alpha;
+      ctx.translate(cx,groundY-jump);
+      ctx.rotate(rot);
+      ctx.scale(sx*flipX,sy);
+      // 28-strip multi-zone skeletal mesh warp: head bobs, hips sway, feet kick independently!
+      const strips=28,sh=sprite.height/strips,dsh=targetH/strips;
+      for(let s=0;s<strips;s++){
+        const norm=s/strips; // 0=top of head, 0.45=torso/arms, 1=feet
+        let xOff=0;
+        if(norm<0.32){xOff=Math.sin(t*Math.PI*4)*(0.32-norm)*targetW*0.16}
+        else if(norm<0.68){xOff=Math.sin(t*Math.PI*2-norm*2.2)*targetW*0.075}
+        else{xOff=Math.sin(t*Math.PI*4+norm*3.5)*(norm-0.68)*targetW*0.24}
+        ctx.drawImage(sprite,0,s*sh,sprite.width,sh+1,-targetW/2+xOff,-targetH+s*dsh,targetW,dsh+1);
       }
-      ctx.drawImage(sprite,0,s*sh,sprite.width,sh+1,-targetW/2+xOff,-targetH+s*dsh,targetW,dsh+1);
-    }
-    ctx.restore();
+      ctx.restore();
+    };
+    const fadeIn=0.16; // dissolve from the previous pose instead of a hard pop
+    if(poses.length>1&&poseT<fadeIn&&t>0.9){
+      const k=easeInOut(poseT/fadeIn);
+      drawPuppet(poses[(poseIdx-1+poses.length)%poses.length],1-k);
+      drawPuppet(poses[poseIdx],k);
+    }else drawPuppet(poses[poseIdx],1);
   }else{
     // Seamless fallback if cutouts failed: real articulated character over the Pixar-grade AI background!
     drawArticulatedActor(ctx,w,h,sb.actor||'monkey',sb.action||'dance',t);
@@ -8582,7 +8589,7 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     if(useHybrid){sb._hybrid=true}
     else if(useCartoon){sb._cartoon=true;if(!sb.actor)sb.actor='dancer'}
     // Tier 1: Try native frame-by-frame AI video (Google AI Studio Gemini Omni 1.2 Flash -> Google Veo 3 -> OpenAI Sora 2 -> HuggingFace)
-    if(!useCartoon&&!useHybrid&&(visualMode==='ai'||visualMode==='auto')&&d.veoAvailable){
+    if((visualMode==='ai'||visualMode==='auto')&&d.veoAvailable){ // real AI video first (Google AI Studio / Veo / Sora); the painted-poses engine below is only the fallback
       try{
         vpSay('Starting native AI video (Google AI Studio / Veo 3 / Sora 2)…');
         const vs=await fetch('/api/video/veo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,shape:shapeVal,duration:durVal})});
