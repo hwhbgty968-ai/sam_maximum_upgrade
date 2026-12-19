@@ -4999,7 +4999,9 @@ async function main() {
     await modelsChecked;
     const last = await loadProviderTests();
     // Re-test after every new version too, so old results (from older code) never linger.
-    if (last && last.version === APP_VERSION && Date.now() - Date.parse(last.at) < 6 * 60 * 60 * 1000) return;
+    // ...and right away when a key was replaced (its old results belong to the old key).
+    const fps = ai.keyFingerprints(), keysSame = Object.entries(fps).every(([n, fp]) => !fp || last?.results?.[n]?.keyFp === fp);
+    if (last && keysSame && last.version === APP_VERSION && Date.now() - Date.parse(last.at) < 6 * 60 * 60 * 1000) return;
     const run = await ai.testProviders();
     await saveProviderTests(run);
     console.log(`[ezer] provider test: ${summariseTests(run)}`);
