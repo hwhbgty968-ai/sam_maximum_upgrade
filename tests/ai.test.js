@@ -259,6 +259,19 @@ const quiet = { warn: () => {} };
     assert.equal(ai.providerStatus().gemini.switched.deep.to, "gemini-2.5-pro");
   });
 
+  await t("a replaced API key clears the old test verdicts (402/quota no longer sticks after a restart); same key keeps them", async () => {
+    global.FAKE = { "https://api.mistral.ai/v1": { fail: "402 Payment required", status: 402 } };
+    init({ MISTRAL_API_KEY: "old-key" });
+    const run = await ai.testProviders({ retryDelayMs: 5, log: { warn() {} } });
+    assert.ok(run.results.mistral.models.some(m => m.kind === "quota"), "old key: quota failure recorded");
+    assert.ok(run.results.mistral.keyFp && !JSON.stringify(run).includes("old-key"), "a fingerprint is stored, never the key");
+    init({ MISTRAL_API_KEY: "old-key" }); ai.loadTestResults(JSON.parse(JSON.stringify(run)));
+    assert.ok(!ai.listModels(false).some(m => m.provider === "mistral"), "same key: still blocked after restart");
+    init({ MISTRAL_API_KEY: "new-key" }); ai.loadTestResults(JSON.parse(JSON.stringify(run)));
+    assert.ok(ai.listModels(false).some(m => m.provider === "mistral"), "new key: the old quota verdict is dropped");
+    assert.notEqual(ai.keyFingerprints().mistral, run.results.mistral.keyFp);
+  });
+
   await t("backup discovery never picks a safety classifier / speech / OCR model as a chat model (Groq prompt-guard bug)", async () => {
     const bad = ["meta-llama/llama-prompt-guard-2-86m", "meta-llama/llama-guard-4-12b", "openai/gpt-oss-safeguard-20b", "canopylabs/orpheus-v1-english", "mistral-ocr-latest", "voxtral-small-latest", "codestral-latest"];
     global.FAKE = { [G]: { models: ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.1-pro-preview"] } };
