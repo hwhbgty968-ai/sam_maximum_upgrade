@@ -61,7 +61,7 @@ process.env.EZER_V1_DISCOVER = "off"; // unit tests never call Cloudflare for re
     const enabled = ai.init({ CLOUDFLARE_API_TOKEN: "cf_secret_tok_9999", CLOUDFLARE_ACCOUNT_ID: "acct_secret_9999" }, factory);
     assert.deepEqual(enabled, ["fable"]);
     const listed = ai.listModels();
-    assert.ok(listed.some(m => m.id === "fable:ezer-v1" && m.free === true && m.label === "Ezer v1"));
+    assert.ok(listed.some(m => m.id === "fable:ezer-v1" && m.free === true && /^Ezer v1 · ezer-v1 \(0 credits\)$/.test(m.label)));
 
     // 1. Fast tier
     const rFast = await ai.complete({
@@ -292,7 +292,7 @@ process.env.EZER_V1_DISCOVER = "off"; // unit tests never call Cloudflare for re
     // picker: v2 tiers are the defaults, v1 stays pickable; both cost 0
     ai.init(env, mkFakeFactory(async () => ({ choices: [{ message: { content: "x" } }] })));
     const listed = ai.listModels(false);
-    assert.ok(listed.some(m => m.id === "fable:ezer-v2" && m.free === true && m.label === "Ezer v2"));
+    assert.ok(listed.some(m => m.id === "fable:ezer-v2" && m.free === true && /^Ezer v2 · ezer-v2 \(0 credits\)$/.test(m.label)));
     assert.ok(listed.some(m => m.id === "fable:ezer-v2-deep") && listed.some(m => m.id === "fable:ezer-v1-deep"));
     const cfg2 = await credits.config();
     for (const id of ["ezer-v2-fast", "ezer-v2", "ezer-v2-deep"]) assert.equal(credits.quote(cfg2, { feature: "chat", candidates: [{ provider: "fable", model: id, tier: "balanced" }] }), 0);
