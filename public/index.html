@@ -8662,11 +8662,13 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     if(useHybrid){sb._hybrid=true}
     else if(useCartoon){sb._cartoon=true;if(!sb.actor)sb.actor='dancer'}
     // Tier 1: Try native frame-by-frame AI video (Google AI Studio Gemini Omni 1.2 Flash -> Google Veo 3 -> OpenAI Sora 2 -> HuggingFace)
+    let nativeNote=d.veoAvailable?'':'no Google/OpenAI video key is connected on the server';
     if((visualMode==='ai'||visualMode==='auto')&&d.veoAvailable){ // real AI video first (Google AI Studio / Veo / Sora); the painted-poses engine below is only the fallback
       try{
         vpSay('Starting native AI video (Google AI Studio / Veo 3 / Sora 2)…');
         const vs=await fetch('/api/video/veo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,shape:shapeVal,duration:durVal})});
         const vd=await vs.json().catch(()=>({}));
+        if(!vs.ok||!vd.available)nativeNote=String(vd.error||('not available (HTTP '+vs.status+')')).slice(0,160);
         const showNative=async(uri,label)=>{
           const vr=await fetch('/api/video/veo/download?uri='+encodeURIComponent(uri),{credentials:'same-origin'});
           if(!vr.ok)return false;
@@ -8691,12 +8693,13 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
               $v('vpProgress').value=Math.min(92,12+attempt*2);
               const pr=await fetch('/api/video/veo/status?op='+encodeURIComponent(vd.operation),{credentials:'same-origin'});
               const pd=await pr.json().catch(()=>({}));
-              if(!pr.ok)break;
+              if(!pr.ok){nativeNote=String(pd.error||('status check failed (HTTP '+pr.status+')')).slice(0,160);break}
               if(pd.done&&pd.uri&&await showNative(pd.uri,label))return;
             }
+            if(!nativeNote)nativeNote='the video was not ready in time';
           }
         }
-      }catch(ve){if(ve.message==='Cancelled.')throw ve}
+      }catch(ve){if(ve.message==='Cancelled.')throw ve;nativeNote=String(ve.message||ve).slice(0,160)}
     }
     let painted=0,anchoredCount=0,artErr='',anchorId=null;
     if(useHybrid){
@@ -8806,7 +8809,7 @@ if($v('vpGo'))$v('vpGo').onclick=async()=>{
     const vid=node('video',{controls:true,src:vpResultUrl});vid.style.cssText='width:100%;max-height:50vh;margin-top:6px;border-radius:10px';
     $v('vpResult').replaceChildren(dl,editBtn,vid);
     $v('vpProgress').value=100;
-    vpSay(`✓ Done! Generated "${sb.title}" (${useHybrid?(sb._poses&&sb._poses.length?`Pixar-grade AI background + ${sb._poses.length} animated AI character poses`:'AI background + 30fps animated '+sb.actor):useCartoon?'real 30fps animated '+sb.actor:painted?painted+(anchoredCount?' character-locked AI motion frames':' AI visual scenes'):'motion graphics'}${musicKind!=='none'?' · with soundtrack':''}${!useCartoon&&!useHybrid&&!painted&&artErr?' · AI visuals skipped: '+artErr:''}).`);
+    vpSay(`✓ Done! Generated "${sb.title}" (${useHybrid?(sb._poses&&sb._poses.length?`Pixar-grade AI background + ${sb._poses.length} animated AI character poses`:'AI background + 30fps animated '+sb.actor):useCartoon?'real 30fps animated '+sb.actor:painted?painted+(anchoredCount?' character-locked AI motion frames':' AI visual scenes'):'motion graphics'}${musicKind!=='none'?' · with soundtrack':''}${!useCartoon&&!useHybrid&&!painted&&artErr?' · AI visuals skipped: '+artErr:''}${nativeNote&&visualMode!=='cartoon'&&visualMode!=='motion'?' · Google AI video not used: '+nativeNote:''} · renderer v5).`);
   }catch(err){
     if(recorder&&recorder.state!=='inactive'){try{recorder.stop()}catch{}}
     if(audioHandle){audioHandle.stop();audioHandle=null}
