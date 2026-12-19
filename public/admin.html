@@ -528,14 +528,16 @@ function keyCell(k, err) {
   return el("span", { class: "warn" }, "not checked yet");
 }
 function renderProviders(p, missing = [], lastTest = null, ezerV1Allowance = null) {
-  const rows = [], notes = [];
+  const rows = [], notes = [], badRows = [], lastBad = {};
   for (const [name, s] of Object.entries(p)) {
     for (const tier of ["fast", "balanced", "deep"]) {
       const model = s.models[tier], v = s.verified?.[tier];
       const test = s.tests?.models?.find(m => m.tier === tier);
       const cool = s.cooling?.[model];
+      const isBad = s.key === "invalid" ? true : test && test.sameAs ? !!lastBad[name] : test && (test.skipped || test.ok === false) ? true : cool && cool.untilTest ? true : !test && v === false;
+      lastBad[name] = isBad; badRows.push(isBad);
       rows.push([s.label, keyCell(s.key, s.keyError), tier, model,
-        v === true ? el("span", { class: "ok" }, "✓ listed") : v === false ? el("span", { class: "bad" }, "✗ not listed") : el("span", { class: "warn", title: s.error || "" }, s.reachable === false ? "couldn't list" : "not checked"),
+        v === true ? el("span", { class: "ok" }, "✓ listed") : v === false && test && test.ok ? el("span", { class: "ok", title: "Not in the provider's model list, but it answered the live test" }, "✓ works (not in list)") : v === false ? el("span", { class: "bad" }, "✗ not listed") : el("span", { class: "warn", title: s.error || "" }, s.reachable === false ? "couldn't list" : "not checked"),
         !test ? el("span", { class: "muted" }, "not tested") : test.sameAs ? el("span", { class: "muted" }, "same model as above")
           : test.skipped ? el("span", { class: "muted" }, "skipped (key rejected)")
           : test.ok ? el("span", { class: "ok" }, `✓ answered (${test.ms} ms)`) : el("span", { class: "bad", title: test.message || "" }, `✗ ${test.label}${test.status ? " (" + test.status + ")" : ""}`),
@@ -549,8 +551,14 @@ function renderProviders(p, missing = [], lastTest = null, ezerV1Allowance = nul
     if (s.error && s.key !== "invalid") notes.push(`${s.label}: couldn't read the provider's model list ("${s.error}"). Ezer still uses the models above.`);
     if (s.key === "invalid") notes.push(`${s.label}: the API key was rejected${s.keyError ? ` ("${s.keyError}")` : ""}. Fix or remove it in the server's environment; until then Ezer routes around ${s.label}.`);
   }
-  for (const m of missing) rows.push([m.label, keyCell("missing"), "—", "—", "—", "—", el("span", { class: "muted" }, `add ${m.envKey} to connect`), ""]);
-  table("provTable", ["Provider", "API key", "Tier", "Model", "Provider's model list", "Last live test", "Right now", "Note"], rows);
+  for (const m of missing) badRows.push(true), rows.push([m.label, keyCell("missing"), "—", "—", "—", "—", el("span", { class: "muted" }, `add ${m.envKey} to connect`), ""]);
+  // Only models that work are shown; the ones that don't are hidden behind a switch (kept so you can still see why).
+  const nBad = badRows.filter(Boolean).length; window.__provAll = window.__provAll || false;
+  let sw = $("provShowAll"); if (!sw) { sw = el("label", { id: "provShowAll", class: "muted", style: "display:block;margin:0 0 8px" }); $("provTable").parentNode.parentNode.insertBefore(sw, $("provTable").parentNode); }
+  sw.innerHTML = ""; const cb = el("input", { type: "checkbox" }); cb.checked = window.__provAll; cb.onchange = () => { window.__provAll = cb.checked; renderProviders(p, missing, lastTest, ezerV1Allowance); };
+  sw.append(cb, ` Show the ${nBad} that aren't working (hidden)`);
+  const shown = window.__provAll ? rows : rows.filter((_, i) => !badRows[i]);
+  table("provTable", ["Provider", "API key", "Tier", "Model", "Provider's model list", "Last live test", "Right now", "Note"], shown);
   const box = $("provNotes"); box.innerHTML = "";
   if (ezerV1Allowance) {
     const a = ezerV1Allowance;
