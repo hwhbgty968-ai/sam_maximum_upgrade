@@ -17,6 +17,7 @@ const files = [
   "zorple",
   "zorple-server",
   "work-tools",
+  "pending-signup",
   "idle",
   "last-active",
   "ezer-research",

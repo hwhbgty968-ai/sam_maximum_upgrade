@@ -43,6 +43,7 @@ const admin = require("./lib/admin");
 const accounts = require("./lib/accounts");
 const chats = require("./lib/chats");
 const library = require("./lib/library");
+const pendingSignup = require("./lib/pending-signup");
 const context = require("./lib/context"), appCheck = require("./lib/app-check"), appPatch = require("./lib/app-patch"), verify = require("./lib/verify"), profile = require("./lib/profile");
 const csp = require("./lib/csp");
 const { compressMiddleware } = require("./lib/compress");
@@ -324,6 +325,11 @@ app.post("/api/register", registerLimiter, authLimiter, async (req, res, next) =
     }
 
     const hash = await bcrypt.hash(password, 12);
+    // When Ezer can send email, NOTHING is created yet: the account (and the login) only exist once the emailed code is entered.
+    if (mailer.configured()) {
+      const sent = await pendingSignup.start({ email, username, hash, age, ref: req.body?.ref, keepGuestChat: req.body.keepGuestChat === true });
+      return res.json({ ok: true, pending: true, ...sent });
+    }
     // Check + insert inside one lock, so "Alex" and "alex" signing up at the same moment can't both succeed.
     const id = await db.tx(async t => {
       await roles.nameLock(t);
@@ -342,8 +348,41 @@ app.post("/api/register", registerLimiter, authLimiter, async (req, res, next) =
   } catch (e) {
     // Two sign-ups racing for the same name: SQLite and Postgres report it differently.
     if (String(e.code).startsWith("SQLITE_CONSTRAINT") || e.code === "23505" || /UNIQUE constraint/i.test(e.message)) return res.status(409).json({ error: "That username is already taken.", code: "USERNAME_TAKEN", suggestions: await roles.suggestions(String(req.body.username || ""), { kind: "username" }).catch(() => []) });
+    if (signupError(res, e)) return;
     next(e);
   }
+});
+
+const signupError = (res, e) => (e.status >= 400 && e.status < 600 && e.status !== 500 ? res.status(e.status).json({ error: e.message, ...(e.code ? { code: e.code } : {}), ...(e.retryAfter ? { retryAfter: e.retryAfter } : {}) }) : null);
+// Step 2 of sign-up: the emailed code turns the waiting sign-up into a real, already-verified account and logs it in.
+app.post("/api/register/verify", registerLimiter, authLimiter, async (req, res, next) => {
+  try {
+    const email = emailAccounts.cleanEmail(req.body.email);
+    const p = await pendingSignup.verify(email, req.body.code);
+    // A name or email taken by someone else while the code was in the post.
+    if ((await roles.takenSet([p.username])).size) return res.status(409).json({ error: `"${p.username}" was taken while you were verifying. Sign up again with another name.`, code: "USERNAME_TAKEN", suggestions: await roles.suggestions(p.username, { kind: "username" }) });
+    if (await emailAccounts.emailInUse(p.email)) return res.status(409).json({ error: "That email is now used by another Ezer account. Log in, or use Forgot password.", code: "EMAIL_TAKEN" });
+    const id = await db.tx(async t => {
+      await roles.nameLock(t);
+      if ((await roles.takenSet([p.username], 0, t)).size) return null;
+      return t.insert("INSERT INTO users(username,password_hash,age,last_login_at,settings,email,email_verified_at) VALUES(?,?,?,datetime('now'),?,?,datetime('now'))", p.username, p.hash, p.age, process.env.NEW_ACCOUNT_GUIDE === "0" ? null : JSON.stringify({ onboarded: false, tourDone: false }), p.email);
+    });
+    if (!id) return res.status(409).json({ error: `"${p.username}" was taken while you were verifying. Sign up again with another name.`, code: "USERNAME_TAKEN" });
+    req.body.keepGuestChat = p.keepGuestChat === true;
+    const guestChatId = await takeGuestChat(req, id);
+    await startSession(req, { id, username: p.username, password_changed_at: null });
+    funnel.recordStage(id, "signup").catch(() => {});
+    const refRes = await referrals.attachAtSignup(id, p.ref, { email: p.email }).catch(() => ({ attached: false }));
+    res.json({ ok: true, username: p.username, age: p.age, guestChatId, email: p.email, emailSent: false, verified: true, referralAttached: !!refRes.attached });
+  } catch (e) {
+    if (String(e.code).startsWith("SQLITE_CONSTRAINT") || e.code === "23505" || /UNIQUE constraint/i.test(e.message)) return res.status(409).json({ error: "That username or email is already taken.", code: "USERNAME_TAKEN" });
+    if (signupError(res, e)) return;
+    next(e);
+  }
+});
+// "Send the email again" for a sign-up that's waiting for its code.
+app.post("/api/register/resend", registerLimiter, authLimiter, async (req, res, next) => {
+  try { res.json({ ok: true, ...(await pendingSignup.resend(emailAccounts.cleanEmail(req.body.email))) }); } catch (e) { if (signupError(res, e)) return; next(e); }
 });
 
 app.post("/api/login", authLimiter, async (req, res, next) => {
