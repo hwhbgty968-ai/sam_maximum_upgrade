@@ -1556,6 +1556,8 @@ app.get("/api/admin/frontier-stats", requireAuth, requireAdminView, (req, res) =
 async function learnRouting() {
   try { ai.setLearned(await db.all("SELECT provider, COUNT(*) AS n, SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS f FROM usage_log WHERE provider IS NOT NULL AND mode NOT LIKE 'image-%' AND created_at >= datetime('now', '-1 day') GROUP BY provider")); } catch (e) { logError({ route: "learnRouting", error: e }); }
 }
+// Models that ran out of credits stay out of the pickers; every 30 minutes one tiny request each checks if they answer again.
+setInterval(() => { if (ai.isConfigured()) ai.recheckQuotaBlocked().then(r => { if (r.length) console.log(`[ezer] credits are back, usable again: ${r.join(", ")}`); }).catch(() => {}); }, 30 * 60 * 1000).unref();
 setTimeout(learnRouting, 20 * 1000).unref(); setInterval(idle.whenBusy(learnRouting), 5 * 60 * 1000).unref();
 app.get("/api/admin/push", requireAuth, requireAdminView, wrap(async (req, res) => res.json(await push.stats())));
 // Bell notifications (friend requests, invites, the Creator's messages) also go to devices that want "alerts".
@@ -3800,13 +3802,15 @@ app.post("/api/chat", requireAuth, chatLimiter, wrap(async (req, res, next) => {
     if (useCouncil) {
       result = await ai.council({ messages, question: message, memberList: route.members, signal: controller.signal, onStatus: s => send({ status: s }), onStart, onDelta });
       for (const m of result.members) record(userId, "council-member", m);
-      meta = { council: result.members.map(m => ({ provider: m.provider, model: m.model, text: m.text })), councilFailed: result.failed };
+      meta = { council: result.members.map(m => ({ provider: m.provider, model: m.model, text: m.text })) };
+      if (result.failed?.length) console.log(`[sam] council: ${result.failed.join(", ")} didn't answer (not shown to the user)`);
     } else if (ultra && ai.ultraMembers().length >= 2) {
       // Ezer Ultra: best working model from every provider answers, the top Gemini combines them (falls back to the single flagship model if that fails).
       try {
         result = await ai.council({ messages, question: message, memberList: ai.ultraMembers(), chairCandidates: ai.ultraChair(), chairNote: ai.ULTRA_CHAIR_NOTE, signal: controller.signal, onStatus: s => send({ status: s }), onStart, onDelta });
         for (const m of result.members) record(userId, "council-member", m);
-        meta = { council: result.members.map(m => ({ provider: m.provider, model: m.model, text: m.text })), councilFailed: result.failed };
+        meta = { council: result.members.map(m => ({ provider: m.provider, model: m.model, text: m.text })) };
+      if (result.failed?.length) console.log(`[sam] council: ${result.failed.join(", ")} didn't answer (not shown to the user)`);
       } catch (e) {
         if (controller.signal.aborted || partial) throw e;
         send({ status: "Ultra's group answer failed, so Sam is using the flagship model on its own." });
