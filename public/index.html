@@ -8373,78 +8373,151 @@ function extractChromaCutout(img){
 }
 
 // ---- Hybrid 2.5D AI Puppet Renderer: Pixar-Grade AI Background + Pixar-Grade AI Character Cutout with Real 30fps Dancing Physics ----
+// Sprite lit by its own backdrop: a light tint from the background's average colour so the cutout doesn't look pasted on (cached on the sprite).
+function hybridLitSprite(sprite,bg){
+  if(sprite._lit)return sprite._lit;
+  try{
+    let r=200,g=210,b=230;
+    if(bg&&bg.naturalWidth){
+      const m=document.createElement('canvas');m.width=m.height=8;const mc=m.getContext('2d');mc.drawImage(bg,0,0,8,8);
+      const d=mc.getImageData(0,0,8,8).data;r=g=b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}const n=d.length/4;r/=n;g/=n;b/=n;
+    }
+    const c=document.createElement('canvas');c.width=sprite.width;c.height=sprite.height;const x=c.getContext('2d');
+    x.drawImage(sprite,0,0);
+    x.globalCompositeOperation='source-atop';
+    x.fillStyle=`rgba(${r|0},${g|0},${b|0},0.13)`;x.fillRect(0,0,c.width,c.height);                    // ambient colour of the scene
+    const lg=x.createLinearGradient(0,0,0,c.height);lg.addColorStop(0,'rgba(255,248,230,0.10)');lg.addColorStop(0.55,'rgba(255,248,230,0)');lg.addColorStop(1,`rgba(${(r*0.4)|0},${(g*0.45)|0},${(b*0.6)|0},0.16)`);
+    x.fillStyle=lg;x.fillRect(0,0,c.width,c.height);                                                 // light from above, bounce from the ground
+    sprite._lit=c;return c;
+  }catch{return sprite}
+}
+function hybridFrac(v){return v-Math.floor(v)}
 function drawHybridAiScene(ctx,w,h,sb,t,total,captionMode='none'){
   const pal=sb.palette||{bg1:'#070b18',bg2:'#162447',accent:'#4cc3e6',text:'#ffffff'};
-  const move=Math.floor(t/2)%5;
-  const beat=Math.sin(t*Math.PI*4);
-  const beatAbs=Math.abs(Math.sin(t*Math.PI*2));
-  const jump=move===2?Math.abs(Math.sin(t*Math.PI*2))*h*0.14:beatAbs*h*0.055;
-  const slideX=move===4?Math.sin(t*Math.PI)*w*0.18:Math.sin(t*Math.PI*2)*w*0.06;
+  const TAU=Math.PI*2;
+  const travel=/ski|run|fly|race|slide|snowboard/.test(String(sb.action||''))||sb.actor==='skier'||sb.actor==='rocket';
+  // ---- Motion state at any time: where the character is, how high it jumps, how it leans. (Called a few times per frame for motion blur.)
+  const motion=tt=>{
+    const move=Math.floor(tt/2)%5;
+    const beatAbs=Math.abs(Math.sin(tt*Math.PI*2));
+    const bigJump=move===2;
+    const jump=(bigJump?beatAbs*h*0.15:beatAbs*h*0.05);
+    let x,gy,sc=1,lean,dir=1,vx=0;
+    if(travel){
+      const per=7,ph=tt*TAU/per;
+      x=w*(0.5+0.2*Math.sin(ph));vx=w*0.2*(TAU/per)*Math.cos(ph);
+      gy=h*(0.84+0.045*Math.sin(ph+0.9));sc=0.9+0.2*((gy/h-0.795)/0.09);
+      dir=vx<0?-1:1;lean=-0.16*Math.cos(ph)*0.9+Math.sin(tt*TAU*1.5)*0.03;
+    }else{
+      x=w*0.5+Math.sin(tt*Math.PI*0.8)*w*0.07;vx=Math.cos(tt*Math.PI*0.8)*w*0.07*Math.PI*0.8;
+      gy=h*0.86;lean=(move===3?Math.sin(tt*Math.PI*4)*0.12:Math.sin(tt*Math.PI*2)*0.06);
+      dir=(move===3&&Math.sin(tt*Math.PI*2)<0)?-1:1;
+    }
+    return {x,gy,jump,sc,lean,dir,vx,squash:Math.sin(tt*Math.PI*4)*0.045};
+  };
+  const m=motion(t);
+  // ---- Camera: follows the character with a lag (so the world slides past), slow push-in, tiny handheld drift.
+  const follow=(m.x-w/2)*0.55;
+  const push=1.1+0.05*Math.min(1,t/Math.max(4,total))+0.012*Math.sin(t*0.9);
+  const shakeX=Math.sin(t*2.3)*w*0.0022+Math.sin(t*5.1)*w*0.0012,shakeY=Math.cos(t*2.9)*h*0.0026;
 
-  // Layer 1: High-res AI Background with 3D opposite-direction parallax + subtle breathing zoom
+  // Layer 1: background, tracking the camera (moves opposite to the character) with breathing zoom
   if(sb._bgImg&&sb._bgImg.naturalWidth){
-    const bg=sb._bgImg,bgScale=1.12+beatAbs*0.025;
-    const base=Math.max(w/bg.naturalWidth,h/bg.naturalHeight)*bgScale;
+    const bg=sb._bgImg,beatAbs=Math.abs(Math.sin(t*Math.PI*2));
+    const base=Math.max(w/bg.naturalWidth,h/bg.naturalHeight)*(push+beatAbs*0.012);
     const bw=bg.naturalWidth*base,bh=bg.naturalHeight*base;
-    ctx.drawImage(bg,(w-bw)/2-slideX*0.32,(h-bh)/2+jump*0.12,bw,bh);
+    ctx.drawImage(bg,(w-bw)/2-follow*0.55+shakeX,(h-bh)/2+m.jump*0.1+shakeY,bw,bh);
   }else{
     drawCartoonBg(ctx,w,h,sb.setting||'disco',t,pal);
   }
-
-  // Layer 2: Dynamic ground shadow (shrinks & softens as the character jumps!)
-  const cx=w/2+slideX,groundY=h*0.86;
-  const shScale=Math.max(0.42,1-jump/(h*0.32));
+  // Atmosphere: soft haze at the horizon and a warm light leak so the picture has depth
   ctx.save();
-  { // soft contact shadow: a feathered pool under the feet that shrinks and fades as the character leaves the ground
-    const sr=Math.min(w,h)*0.17*shScale;
-    ctx.translate(cx,groundY);ctx.scale(1,0.2);
+  const hz=ctx.createLinearGradient(0,h*0.38,0,h*0.62);hz.addColorStop(0,'rgba(235,245,255,0)');hz.addColorStop(0.5,'rgba(235,245,255,0.13)');hz.addColorStop(1,'rgba(235,245,255,0)');
+  ctx.fillStyle=hz;ctx.fillRect(0,h*0.38,w,h*0.24);
+  ctx.globalCompositeOperation='lighter';
+  const lk=ctx.createRadialGradient(w*(0.86+Math.sin(t*0.4)*0.04),h*0.06,0,w*0.86,h*0.06,w*0.5);lk.addColorStop(0,'rgba(255,214,150,0.20)');lk.addColorStop(1,'rgba(255,214,150,0)');
+  ctx.fillStyle=lk;ctx.fillRect(0,0,w,h);
+  ctx.restore();
+
+  // Layer 2: far depth particles (behind the character, slow)
+  const particles=(near)=>{
+    const N=near?16:34;
+    ctx.save();
+    for(let i=0;i<N;i++){
+      const k=i+(near?100:0),r1=hybridFrac(Math.sin(k*12.9898)*43758.5453),r2=hybridFrac(Math.sin(k*78.233)*12345.678),r3=hybridFrac(Math.sin(k*39.346)*9876.543);
+      const z=near?0.75+0.25*r3:0.2+0.45*r3;
+      const px=((r1*w*1.2-m.vx*z*0.55*t*0.35-t*9*z)%(w*1.2)+w*1.2)%(w*1.2)-w*0.1;
+      const py=((r2*h+t*(26+40*z))%h);
+      const rad=(near?3.2:1.2)+z*(near?5:2.4);
+      ctx.globalAlpha=near?0.34:0.22+z*0.3;
+      if(near){const pg=ctx.createRadialGradient(px,py,0,px,py,rad*2.2);pg.addColorStop(0,'rgba(255,255,255,0.9)');pg.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=pg;ctx.beginPath();ctx.arc(px,py,rad*2.2,0,TAU);ctx.fill()}
+      else{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,rad,0,TAU);ctx.fill()}
+    }
+    ctx.restore();
+  };
+  particles(false);
+
+  // Layer 3: soft contact shadow under the feet (follows the character, shrinks and fades in the air)
+  const shScale=Math.max(0.42,1-m.jump/(h*0.32));
+  ctx.save();
+  {
+    const sr=Math.min(w,h)*0.17*shScale*m.sc;
+    ctx.translate(m.x,m.gy);ctx.scale(1,0.2);
     const sg=ctx.createRadialGradient(0,0,0,0,0,sr);
-    sg.addColorStop(0,'rgba(18,32,58,'+(0.34*shScale).toFixed(3)+')');sg.addColorStop(0.55,'rgba(18,32,58,'+(0.14*shScale).toFixed(3)+')');sg.addColorStop(1,'rgba(18,32,58,0)');
+    sg.addColorStop(0,'rgba(18,32,58,'+(0.36*shScale).toFixed(3)+')');sg.addColorStop(0.55,'rgba(18,32,58,'+(0.15*shScale).toFixed(3)+')');sg.addColorStop(1,'rgba(18,32,58,0)');
     ctx.fillStyle=sg;ctx.fillRect(-sr,-sr,sr*2,sr*2);
   }
   ctx.restore();
 
-  // Layer 3: Pixar-Grade AI Character Cutout with Real 2.5D Multi-Zone Puppet Physics + Pose Switching
-  const poses=sb._poses||[];
-  if(poses.length){
-    const poseIdx=Math.floor(t/0.9)%poses.length;
-    const poseT=t-Math.floor(t/0.9)*0.9;
+  // Layer 4: AI character cutout: pose cycle (plus mirrored versions), dissolve between poses, motion blur, skeletal sway, scene lighting
+  const base=sb._poses||[];
+  if(base.length){
+    const poses=base.concat(base.length>1?base.map(sp=>({mirror:sp})):[]);   // 3 poses become 6: the second round faces the other way
+    const beatLen=0.9,idxNow=Math.floor(t/beatLen);
+    const poseAt=n=>{const e=poses[((n%poses.length)+poses.length)%poses.length];return e.mirror?{sprite:e.mirror,flip:-1}:{sprite:e,flip:1}};
     const targetH=h*0.64;
-    const squash=Math.sin(t*Math.PI*4)*0.045;
-    const sx=1-squash,sy=1+squash;
-    const rot=move===3?Math.sin(t*Math.PI*4)*0.14:Math.sin(t*Math.PI*2)*0.07;
-    const flipX=(move===3&&Math.sin(t*Math.PI*2)<0)?-1:1;
-    const drawPuppet=(sprite,alpha)=>{
-      const targetW=targetH*(sprite.width/Math.max(1,sprite.height));
+    const drawPuppet=(entry,alpha,tt,mm,pop)=>{
+      const sprite=hybridLitSprite(entry.sprite,sb._bgImg);
+      const th=targetH*mm.sc*pop,tw=th*(entry.sprite.width/Math.max(1,entry.sprite.height));
       ctx.save();
       ctx.globalAlpha=alpha;
-      ctx.translate(cx,groundY-jump);
-      ctx.rotate(rot);
-      ctx.scale(sx*flipX,sy);
-      // 28-strip multi-zone skeletal mesh warp: head bobs, hips sway, feet kick independently!
-      const strips=28,sh=sprite.height/strips,dsh=targetH/strips;
+      ctx.translate(mm.x,mm.gy-mm.jump);
+      ctx.rotate(mm.lean);
+      ctx.scale((1-mm.squash)*mm.dir*entry.flip,1+mm.squash);
+      const strips=28,sh=sprite.height/strips,dsh=th/strips;
       for(let s=0;s<strips;s++){
         const norm=s/strips; // 0=top of head, 0.45=torso/arms, 1=feet
         let xOff=0;
-        if(norm<0.32){xOff=Math.sin(t*Math.PI*4)*(0.32-norm)*targetW*0.16}
-        else if(norm<0.68){xOff=Math.sin(t*Math.PI*2-norm*2.2)*targetW*0.075}
-        else{xOff=Math.sin(t*Math.PI*4+norm*3.5)*(norm-0.68)*targetW*0.24}
-        ctx.drawImage(sprite,0,s*sh,sprite.width,sh+1,-targetW/2+xOff,-targetH+s*dsh,targetW,dsh+1);
+        if(norm<0.32){xOff=Math.sin(tt*Math.PI*4)*(0.32-norm)*tw*0.16}
+        else if(norm<0.68){xOff=Math.sin(tt*Math.PI*2-norm*2.2)*tw*0.075}
+        else{xOff=Math.sin(tt*Math.PI*4+norm*3.5)*(norm-0.68)*tw*0.24}
+        ctx.drawImage(sprite,0,s*sh,sprite.width,sh+1,-tw/2+xOff,-th+s*dsh,tw,dsh+1);
       }
       ctx.restore();
     };
-    const fadeIn=0.16; // dissolve from the previous pose instead of a hard pop
-    if(poses.length>1&&poseT<fadeIn&&t>0.9){
+    const poseT=t-idxNow*beatLen,fadeIn=0.2;
+    const pop=1+0.045*Math.exp(-poseT*9);                // small anticipation pop on every new pose
+    // motion blur: faint trailing copies of the current pose when it is moving fast
+    const speed=Math.abs(m.vx)/w+Math.abs(motion(t).jump-motion(t-0.04).jump)/h*6;
+    if(speed>0.05)for(const [dt,al] of [[0.045,0.13],[0.02,0.2]]){const tm=Math.max(0,t-dt);drawPuppet(poseAt(idxNow),al,tm,motion(tm),pop)}
+    if(poses.length>1&&poseT<fadeIn&&t>beatLen){
       const k=easeInOut(poseT/fadeIn);
-      drawPuppet(poses[(poseIdx-1+poses.length)%poses.length],1-k);
-      drawPuppet(poses[poseIdx],k);
-    }else drawPuppet(poses[poseIdx],1);
+      drawPuppet(poseAt(idxNow-1),1-k,t,m,1);
+      drawPuppet(poseAt(idxNow),k,t,m,pop);
+    }else drawPuppet(poseAt(idxNow),1,t,m,pop);
   }else{
     // Seamless fallback if cutouts failed: real articulated character over the Pixar-grade AI background!
     drawArticulatedActor(ctx,w,h,sb.actor||'monkey',sb.action||'dance',t);
   }
 
-  // Layer 4: Dynamic Disco/Ambient VFX + Beat Flash + Vignette + 35mm Grain
+  // Layer 5: near particles in front of the character (big, soft, fast) and ground haze
+  particles(true);
+  ctx.save();
+  const fg=ctx.createLinearGradient(0,h*0.82,0,h);fg.addColorStop(0,'rgba(240,248,255,0)');fg.addColorStop(1,'rgba(240,248,255,0.22)');
+  ctx.fillStyle=fg;ctx.fillRect(0,h*0.82,w,h*0.18);
+  ctx.restore();
+
+  // Layer 6: Dynamic Disco/Ambient VFX + Beat Flash + Vignette + 35mm Grain
   drawVfx(ctx,w,h,sb.scenes?.[0]?.vfx||'disco',pal,t);
   if(sb.music==='groove'||sb.music==='synth'){
     const kick=Math.pow(Math.max(0,Math.cos(t*Math.PI*2)),8);
